@@ -178,6 +178,13 @@ AC | GET /api/devis/a-convertir | — | défaut | 200
 AC | GET /api/devis/catalogue | — | défaut | 200
 AC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -621,6 +628,7 @@ AC | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Accès
 AC | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1076,6 +1084,13 @@ AD | GET /api/devis/a-convertir | — | défaut | 200
 AD | GET /api/devis/catalogue | — | défaut | 200
 AD | GET /api/facturation/prete-a-facturer | — | défaut | 200
 AD | GET /api/factures | — | défaut | 200
+AD | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AD | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 200
 AD | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 200
 AD | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
@@ -1519,6 +1534,7 @@ AD | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette 
 AD | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
 AD | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 AD | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
+AD | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AD | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 AD | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
 AD | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 400
@@ -1974,6 +1990,13 @@ AD-COM | GET /api/devis/a-convertir | — | défaut | 200
 AD-COM | GET /api/devis/catalogue | — | défaut | 200
 AD-COM | GET /api/facturation/prete-a-facturer | — | défaut | 200
 AD-COM | GET /api/factures | — | défaut | 200
+AD-COM | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AD-COM | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AD-COM | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 200
 AD-COM | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 200
 AD-COM | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
@@ -2417,6 +2440,7 @@ AD-COM | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Ce
 AD-COM | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
 AD-COM | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 AD-COM | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
+AD-COM | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AD-COM | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 AD-COM | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
 AD-COM | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 400
@@ -2763,6 +2787,7 @@ ANONYME | GET /api/devis/a-convertir | — | défaut | 401 « Authentification r
 ANONYME | GET /api/devis/catalogue | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Authentification requise »
@@ -2882,6 +2907,7 @@ ANONYME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Authenti
 ANONYME | POST /api/factures | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Authentification requise »
@@ -3121,6 +3147,13 @@ AT | GET /api/devis/a-convertir | — | défaut | 200
 AT | GET /api/devis/catalogue | — | défaut | 200
 AT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/factures | — | défaut | 200
+AT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AT | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AT | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+AT | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 200
 AT | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
@@ -3564,6 +3597,7 @@ AT | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette 
 AT | POST /api/factures/:id/annuler | facture-brouillon | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/annuler | facture-emise | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
+AT | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 AT | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 AT | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
 AT | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 400
@@ -4019,6 +4053,13 @@ COM | GET /api/devis/a-convertir | — | défaut | 200
 COM | GET /api/devis/catalogue | — | défaut | 200
 COM | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4462,6 +4503,7 @@ COM | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Accè
 COM | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4917,6 +4959,13 @@ CPT | GET /api/devis/a-convertir | — | défaut | 200
 CPT | GET /api/devis/catalogue | — | défaut | 200
 CPT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5360,6 +5409,7 @@ CPT | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Accè
 CPT | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5815,6 +5865,13 @@ CPT-FINANCE | GET /api/devis/a-convertir | — | défaut | 200
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | 200
 CPT-FINANCE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6258,6 +6315,7 @@ CPT-FINANCE | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 
 CPT-FINANCE | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6713,6 +6771,13 @@ CT | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : de
 CT | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 CT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7156,6 +7221,7 @@ CT | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Accès
 CT | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7611,6 +7677,13 @@ CT-N1 | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise :
 CT-N1 | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 CT-N1 | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8054,6 +8127,7 @@ CT-N1 | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Acc
 CT-N1 | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8509,6 +8583,13 @@ DC | GET /api/devis/a-convertir | — | défaut | 200
 DC | GET /api/devis/catalogue | — | défaut | 200
 DC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8952,6 +9033,7 @@ DC | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Accès
 DC | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9298,6 +9380,7 @@ DESACTIVE | GET /api/devis/a-convertir | — | défaut | 401 COMPTE_DESACTIVE «
 DESACTIVE | GET /api/devis/catalogue | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/facturation/prete-a-facturer | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/journal | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9417,6 +9500,7 @@ DESACTIVE | POST /api/devis/:id/signature | inexistant | défaut | 401 COMPTE_DE
 DESACTIVE | POST /api/factures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/abandon | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/annuler | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/emettre | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/factures/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9656,6 +9740,13 @@ DIR | GET /api/devis/a-convertir | — | défaut | 200
 DIR | GET /api/devis/catalogue | — | défaut | 200
 DIR | GET /api/facturation/prete-a-facturer | — | défaut | 200
 DIR | GET /api/factures | — | défaut | 200
+DIR | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+DIR | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 DIR | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 200
 DIR | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 200
 DIR | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
@@ -10099,6 +10190,7 @@ DIR | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette
 DIR | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
 DIR | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 DIR | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
+DIR | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 DIR | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 DIR | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
 DIR | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 400
@@ -10445,6 +10537,7 @@ JETON-INVALIDE | GET /api/devis/a-convertir | — | défaut | 401 « Session exp
 JETON-INVALIDE | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10564,6 +10657,7 @@ JETON-INVALIDE | POST /api/devis/:id/signature | inexistant | défaut | 401 « S
 JETON-INVALIDE | POST /api/factures | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10807,6 +10901,13 @@ RESP | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : 
 RESP | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 RESP | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11250,6 +11351,7 @@ RESP | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Acc�
 RESP | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11705,6 +11807,13 @@ RESP-SANS-BRANCHE | GET /api/devis/a-convertir | — | défaut | 403 « Permissi
 RESP-SANS-BRANCHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12148,6 +12257,7 @@ RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | facture-at-emise | défaut 
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12603,6 +12713,13 @@ SA | GET /api/devis/a-convertir | — | défaut | 200
 SA | GET /api/devis/catalogue | — | défaut | 200
 SA | GET /api/facturation/prete-a-facturer | — | défaut | 200
 SA | GET /api/factures | — | défaut | 200
+SA | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
+SA | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 SA | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 200
 SA | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 200
 SA | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
@@ -13046,6 +13163,7 @@ SA | POST /api/factures/:id/annuler | facture-at-emise | défaut | 409 « Cette 
 SA | POST /api/factures/:id/annuler | facture-brouillon | défaut | 409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »
 SA | POST /api/factures/:id/annuler | facture-emise | défaut | 409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »
 SA | POST /api/factures/:id/annuler | inexistant | défaut | 404 « Facture introuvable. »
+SA | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 404 « Facture introuvable. »
 SA | POST /api/factures/:id/avoirs | avoir-emis | défaut | 400
 SA | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 400
 SA | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 400
@@ -13392,6 +13510,7 @@ SUPPRIME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvabl
 SUPPRIME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13511,6 +13630,7 @@ SUPPRIME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Compte 
 SUPPRIME | POST /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13641,6 +13761,7 @@ SYSTEME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvable
 SYSTEME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13760,6 +13881,7 @@ SYSTEME | POST /api/devis/:id/signature | inexistant | défaut | 401 « Compte i
 SYSTEME | POST /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13999,6 +14121,13 @@ TECH | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : 
 TECH | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 TECH | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14442,6 +14571,7 @@ TECH | POST /api/factures/:id/annuler | facture-at-emise | défaut | 403 « Acc�
 TECH | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14897,6 +15027,13 @@ TECH-SANS-FICHE | GET /api/devis/a-convertir | — | défaut | 403 « Permission
 TECH-SANS-FICHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/document.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/document.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/document.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -15340,6 +15477,7 @@ TECH-SANS-FICHE | POST /api/factures/:id/annuler | facture-at-emise | défaut | 
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/annuler | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/avoirs | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/avoirs | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/factures/:id/avoirs | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

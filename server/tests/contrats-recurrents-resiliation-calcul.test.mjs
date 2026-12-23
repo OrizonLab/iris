@@ -176,8 +176,9 @@ describe(TITRE, () => {
 
   // Textes du lot, apostrophes typographiques, date en JJ-MM-AAAA. Écarte : une date en AAAA-MM-JJ ou relue dans un fuseau.
   test('textes : facturée au-delà de l’effet (échéancier) et refus d’émission du brouillon, date JJ-MM-AAAA', () => {
-    // Texte de l'échéancier, sans majuscule : l'écran le place après « Période du … au … (pièces) ».
-    assert.equal(factureeAuDelaResiliation('2027-03-17'), 'facturée au-delà de la date d’effet de la résiliation (17-03-2027). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.');
+    // Texte de l'échéancier, sans majuscule : l'écran le place après « Période du … au … (pièces) ». Reformulé par le lot K-3a-2b
+    // (la part après la date d'effet se crédite à partir de cette date ; un brouillon s'abandonne).
+    assert.equal(factureeAuDelaResiliation('2027-03-17'), 'facturée au-delà de la date d’effet de la résiliation (17-03-2027). À partir de cette date, créditez la part qui la suit (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne, puis la période raccourcie se facture.');
     assert.equal(refusEmissionAuDelaResiliation('2027-01-01'), 'Ce brouillon couvre des jours après la date d’effet de la résiliation (01-01-2027) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.');
     assert.deepEqual([...INITIATIVES_RESILIATION], ['CLIENT', 'SOCIETE']);
     assert.deepEqual([...NATURES_RESILIATION], ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT']);

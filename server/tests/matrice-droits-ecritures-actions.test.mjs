@@ -5,7 +5,8 @@
 // Tests seuls : ce fichier enregistre le comportement actuel, sans rien corriger (cadrage §1 et §7). Il reprend les
 // outils, les comptes, le jeu de données et la table des routes de D1a-1 (server/tests/matrice-droits/), et ajoute
 // l'outil de remise en état (matrice-droits/remise-en-etat.mjs, avenant section 1, approche A3). Il enregistre :
-//  - les 18 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587, 17 avant le lot FE-2b-1), jouées à corps vide
+//  - les 20 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587, 17 avant le lot FE-2b-1, 19 depuis le
+//    lot C-b, 20 depuis le lot K-3a-2b), jouées à corps vide
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
@@ -416,8 +417,11 @@ if (!TEST_DATABASE_URL) {
     // l'identifiant absent (le jeu de données ne pose aucun gel).
     // Lot K-2d (transmission notée hors d'Iris) : la saisie d'une transmission et son annulation lisent le corps avant le
     // périmètre du poste : 24 routes marquées, dont 21 avec une famille.
-    testPrepare('périmètre : les 19 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_B.length, 19, `routes (b) : ${ROUTES_B.join(', ')}`);
+    // Lot K-3a-2b (avoir de la part après la date d'effet d'une résiliation) : son émission (POST /api/factures/:id/avoir-resiliation)
+    // s'exécute à corps vide (clé d'envoi et total attendu facultatifs) et rejoint les (b), 20 ; elle lit aussi ces deux champs avant
+    // le périmètre du poste (marque validation-avant-droit, sans effet à corps vide).
+    testPrepare('périmètre : les 20 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_B.length, 20, `routes (b) : ${ROUTES_B.join(', ')}`);
       assert.equal(ROUTES_MARQUEES.length, 24, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');

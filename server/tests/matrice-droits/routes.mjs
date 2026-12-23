@@ -109,6 +109,16 @@ export const ROUTES_SESSION = {
   // matrice-droits-ecritures-actions.test.mjs. Écriture qu'un corps vide n'exécute pas : (a). Ses réponses sont éprouvées par
   // contrats-recurrents-abandon-brouillon.test.mjs.
   'POST /api/factures/:id/abandon': A('facture', VAD),
+  // Avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (lot K-3a-2b ; « La lister jusqu'à son
+  // avoir », réponse de Nelson du 22-12-2026) : gardes requireGestionContratsRecurrents et requireGestionFactures, puis périmètre
+  // du poste (pieceVisible, 404) dans le gestionnaire. L'aperçu (GET, sans écriture) lit le paramètre `designes` après le 404.
+  // L'émission (POST) n'exige aucun champ (cleEnvoi, avoirsDesignes, totalTtcAttendu facultatifs) : un corps vide l'exécute sur
+  // une facture éligible, d'où la classe (b), jouée sur la seule cible `inexistant`. Elle contrôle la clé d'envoi et le total TTC
+  // attendu AVANT le 404 du périmètre (400 d'une clé mal formée, même hors du poste de l'assistante technique) : marquée
+  // validation-avant-droit. Ses réponses, ses montants et ses droits sont éprouvés par
+  // contrats-recurrents-avoir-resiliation.test.mjs.
+  'GET /api/factures/:id/avoir-resiliation': L('facture'),
+  'POST /api/factures/:id/avoir-resiliation': B('facture', VAD),
   // Unité et cas de TVA à 0 % d'une ligne de brouillon (lot FE-2b-1 ; cadrage FE-2b v3 du 13-12-2026, § 2.3 et § 7) : garde
   // requireGestionFactures, puis périmètre du poste (pieceVisible) et ligne de la pièce dans le gestionnaire, APRÈS la lecture
   // du corps (clés admises, corps non vide, unité) : un corps vide répond 400 avant le 404 du périmètre, d'où la marque

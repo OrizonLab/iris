@@ -126,7 +126,8 @@ const REFUS = {
   baseModifiee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
   baseOptions: 'Contrat récurrent : une résiliation est notée ; ses options ne changent plus (annulez d\'abord la résiliation).',
   emissionAuDela: (effetFr) => `Ce brouillon couvre des jours après la date d’effet de la résiliation (${effetFr}) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.`,
-  clotureAuDela: (debutFr, effetFr) => `La période commençant le ${debutFr} est facturée au-delà de la date d’effet de la résiliation (${effetFr}) : annulez sa facture par un avoir total, ou abandonnez son brouillon, avant de clôturer le contrat.`,
+  // Texte reformulé par le lot K-3a-2b (la part après la date d'effet se crédite depuis la fiche du contrat ; contratsRecurrents/routes.ts).
+  clotureAuDela: (debutFr, effetFr) => `La période commençant le ${debutFr} est facturée au-delà de la date d’effet de la résiliation (${effetFr}) : créditez la part après cette date depuis la fiche du contrat, ou abandonnez son brouillon, avant de clôturer le contrat.`,
   encoreFacturee: (finFr) => `Une ligne se facture encore jusqu’au ${finFr} : le contrat se clôt à partir de cette date.`,
   clotureAvantEffet: (effetFr) => `La résiliation prend effet le ${effetFr} : le contrat se clôt à partir de cette date.`,
   tauxMaintenance: 'Le taux d’augmentation annuelle ne s’applique qu’à un abonnement, pas à un contrat de maintenance.',
@@ -135,10 +136,15 @@ const REFUS = {
   echeanceIntrouvable: REFUS_BANC.echeanceIntrouvable,
 };
 const TEXTES = {
-  factureeAuDela: (effetFr) => `facturée au-delà de la date d’effet de la résiliation (${effetFr}). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.`,
+  // Textes reformulés par le lot K-3a-2b (avoir de la part après la date d'effet, à partir de cette date ; facturationCalcul.ts et
+  // resiliation.ts ; choix par défaut, à confirmer).
+  factureeAuDela: (effetFr) => `facturée au-delà de la date d’effet de la résiliation (${effetFr}). À partir de cette date, créditez la part qui la suit (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne, puis la période raccourcie se facture.`,
   avertissementMaintenance: (titre) => `Le contrat de maintenance « ${titre} » est rattaché : il n’est pas résilié. Résiliez-le ou détachez-le avant la clôture de ce contrat.`,
-  avertissementUnePeriode: 'Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.',
-  avertissementPeriodes: (n) => `${n} périodes sont déjà facturées au-delà de la date d’effet : émettez un avoir total de leurs factures, ou abandonnez leurs brouillons, puis facturez la période raccourcie, s’il y a lieu.`,
+  avertissementUnePeriode: (effetFr) => `Une période est déjà facturée au-delà de la date d’effet : à partir du ${effetFr}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.`,
+  avertissementPeriodes: (n, effetFr) => `${n} périodes sont déjà facturées au-delà de la date d’effet : à partir du ${effetFr}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez leurs brouillons puis facturez les périodes raccourcies.`,
+  // Lot K-3a-2b : une facture émise ou réglée lisible de la liste « facturée au-delà » porte l'avoir de la part après la date
+  // d'effet, possible à partir de cette date (null pour un brouillon ou une pièce hors du périmètre du lecteur).
+  avoirPossible: (effetIso) => ({ aPartirDu: effetIso, possible: true }),
   avertissementR2122: 'La société résilie sans préavis un contrat de consommateur ou de non-professionnel : la clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.',
   avertissementL2213: 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.',
   prixGele: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
@@ -577,10 +583,10 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.emise(janvier.id);
       const numero = (await b.facture(janvier.id)).numero;
       assert.ok(numero, 'janvier numérotée');
-      assert.deepEqual((await resilie(facture.id, corps)).avertissements, [TEXTES.avertissementUnePeriode, TEXTES.avertissementL2213], 'période au-delà, puis L221-3');
+      assert.deepEqual((await resilie(facture.id, corps)).avertissements, [TEXTES.avertissementUnePeriode('31-12-2024'), TEXTES.avertissementL2213], 'période au-delà, puis L221-3');
       let ef = await b.echeancier(facture.id);
       assert.deepEqual([ef.periodes, ef.ecartConcordance, ef.periodesFactureesAuDelaResiliation], [[], null, [
-        { periodeDebut: '2025-01-01', fin: '2025-01-31', factures: [{ id: janvier.id, numero, statut: 'EMISE' }], message: TEXTES.factureeAuDela('31-12-2024') },
+        { periodeDebut: '2025-01-01', fin: '2025-01-31', factures: [{ id: janvier.id, numero, statut: 'EMISE', avoirResiliation: TEXTES.avoirPossible('2024-12-31') }], message: TEXTES.factureeAuDela('31-12-2024') },
       ]], 'janvier listée au-delà, aucune période à facturer');
       await b.refuse(() => b.changerStatut(facture.id, 'TERMINE'), 409, REFUS.clotureAuDela('01-01-2025', '31-12-2024'), 'clôture avant l’avoir');
       await b.ok(b.avoirTotal(janvier.id));
@@ -759,7 +765,7 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.facturer(tout.id, '2025-02-01');
       await b.facturer(tout.id, '2025-03-01');
       const res = await resilie(tout.id, { initiative: 'SOCIETE' });
-      assert.deepEqual(res.avertissements, [TEXTES.avertissementMaintenance(maintenance.titre), TEXTES.avertissementUnePeriode, TEXTES.avertissementR2122]);
+      assert.deepEqual(res.avertissements, [TEXTES.avertissementMaintenance(maintenance.titre), TEXTES.avertissementUnePeriode('17-03-2025'), TEXTES.avertissementR2122]);
       // Une période qui finit le jour même de l'effet n'est pas au-delà.
       const aLaBorne = await contrat();
       await b.facturer(aLaBorne.id, '2025-02-01');
@@ -1065,11 +1071,11 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(choisir(figee, ['statut', 'totalHt', 'totalTva', 'totalTtc', 'periodeDebut', 'periodeFin']),
         { statut: 'EMISE', totalHt: '964.56', totalTva: '192.91', totalTtc: '1157.47', periodeDebut: '2026-01-01', periodeFin: '2026-12-31' }, '2026 facturée et émise');
       const notee = await ecriture(() => resilier(c.id, corpsResiliation({ initiative: 'SOCIETE', dateDemande: '23-05-2026', dateEffet: '23-06-2026' })), 200, 'résiliation ordinaire par la société, effet le 23-06-2026');
-      assert.deepEqual([notee.tables, notee.nouvelles.map((x) => x.action), notee.res.body.avertissements], [['ContratRecurrent', 'JournalSaisieChantier'], ['RESILIATION'], [TEXTES.avertissementUnePeriode]], 'admise, avertissement de la période facturée au-delà');
+      assert.deepEqual([notee.tables, notee.nouvelles.map((x) => x.action), notee.res.body.avertissements], [['ContratRecurrent', 'JournalSaisieChantier'], ['RESILIATION'], [TEXTES.avertissementUnePeriode('23-06-2026')]], 'admise, avertissement de la période facturée au-delà');
       let e = await b.echeancier(c.id);
       assert.deepEqual([e.finFacturation, e.finResiliation, e.ecartConcordance], ['2026-06-23', '2026-06-23', null], 'bornes, sans écart de concordance');
       assert.deepEqual(e.periodesFactureesAuDelaResiliation, [
-        { periodeDebut: '2026-01-01', fin: '2026-12-31', factures: [{ id: annuelle.id, numero: figee.numero, statut: 'EMISE' }], message: TEXTES.factureeAuDela('23-06-2026') },
+        { periodeDebut: '2026-01-01', fin: '2026-12-31', factures: [{ id: annuelle.id, numero: figee.numero, statut: 'EMISE', avoirResiliation: TEXTES.avoirPossible('2026-06-23') }], message: TEXTES.factureeAuDela('23-06-2026') },
       ], '2026 listée au-delà de l’effet');
       await b.refuse(() => b.changerStatut(c.id, 'TERMINE'), 409, REFUS.clotureAuDela('01-01-2026', '23-06-2026'), 'clôture avant l’avoir');
       await b.refuse(() => b.creer(c.id, '2026-01-01', { totalHtAttendu: 463.53 }), 409, REFUS_BANC.dejaFacturee, 'seconde facture de 2026 avant l’avoir');
@@ -1147,12 +1153,12 @@ if (!process.env.TEST_DATABASE_URL) {
         { statut: 'EMISE', totalHt: '1080.00', totalTva: '216.00', totalTtc: '1296.00', periodeDebut: '2026-01-01', periodeFin: '2026-12-31' }, 'exemple a : 2026 facturée et émise');
       const notee = await ecriture(() => resilier(exA.id, corpsResiliation({ nature: 'DEFAUT_INFORMATION', dateDemande: '15-03-2026', dateEffet: '15-03-2026' })), 200, 'exemple a : défaut d’information le 15-03-2026');
       assert.deepEqual([notee.tables, notee.nouvelles.map((x) => x.action)], [['ContratRecurrent', 'JournalSaisieChantier'], ['RESILIATION']], 'exemple a : seuls le contrat et le journal');
-      assert.deepEqual(notee.res.body.avertissements, [TEXTES.avertissementUnePeriode], 'exemple a : 2026 facturée au-delà de l’effet');
+      assert.deepEqual(notee.res.body.avertissements, [TEXTES.avertissementUnePeriode('15-03-2026')], 'exemple a : 2026 facturée au-delà de l’effet');
       assert.deepEqual(choisir(await enBase(exA.id), ['demande', 'initiative', 'nature', 'effet']), { demande: '2026-03-15', initiative: 'CLIENT', nature: 'DEFAUT_INFORMATION', effet: '2026-03-15' });
       let ea = await b.echeancier(exA.id);
       assert.deepEqual([ea.finFacturation, ea.finResiliation, ea.ecartConcordance], ['2026-03-15', '2026-03-15', null], 'exemple a : bornes, sans écart de concordance');
       assert.deepEqual(ea.periodesFactureesAuDelaResiliation, [
-        { periodeDebut: '2026-01-01', fin: '2026-12-31', factures: [{ id: annee.id, numero: figee.numero, statut: 'EMISE' }], message: TEXTES.factureeAuDela('15-03-2026') },
+        { periodeDebut: '2026-01-01', fin: '2026-12-31', factures: [{ id: annee.id, numero: figee.numero, statut: 'EMISE', avoirResiliation: TEXTES.avoirPossible('2026-03-15') }], message: TEXTES.factureeAuDela('15-03-2026') },
       ], 'exemple a : 2026 listée au-delà de l’effet jusqu’à son avoir');
       await b.ok(b.avoirTotal(annee.id));
       ea = await b.echeancier(exA.id);
@@ -1356,13 +1362,13 @@ if (!process.env.TEST_DATABASE_URL) {
       const numeroAvril = (await b.facture(avril.id)).numero;
       assert.ok(numeroAvril, 'avril numérotée');
       const res = await resilie(c.id);
-      assert.deepEqual(res.avertissements, [TEXTES.avertissementPeriodes(2)], 'deux périodes au-delà');
+      assert.deepEqual(res.avertissements, [TEXTES.avertissementPeriodes(2, '17-03-2025')], 'deux périodes au-delà');
       const message = TEXTES.factureeAuDela('17-03-2025');
       let e = await b.echeancier(c.id);
       assert.equal(e.ecartConcordance, null, 'aucun écart de concordance');
       assert.deepEqual(e.periodesFactureesAuDelaResiliation, [
-        { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: mars.id, numero: null, statut: 'BROUILLON' }], message },
-        { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: numeroAvril, statut: 'EMISE' }], message },
+        { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: mars.id, numero: null, statut: 'BROUILLON', avoirResiliation: null }], message },
+        { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: numeroAvril, statut: 'EMISE', avoirResiliation: TEXTES.avoirPossible('2025-03-17') }], message },
       ], 'périodes facturées au-delà');
       assert.deepEqual([e.finFacturation, e.finResiliation], ['2025-03-17', '2025-03-17']);
       // Le brouillon de mars ne s'émet pas ; janvier se crée et s'émet (les échéances au-delà sont exemptées de la concordance).
@@ -1591,13 +1597,13 @@ if (!process.env.TEST_DATABASE_URL) {
       await resilie(c.id);
       const message = TEXTES.factureeAuDela('17-03-2025');
       assert.deepEqual((await b.echeancier(c.id)).periodesFactureesAuDelaResiliation, [
-        { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: mars.id, numero: numeroMars, statut: 'EMISE' }], message },
-        { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON' }], message },
+        { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: mars.id, numero: numeroMars, statut: 'EMISE', avoirResiliation: TEXTES.avoirPossible('2025-03-17') }], message },
+        { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON', avoirResiliation: null }], message },
       ], 'administration : toutes les pièces');
       for (const code of ASSISTANTES) {
         assert.deepEqual((await b.echeancier(c.id, b.par(code))).periodesFactureesAuDelaResiliation, [
-          { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: null, numero: null, statut: 'EMISE' }], message },
-          { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON' }], message },
+          { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: null, numero: null, statut: 'EMISE', avoirResiliation: null }], message },
+          { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON', avoirResiliation: null }], message },
         ], `${code} : pièces de son poste seulement`);
       }
     });
