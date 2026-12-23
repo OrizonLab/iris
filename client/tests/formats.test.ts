@@ -662,6 +662,14 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // le centime en devise de la liste des factures (FacturesListe.tsx : une espace insécable avant « € »).
   ['components/FacturationAutomatique.tsx', 'forme des documents'],
   ['lib/facturationAutomatique.ts', 'forme des documents'],
+  // Lot K-3a-2b (avoir de la part après la date d'effet d'une résiliation) : l'aperçu de l'avoir sous l'échéancier
+  // (AvoirResiliation.tsx : lignes, ventilation et totaux) et ses textes
+  // (avoirResiliation.ts : reste dû après l'avoir, HT crédité d'une ligne figée, TTC de l'avoir émis), à la forme des documents
+  // (fmtMontantDocument), comme l'échéancier qui les porte (EcheancierContrat.tsx, plus haut) et l'aperçu de la facture d'une
+  // échéance (PreparationFactureEcheance.tsx). Lecture écartée : le centime en devise de la liste des factures
+  // (FacturesListe.tsx : une espace insécable avant « € »), qui ferait différer l'aperçu de l'échéancier.
+  ['components/AvoirResiliation.tsx', 'forme des documents'],
+  ['lib/avoirResiliation.ts', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

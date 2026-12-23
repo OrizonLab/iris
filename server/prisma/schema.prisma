@@ -992,6 +992,8 @@ model Facture {
   paiementIban         String?
   paiementBic          String?
   echeancesFacturees   EcheanceFacturee[]
+  // Avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (lot K-3a-2b) : échéances qu'il crédite.
+  echeancesCreditees   EcheanceCreditee[]
   // Facture au temps passé (lot « facture au temps passé », seconde PR) : ses lignes reprennent le devis
   // de l'intervention, la ligne au temps passé valant les heures saisies sur l'intervention et ses suites,
   // arrondies au pas au-delà du minimum figé, avec au moins ce minimum. Posée à la création et figée ;
@@ -1214,6 +1216,8 @@ model FactureLigne {
   totalTtc       Decimal @db.Decimal(12, 2)
   // Échéance facturée d'une ligne de facture d'échéance (lot (k), K-1b-1), une au plus.
   echeanceFacturee EcheanceFacturee?
+  // Ligne d'un avoir de résiliation (lot K-3a-2b) : l'échéance dont elle crédite la part après la date d'effet, une au plus.
+  echeanceCreditee EcheanceCreditee?
   // Lot FE-2b-1 (cadrage FE-2b v3, § 4.1) : unité de la société et cas de TVA à 0 % choisis sur le brouillon (le cas sur une
   // ligne à 0 % seulement, CHECK) ; code d'unité et copies du cas posés à l'émission (src/domaines/factures/lignesTva.ts),
   // figés ensuite (facture_ligne_figee). Nuls sur les pièces d'avant le lot (règle 4).
@@ -1701,10 +1705,41 @@ model EcheanceFacturee {
   annulee                 Boolean               @default(false)
   createdAt               DateTime              @default(now())
   createdById             String
+  // Part après la date d'effet d'une résiliation, créditée (lot K-3a-2b), une fois au plus.
+  creditee                EcheanceCreditee?
 
   @@unique([factureId, contratRecurrentLigneId])
   @@index([contratRecurrentId, periodeDebut])
   @@index([contratRecurrentLigneId])
+}
+
+// Part d'une échéance facturée au-delà de la date d'effet d'une résiliation notée, créditée (lot K-3a-2b ; réserve R-1010-1
+// de l'expert-comptable ; « La lister jusqu'à son avoir », réponse de Nelson du 22-12-2026) : par l'avoir de résiliation de sa
+// facture (POST /api/factures/:id/avoir-resiliation), ou sans avoir quand il ne reste rien à créditer (montant figé nul, part
+// déjà couverte par des avoirs désignés, reste de la facture nul ; avoirId nul, montant crédité nul). L'échéance reste non
+// annulée : la période n'est jamais refacturée ; elle sort de la liste « facturée au-delà », et la ligne peut finir à la date
+// d'effet (garde garder_ligne_contrat_recurrent_facturee). En ajout seul, cohérente à la validation de la transaction
+// (migration 20261223120000_avoir_resiliation).
+model EcheanceCreditee {
+  id                 String           @id @default(uuid())
+  echeanceFactureeId String           @unique
+  echeanceFacturee   EcheanceFacturee @relation(fields: [echeanceFactureeId], references: [id], onDelete: Restrict)
+  avoirId            String?
+  avoir              Facture?         @relation(fields: [avoirId], references: [id], onDelete: Restrict)
+  avoirLigneId       String?          @unique
+  avoirLigne         FactureLigne?    @relation(fields: [avoirLigneId], references: [id], onDelete: Restrict)
+  // Date d'effet de la résiliation au moment du crédit (égale à celle du contrat, qui ne change plus ensuite).
+  effetLe            DateTime         @db.Date
+  // Dû recalculé de la ligne jusqu'à la date d'effet, et montant crédité par l'avoir (après désignation et plafond).
+  montantDuHt        Decimal          @db.Decimal(12, 2)
+  montantCrediteHt   Decimal          @db.Decimal(12, 2)
+  // Clé de la demande (rejeu d'un crédit sans avoir) : la même pour toutes les échéances d'une demande.
+  cleEnvoi           String?          @db.Uuid
+  createdAt          DateTime         @default(now())
+  createdById        String
+
+  @@index([avoirId])
+  @@index([cleEnvoi])
 }
 
 // Compteur annuel atomique des références d'intervention : I26-0001, I26-0002…

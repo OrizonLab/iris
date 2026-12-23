@@ -166,6 +166,12 @@ AC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 AC | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -446,6 +452,12 @@ AD | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 AD | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -726,6 +738,12 @@ AD-COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps 
 AD-COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD-COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AD-COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AD-COM | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD-COM | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD-COM | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AD-COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -1006,6 +1024,12 @@ AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 AT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 AT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 404 « Facture introuvable. » inchangé
+AT | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/emettre | avoir-emis | défaut | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 AT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -1286,6 +1310,12 @@ COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps mot
 COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1566,6 +1596,12 @@ CPT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps mot
 CPT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1846,6 +1882,12 @@ CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, c
 CPT-FINANCE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2126,6 +2168,12 @@ CT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 CT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2406,6 +2454,12 @@ CT-N1 | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps m
 CT-N1 | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2686,6 +2740,12 @@ DC | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 DC | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2966,6 +3026,12 @@ DIR | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps mot
 DIR | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 DIR | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+DIR | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 DIR | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 DIR | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 DIR | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -3246,6 +3312,12 @@ RESP | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps mo
 RESP | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3526,6 +3598,12 @@ RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-brouillon | déf
 RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3806,6 +3884,12 @@ SA | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps moti
 SA | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 SA | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
 SA | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
+SA | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 SA | POST /api/factures/:id/emettre | avoir-emis | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 SA | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 409 « Seul un brouillon peut être émis. » inchangé
 SA | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture)
@@ -4086,6 +4170,12 @@ TECH | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps mo
 TECH | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -4366,6 +4456,12 @@ TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-brouillon | défau
 TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/factures/:id/avoir-resiliation | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé

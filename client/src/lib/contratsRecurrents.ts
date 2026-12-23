@@ -75,7 +75,10 @@ export function lignesResiliation(c: ContratRecurrent): [string, string][] {
 export type LigneEcheance = {
   ligneId: string; ordre: number | null; designation: string; debut: string; fin: string; montantHt: number; montantBaseHt: number; remiseHt: number;
   tauxTva: number; regularisation: boolean; statutFacturation?: StatutFacturation; montantFige?: boolean;
+  // Depuis K-3a-2b : part après la date d'effet d'une résiliation créditée (avoir et numéro nuls hors du périmètre du lecteur).
+  creditee?: LigneCreditee | null;
 };
+export type LigneCreditee = { avoirId: string | null; avoirNumero: string | null; avecAvoir: boolean; montantCrediteHt: number; effetLe: string };
 export type PeriodeEcheancier = {
   debut: string; fin: string; dateFacturationPrevue: string; lignes: LigneEcheance[]; totalHt: number;
   statutFacturation?: StatutFacturation; facture?: FactureDeLEcheance | null; factures?: FactureDeLaPeriode[]; montantsFiges?: boolean; montantsFigesEnPartie?: boolean;
@@ -89,7 +92,10 @@ export type Echeancier = {
   // Depuis K-4b : augmentation annuelle d'un abonnement actif à taux non nul (null sinon).
   augmentation?: InfoAugmentation | null;
 };
-export type PeriodeFactureeAuDelaResiliation = { periodeDebut: string; fin: string; factures: FactureDeLaPeriode[]; message: string };
+// Depuis K-3a-2b, chaque facture émise ou réglée que le lecteur voit porte `avoirResiliation` : l'avoir de la part après la
+// date d'effet, possible à partir de cette date.
+export type FactureAuDelaResiliation = FactureDeLaPeriode & { avoirResiliation?: { aPartirDu: string; possible: boolean } | null };
+export type PeriodeFactureeAuDelaResiliation = { periodeDebut: string; fin: string; factures: FactureAuDelaResiliation[]; message: string };
 // Augmentation annuelle vue par l'échéancier (K-4b) : taux du contrat, prochaine date d'effet, augmentations dues de l'année
 // que l'échéancier montre déjà au nouveau prix (posées au prochain passage de la tâche ou à la prochaine facture), et lignes
 // exclues cette année par un choix, avec le message du serveur.

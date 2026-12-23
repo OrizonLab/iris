@@ -304,6 +304,11 @@ ROUTES_FACTURES_AT3.add('GET /api/factures/reglages-paiement');
 // transmissions d'une pièce notées hors d'Iris, sous requireGestionFactures, dans le périmètre du poste (pieceVisible) ; le corps
 // est contrôlé avant la pièce (400 du corps vide, comme l'administration), le 404 précède tout refus propre à la pièce.
 for (const route of ['GET /api/factures/:id/transmissions', 'POST /api/factures/:id/transmissions', 'POST /api/factures/:id/transmissions/:transmissionId/annulation']) ROUTES_FACTURES_AT3.add(route);
+// Lot K-3a-2b (avoir de la part après la date d'effet d'une résiliation ; cadrage du lot : l'administration, et l'assistante
+// technique sur les pièces de son poste) : l'aperçu et l'émission, sous requireGestionContratsRecurrents et requireGestionFactures, dans le
+// périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature ; la clé d'envoi et le total attendu,
+// facultatifs, sont lus avant la pièce (aucun effet à corps vide).
+for (const route of ['GET /api/factures/:id/avoir-resiliation', 'POST /api/factures/:id/avoir-resiliation']) ROUTES_FACTURES_AT3.add(route);
 // Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
 // hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
 // depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.

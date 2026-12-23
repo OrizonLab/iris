@@ -1079,6 +1079,7 @@ CLE-TOUS-SCOPES | GET /api/devis/a-convertir | — | défaut | 401 « Session ex
 CLE-TOUS-SCOPES | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1198,6 +1199,7 @@ CLE-TOUS-SCOPES | POST /api/devis/:id/signature | inexistant | défaut | 401 « 
 CLE-TOUS-SCOPES | POST /api/factures | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/abandon | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/annuler | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/avoirs | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/emettre | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »

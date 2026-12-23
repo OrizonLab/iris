@@ -22,6 +22,7 @@ import {
 } from './facturation';
 import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
 import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
+import { enregistrerRoutesAvoirResiliation } from '../factures/avoirResiliation';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 import { avecAugmentationsDues, enregistrerRouteAugmentations } from './augmentationsPose';
 import { enregistrerRoutesFacturationAutomatique } from './facturationAutomatique';
@@ -341,14 +342,15 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         }
         if (statut === 'TERMINE' && contrat.resiliationEffetLe) {
           // Une facture d'échéance (brouillon compris) qui couvre un jour après la date d'effet empêche la clôture : la ligne ne
-          // peut pas finir avant sa dernière échéance facturée (garde en base) ; son avoir total, ou l'abandon du brouillon,
-          // vient d'abord (K-3a-2b : avoir partiel).
+          // peut pas finir avant sa dernière échéance facturée (garde en base). La part après la date d'effet se crédite d'abord
+          // (avoir de résiliation, lot K-3a-2b), ou le brouillon s'abandonne ; une échéance créditée ne compte plus (sa ligne peut
+          // finir à la date d'effet, garde garder_ligne_contrat_recurrent_facturee).
           const effet = contrat.resiliationEffetLe;
           const auDela = await tx.echeanceFacturee.findFirst({
-            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet } }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
+            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet }, creditee: null }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
           });
           if (auDela) {
-            return refus(409, `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : annulez sa facture par un avoir total, ou abandonnez son brouillon, avant de clôturer le contrat.`);
+            return refus(409, `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : créditez la part après cette date depuis la fiche du contrat, ou abandonnez son brouillon, avant de clôturer le contrat.`);
           }
           // Les lignes ouvertes prennent pour date de fin la plus tardive de la date d'effet et de la veille de leur date de début
           // (aucun jour couvert pour une ligne qui commencerait après), avant le passage à TERMINE (une ligne d'un contrat terminé
@@ -449,4 +451,6 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // qu'elle avait dans les routes de K-1b-1, dont elle garde les contrôles propres à l'échéance.
   enregistrerRouteBrouillonFacture(app);
   enregistrerRouteAbandonBrouillon(app);
+  // Avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (lot K-3a-2b, factures/avoirResiliation.ts).
+  enregistrerRoutesAvoirResiliation(app);
 }

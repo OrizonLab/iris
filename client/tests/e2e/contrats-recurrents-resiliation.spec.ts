@@ -118,10 +118,12 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   expect(apercu.totalHt).toBe(100);
   await envoyer('post', `/contrats-recurrents/${facture.id}/echeances/2025-03-01/facture`, { dateEmission: dateDuJour(), dateEcheance: dateDuJour(), totalHtAttendu: apercu.totalHt }, 201);
   const noteFacturee = await envoyer<{ avertissements: string[] }>('post', `/contrats-recurrents/${facture.id}/resiliation`, { ...resiliation, motif: `Résiliation après facture ${suffixe}` });
-  expect(noteFacturee.avertissements).toEqual(['Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.']);
+  // Lot K-3a-2b : la part au-delà de la date d'effet se crédite depuis la fiche, à partir de cette date (texte du serveur,
+  // contratsRecurrents/resiliation.ts ; choix par défaut, à confirmer).
+  expect(noteFacturee.avertissements).toEqual(['Une période est déjà facturée au-delà de la date d’effet : à partir du 17-03-2025, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.']);
   await page.goto(`/contrats-recurrents/${facture.id}`, { waitUntil: 'networkidle' });
   const alerte = sectionEcheancier(page).getByRole('alert', { name: 'Périodes facturées au-delà de la résiliation' });
-  const texteAuDela = 'facturée au-delà de la date d’effet de la résiliation (17-03-2025). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.';
+  const texteAuDela = 'facturée au-delà de la date d’effet de la résiliation (17-03-2025). À partir de cette date, créditez la part qui la suit (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne, puis la période raccourcie se facture.';
   // L'assistante technique : brouillon de l'administration, hors de son périmètre, non nommé.
   await expect(alerte).toHaveText(`Période du 01-03-2025 au 31-03-2025 ${texteAuDela}`);
   // Aucun écart de concordance : la seule alerte de la section est celle des périodes au-delà.

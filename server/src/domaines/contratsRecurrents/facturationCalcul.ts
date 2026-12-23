@@ -62,8 +62,9 @@ export function ecartConcordance(periodes: PeriodeEcheancier[], figees: Echeance
 }
 
 // Échéance facturée au-delà de la date d'effet d'une résiliation notée (lot K-3a-2a) : texte de l'échéancier et du refus de
-// l'émission de son brouillon (choix par défaut, à confirmer). La liste et l'avoir partiel viendront avec K-3a-2b.
-export const factureeAuDelaResiliation = (finResiliation: string) => `facturée au-delà de la date d’effet de la résiliation (${jourFr(finResiliation)}). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.`;
+// l'émission de son brouillon (choix par défaut, à confirmer). Depuis K-3a-2b, la part après la date d'effet d'une facture
+// émise ou réglée se crédite par l'avoir de résiliation, à partir de la date d'effet ; un brouillon s'abandonne.
+export const factureeAuDelaResiliation = (finResiliation: string) => `facturée au-delà de la date d’effet de la résiliation (${jourFr(finResiliation)}). À partir de cette date, créditez la part qui la suit (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne, puis la période raccourcie se facture.`;
 export const refusEmissionAuDelaResiliation = (finResiliation: string) => `Ce brouillon couvre des jours après la date d’effet de la résiliation (${jourFr(finResiliation)}) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.`;
 
 // Message du refus de concordance (409), sans numéro de facture : à la création, aucune facture n'est créée ; à
