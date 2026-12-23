@@ -105,6 +105,7 @@ export default function ContratRecurrentDetail() {
       <h1 className="text-2xl font-bold text-gray-900 break-words">{contrat.libelle}</h1>
     </div>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
+    <AvertissementsResiliation avertissements={avertissements} onFermer={() => setAvertissements([])} />
     <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{options.map(([terme, valeur]) => (
         <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
@@ -125,11 +126,10 @@ export default function ContratRecurrentDetail() {
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
     </section>
-    <AvertissementsResiliation avertissements={avertissements} onFermer={() => setAvertissements([])} />
     {actif && formulaireResiliation === 'NOTER' && !resilie && <NoterResiliation contrat={contrat} echeancier={echeancier}
       onFermer={() => setFormulaireResiliation(null)} onFait={(liste) => { setFormulaireResiliation(null); setAvertissements(liste); void charger(); }} />}
     {actif && formulaireResiliation === 'ANNULER' && resilie && <AnnulerResiliation contrat={contrat}
-      onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); void charger(); }} />}
+      onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}
     {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
       onFait={() => { setEditionAugmentation(false); void charger(); }} />}
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
