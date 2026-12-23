@@ -60,8 +60,10 @@ const K4A = {
 const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // Clés d'un contrat rendu par le registre (sans ses lignes) depuis K-4a : celles de K-1a-1 et du correctif des montants, et le
 // taux d'augmentation du contrat. Lot K-3a-1 : options du cycle de vie (contrats-recurrents-cycle-de-vie.test.mjs).
+// Lot K-3a-2a : les sept colonnes de la résiliation notée (contrats-recurrents-resiliation.test.mjs).
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
-  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationMotif',
+  'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
 const trie = (liste) => [...liste].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));

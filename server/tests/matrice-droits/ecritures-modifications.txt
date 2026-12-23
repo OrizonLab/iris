@@ -420,6 +420,9 @@ AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 AD | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -770,6 +773,9 @@ AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 AD-COM | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 AD-COM | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -1077,6 +1083,9 @@ AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -2599,6 +2608,9 @@ DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-co
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 DIR | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 DIR | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé
@@ -3434,6 +3446,9 @@ SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
 SA | POST /api/devis/:id/acompte | devis-acompte-attendu | défaut, corps date, montant et référence | 200 écrit (Devis)
 SA | POST /api/devis/:id/acompte | devis-brouillon | défaut, corps date, montant et référence | 400 « Ce devis n’exige pas d’acompte. » inchangé

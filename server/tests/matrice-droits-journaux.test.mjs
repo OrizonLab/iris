@@ -402,6 +402,11 @@ if (!TEST_DATABASE_URL) {
       const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice des journaux' });
       CIBLES_PROPRES['contrat-recurrent-rattache'] = { ids: { id: recurrentRattache.id } };
+      // Résiliation notée (lot K-3a-2a) : un contrat récurrent du client actif, résilié à effet dans trente jours (faute du
+      // prestataire, sans préavis), dont la résiliation s'annule (accord du client du jour).
+      const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice des journaux' });
+      CIBLES_PROPRES['contrat-recurrent-resilie'] = { ids: { id: recurrentResilie.id } };
       // Intervention terminée marquée « à suivre » (retrait de la marque), comme D1a-5b.
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice des journaux' }, 201);
       await terminer(aSuivre.id, 'TEST Compte rendu de l’intervention à suivre.');
@@ -773,6 +778,11 @@ if (!TEST_DATABASE_URL) {
         // Taux d'augmentation annuelle (lot K-4a, cadrage, « Modification ») : entrée MODIFICATION_TAUX_AUGMENTATION au
         // journal du contrat récurrent (cible CONTRAT_RECURRENT), motivée ; contrat-recurrent-actif est à 0 %.
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id/taux-augmentation', 'contrat-recurrent-actif', 'défaut, corps taux et motif', () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }));
+        // Résiliation notée et son annulation (lot K-3a-2a ; « Oui, motifs légaux compris », « Avant l'effet, accord noté ») :
+        // entrées RESILIATION et ANNULATION_RESILIATION au journal du contrat récurrent (cible CONTRAT_RECURRENT), motivées ;
+        // l'annulation porte l'accord du client (date et moyen) dans son « après ».
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation', 'contrat-recurrent-actif', 'défaut, corps demande et effet du jour, client, faute du prestataire, motif', () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }));
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation/annulation', 'contrat-recurrent-resilie', 'défaut, corps motif, accord du client du jour et son moyen', () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }));
       }
 
       // Journal des clients (réponse 3 de Nelson du 05-12-2026) : la désactivation d'une fiche active (DELETE) et sa

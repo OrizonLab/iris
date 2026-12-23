@@ -115,8 +115,12 @@ const fractionMois = (d, f) => {
 };
 function temoin(c, lignes, aujourdhui) {
   const finEng = finEngagementTemoin(jourSeul(c.dateDebut), c.dureeEngagementMois);
-  const finFacturation = c.reconductionTacite === false ? finEng : null;
-  const vide = { finEngagement: finEng, finFacturation, calculeJusquAu: null, sansFinConnue: false, periodes: [] };
+  // Lot K-3a-2a (réponse de Nelson du 22-12-2026, « Oui, la date d'effet arrête tout ») : la date d'effet d'une résiliation
+  // notée, dernier jour du service inclus, borne aussi la facturation ; la plus proche des deux bornes l'emporte.
+  const finResiliation = c.resiliationEffetLe ? jourSeul(c.resiliationEffetLe) : null;
+  const bornes = [c.reconductionTacite === false ? finEng : null, finResiliation].filter((b) => b !== null).sort();
+  const finFacturation = bornes.length ? bornes[0] : null;
+  const vide = { finEngagement: finEng, finFacturation, finResiliation, calculeJusquAu: null, sansFinConnue: false, periodes: [] };
   if (c.statut === 'ANNULE') return vide;
   const debutContrat = jourSeul(c.dateDebut);
   const p = c.periodiciteFacturationMois;
@@ -187,7 +191,7 @@ function temoin(c, lignes, aujourdhui) {
     }
     debutPeriode = plusJours(bloc.fin, 1);
   }
-  return { finEngagement: finEng, finFacturation, calculeJusquAu: horizon, sansFinConnue, periodes };
+  return { finEngagement: finEng, finFacturation, finResiliation, calculeJusquAu: horizon, sansFinConnue, periodes };
 }
 
 describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05-12-2026, cadrage v2) : calcul de l’échéancier, sans base', () => {
@@ -593,7 +597,7 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
     ]);
     assert.equal(e.calculeJusquAu, '2027-04-30');
     for (const lignes of [[], [ligne({ dateDebut: '2027-03-15', dateFin: '2027-03-14' })]]) {
-      assert.deepEqual(calculerEcheancier(contrat(), lignes, AUJOURDHUI), { finEngagement: null, finFacturation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [] });
+      assert.deepEqual(calculerEcheancier(contrat(), lignes, AUJOURDHUI), { finEngagement: null, finFacturation: null, finResiliation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [] });
     }
   });
 
@@ -674,7 +678,7 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
   test('contrat annulé : aucune période (ses lignes ouvertes ignorées), fin d’engagement rappelée ; contrat terminé : échéancier calculé comme actif', () => {
     const c = { dureeEngagementMois: 12, reconductionTacite: false };
     const lignes = [ligne({ dateFin: null }), ligne({ id: 'L1', ordre: 1, dateFin: '2027-12-31' })];
-    assert.deepEqual(calculerEcheancier(contrat({ ...c, statut: 'ANNULE' }), lignes, AUJOURDHUI), { finEngagement: '2028-03-14', finFacturation: '2028-03-14', calculeJusquAu: null, sansFinConnue: false, periodes: [] });
+    assert.deepEqual(calculerEcheancier(contrat({ ...c, statut: 'ANNULE' }), lignes, AUJOURDHUI), { finEngagement: '2028-03-14', finFacturation: '2028-03-14', finResiliation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [] });
     const lignesCloses = [ligne({ dateFin: '2027-06-30' })];
     assert.deepEqual(calculerEcheancier(contrat({ statut: 'TERMINE' }), lignesCloses, AUJOURDHUI), calculerEcheancier(contrat({ statut: 'ACTIF' }), lignesCloses, AUJOURDHUI));
     assert.equal(calculerEcheancier(contrat({ statut: 'TERMINE' }), lignesCloses, AUJOURDHUI).periodes.length, 4);
@@ -833,9 +837,13 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
   test('calcul comparé, sur 600 contrats tirés au hasard, à la règle écrite à part (témoin en entiers exacts) : jamais de montant négatif, remise jamais négative', () => {
     let graine = 0x5e12c;
     const hasard = () => { graine = (graine * 1103515245 + 12345) % 2147483648; return graine / 2147483648; };
+    // Lot K-3a-2a : les résiliations sont tirées par un générateur à part, si bien que les contrats tirés avant le lot restent
+    // les mêmes ; un contrat sur trois porte une date d'effet, de la veille de son début (aucun jour facturé) à 1 500 jours après.
+    let graineResiliation = 0x3a2a;
+    const hasardResiliation = () => { graineResiliation = (graineResiliation * 1103515245 + 12345) % 2147483648; return graineResiliation / 2147483648; };
     const entre = (a, b) => a + Math.floor(hasard() * (b - a + 1));
     const choix = (liste) => liste[entre(0, liste.length - 1)];
-    const comptes = { periodes: 0, regularisations: 0, remises: 0, prixSaisis: 0, negatifs: 0, sansFin: 0, annules: 0, vides: 0 };
+    const comptes = { periodes: 0, regularisations: 0, remises: 0, prixSaisis: 0, negatifs: 0, sansFin: 0, annules: 0, vides: 0, resilies: 0, coupesParResiliation: 0 };
     for (let n = 0; n < 600; n += 1) {
       const [an, mois] = [entre(2027, 2029), entre(1, 12)];
       const tirage = hasard();
@@ -871,6 +879,7 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
         Object.assign(c, { type: 'MAINTENANCE', dateDebut: debutSonde, periodiciteFacturationMois: choix([1, 3]), tauxRemise: null, dureeEngagementMois: null, reconductionTacite: null });
         lignes.splice(0, lignes.length, ligne({ prixUnitaireHt: choix([0.02, 0.06, 0.1, 0.54, 0.55, 0.05]), dateDebut: debutSonde, dateFin: choix([null, `${debutSonde.slice(0, 4)}-12-31`]) }));
       }
+      if (hasardResiliation() < 1 / 3) c.resiliationEffetLe = plusJours(c.dateDebut, -1 + Math.floor(hasardResiliation() * 1501));
       const aujourdhui = plusJours('2026-06-01', entre(0, 1700));
       const attendu = temoin(c, lignes, aujourdhui);
       const contexte = `contrat ${n} : ${JSON.stringify({ c, lignes, aujourdhui })}`;
@@ -891,10 +900,14 @@ describe('Correctif des montants des contrats récurrents (ordre de Nelson du 05
       comptes.sansFin += obtenu.sansFinConnue ? 1 : 0;
       comptes.annules += c.statut === 'ANNULE' ? 1 : 0;
       comptes.vides += obtenu.periodes.length === 0 ? 1 : 0;
+      comptes.resilies += c.resiliationEffetLe ? 1 : 0;
+      // Dernière période coupée par la date d'effet, au jour près, avant la fin de son bloc civil.
+      comptes.coupesParResiliation += c.resiliationEffetLe && obtenu.periodes.length > 0 && obtenu.periodes.at(-1).fin === c.resiliationEffetLe
+        && obtenu.periodes.at(-1).fin !== blocDe(obtenu.periodes.at(-1).debut, c.periodiciteFacturationMois).fin ? 1 : 0;
     }
     // Le tirage couvre bien les cas : des milliers de périodes, des régularisations, des remises, des prix saisis, des refus Q6,
     // des contrats sans fin connue, annulés et vides.
     assert.ok(comptes.periodes > 3000 && comptes.regularisations > 50 && comptes.remises > 300 && comptes.prixSaisis > 30 && comptes.negatifs > 0
-      && comptes.sansFin > 100 && comptes.annules > 10 && comptes.vides > 20, JSON.stringify(comptes));
+      && comptes.sansFin > 100 && comptes.annules > 10 && comptes.vides > 20 && comptes.resilies > 150 && comptes.coupesParResiliation > 50, JSON.stringify(comptes));
   });
 });

@@ -267,6 +267,12 @@ const CORPS = {
   // motivée ; contrat-recurrent-actif est un abonnement créé sans taux saisi (copie du réglage, 0 % par défaut), donc 3 %
   // change sa valeur et s'écrit.
   'PATCH /api/contrats-recurrents/:id/taux-augmentation': () => [{ nom: 'taux et motif', corps: () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }) }],
+  // Résiliation notée (lot K-3a-2a ; réponses de Nelson du 22-12-2026, « Oui, motifs légaux compris », « Au jour près ») :
+  // demande et effet du jour, faute du prestataire (motif légal, sans préavis), à l'initiative du client, motivée (sur
+  // contrat-recurrent-actif : écrit). Annulation avant l'effet, avec l'accord du client noté (« Avant l'effet, accord noté ») :
+  // sur contrat-recurrent-actif, sans résiliation : 409 ; sur la cible propre contrat-recurrent-resilie : écrit.
+  'POST /api/contrats-recurrents/:id/resiliation': (_cible, d) => [{ nom: 'demande et effet du jour, client, faute du prestataire, motif', corps: () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }) }],
+  'POST /api/contrats-recurrents/:id/resiliation/annulation': (_cible, d) => [{ nom: 'motif, accord du client du jour et son moyen', corps: () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }) }],
   // --- Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui », réponses 5 bis « A » et 10 « A ») : ajout
   // d'une ligne libre, motivé, sans valeur par défaut (chaque champ obligatoire écrit), sur contrat-recurrent-actif ;
   // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
@@ -655,6 +661,11 @@ if (!TEST_DATABASE_URL) {
       const recurrentRattache = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'MAINTENANCE', libelle: 'TEST Contrat récurrent rattaché de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentRattache.id}/rattachement`, { contratMaintenanceId: maintenanceRattachee.id, motif: 'TEST rattachement préalable de la matrice' });
       CIBLES_PROPRES['POST /api/contrats-recurrents/:id/detachement'] = [{ nom: 'contrat-recurrent-rattache', ids: { id: recurrentRattache.id }, relations: {} }];
+      // Résiliation notée (lot K-3a-2a) : un contrat récurrent du client actif, résilié à effet dans trente jours (faute du
+      // prestataire, sans préavis), dont la résiliation s'annule (accord du client du jour).
+      const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice' });
+      CIBLES_PROPRES['POST /api/contrats-recurrents/:id/resiliation/annulation'] = [{ nom: 'contrat-recurrent-resilie', ids: { id: recurrentResilie.id }, relations: {} }];
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice' }, 201);
       await api(SA, 'PUT', `/api/interventions/${aSuivre.id}/planning`, { dateDebut: d.hier, creneau: 'JOURNEE', intervenantIds: [d.ficheTech] }, [200, 201]);
       await api(SA, 'PATCH', `/api/interventions/${aSuivre.id}/statut`, { statut: 'EN_COURS' });
@@ -744,11 +755,11 @@ if (!TEST_DATABASE_URL) {
     // durées de conservation, lot B (cadrage v2, point 6) : la durée des entrées sans lien comptable (92, dont 80 jouées) ; lot
     // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées) ; lot C-b : la pose d'un gel en cas de litige
     // (94, dont 82 jouées) ; lot K-4a : la modification motivée du taux d'augmentation annuelle d'un abonnement (95, dont 83
-    // jouées).
-    testPrepare('périmètre : les 95 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 95, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // jouées) ; lot K-3a-2a : la résiliation notée d'un contrat récurrent et son annulation (97, dont 85 jouées).
+    testPrepare('périmètre : les 97 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 97, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 83, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 85, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

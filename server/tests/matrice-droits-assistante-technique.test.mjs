@@ -175,6 +175,10 @@ for (const route of ROUTES_COMME_AD_K4A) ROUTES_COMME_AD.add(route);
 // « 10.A » du 28-11-2026) : la liste des augmentations annuelles à venir des abonnements, lue par AT comme par l'administration.
 const ROUTES_COMME_AD_K4B = ['GET /api/contrats-recurrents/augmentations'];
 for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
+// Lot K-3a-2a (réponses de Nelson du 22-12-2026 aux cartes de K-3, issue #995 ; mêmes droits que le registre, réponse « 10.A »
+// du 28-11-2026) : noter une résiliation d'un contrat récurrent et l'annuler, par AT comme par l'administration.
+const ROUTES_COMME_AD_K3A2A = ['POST /api/contrats-recurrents/:id/resiliation', 'POST /api/contrats-recurrents/:id/resiliation/annulation'];
+for (const route of ROUTES_COMME_AD_K3A2A) ROUTES_COMME_AD.add(route);
 // Lot (k), K-1b-1 (cadrage v4.1, § 3.2.4, « Droits », choix par défaut 1, à confirmer) : l'aperçu et la création du brouillon de
 // la facture d'une échéance, sous les gardes du registre et des factures, par AT comme par l'administration (un contrat récurrent
 // n'a pas de périmètre). Les mentions du brouillon (PATCH /api/factures/:id/brouillon) suivent les routes des pièces
@@ -831,10 +835,12 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
       else assert.match(reponse, /^401 /, `${compte} : refus à l’authentification`);
     }
     for (const compte of ['SA', 'AD', 'AD-COM', 'DIR', 'AT', 'CT', 'RESP', 'DC', 'AC', 'CPT', 'TECH', 'COM', 'ANONYME']) assert.ok(vues.has(compte), `${compte} : joué`);
-    // Données visibles : AT voit les mêmes clés que l'administration, montants HT des lignes et totaux compris.
+    // Données visibles : AT voit les mêmes clés que l'administration, montants HT des lignes et totaux compris. Depuis le lot
+    // K-3a-2a, une quatrième ligne : la liste des périodes facturées au-delà d'une résiliation (vide sur le jeu de données).
     const donneesAt = [...lignesDe('donnees.txt', 'AT')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
     const donneesAd = [...lignesDe('donnees.txt', 'AD')].filter(([cle]) => cle.startsWith(`${route}${SEPARATEUR}`));
-    assert.equal(donneesAt.length, 3, donneesAt.map(([cle]) => cle).join(' / '));
+    assert.equal(donneesAt.length, 4, donneesAt.map(([cle]) => cle).join(' / '));
+    assert.equal(lignesDe('donnees.txt', 'AT').get([route, 'contrat-recurrent-actif', 'défaut', 'éléments .periodesFactureesAuDelaResiliation[]'].join(SEPARATEUR)), '(aucun)', 'périodes au-delà : aucune');
     assert.deepEqual(donneesAt, donneesAd, 'AT comme AD');
     assert.ok(donneesAt.some(([, valeur]) => /\bmontantHt\b/.test(valeur)) && donneesAt.some(([, valeur]) => /\btotalHt\b/.test(valeur)), 'montants présents');
     // Aucune clé n'ouvre la route (session seulement).
