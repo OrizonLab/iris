@@ -43,6 +43,7 @@ import {
   LIBELLE_AUGMENTATION, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_ETAT_AUGMENTATION, phrasesAugmentation,
   AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, MOTIF_PREAVIS,
   TITRE_PREAVIS, libelleDureeReconduction, libellePreavis, libelleRegime, reconductionLongueConsommateur, regimePropose,
+  AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR, preavisNulConsommateur,
   type ContexteLigne, type ContratRecurrent, type EntreeJournalContrat, type LigneSaisie, type OptionsSaisies,
 } from '../src/lib/contratsRecurrents.ts';
 
@@ -1111,6 +1112,21 @@ test('avertissement de reconduction longue : seulement avec le régime « Oui »
   ] as const) assert.equal(reconductionLongueConsommateur({ regimeConsommateur: regime, dureeReconductionMois: duree }), attendu, `${regime || 'non choisi'}, ${JSON.stringify(duree)}`);
   assert.match(AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, /consommateur ou un non-professionnel, une reconduction de plus de 12 mois peut être jugée abusive/);
   assert.match(AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, /juriste/);
+});
+
+// Lot K-3b-2 : avertissement T-A6 de l'avis de l'expert-comptable du 23-12-2026 (section 5 ; N-1000-5), sans refus, à la saisie
+// des options : régime « Oui » et préavis nul saisi. Texte de l'avis, mot pour mot, apostrophes typographiques. Écarte : un
+// avertissement sans régime « Oui » (« Non », non choisi) ; un préavis non nul averti (1, 3) ; une saisie vide ou illisible lue
+// comme 0 (« », « 0,5 », « zéro ») ; « 00 » ou « 0 » entouré de blancs non reconnus ; un refus au lieu d'un avertissement.
+test('avertissement T-A6 du préavis nul : seulement avec le régime « Oui » et un préavis de 0 saisi (« 0 », « 00 », « 0 » entouré de blancs) ; ni à 1, ni avec « Non » ou sans régime, ni pour une saisie vide ou illisible ; texte de l’avis mot pour mot, affiché sous le préavis sans refus', () => {
+  for (const [regime, preavis, attendu] of [
+    ['OUI', '0', true], ['OUI', '00', true], ['OUI', ' 0 ', true], ['OUI', '1', false], ['OUI', '3', false], ['OUI', '', false], ['OUI', '   ', false],
+    ['OUI', '0,5', false], ['OUI', '-0', false], ['OUI', 'zéro', false], ['NON', '0', false], ['', '0', false],
+  ] as const) assert.equal(preavisNulConsommateur({ regimeConsommateur: regime, preavisMois: preavis }), attendu, `${regime || 'non choisi'}, ${JSON.stringify(preavis)}`);
+  assert.equal(AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR, 'Préavis nul pour un client consommateur ou non-professionnel : il vaut aussi pour la société, qui pourra résilier le contrat sans préavis. La clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.');
+  const formulaire = readFileSync(path.join(SOURCES_CLIENT, 'components/FormulaireContratRecurrent.tsx'), 'utf8');
+  assert.ok(formulaire.includes('{preavisNulConsommateur(options) && <span className="block text-xs text-amber-800 mt-1">{AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR}</span>}'), 'avertissement affiché sous le préavis');
+  assert.equal(formulaire.match(/AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR/g)?.length, 2, 'avertissement importé et affiché, jamais repris dans un refus');
 });
 
 // Création (« Saisi sur chaque contrat » : aucune valeur proposée ; NK-04). Écarte : un préavis omis quand il est vide (le serveur

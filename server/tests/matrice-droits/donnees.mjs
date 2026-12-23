@@ -31,6 +31,9 @@ export const VALEURS_FIXES = {
   periodeDebut: '2025-01-01',
   // Annulation d'une transmission notée hors d'Iris (lot K-2d) : identifiant absent, sous chaque pièce de la famille.
   transmissionId: '00000000-0000-4000-8000-00000000d2d0',
+  // Annulation d'un envoi noté de l'information avant reconduction (lot K-3b-2) : identifiant absent, sous chaque contrat récurrent
+  // de la famille.
+  envoiId: '00000000-0000-4000-8000-00000000b3b2',
 };
 
 // Société du jeu de données (identité complète : un devis ne se signe et une facture ne s'émet qu'avec elle).

@@ -59,6 +59,12 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // appliquée ; la ligne du gel nomme les transmissions notées. Textes exacts : ceux du commit du code (72ced89), relus par l'avis de
 // l'expert-comptable sur #989 (P15 : conforme) ; source complétée selon N-989-11 de cet avis (« ; Livre des procédures fiscales,
 // art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) », texte qui impose la conservation, écrit comme sur la ligne des passages).
+// Lot K-3b-2 (information avant reconduction d'un contrat récurrent, code de la consommation, art. L215-1 ; réponse de Nelson du
+// 22-12-2026, « Oui, liste et envoi noté », #995) : dix-sept lignes ; une ligne « Informations avant reconduction des contrats
+// récurrents notées », septième, après les passages de la facturation automatique et avant les envois des comptes rendus (même
+// place qu'au tableau de docs/CONSERVATION-DONNEES.md). Durée non décidée (question posée à Nelson le 23-12-2026 ; section A4 de
+// l'avis de l'expert-comptable du 23-12-2026 sur K-3b-2) : « Pas encore appliquée », aucune suppression (refusée en base) ; nature
+// « Choix de la société, au-dessus du minimum légal ». Textes exacts : ceux du commit du code (5ca6c795).
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -98,10 +104,12 @@ const valeurs = (autres: Partial<ValeursConservation>): ValeursConservation => (
 // Lot C-a : ligne du compte rendu non signé ajoutée en deuxième position ; lot C-b : ligne du gel en cas de litige, en dernier.
 // Lot K-2c : ligne des passages de la facturation automatique, cinquième, après les envois des pièces (même place qu'au document).
 // Lot K-2d : ligne des transmissions notées hors d'Iris, cinquième, entre les envois des pièces et les passages, qui deviennent sixièmes.
+// Lot K-3b-2 : ligne des informations avant reconduction notées, septième, entre les passages et les envois des comptes rendus,
+// qui deviennent huitièmes (chaque ligne suivante descend d'un rang).
 const RANG = {
   compteRenduSigne: 0, compteRenduNonSigne: 1, journalFactures: 2, envoisPieces: 3, transmissions: 4, passagesFacturation: 5,
-  envoisComptesRendus: 6, chantiersComptables: 7, identiteFiscale: 8, interventions: 9, sansLienComptable: 10, autreEntreeChantiers: 11,
-  referentiels: 12, autresTypes: 13, signatureDevis: 14, gel: 15,
+  informationsReconduction: 6, envoisComptesRendus: 7, chantiersComptables: 8, identiteFiscale: 9, interventions: 10, sansLienComptable: 11,
+  autreEntreeChantiers: 12, referentiels: 13, autresTypes: 14, signatureDevis: 15, gel: 16,
 } as const;
 
 // Témoin : les valeurs lues dans les sources du serveur sont celles du cadrage (« 90 jours et 5 ans à l'installation », dix
@@ -113,7 +121,7 @@ test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, a
   });
 });
 
-// Référence complète des seize lignes (quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
+// Référence complète des dix-sept lignes (seize avant le lot K-3b-2, quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
 // l'expert-comptable sur la SHA de la PR, choix C3 ; textes corrigés après sa relecture du 19-12-2026 sur la PR 958 : réserve
 // RT-958-1 et corrections des lignes 1, 4, 7, 8, 10, 11 et 12, nature légale « Règle légale, non réglable » ; lot C-a : lignes 1,
 // 5 et 8 appliquées, rattachements de RB-1 écrits, ligne 2 du compte rendu non signé, durée supplémentaire). Un changement de
@@ -194,6 +202,19 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     nature: 'Règle légale, non réglable (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures',
     source: 'Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; dix ans, comme le journal des factures',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
+  },
+  {
+    // Lot K-3b-2 (réponse de Nelson du 22-12-2026, « Oui, liste et envoi noté » ; section A4 de l'avis de l'expert-comptable du
+    // 23-12-2026 sur K-3b-2 ; durée posée à Nelson le 23-12-2026). Lectures écartées : la ligne absente (envois gardés sans être
+    // nommés) ; une durée décidée à la place de Nelson (« Cinq ans après la fin du contrat », « Dix ans après l'envoi ») ou lue de
+    // l'API ; « Appliquée » ou « Jamais supprimées » (la purge viendra avec la durée) ; une nature légale non réglable (la preuve de
+    // l'information est un choix de la société, au-dessus du minimum légal) ; une source sans l'article L215-1.
+    donnee: 'Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)',
+    duree: 'Non décidée (question posée le 23-12-2026) ; d’ici là, aucune suppression',
+    depart: 'À fixer avec la durée : fin du contrat ou date de l’envoi',
+    nature: 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client)',
+    source: 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
+    application: 'Pas encore appliquée : conservées sans limite pour l’instant',
   },
   {
     donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
@@ -279,9 +300,9 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
 ];
 
-test('à l’installation, le tableau a seize lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
+test('à l’installation, le tableau a dix-sept lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
   const lignes = lignesConservation(INSTALLATION);
-  assert.equal(lignes.length, 16);
+  assert.equal(lignes.length, 17);
   lignes.forEach((ligne, rang) => assert.deepEqual(ligne, REFERENCE_INSTALLATION[rang], `ligne ${rang + 1}`));
 });
 
@@ -320,14 +341,16 @@ test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de
 // annoncé « Pas encore appliquée », comme si une purge allait venir. Lot C-b (cadrage, point 5 : « Appliquée » ; point 10 :
 // application de la ligne du gel) : le compte rendu non signé est appliqué ; le gel a son propre état. Lectures écartées : le compte
 // rendu non signé « Jamais supprimées » (B1 de C-a, abandonné) ; le gel annoncé « Appliquée : supprimées… ».
-test('seule la signature d’un devis n’est pas encore appliquée ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les treize autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique et les transmissions notées hors d’Iris (lots C-a, C-b, K-2c et K-2d, B3)', () => {
+// Lot K-3b-2 : les informations avant reconduction notées ne sont pas encore appliquées (durée non décidée, question posée le
+// 23-12-2026). Lectures écartées : « Appliquée » (aucune purge n'existe) ; « Jamais supprimées » (la purge viendra avec la durée).
+test('seules la signature d’un devis et les informations avant reconduction notées (K-3b-2) ne sont pas encore appliquées ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les treize autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique et les transmissions notées hors d’Iris (lots C-a, C-b, K-2c et K-2d, B3)', () => {
   assert.equal(APPLICATION_APPLIQUEE, 'Appliquée : supprimées chaque jour une fois la durée échue');
   assert.equal(APPLICATION_A_VENIR, 'Pas encore appliquée : conservées sans limite pour l’instant');
   assert.equal(APPLICATION_JAMAIS, 'Jamais supprimées');
   assert.equal(APPLICATION_GEL, 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé');
   const lignes = lignesConservation(INSTALLATION);
   const rangs = (etat: string) => lignes.flatMap((l, rang) => (l.application === etat ? [rang] : []));
-  assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.signatureDevis]);
+  assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.informationsReconduction, RANG.signatureDevis]);
   assert.deepEqual(rangs(APPLICATION_JAMAIS), [RANG.autreEntreeChantiers]);
   assert.deepEqual(rangs(APPLICATION_GEL), [RANG.gel]);
   assert.equal(rangs(APPLICATION_APPLIQUEE).length, 13);
@@ -373,6 +396,9 @@ test('les six durées légales de dix ans, dont les transmissions notées hors d
   assert.equal(lignes[RANG.autreEntreeChantiers].nature, 'Règle de prudence, fixée dans le code');
   assert.ok(lignes[RANG.autresTypes].nature.startsWith('Réglage de la société (valeur actuelle : 90 jours)'));
   assert.equal(lignes[RANG.signatureDevis].nature, 'Règle légale, qualification à confirmer par un juriste');
+  // Lot K-3b-2 (section A4 de l'avis de l'expert-comptable du 23-12-2026) : la preuve de l'information du client est un choix de la
+  // société. Lecture écartée : une nature légale non réglable.
+  assert.equal(lignes[RANG.informationsReconduction].nature, 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client)');
   assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 6, 'aucune autre ligne « Règle légale, non réglable » seule');
   assert.deepEqual(lignes.filter((l) => l.nature.startsWith(NATURE_LEGALE)).map((l) => l.donnee),
     [RANG.journalFactures, RANG.envoisPieces, RANG.transmissions, RANG.passagesFacturation, RANG.chantiersComptables, RANG.identiteFiscale, RANG.referentiels].map((rang) => lignes[rang].donnee),
@@ -419,6 +445,9 @@ test('les durées affichées sont celles que rend l’API : 37 jours, trois ans 
     texteRegleDixAns(7),
     'Règle des sept ans (durée légale, fixée dans le code : LPF art. L102 B, dans la rédaction de l’art. 36 de la loi n° 2026-534 du 25-06-2026, et C. com. art. L123-22) : sept ans comptés depuis le 31-12 de l’année de la date de départ ou, si elle est plus tardive, depuis la clôture de l’exercice qui la contient, au fuseau de la société (le plus prudent des points de départ possibles) ; tant que cet exercice n’est pas connu, rien n’est supprimé.',
   );
+  // Lot K-3b-2 : la ligne des informations avant reconduction ne dépend d'aucune valeur de l'API (durée non décidée). Lecture
+  // écartée : une durée de l'API (« sept ans », « trois ans ») prêtée à cette ligne.
+  assert.deepEqual(lignes[RANG.informationsReconduction], lignesConservation(INSTALLATION)[RANG.informationsReconduction]);
   // Plus aucune trace de dix ans : ni dans les lignes, ni dans la règle (N3, seule source).
   const textes = [...lignes.flatMap((l) => Object.values(l)), texteRegleDixAns(7)];
   assert.deepEqual(textes.filter((t) => /\bdix\b/i.test(t)), [], 'dix ans écrits en dur');

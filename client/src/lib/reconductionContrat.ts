@@ -26,7 +26,7 @@ export type EnvoiInformation = {
 export type CalendrierReconduction = {
   aujourdhui: string; concerne: boolean; alerteOptions: string | null; reconductions: ReconductionSuivie[]; envois: EnvoiInformation[];
 };
-export type LigneReconductionAInformer = ReconductionSuivie & { contratId: string; libelle: string; client: { id: string; raisonSociale: string } };
+export type LigneReconductionAInformer = Omit<ReconductionSuivie, 'libelle'> & { contratId: string; libelle: string; statut: string; client: { id: string; raisonSociale: string } };
 export type AlerteReconduction = {
   contratId: string; libelle: string; client: { id: string; raisonSociale: string }; dateReconduction: string | null; message: string; statut?: string;
 };

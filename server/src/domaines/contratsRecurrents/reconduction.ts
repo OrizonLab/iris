@@ -256,7 +256,8 @@ export function enregistrerRoutesReconduction(app: Express): void {
           const resume = { contratId: contrat.id, libelle: contrat.libelle, client: { id: contrat.client.id, raisonSociale: contrat.client.raisonSociale } };
           if (cal.alerteOptions) alertes.push({ ...resume, dateReconduction: null, message: cal.alerteOptions });
           for (const r of cal.reconductions) {
-            if (r.code === 'A_INFORMER' && r.fenetreOuverte) aInformer.push({ ...resume, ...r });
+            // Le libellé du contrat nomme la ligne (comme l'alerte) ; celui du statut va dans `statut`.
+            if (r.code === 'A_INFORMER' && r.fenetreOuverte) aInformer.push({ ...r, ...resume, statut: r.libelle });
             if (r.alerte) alertes.push({ ...resume, dateReconduction: r.dateReconduction, message: r.alerte, statut: r.libelle });
           }
         }
@@ -289,7 +290,7 @@ export function enregistrerRoutesReconduction(app: Express): void {
   // hors de la fenêtre se note tel qu'il a eu lieu, après confirmation de l'avertissement par son texte exact (comme K-2d).
   app.post('/api/contrats-recurrents/:id/reconduction/envois', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     const corps = (req.body ?? {}) as Record<string, unknown>;
-    const canal = (CANAUX_INFORMATION_RECONDUCTION as readonly string[]).includes(String(corps.canal)) ? corps.canal as CanalInformationReconduction : null;
+    const canal = typeof corps.canal === 'string' && (CANAUX_INFORMATION_RECONDUCTION as readonly string[]).includes(corps.canal) ? corps.canal as CanalInformationReconduction : null;
     if (!canal) return res.status(400).json({ error: REFUS_CANAL });
     const dateEnvoi = dateIsoStricte(corps.dateEnvoi)?.slice(0, 10);
     if (!dateEnvoi) return res.status(400).json({ error: REFUS_DATE_ENVOI });
@@ -321,7 +322,11 @@ export function enregistrerRoutesReconduction(app: Express): void {
         const debut = dateSeuleEnJourCivil(contrat.dateDebut);
         const auPlusTot = debut < r.fenetreDebut ? debut : r.fenetreDebut;
         if (dateEnvoi < auPlusTot) return refuser(400, `L’envoi ne peut pas précéder le ${jourFr(auPlusTot)} (date de début du contrat ou ouverture de la fenêtre d’information).`);
-        const avertissement = avertissementEnvoi(r, dateEnvoi, aujourdhui);
+        // Avis de l'expert-comptable du 23-12-2026, section 5 : aucun avertissement T-A2 quand un envoi conforme non annulé existe
+        // déjà pour la même reconduction (un rappel ne fait pas dire au texte que le client peut résilier gratuitement).
+        const notes = await tx.informationReconduction.findMany({ where: { contratRecurrentId: contrat.id }, select: ENVOI_LU });
+        const dejaInforme = statutReconduction(r, notes.map(pourStatut), aujourdhui).code === 'INFORME';
+        const avertissement = dejaInforme ? null : avertissementEnvoi(r, dateEnvoi, aujourdhui);
         if (avertissement && confirme !== avertissement) throw new AvertissementNonConfirme(avertissement);
         const envoi = await tx.informationReconduction.create({
           data: {
@@ -376,4 +381,3 @@ export async function envoisPourStatut(tx: Prisma.TransactionClient, contratId: 
   const envois = await tx.informationReconduction.findMany({ where: { contratRecurrentId: contratId }, select: ENVOI_LU });
   return envois.map(pourStatut);
 }
-

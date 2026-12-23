@@ -449,8 +449,10 @@ if (!TEST_DATABASE_URL) {
       // factures, session seulement, aucune route /api/v1), plus les 3 routes des transmissions d'une pièce notées hors d'Iris (lot
       // K-2d : lecture, saisie et annulation, garde des factures, session seulement, aucune route /api/v1 ; choix 7 du commentaire
       // 7953976007 de #980), plus les 2 routes de la résiliation d'un contrat récurrent (lot K-3a-2a : noter et annuler, garde du
-      // registre, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 245, 'routes de session de la table de D1a-1');
+      // registre, session seulement, aucune route /api/v1), plus les 4 routes de l'information avant reconduction (lot K-3b-2 :
+      // liste des reconductions à informer, calendrier d'un contrat, envoi noté et son annulation ; garde du registre, session
+      // seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 249, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];
