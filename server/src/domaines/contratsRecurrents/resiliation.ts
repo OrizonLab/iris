@@ -23,9 +23,9 @@ import { avertissementResiliationInformation, envoisPourStatut } from './recondu
 // (questions posées à Nelson le 22-12-2026) : la clé est refusée.
 // La « demande » (dateDemande, colonne resiliationDemandeLe) est la date de réception de la résiliation par l'autre partie : la
 // société pour une demande du client, le client pour une résiliation de la société (R-1000-4 de l'avis de l'expert-comptable
-// du 23-12-2026). Lectures retenues et choix par défaut, à confirmer (corps de la PR) : date d'effet au plus tôt le même
-// quantième, préavis mois après la réception, ou le dernier jour du mois s'il n'existe pas (décompte de date à date, R-1000-3,
-// question posée à Nelson), le jour de la réception sans préavis ou pour un motif légal ; rétractation : date d'effet entre la
+// du 23-12-2026). Lectures retenues et choix par défaut, à confirmer (corps de la PR) : date d'effet au plus tôt la veille
+// du même jour, préavis mois après la réception, le jour ramené au dernier jour d'un mois plus court (preavis.ts ; réponse de
+// Nelson du 23-12-2026, « La veille du même jour »), le jour de la réception sans préavis ou pour un motif légal ; rétractation : date d'effet entre la
 // veille du début (rien n'est dû) et le jour de la réception (R-1000-2) ; défaut d'information réservé à un client consommateur
 // ou non-professionnel (régime « Oui », ou client particulier), seulement après la reconduction tacite (L215-1) ; rétractation
 // admise pour tout client, avec un avertissement pour un professionnel (L221-3, R-1000-1) ; réception au plus tard
@@ -151,7 +151,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
         } else {
           const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
           if (dateEffet < auPlusTot) {
-            const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `réception de la résiliation plus le préavis de ${contrat.preavisMois} mois` : 'le jour de la réception de la résiliation';
+            const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `veille du même jour, ${contrat.preavisMois} mois après la réception de la résiliation` : 'le jour de la réception de la résiliation';
             return refus(400, `La date d’effet est au plus tôt le ${jourFr(auPlusTot)} (${raison}).`);
           }
         }

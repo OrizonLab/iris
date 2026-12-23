@@ -27,13 +27,14 @@ export const AIDE_RETRACTATION = 'Le client ne doit rien pour le service rendu a
 export const AIDE_MOTIF_LEGAL = 'Date d’effet au plus tôt le jour de la réception, sans préavis.';
 export const AIDE_DEFAUT_INFORMATION = 'Pour un client consommateur ou non-professionnel, après la reconduction tacite du contrat. Date d’effet au plus tôt le jour de la réception, sans préavis.';
 
-// Aide de la nature choisie (vide sans nature). Préavis « de date à date » : règle de #1000, carte encore en attente.
+// Aide de la nature choisie (vide sans nature). Préavis compté « la veille du même jour » (réponse de Nelson du 23-12-2026 ;
+// règle unique du serveur, preavis.ts).
 export function aideNature(nature: NatureResiliation | '', contrat: Pick<ContratRecurrent, 'preavisMois'>): string {
   if (nature === 'ORDINAIRE') {
     const preavis = contrat.preavisMois;
     if (preavis === null || preavis === undefined) return 'Renseignez d’abord le préavis du contrat.';
     if (preavis === 0) return 'Aucun préavis : date d’effet au plus tôt le jour de la réception.';
-    return `Préavis du contrat : ${preavis} mois. Date d’effet au plus tôt le même quantième, ${preavis} mois après la réception (le dernier jour du mois s’il n’existe pas).`;
+    return `Préavis du contrat : ${preavis} mois. Date d’effet au plus tôt la veille du même jour, ${preavis} mois après la réception (le jour ramené au dernier jour du mois s’il n’existe pas).`;
   }
   if (nature === 'RETRACTATION') return AIDE_RETRACTATION;
   if (nature === 'DEFAUT_INFORMATION') return AIDE_DEFAUT_INFORMATION;
