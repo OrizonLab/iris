@@ -103,10 +103,16 @@ test('« Préparer la facture » : vrai pour « À facturer », « Annulée, à 
 // inconnu rangé dans « création » (qui désactiverait la création sans raison) ; le rappel rangé dans « émission » (il
 // annoncerait un refus que le serveur ne fait plus) ou en double dans deux groupes ; un message recomposé ; un ordre changé.
 test('alertes de l’aperçu : DEJA_FACTUREE, DATE_PREVUE_FUTURE et CONCORDANCE vont dans « création », RAPPEL_MENTION_DEBITS et FACTURE_COMPLEMENTAIRE dans « rappels », les trois autres codes du serveur et un code inconnu dans « émission », messages repris à l’identique et dans l’ordre', () => {
-  const debut = FACTURATION.indexOf('async function alertesApercu');
-  const fin = FACTURATION.indexOf('\n}\n', debut);
-  assert.ok(debut > 0 && fin > debut, 'alertesApercu relevée dans facturation.ts');
-  const codesServeur = [...FACTURATION.slice(debut, fin).matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]);
+  // Depuis K-3a-3a, les alertes des mentions et de l'option pour les débits sont dans alertesMentionsEtDebits, qu'alertesApercu
+  // appelle en dernier : les deux corps sont relevés, dans cet ordre.
+  const corps = (nom: string) => {
+    const debut = FACTURATION.indexOf(nom);
+    const fin = FACTURATION.indexOf('\n}\n', debut);
+    assert.ok(debut > 0 && fin > debut, `${nom} relevée dans facturation.ts`);
+    return FACTURATION.slice(debut, fin);
+  };
+  assert.ok(corps('async function alertesApercu').includes('...await alertesMentionsEtDebits(tx)'), 'alertesApercu finit par les alertes des mentions et des débits');
+  const codesServeur = [...(corps('async function alertesApercu') + corps('export async function alertesMentionsEtDebits')).matchAll(/code: '([A-Z_]+)'/g)].map((m) => m[1]);
   assert.deepEqual(codesServeur, ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'FACTURE_COMPLEMENTAIRE', 'CONCORDANCE', 'MENTIONS_LEGALES_ABSENTES', 'ESCOMPTE_ABSENT', 'OPTION_DEBITS_NON_RENSEIGNEE', 'RAPPEL_MENTION_DEBITS'], 'codes du serveur (témoin du relevé)');
   assert.deepEqual([...CODES_ALERTE_CREATION].sort(), ['CONCORDANCE', 'DATE_PREVUE_FUTURE', 'DEJA_FACTUREE']);
   // Lot CR-S3 (B4 du contrôle de son cadrage) : FACTURE_COMPLEMENTAIRE, rappel sans refus, entre dans les rappels.
@@ -158,7 +164,8 @@ test('colonnes d’une ligne de l’aperçu, comme la ligne de facture du PDF : 
 // en texte) ; la seule première ligne examinée.
 test('en-tête du prix unitaire de l’aperçu : « PU HT net » dès qu’une ligne est remisée, « PU HT » sans remise, mêmes libellés que le PDF (QN-2)', () => {
   const PDF = source('src/domaines/factures/pdf.ts');
-  const ternaire = PDF.match(/export function enTetePrixUnitaire\([^)]*\)[^{]*\{[^}]*\? '([^']+)' : '([^']+)';/s);
+  // Depuis K-3a-3a, la signature et le corps portent des types objet (accolades) : relevé jusqu'au premier ternaire de la fonction.
+  const ternaire = PDF.match(/export function enTetePrixUnitaire\([\s\S]*?\? '([^']+)' : '([^']+)';/);
   assert.ok(ternaire, 'enTetePrixUnitaire relevée dans pdf.ts');
   const [, netDuPdf, brutDuPdf] = ternaire;
   assert.deepEqual([netDuPdf, brutDuPdf], ['PU HT net', 'PU HT']);

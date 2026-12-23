@@ -14,8 +14,8 @@ import { dateReconduction } from './reconduction';
 // - terme : fin de l'engagement si la date d'effet E y tombe ; sinon veille de la reconduction qui suit la période reconduite
 //   contenant E (reconduction tacite et durée de reconduction renseignées) ; E égale au terme : rien à facturer, refus ;
 // - montant (RC-2) : échéancier recalculé avec la borne B (le terme) au lieu de E, prix gelé (aucune augmentation posée par
-//   l'aperçu ni par la création), remise du contrat au même taux (réponse de Nelson attendue, carte du 23-12-2026 ; option
-//   recommandée codée en attendant, B7 du contrôle du cadrage). Pour chaque ligne et chaque période qui coupe ]E ; B] :
+//   l'aperçu ni par la création), remise du contrat au même taux (réponse de Nelson du 23-12-2026, « Oui, au même taux » ; B7
+//   du contrôle du cadrage). Pour chaque ligne et chaque période qui coupe ]E ; B] :
 //   a) échéance figée dont la fin dépasse E (période facturée en entier avant la résiliation) : rien ici ; la part au-delà de B
 //      se crédite par l'avoir de résiliation (dû recalculé jusqu'à B) ;
 //   b) échéance figée dont la fin est E (période de l'effet raccourcie) : dû jusqu'à B moins le montant figé, après le contrôle

@@ -89,19 +89,27 @@ if (!adminUrl) {
       } catch (erreur) { await db.query('ROLLBACK').catch(() => {}); throw erreur; }
     };
 
+    // Facture insérée en SQL : le client Prisma suit le schéma courant et poserait aussi, avec leur valeur par défaut, les colonnes
+    // ajoutées après cette migration (Facture.engagementRestant, lot K-3a-3a), absentes de cette base.
+    const insererFacture = async (tx, champs) => {
+      const ligne = { id: randomUUID(), updatedAt: new Date(), ...champs };
+      const colonnes = Object.keys(ligne).map((c) => `"${c}"`).join(', ');
+      // Valeurs converties au type de chaque colonne par json_populate_record.
+      await tx.$executeRawUnsafe(`INSERT INTO "Facture" (${colonnes}) SELECT ${colonnes} FROM json_populate_record(NULL::"Facture", $1::json)`, JSON.stringify(ligne));
+      return { id: ligne.id };
+    };
     // Pièce écrite en base comme l'application l'écrit (modèle : reglee-par-avoirs-migration.test.mjs) : lignes et ventilation égales
     // aux totaux, écritures équilibrées sur le TTC, scellée. 1 × HT à 20 % ; `montants` remplace les totaux (pièce incohérente).
     const piece = async (tx, { id = randomUUID(), type, numero = null, factureOrigineId = null, estAvoirAnnulation = false, ht, montants = null }) => {
       const tva = montants?.totalTva ?? Math.round(ht * 20) / 100;
       const totalHt = montants?.totalHt ?? ht;
       const ttc = montants?.totalTtc ?? Math.round((ht + tva) * 100) / 100;
-      const creee = await tx.facture.create({ data: {
+      await insererFacture(tx, {
         id, clientId: ids.client, clientRaisonSociale: 'TEST Client migration avoir non nul', type, statut: 'EMISE', numero, factureOrigineId, estAvoirAnnulation,
         dateEmission: new Date('2026-11-09T00:00:00.000Z'), dateEcheance: new Date('2026-12-09T00:00:00.000Z'), totalHt, totalTva: tva, totalTtc: ttc,
         origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST migration avoir non nul', identiteEmetteurId: ids.identite,
-        // Colonnes lues nommées : le client Prisma suit le schéma courant, dont les colonnes ajoutées après cette migration
-        // (Facture.cleEnvoi, lot X) n'existent pas dans cette base.
-      }, select: { id: true, totalHt: true, totalTva: true, totalTtc: true } });
+      });
+      const creee = { id, totalHt, totalTva: tva, totalTtc: ttc };
       // Même raison pour la ligne : les colonnes ajoutées par FE-2b-1 (FactureLigne.unite, casTvaZeroId et copies) n'existent
       // pas dans cette base.
       await tx.factureLigne.create({ data: { factureId: creee.id, ordre: 0, designation: `TEST ${numero ?? id}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: Math.abs(ht), tauxTva: 20, totalHt: ht, totalTtc: Math.round((ht + Math.round(ht * 20) / 100) * 100) / 100 }, select: { id: true } });

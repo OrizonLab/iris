@@ -47,6 +47,7 @@ import test, { describe, mock } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, UNITE_LIGNE_ECHEANCE, aplatir, banc, centimes, exact, fr, lendemain, randomUUID } from './aides/facture-echeance.mjs';
 import { outilsFe2b } from './aides/lignes-tva-zero.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot K-3a-3a : facture unique de l’engagement restant jusqu’au terme (« Une facture unique à la date d’effet », « Aussi pendant une reconduction », « Oui, au même taux ») — montants au centime (QF 1 à 12), saisie, refus, droits, brouillon, émission, gardes en base';
 
@@ -528,6 +529,55 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([a.totalHt, a.totalTva, a.totalTtc, a.lignes[0].parts[0].netHt, a.mentions.periodeDebut], [597.08, 119.42, 716.5, 48.18, '2024-02-02'], 'aperçu E4e');
     });
 
+    // Terme dans la deuxième période reconduite, reconduction plus longue que l'engagement (audit des montants de #1016 ;
+    // « Aussi pendant une reconduction » : « Le terme est la fin de la période, d'engagement ou reconduite, qui contient la date
+    // d'effet ») : 12 mois d'engagement à partir du 01-02-2023 (fin le 31-01-2024), reconduction tacite de 24 mois : périodes
+    // reconduites du 01-02-2024 au 31-01-2026, puis du 01-02-2026 au 31-01-2028 ; effet le 15-06-2026, dans la seconde : terme le
+    // 31-01-2028. Juin 2026 raccourci facturé ; facture unique : 24,95 € + 19 × 49,90 € = 973,05 € HT, TVA 194,61 €, TTC
+    // 1 167,66 €. Écarte : le terme de la seule première période reconduite (31-01-2026, avant l'effet : refus) ; des périodes
+    // reconduites de la durée de l'engagement (terme le 31-01-2027 : 374,25 €).
+    test('terme dans la deuxième période reconduite (reconduction de 24 mois après 12 mois d’engagement) : terme le 31-01-2028 — 973,05 € HT, TVA 194,61 €, TTC 1 167,66 €', async () => {
+      const total = ab('49.90', '2026-06-01', '2026-06-30').ht - ab('49.90', '2026-06-01', '2026-06-15').ht + moisEntiers('49.90', '2026-07-01', 19);
+      assert.deepEqual([total, exact.tva(total, '20')], [97305n, 19461n], 'témoin');
+      const ct = await contrat({ dateDebut: '01-02-2023', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 24, lignes: [ligne('Abonnement reconduit deux fois', '49.90', { dateDebut: '01-02-2023' })] });
+      const notee = await resilie(ct.id, { dateDemande: '15-05-2026', dateEffet: '15-06-2026' });
+      assert.deepEqual([notee.resiliationTermeLe, notee.avertissements.includes(TEXTES.avertissement('31-01-2028', true))], ['2028-01-31T00:00:00.000Z', true], 'terme de la deuxième période reconduite, avertissement de la reconduction');
+      await factureEmise(ct.id, '2026-06-01');
+      const a = await apercuOk(ct.id);
+      assert.deepEqual([a.terme, a.totalHt, a.totalTva, a.totalTtc, a.mentions.periodeDebut, a.mentions.periodeFin], ['2028-01-31', 973.05, 194.61, 1167.66, '2026-06-16', '2028-01-31'], 'aperçu');
+      const f = await facturerEngagement(ct.id);
+      assert.deepEqual([f.totalHt, f.totalTva, f.totalTtc], [973.05, 194.61, 1167.66], 'facture');
+    });
+
+    // TVA par taux et ligne nulle (audit des montants de #1016 ; RC-2 d et e de l'avis : « Une somme négative ou nulle donne rien à
+    // facturer pour cette ligne » ; « TVA : par taux, sur le HT du taux ») : abonnement mensuel à échoir de 12 mois à partir du
+    // 01-01-2025 (terme le 31-12-2025), trois lignes à 20 % : A 49,91 €, B 19,91 €, C 0,00 € ; effet le 30-09-2025, dernier jour
+    // d'une période (septembre, qui finit à l'effet, n'entre pas dans la facture unique et n'a pas à être facturée d'abord).
+    // Facture unique d'octobre à décembre : A 149,73 €, B 59,73 €, C 0,00 € (rien à facturer pour elle, gardée au registre sans
+    // ligne de facture) ; TVA du taux 209,46 × 20 % = 41,892 → 41,89 €, TTC 251,35 €. Écarte : la TVA comme somme des TVA de
+    // ligne (29,946 → 29,95 € et 11,946 → 11,95 € : 41,90 €) ; une ligne à 0,00 € sur la facture.
+    test('TVA par taux sur deux lignes au même taux (41,89 €, et non 41,90 €) et ligne nulle sans ligne de facture ; effet le dernier jour d’une période', async () => {
+      const ha = moisEntiers('49.91', '2025-10-01', 3);
+      const hb = moisEntiers('19.91', '2025-10-01', 3);
+      assert.deepEqual([ha, hb, exact.tva(ha + hb, '20'), exact.tva(ha, '20') + exact.tva(hb, '20')], [14973n, 5973n, 4189n, 4190n], 'témoin : TVA du taux, et somme des TVA de ligne écartée');
+      const [da, db, dc] = ['A', 'B', 'C'].map((x) => `TEST TVA du taux ${x} ${b.suffixe()}`);
+      const ct = await contrat({ dateDebut: '01-01-2025', dureeEngagementMois: 12, preavisMois: 0, lignes: [
+        b.ligne({ designation: da, prixUnitaireHt: '49.91', dateDebut: '01-01-2025' }), b.ligne({ designation: db, prixUnitaireHt: '19.91', dateDebut: '01-01-2025' }),
+        b.ligne({ designation: dc, prixUnitaireHt: '0', dateDebut: '01-01-2025' }),
+      ] });
+      const notee = await resilie(ct.id, { dateDemande: '15-08-2025', dateEffet: '30-09-2025' });
+      assert.equal(notee.resiliationTermeLe, '2025-12-31T00:00:00.000Z', 'terme : fin de l’engagement');
+      const a = await apercuOk(ct.id);
+      assert.deepEqual([a.totalHt, a.totalTva, a.totalTtc, a.mentions.periodeDebut, a.mentions.periodeFin], [209.46, 41.89, 251.35, '2025-10-01', '2025-12-31'], 'aperçu : TVA du taux');
+      assert.deepEqual(a.lignes.map((x) => [x.montantBrutHt, x.montantHt, x.aFacturer, x.totalTtc]), [[149.73, 149.73, true, 179.68], [59.73, 59.73, true, 71.68], [0, 0, false, 0]], 'aperçu : lignes, la ligne nulle sans rien à facturer');
+      assert.deepEqual(a.ventilationTva.map((v) => [v.tauxTva, v.totalHt, v.totalTva]), [[20, 209.46, 41.89]], 'aperçu : ventilation par taux');
+      const f = await facturerEngagement(ct.id);
+      assert.deepEqual(choisir(await factureEnBase(f.id), ['totalHt', 'totalTva', 'totalTtc', 'periodeDebut', 'periodeFin']), { totalHt: '209.46', totalTva: '41.89', totalTtc: '251.35', periodeDebut: '2025-10-01', periodeFin: '2025-12-31' }, 'facture : TVA du taux');
+      const lignes = await lignesFacture(f.id);
+      assert.deepEqual(lignes.map((x) => [x.designation, x.totalHt, x.totalTtc]), [[TEXTES.ligne(da, '01-10-2025', '31-12-2025', '30-09-2025'), '149.73', '179.68'], [TEXTES.ligne(db, '01-10-2025', '31-12-2025', '30-09-2025'), '59.73', '71.68']], 'deux lignes de facture, aucune pour la ligne nulle');
+      assert.deepEqual((await registre(f.id)).map((r) => [r.factureLigneId, r.montantBrutHt, r.montantHt]), [[lignes[0].id, '149.73', '149.73'], [lignes[1].id, '59.73', '59.73'], [null, '0.00', '0.00']], 'registre : la ligne nulle gardée, sans ligne de facture');
+    });
+
     // QF 2, E5 (demi-centime) : 49,99 € HT par mois, dates de E4a. Juin raccourci : 49,99 × 15/30 = 24,995 → 25,00 € ; part de la
     // facture unique 49,99 − 25,00 = 24,99 €, et non la part non couverte arrondie seule (24,995 → 25,00 €, un centime de trop) ;
     // total 24,99 + 19 × 49,99 = 974,80 € HT, TVA 194,96 €, TTC 1 169,76 €. Écarte : la part arrondie seule (974,81 €) ; un calcul
@@ -809,9 +859,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // Une augmentation posée avant la résiliation reste : 102,50 € (juin raccourci 51,25 €, facture unique 51,25 + 6 × 102,50 =
     // 666,25 €, sur la seule ligne ouverte). Écarte : 666,25 € sur le contrat gelé ; une ligne posée par la création ; l'augmentation
     // déjà posée retirée (650,00 €).
-    test('QF 9, prix gelé : aucune augmentation posée par l’aperçu ni par la création (650,00 €, et non 666,25 €) ; une augmentation posée avant la résiliation reste (666,25 €)', async () => {
-      const A = Number(b.jour.slice(0, 4));
-      assert.equal(A, 2026, 'le test suppose le jour réel en 2026 (augmentation du 01-01-2026 due, juin 2026 passé)');
+    // Horloge figée au 01-07-2026 (`Date` seulement, dans le passé, comme les deux premiers tests) : l'augmentation du 01-01-2026
+    // est due et juin 2026 est passé quel que soit le jour réel ; dates des pièces au jour figé ; aucune pièce émise.
+    test('QF 9, prix gelé : aucune augmentation posée par l’aperçu ni par la création (650,00 €, et non 666,25 €) ; une augmentation posée avant la résiliation reste (666,25 €)', async () => sousHorloge(Date.UTC(2026, 6, 1, 11), async () => {
+      const jour = '2026-07-01';
+      const dates = { dateEmission: fr(jour), dateEcheance: fr(jour) };
       const vieilli = async (nom) => {
         const ct = await contrat({ tauxAugmentation: '2,5', preavisMois: 0, dureeEngagementMois: 24, dateDebut: '01-01-2025', lignes: [ligne(nom, '100', { dateDebut: '01-01-2025' })] });
         await sousReplica([
@@ -824,22 +876,22 @@ if (!process.env.TEST_DATABASE_URL) {
       const gele = await vieilli('Prix gelé');
       assert.deepEqual((await b.echeancier(gele.id)).augmentation.dues.map((x) => x.dateEffet), ['2026-01-01'], 'avant la résiliation : augmentation due');
       await resilie(gele.id, { dateDemande: '15-06-2026', dateEffet: '15-06-2026' });
-      const fJuin = await b.facturer(gele.id, '2026-06-01');
+      const fJuin = await b.facturer(gele.id, '2026-06-01', dates);
       assert.equal(fJuin.totalHt, 50, 'juin raccourci au prix gelé');
       assert.equal((await apercuOk(gele.id)).totalHt, 650, 'aperçu au prix gelé : 650,00 €');
-      await facturerEngagement(gele.id);
+      await facturerEngagement(gele.id, { jour });
       assert.equal((await lignesContrat(gele.id)).length, 1, 'aucune ligne posée');
       assert.ok(!(await journalContrat(gele.id)).some((x) => /AUGMENTATION/.test(x.action)), 'aucune augmentation au journal');
       // Augmentation posée avant la résiliation.
       const augmente = await vieilli('Prix augmenté');
       const pose = await import('../dist/src/domaines/contratsRecurrents/augmentationsPose.js');
-      await pose.poserAugmentationsDues({ aujourdhui: b.jour });
+      await pose.poserAugmentationsDues({ aujourdhui: jour });
       assert.deepEqual((await lignesContrat(augmente.id)).map((x) => x.dateFin), ['2025-12-31', null], 'augmentation posée : ligne close, ligne nouvelle');
       await resilie(augmente.id, { dateDemande: '15-06-2026', dateEffet: '15-06-2026' });
-      await b.facturer(augmente.id, '2026-06-01');
+      await b.facturer(augmente.id, '2026-06-01', dates);
       const a2 = await apercuOk(augmente.id);
       assert.deepEqual([a2.totalHt, a2.lignes.length, a2.lignes[0].parts[0].deduitHt], [666.25, 1, 51.25], 'aperçu : prix déjà augmenté gardé (102,50 €)');
-    });
+    }));
 
     // QF 11, contrôle de la facture électronique activé (FE-2d-3b) et correspondance « période » → C62 saisie (FE-2b Q4 A) ;
     // identité électronique de la société et du client complétée comme dans contrats-recurrents-resiliation.test.mjs. Client
@@ -1146,6 +1198,48 @@ if (!process.env.TEST_DATABASE_URL) {
       const { contrat: ann, juin } = await brouillonE4('Annulation du contrat');
       await b.ok(b.avoirTotal(juin.id));
       await b.refuse(() => b.changerStatut(ann.id, 'ANNULE'), 409, TEXTES.annulationContrat, 'annulation du contrat sous une facture unique vivante');
+    });
+
+    // Suivi de l'audit des droits de #1016 (T1) : une facture de l'engagement restant de l'administration, émise puis réglée, reste
+    // réduite au statut « EMISE » pour l'assistante technique (aperçu et échéancier), sans identifiant ni numéro, comme les factures
+    // d'une période (CR-S3 C7). Écarte un statut REGLEE rendu hors du poste (mutant « statut: vivante.statut »).
+    test('suivi T1 : facture de l’engagement restant de l’administration réglée, réduite à « EMISE » pour l’assistante (aperçu et échéancier)', async () => {
+      const { contrat: ct, facture: f } = await brouillonE4('Suivi T1 réglée');
+      await b.emise(f.id);
+      const ttc = Number((await factureEnBase(f.id)).totalTtc);
+      await b.ok(b.appeler('post', '/reglements', { clientId: b.client.id, dateReglement: fr(b.jour), montant: ttc, moyen: 'VIREMENT', reference: `TEST-K3A3A-${b.suffixe()}`, affectations: [{ factureId: f.id, montant: ttc }] }), 201);
+      assert.equal((await factureEnBase(f.id)).statut, 'REGLEE', 'facture réglée en base');
+      assert.deepEqual((await apercuOk(ct.id, b.par('AT'))).facture, { id: null, numero: null, statut: 'EMISE' }, 'aperçu lu par AT : statut réduit');
+      assert.deepEqual((await b.echeancier(ct.id, b.par('AT'))).engagementRestant.facture, { id: null, numero: null, statut: 'EMISE' }, 'échéancier lu par AT : statut réduit');
+      assert.equal((await apercuOk(ct.id)).facture.statut, 'REGLEE', 'administration : statut réel');
+    });
+
+    // Suivi de l'audit des droits de #1016 (T2) : la création prend le verrou du contrat avant de lire la résiliation. Une transaction
+    // du test tient le contrat (FOR UPDATE, comme l'annulation de la résiliation) et y efface la résiliation : la création l'attend,
+    // puis relit le contrat et refuse (409, sans le choix), sans rien écrire. Écarte une création qui lirait la résiliation sans
+    // verrou et créerait une facture sur un contrat dont la résiliation vient d'être annulée (mutant « verrou retiré »).
+    test('suivi T2 : la création attend le verrou du contrat ; résiliation annulée pendant l’attente, création refusée 409 sans écriture', async () => {
+      const ct = await contratE4('Suivi T2 verrou');
+      await resilieE4(ct.id);
+      await factureEmise(ct.id, '2025-06-01');
+      const tenue = await tenirVerrou(b.prisma, async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "ContratRecurrent" WHERE "id" = ${ct.id} FOR UPDATE`;
+        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationJusquAuTerme" = false, "resiliationTermeLe" = NULL WHERE "id" = ${ct.id}`;
+      }, { contexte: 'verrou du contrat tenu par le test' });
+      let reponse;
+      try {
+        const enCours = creer(ct.id, { totalHtAttendu: 973.05 }).then((r) => r);
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 1 }), 'la création attend le verrou du contrat');
+        tenue.liberer();
+        await tenue.fin;
+        reponse = await enCours;
+      } finally {
+        tenue.liberer();
+        await tenue.fin.catch(() => {});
+      }
+      assert.equal(reponse.status, 409, JSON.stringify(reponse.body));
+      assert.equal(reponse.body.error, TEXTES.sansChoix);
+      assert.deepEqual(await facturesEngagement(ct.id), [], 'aucune facture de l’engagement restant');
     });
 
     // ==================================================================================================================
