@@ -26,8 +26,8 @@ import {
 // compte qui gère aussi les factures (gereLesFactures, miroir de la garde du serveur) ; fiche et échéancier relus après une
 // création ou un refus. Augmentation annuelle d'un abonnement (K-4a) : affichée avec les options, modifiable sur un
 // abonnement actif par sa propre action, avec un motif (AugmentationContrat). Résiliation notée (K-3a-2a) : affichée en lecture
-// sous les options ; les options ne se modifient plus tant qu'elle l'est (refus du serveur), d'où l'action masquée ; noter et
-// annuler une résiliation se font par l'API, leurs formulaires viennent avec K-3b.
+// sous les options ; les options et le taux d'augmentation ne se modifient plus tant qu'elle l'est (refus du serveur), d'où les
+// actions masquées ; noter et annuler une résiliation se font par l'API, leurs formulaires viennent avec K-3b.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -105,7 +105,7 @@ export default function ContratRecurrentDetail() {
       </div>}
       {actif && !edition && <div className="flex flex-wrap gap-2">
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
-        {contrat.type === 'ABONNEMENT' && !editionAugmentation
+        {contrat.type === 'ABONNEMENT' && !editionAugmentation && !resilie
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
@@ -123,7 +123,7 @@ export default function ContratRecurrentDetail() {
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={dialogue === 'TERMINE' && resilie
-        ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : dialogue === 'TERMINE'
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : 'Le contrat passera « Annulé » et ne se modifiera plus. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'}

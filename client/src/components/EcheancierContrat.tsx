@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, periodeLisible, phrasesAugmentation, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
-import { libelleStatutFacturation, peutPreparer } from '../lib/factureEcheance';
+import { libelleStatutFacturation, peutPreparer, type FactureDeLaPeriode } from '../lib/factureEcheance';
 import PreparationFactureEcheance from './PreparationFactureEcheance';
 
 // ---------------------------------------------------------------------------
@@ -29,6 +29,13 @@ import PreparationFactureEcheance from './PreparationFactureEcheance';
 // Augmentation annuelle d'un abonnement (K-4b) : phrases sous l'en-tête (taux, prochaine date d'effet, augmentation due déjà
 // comprise) et alertes des lignes exclues cette année, telles que les rend le serveur ; lien vers la liste des augmentations.
 // ---------------------------------------------------------------------------
+// Pièces d'une période facturée au-delà de la date d'effet : numéro, ou « brouillon » pour un brouillon (sans numéro) ; une pièce
+// hors du périmètre du lecteur n'est pas nommée.
+const piecesLisibles = (factures: FactureDeLaPeriode[]) => {
+  const noms = factures.map((f) => f.numero ?? (f.id && f.statut === 'BROUILLON' ? 'brouillon' : null)).filter(Boolean);
+  return noms.length ? ` (${noms.join(', ')})` : '';
+};
+
 export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, onModifie }: {
   echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
   // Facture d'une échéance : identifiant du contrat, droit du compte (gereLesFactures ; le serveur reste juge) et relecture
@@ -54,7 +61,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
       </div>}
       {(echeancier.periodesFactureesAuDelaResiliation ?? []).length > 0 && <div role="alert" aria-label="Périodes facturées au-delà de la résiliation" className="m-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
         {echeancier.periodesFactureesAuDelaResiliation!.map((p) => <p key={p.periodeDebut} className="m-0">
-          Période {periodeLisible(p.periodeDebut, p.fin)}{p.factures.some((f) => f.numero) ? ` (${p.factures.map((f) => f.numero).filter(Boolean).join(', ')})` : ''} : {p.message}</p>)}
+          Période {periodeLisible(p.periodeDebut, p.fin)}{piecesLisibles(p.factures)} {p.message}</p>)}
       </div>}
       {echeancier.ecartConcordance && <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{echeancier.ecartConcordance}</p>}
       {echeancier.periodes.length === 0

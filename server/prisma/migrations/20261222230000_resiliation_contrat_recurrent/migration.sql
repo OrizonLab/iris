@@ -15,7 +15,9 @@ ALTER TABLE "ContratRecurrent"
   ADD COLUMN "resiliationNoteeLe" TIMESTAMP(3);
 
 -- 2. Cohérence, sur la ligne même : toutes ou aucune ; listes fermées ; un motif légal n'est jamais à l'initiative de la
---    société ; la date d'effet (dernier jour du service, inclus) ne précède ni la demande ni la veille du début ; le défaut
+--    société ; la date d'effet (dernier jour du service, inclus) ne précède pas la veille du début ; elle ne précède pas la
+--    réception de la résiliation (colonne « demande »), sauf pour une rétractation, dont elle ne suit pas la réception (avis de
+--    l'expert-comptable du 23-12-2026, R-1000-2 : rien n'est dû sans demande expresse d'exécution anticipée) ; le défaut
 --    d'information (L215-1) suppose une reconduction tacite ; motif de 3 à 500 caractères.
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_complete_check"
   CHECK (num_nonnulls("resiliationDemandeLe", "resiliationInitiative", "resiliationNature", "resiliationEffetLe", "resiliationMotif",
@@ -28,7 +30,9 @@ ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_natu
       AND ("resiliationNature" = 'ORDINAIRE' OR "resiliationInitiative" = 'CLIENT')));
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_dates_check"
   CHECK ("resiliationEffetLe" IS NULL
-    OR ("resiliationEffetLe" >= "resiliationDemandeLe" AND "resiliationEffetLe" >= "dateDebut" - INTERVAL '1 day'));
+    OR ("resiliationEffetLe" >= "dateDebut" - INTERVAL '1 day'
+      AND (("resiliationNature" = 'RETRACTATION' AND "resiliationEffetLe" <= "resiliationDemandeLe")
+        OR ("resiliationNature" <> 'RETRACTATION' AND "resiliationEffetLe" >= "resiliationDemandeLe"))));
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_defaut_information_check"
   CHECK ("resiliationNature" IS DISTINCT FROM 'DEFAUT_INFORMATION' OR "reconductionTacite" IS TRUE);
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_motif_check"
@@ -73,7 +77,7 @@ DECLARE
 BEGIN
   SELECT c."resiliationEffetLe" INTO effet FROM "ContratRecurrent" c WHERE c."id" = NEW."contratRecurrentId";
   IF effet IS NOT NULL AND NEW."dateDebut" > effet THEN
-    RAISE EXCEPTION 'Ligne de contrat récurrent : une résiliation est notée au % ; aucune ligne ne commence après cette date.', to_char(effet, 'DD-MM-YYYY') USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'Ligne de contrat récurrent : une résiliation prend effet le % ; aucune ligne ne commence après cette date.', to_char(effet, 'DD-MM-YYYY') USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;

@@ -193,7 +193,7 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         // notée (même garde en base).
         if (contrat.resiliationEffetLe && new Date(ligne.dateDebut).getTime() > contrat.resiliationEffetLe.getTime()) {
           const effet = contrat.resiliationEffetLe.toISOString().slice(0, 10).split('-').reverse().join('-');
-          return refus(409, `Une résiliation est notée au ${effet} : aucune ligne ne commence après cette date.`);
+          return refus(409, `Une résiliation prend effet le ${effet} : aucune ligne ne commence après cette date.`);
         }
         const facturee = await refusAjoutLigneFacturee(tx, contrat, ligne.dateDebut);
         if (facturee) return refus(409, facturee);

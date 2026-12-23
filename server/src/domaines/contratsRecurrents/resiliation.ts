@@ -7,7 +7,8 @@ import { decimalToNumber } from '../../commun/montants';
 import { ajouterJoursCivils, dateIsoStricte, dateSeuleEnJourCivil } from '../../commun/dates';
 import { motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import { CONTRAT_RECURRENT_INCLUDE, aujourdhuiSociete, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
-import { EcheancierHorsLimites, calculerEcheancier, finEngagement } from './echeancier';
+import { EcheancierHorsLimites, blocCivil, calculerEcheancier, finEngagement } from './echeancier';
+import { contratRemisable } from './remise';
 import { ecartConcordance, jourFr } from './facturationCalcul';
 import { echeancesFigees } from './facturation';
 
@@ -18,28 +19,33 @@ import { echeancesFigees } from './facturation';
 // (echeancier.ts, finFacturationContrat) ; elle s'annule avant son effet, avec l'accord du client noté. Mêmes droits que le
 // registre (administration et assistante technique, en session). « Jusqu'au terme » viendra avec son propre sous-lot
 // (questions posées à Nelson le 22-12-2026) : la clé est refusée.
-// Lectures retenues et choix par défaut, à confirmer (corps de la PR) : date d'effet au plus tôt la veille du même jour,
-// préavis mois plus tard (mois plafonnés, comme la fin d'engagement ; exemple E2 de l'avis de l'expert-comptable du
-// 22-12-2026), le jour de la demande sans préavis ou pour un motif légal ; motifs du code de la consommation réservés à un
-// client consommateur ou non-professionnel (régime « Oui », ou client particulier) ; défaut d'information seulement après la
-// reconduction tacite (L215-1) ; demande au plus tard aujourd'hui ; accord du client daté entre la demande et aujourd'hui.
+// La « demande » (dateDemande, colonne resiliationDemandeLe) est la date de réception de la résiliation par l'autre partie : la
+// société pour une demande du client, le client pour une résiliation de la société (R-1000-4 de l'avis de l'expert-comptable
+// du 23-12-2026). Lectures retenues et choix par défaut, à confirmer (corps de la PR) : date d'effet au plus tôt le même
+// quantième, préavis mois après la réception, ou le dernier jour du mois s'il n'existe pas (décompte de date à date, R-1000-3,
+// question posée à Nelson), le jour de la réception sans préavis ou pour un motif légal ; rétractation : date d'effet entre la
+// veille du début (rien n'est dû) et le jour de la réception (R-1000-2) ; défaut d'information réservé à un client consommateur
+// ou non-professionnel (régime « Oui », ou client particulier), seulement après la reconduction tacite (L215-1) ; rétractation
+// admise pour tout client, avec un avertissement pour un professionnel (L221-3, R-1000-1) ; réception au plus tard
+// aujourd'hui ; accord du client daté entre la réception et aujourd'hui. Date d'effet en cours de période d'un abonnement payé
+// d'avance avec remise : refusée, en attendant la réponse de Nelson (question qu'il s'est réservée le 05-12-2026).
 
 export const INITIATIVES_RESILIATION = ['CLIENT', 'SOCIETE'] as const;
 export const NATURES_RESILIATION = ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const;
-const NATURES_CONSOMMATEUR = ['DEFAUT_INFORMATION', 'RETRACTATION'];
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
-const REFUS_DATE_DEMANDE = 'La date de la demande doit être valide au format JJ-MM-AAAA.';
+const REFUS_DATE_DEMANDE = 'La date de réception de la résiliation doit être valide au format JJ-MM-AAAA.';
 const REFUS_DATE_EFFET = 'La date d’effet (dernier jour du service, inclus) doit être valide au format JJ-MM-AAAA.';
 const REFUS_INITIATIVE = 'Indiquez l’initiative de la résiliation : le client ou la société.';
-const REFUS_NATURE = 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, faute du prestataire, motif prévu au contrat).';
+const REFUS_NATURE = 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat).';
 const REFUS_JUSQU_AU_TERME = 'La facturation jusqu’au terme n’est pas encore disponible : notez la résiliation sans elle.';
 const REFUS_DEJA_NOTEE = 'Une résiliation est déjà notée sur ce contrat : annulez-la avant d’en noter une autre.';
-const REFUS_DEMANDE_FUTURE = 'La date de la demande ne peut pas être future.';
-const REFUS_MOTIF_LEGAL_SOCIETE = 'Un motif légal de résiliation est à l’initiative du client.';
-const REFUS_MOTIF_CONSOMMATEUR = 'Ce motif (défaut d’information ou rétractation) ne vaut que pour un client consommateur ou non-professionnel.';
+const REFUS_DEMANDE_FUTURE = 'La date de réception de la résiliation ne peut pas être future.';
+const REFUS_MOTIF_LEGAL_SOCIETE = 'Ces motifs (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client. Pour une résiliation par la société, choisissez « ordinaire ».';
+const REFUS_MOTIF_CONSOMMATEUR = 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un client consommateur ou non-professionnel.';
+const AVERTISSEMENT_RETRACTATION_PROFESSIONNEL = 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.';
 const REFUS_PREAVIS_NON_RENSEIGNE = 'Le préavis du contrat n’est pas renseigné : renseignez-le avant de noter une résiliation ordinaire.';
 const REFUS_AUCUNE_RESILIATION = 'Aucune résiliation n’est notée sur ce contrat.';
 const REFUS_MOYEN_ACCORD = 'Indiquez le moyen de l’accord du client (de 3 à 100 caractères, sans caractère de contrôle), par exemple « courriel du client ».';
@@ -52,11 +58,29 @@ const jour = (valeur: Date | string) => dateSeuleEnJourCivil(valeur);
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
 
-// Date d'effet au plus tôt : ordinaire, la veille du même jour, préavis mois après la demande (mois plafonnés, comme la fin
-// d'engagement), ou le jour de la demande sans préavis ; motif légal, le jour de la demande, sans préavis (R-K3-3).
+// Date d'effet au plus tôt : ordinaire, de date à date, le même quantième préavis mois après la réception, ou le dernier jour du
+// mois s'il n'existe pas (lendemain de la fin d'engagement calculée depuis la réception ; R-1000-3), ou le jour de la réception
+// sans préavis ; autre motif légal, le jour de la réception, sans préavis (R-K3-3). La rétractation a sa propre règle (R-1000-2,
+// dans la route) : effet entre la veille du début et le jour de la réception.
 export function dateEffetAuPlusTot(dateDemande: string, nature: string, preavisMois: number): string {
   if (nature !== 'ORDINAIRE' || preavisMois === 0) return dateDemande;
-  return finEngagement(dateDemande, preavisMois) as string;
+  return ajouterJoursCivils(finEngagement(dateDemande, preavisMois) as string, 1);
+}
+
+// Période d'un abonnement payé d'avance avec remise (contrat remisable, taux non nul ou prix de période saisi) que la date
+// d'effet couperait : refusée tant que Nelson n'a pas répondu (« Ne code pas le cas d'une résiliation en cours de période payée
+// d'avance avec remise : pose-moi la question au cadrage de la résiliation. », 05-12-2026). Rend le dernier jour de la période,
+// ou null si la date d'effet n'en coupe aucune.
+export function periodeRemiseeCoupee(
+  contrat: { type: string; terme: string; periodiciteFacturationMois: number; tauxRemise: unknown; dateDebut: Date | string },
+  lignes: { prixPeriodeHt: unknown }[], dateEffet: string,
+): string | null {
+  if (!contratRemisable(contrat)) return null;
+  const remise = (contrat.tauxRemise !== null && contrat.tauxRemise !== undefined && Number(contrat.tauxRemise) > 0)
+    || lignes.some((l) => l.prixPeriodeHt !== null && l.prixPeriodeHt !== undefined);
+  if (!remise || dateEffet < jour(contrat.dateDebut)) return null;
+  const fin = blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin;
+  return fin === dateEffet ? null : fin;
 }
 
 // Avertissement d'un contrat de maintenance actif ou suspendu rattaché (« Non, Iris avertit seulement » ; la clôture reste
@@ -99,7 +123,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
         if (dateDemande > aujourdhui) return refus(400, REFUS_DEMANDE_FUTURE);
         const { typeClient } = await tx.client.findUniqueOrThrow({ where: { id: contrat.clientId }, select: { typeClient: true } });
         const consommateur = contrat.regimeConsommateur === true || typeClient === 'PARTICULIER';
-        if (NATURES_CONSOMMATEUR.includes(nature) && !consommateur) return refus(400, REFUS_MOTIF_CONSOMMATEUR);
+        if (nature === 'DEFAUT_INFORMATION' && !consommateur) return refus(400, REFUS_MOTIF_CONSOMMATEUR);
         const debut = jour(contrat.dateDebut);
         const finEng = finEngagement(debut, contrat.dureeEngagementMois);
         if (nature === 'DEFAUT_INFORMATION') {
@@ -108,15 +132,25 @@ export function enregistrerRoutesResiliation(app: Express): void {
           if (dateDemande <= finEng) return refus(400, `Le défaut d’information avant reconduction (L215-1) ne vaut qu’à compter de la reconduction tacite du contrat, après le ${jourFr(finEng)}.`);
         }
         if (nature === 'ORDINAIRE' && contrat.preavisMois === null) return refus(409, REFUS_PREAVIS_NON_RENSEIGNE);
-        const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
-        if (dateEffet < auPlusTot) {
-          const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `la demande plus le préavis de ${contrat.preavisMois} mois` : 'le jour de la demande';
-          return refus(400, `La date d’effet est au plus tôt le ${jourFr(auPlusTot)} (${raison}).`);
-        }
         const veilleDebut = ajouterJoursCivils(debut, -1);
+        if (nature === 'RETRACTATION') {
+          // R-1000-2 : sans demande expresse d'exécution anticipée recueillie, rien n'est dû (effet la veille du début) ; sinon,
+          // l'effet est au plus tard le jour de la réception de la rétractation.
+          if (dateEffet > dateDemande) return refus(400, `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${jourFr(dateDemande)} (la veille du début du contrat si rien n’est dû).`);
+        } else {
+          const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
+          if (dateEffet < auPlusTot) {
+            const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `réception de la résiliation plus le préavis de ${contrat.preavisMois} mois` : 'le jour de la réception de la résiliation';
+            return refus(400, `La date d’effet est au plus tôt le ${jourFr(auPlusTot)} (${raison}).`);
+          }
+        }
         if (dateEffet < veilleDebut) return refus(400, `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr(veilleDebut)}.`);
         if (contrat.reconductionTacite === false && finEng && dateEffet > finEng) {
           return refus(400, `Le contrat s’arrête déjà le ${jourFr(finEng)}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`);
+        }
+        const coupee = periodeRemiseeCoupee(contrat, await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { prixPeriodeHt: true } }), dateEffet);
+        if (coupee) {
+          return refus(409, `Une date d’effet en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le dernier jour de la période, le ${jourFr(coupee)}, ou la veille du début du contrat.`);
         }
         const maj = await tx.contratRecurrent.update({
           where: { id: contrat.id },
@@ -133,12 +167,16 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const auDela = await tx.echeanceFacturee.findMany({
           where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: enDate(dateEffet) } }, select: { periodeDebut: true }, distinct: ['periodeDebut'],
         });
-        if (auDela.length) {
-          avertissements.push(`${auDela.length === 1 ? 'Une période est déjà facturée' : `${auDela.length} périodes sont déjà facturées`} au-delà de la date d’effet : annulez leur facture par un avoir total, ou abandonnez leur brouillon, puis créez la facture de la période raccourcie.`);
+        if (auDela.length === 1) {
+          avertissements.push('Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.');
+        } else if (auDela.length > 1) {
+          avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : émettez un avoir total de leurs factures, ou abandonnez leurs brouillons, puis facturez la période raccourcie, s’il y a lieu.`);
         }
-        // R212-2, 4° (avis de l'expert-comptable du 22-12-2026, R-K3-5, source lue) : avertissement seul, choix par défaut, à confirmer.
+        if (nature === 'RETRACTATION' && !consommateur) avertissements.push(AVERTISSEMENT_RETRACTATION_PROFESSIONNEL);
+        // R212-2, 4°, et R212-5 (avis de l'expert-comptable, R-K3-5 et R-1000-7, sources lues) : avertissement seul, choix par
+        // défaut, à confirmer.
         if (initiative === 'SOCIETE' && consommateur && (contrat.preavisMois ?? 0) === 0) {
-          avertissements.push('Résiliation par la société d’un contrat de consommateur ou de non-professionnel sans préavis : le code de la consommation exige un préavis raisonnable (R212-2, 4°). Vérifiez-le avec votre conseil.');
+          avertissements.push('La société résilie sans préavis un contrat de consommateur ou de non-professionnel : la clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.');
         }
         return { contrat: maj, avertissements };
       });
@@ -172,7 +210,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const effet = jour(contrat.resiliationEffetLe);
         if (aujourdhui > effet) return refus(409, `La date d’effet de la résiliation, le ${jourFr(effet)}, est passée : elle ne s’annule plus.`);
         const demande = jour(contrat.resiliationDemandeLe);
-        if (dateAccord < demande || dateAccord > aujourdhui) return refus(400, `La date de l’accord du client est comprise entre la date de la demande, le ${jourFr(demande)}, et aujourd’hui.`);
+        if (dateAccord < demande || dateAccord > aujourdhui) return refus(400, `La date de l’accord du client est comprise entre la date de réception de la résiliation, le ${jourFr(demande)}, et aujourd’hui.`);
         let periodes;
         try {
           periodes = calculerEcheancier({ ...contrat, resiliationEffetLe: null }, contrat.lignes, aujourdhui).periodes;

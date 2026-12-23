@@ -50,15 +50,15 @@ export type InitiativeResiliation = 'CLIENT' | 'SOCIETE';
 export type NatureResiliation = 'ORDINAIRE' | 'DEFAUT_INFORMATION' | 'RETRACTATION' | 'FAUTE_PRESTATAIRE' | 'MOTIF_CONTRAT';
 export const LIBELLES_INITIATIVE_RESILIATION: Record<InitiativeResiliation, string> = { CLIENT: 'Le client', SOCIETE: 'La société' };
 export const LIBELLES_NATURE_RESILIATION: Record<NatureResiliation, string> = {
-  ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (L215-1)',
-  RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Faute du prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
+  ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
+  RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Inexécution ou mauvaise exécution par le prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
 };
 export const resiliationNotee = (c: Pick<ContratRecurrent, 'resiliationEffetLe'>) => Boolean(c.resiliationEffetLe);
 // Lignes de la fiche pour une résiliation notée (vide sans résiliation).
 export function lignesResiliation(c: ContratRecurrent): [string, string][] {
   if (!c.resiliationEffetLe) return [];
   return [
-    ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de la demande', jourDe(c.resiliationDemandeLe ?? '')],
+    ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de réception de la résiliation', jourDe(c.resiliationDemandeLe ?? '')],
     ['Initiative', c.resiliationInitiative ? LIBELLES_INITIATIVE_RESILIATION[c.resiliationInitiative] : '—'],
     ['Nature', c.resiliationNature ? LIBELLES_NATURE_RESILIATION[c.resiliationNature] : '—'], ['Motif', c.resiliationMotif ?? '—'],
   ];
@@ -524,11 +524,11 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     case 'RESILIATION': {
       const initiative = LIBELLES_INITIATIVE_RESILIATION[apres?.resiliationInitiative as InitiativeResiliation] ?? '—';
       const nature = LIBELLES_NATURE_RESILIATION[apres?.resiliationNature as NatureResiliation] ?? '—';
-      return [`Résiliation demandée le ${jourDe(texte(apres?.resiliationDemandeLe))}, à effet du ${jourDe(texte(apres?.resiliationEffetLe))} inclus`, `Initiative : ${initiative} ; nature : ${nature}`];
+      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`];
     }
     case 'ANNULATION_RESILIATION': {
       const accord = objet(apres?.accordClient);
-      return [`Résiliation à effet du ${jourDe(texte(avant?.resiliationEffetLe))} annulée`, `Accord du client du ${jourDe(texte(accord?.date))} : ${texte(accord?.moyen)}`];
+      return [`Résiliation annulée (dernier jour du service prévu : ${jourDe(texte(avant?.resiliationEffetLe))})`, `Accord du client du ${jourDe(texte(accord?.date))} : ${texte(accord?.moyen)}`];
     }
     default:
       return [];

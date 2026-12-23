@@ -262,6 +262,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.type !== 'ABONNEMENT') return refus(409, REFUS_TAUX_AUGMENTATION_MAINTENANCE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        // Résiliation notée : prix gelé, le taux ne se modifie plus non plus (comme les options ; choix par défaut, à confirmer).
+        if (contrat.resiliationEffetLe) return refus(409, REFUS_RESILIATION_NOTEE);
         if (contrat.tauxAugmentation !== null && Number(contrat.tauxAugmentation) === taux) return refus(409, REFUS_TAUX_AUGMENTATION_INCHANGE);
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { tauxAugmentation: taux }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, 'MODIFICATION_TAUX_AUGMENTATION', contrat.id, contrat, maj, motif);
