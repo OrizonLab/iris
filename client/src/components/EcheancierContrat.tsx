@@ -4,6 +4,8 @@ import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, periodeLisible, phrasesAugmentation, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
 import { libelleStatutFacturation, peutPreparer, type FactureDeLaPeriode } from '../lib/factureEcheance';
 import PreparationFactureEcheance from './PreparationFactureEcheance';
+import AvoirResiliation from './AvoirResiliation';
+import { LIBELLE_BOUTON_AVOIR_RESILIATION, aPartirDuLisible, mentionCreditee } from '../lib/avoirResiliation';
 
 // ---------------------------------------------------------------------------
 // Échéancier de facturation de la fiche d'un contrat récurrent (lot (k), sous-lot K-1a-4) : une ligne par période, avec sa
@@ -28,6 +30,10 @@ import PreparationFactureEcheance from './PreparationFactureEcheance';
 // D'où « Échéancier de facturation » et « date de facturation prévue » pour la période et sa date.
 // Augmentation annuelle d'un abonnement (K-4b) : phrases sous l'en-tête (taux, prochaine date d'effet, augmentation due déjà
 // comprise) et alertes des lignes exclues cette année, telles que les rend le serveur ; lien vers la liste des augmentations.
+// Avoir de la part après la date d'effet d'une résiliation (K-3a-2b) : pour chaque facture émise ou réglée listée au-delà de la
+// date d'effet, le bouton « Créditer la part après la date d’effet » (comptes qui facturent) ouvre l'aperçu sous le tableau ;
+// avant la date d'effet, la date à partir de laquelle il le sera. Une ligne figée créditée le mentionne. Un seul panneau à la
+// fois (préparation d'une facture ou avoir).
 // ---------------------------------------------------------------------------
 // Pièces d'une période facturée au-delà de la date d'effet : numéro, ou « brouillon » pour un brouillon (sans numéro) ; une pièce
 // hors du périmètre du lecteur n'est pas nommée.
@@ -43,6 +49,8 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
   contratId: string; peutFacturer?: boolean; onModifie: () => void;
 }) {
   const [periodeOuverte, setPeriodeOuverte] = useState<{ debut: string; fin: string } | null>(null);
+  const [avoirOuvert, setAvoirOuvert] = useState<{ id: string; numero: string | null } | null>(null);
+  const [messageAvoir, setMessageAvoir] = useState('');
   // Le panneau de préparation suit la section, hors d'elle : le tableau de l'échéancier reste le seul de la section.
   return <><section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0" aria-labelledby="titre-echeancier">
     <h2 id="titre-echeancier" className="text-lg font-semibold m-0">Échéancier de facturation (prévisionnel)</h2>
@@ -60,9 +68,19 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
         <p className="m-0"><Link to="/contrats-recurrents/augmentations" className="underline">Voir les augmentations à venir</Link></p>
       </div>}
       {(echeancier.periodesFactureesAuDelaResiliation ?? []).length > 0 && <div role="alert" aria-label="Périodes facturées au-delà de la résiliation" className="m-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
-        {echeancier.periodesFactureesAuDelaResiliation!.map((p) => <p key={p.periodeDebut} className="m-0">
-          Période {periodeLisible(p.periodeDebut, p.fin)}{piecesLisibles(p.factures)} {p.message}</p>)}
+        {echeancier.periodesFactureesAuDelaResiliation!.map((p) => <div key={p.periodeDebut} className="space-y-1">
+          <p className="m-0">Période {periodeLisible(p.periodeDebut, p.fin)}{piecesLisibles(p.factures)} {p.message}</p>
+          {p.factures.filter((f) => f.id && f.avoirResiliation).map((f) => <p key={f.id} className="m-0">
+            {f.avoirResiliation!.possible
+              ? peutFacturer && <button type="button" className="btn btn-secondary" aria-expanded={avoirOuvert?.id === f.id} aria-controls="avoir-resiliation"
+                aria-label={`${LIBELLE_BOUTON_AVOIR_RESILIATION}${f.numero ? ` (facture ${f.numero})` : ''}`}
+                onClick={() => { setMessageAvoir(''); setPeriodeOuverte(null); setAvoirOuvert(avoirOuvert?.id === f.id ? null : { id: f.id!, numero: f.numero }); }}>
+                {LIBELLE_BOUTON_AVOIR_RESILIATION}{f.numero ? ` (${f.numero})` : ''}</button>
+              : <span>{f.numero ? `Facture ${f.numero} : ` : ''}{aPartirDuLisible(f.avoirResiliation!.aPartirDu)}</span>}
+          </p>)}
+        </div>)}
       </div>}
+      {messageAvoir && <p role="status" className="m-0 text-sm text-emerald-700">{messageAvoir}</p>}
       {echeancier.ecartConcordance && <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{echeancier.ecartConcordance}</p>}
       {echeancier.periodes.length === 0
         ? <p className="text-gray-600 m-0">{contratAnnule ? 'Contrat annulé : aucune facturation prévue.' : 'Aucune période à facturer.'}</p>
@@ -82,7 +100,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
                 <td className="py-2 pr-3"><ul className="m-0 p-0 list-none space-y-0.5">{p.lignes.map((l) => (
                   <li key={l.ligneId}>
                     {l.designation} : <span className="whitespace-nowrap">{fmtMontantDocument(l.montantHt)}</span>
-                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''}{p.montantsFigesEnPartie && l.statutFacturation ? `, ${libelleStatutFacturation(l.statutFacturation).toLowerCase()}` : ''})</span>
+                    <span className="text-gray-500"> (TVA {tvaLisible(l.tauxTva)}{l.debut !== p.debut || l.fin !== p.fin ? `, ${periodeLisible(l.debut, l.fin)}` : ''}{l.regularisation ? ', régularisation de fin d’année' : ''}{remisable ? `, base ${fmtMontantDocument(l.montantBaseHt)}, remise ${fmtMontantDocument(l.remiseHt)}` : ''}{p.montantsFigesEnPartie && l.statutFacturation ? `, ${libelleStatutFacturation(l.statutFacturation).toLowerCase()}` : ''}{l.creditee ? `, ${mentionCreditee(l.creditee)}` : ''})</span>
                   </li>))}</ul></td>
                 <td className="py-2 pr-3 text-right whitespace-nowrap font-medium">{fmtMontantDocument(p.totalHt)}{p.montantsFiges && <span className="block text-xs font-normal text-gray-500">{factures.length > 1 ? 'figé par les factures' : 'figé par la facture'}</span>}{p.montantsFigesEnPartie && <span className="block text-xs font-normal text-gray-500">en partie figé par les factures</span>}</td>
                 <td className="py-2 space-y-1">
@@ -95,7 +113,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
                   {factures.some((f) => f.id) && <Link to="/factures" className="block text-sm underline whitespace-nowrap">Ouvrir Factures</Link>}
                   {peutFacturer && peutPreparer(p.statutFacturation, contratAnnule) && <button type="button" className="btn btn-secondary whitespace-nowrap"
                     aria-expanded={ouverte} aria-controls="preparation-facture-echeance"
-                    onClick={() => setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin })}>{p.statutFacturation === 'COMPLEMENT_A_FACTURER' ? 'Préparer la facture complémentaire' : 'Préparer la facture'}</button>}
+                    onClick={() => { setAvoirOuvert(null); setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin }); }}>{p.statutFacturation === 'COMPLEMENT_A_FACTURER' ? 'Préparer la facture complémentaire' : 'Préparer la facture'}</button>}
                 </td>
               </tr>;
             })}</tbody>
@@ -105,5 +123,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
   </section>
   {periodeOuverte && echeancier && !erreur && <PreparationFactureEcheance key={periodeOuverte.debut} contratId={contratId} periode={periodeOuverte}
     onFermer={() => setPeriodeOuverte(null)} onModifie={onModifie} />}
+  {avoirOuvert && echeancier && !erreur && <AvoirResiliation key={avoirOuvert.id} factureId={avoirOuvert.id} numeroFacture={avoirOuvert.numero}
+    onFermer={() => setAvoirOuvert(null)} onFait={(message) => { setAvoirOuvert(null); setMessageAvoir(message); onModifie(); }} />}
   </>;
 }

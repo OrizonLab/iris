@@ -10,6 +10,7 @@ import { CONTRAT_RECURRENT_INCLUDE, aujourdhuiSociete, journaliserContratRecurre
 import { EcheancierHorsLimites, calculerEcheancier, finEngagement } from './echeancier';
 import { ecartConcordance, jourFr } from './facturationCalcul';
 import { echeancesFigees } from './facturation';
+import { facturesVisibles } from '../factures/droits';
 import { dateEffetAuPlusTot } from './preavis';
 import { avertissementResiliationInformation, envoisPourStatut } from './reconduction';
 
@@ -149,10 +150,12 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const auDela = await tx.echeanceFacturee.findMany({
           where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: enDate(dateEffet) } }, select: { periodeDebut: true }, distinct: ['periodeDebut'],
         });
+        // Part au-delà de la date d'effet (lot K-3a-2b) : elle se crédite par l'avoir de résiliation à partir de la date d'effet ;
+        // un brouillon s'abandonne (textes : choix par défaut, à confirmer).
         if (auDela.length === 1) {
-          avertissements.push('Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.');
+          avertissements.push(`Une période est déjà facturée au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.`);
         } else if (auDela.length > 1) {
-          avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : émettez un avoir total de leurs factures, ou abandonnez leurs brouillons, puis facturez la période raccourcie, s’il y a lieu.`);
+          avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez leurs brouillons puis facturez les périodes raccourcies.`);
         }
         if (nature === 'RETRACTATION' && !consommateur) avertissements.push(AVERTISSEMENT_RETRACTATION_PROFESSIONNEL);
         // Information avant reconduction (lot K-3b-2 ; N-K3b2-1 de l'avis de l'expert-comptable du 23-12-2026, texte T-N1).
@@ -194,6 +197,18 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const aujourdhui = await aujourdhuiSociete(tx);
         const effet = jour(contrat.resiliationEffetLe);
         if (aujourdhui > effet) return refus(409, `La date d’effet de la résiliation, le ${jourFr(effet)}, est passée : elle ne s’annule plus.`);
+        // Part après la date d'effet déjà créditée (lot K-3a-2b) : la période raccourcie resterait sous-facturée ; garde en base
+        // aussi (garder_resiliation_creditee). Numéro de l'avoir omis hors du périmètre du lecteur (choix par défaut, à confirmer).
+        const creditee = await tx.echeanceCreditee.findFirst({
+          where: { echeanceFacturee: { contratRecurrentId: contrat.id } }, orderBy: { createdAt: 'asc' },
+          select: { avoirId: true, avoir: { select: { numero: true } } },
+        });
+        if (creditee) {
+          const lisible = creditee.avoirId !== null && (await tx.facture.count({ where: { AND: [{ id: creditee.avoirId }, facturesVisibles(req.user?.role)] } })) > 0;
+          return refus(409, creditee.avoirId === null
+            ? 'Une période de ce contrat est notée créditée après la date d’effet : la résiliation ne s’annule plus.'
+            : `Une période de ce contrat a été créditée par ${lisible ? `l’avoir n° ${creditee.avoir?.numero}` : 'un avoir'} après la date d’effet : la résiliation ne s’annule plus.`);
+        }
         const demande = jour(contrat.resiliationDemandeLe);
         if (dateAccord < demande || dateAccord > aujourdhui) return refus(400, `La date de l’accord du client est comprise entre la date de réception de la résiliation, le ${jourFr(demande)}, et aujourd’hui.`);
         let periodes;

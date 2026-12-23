@@ -153,7 +153,10 @@ async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string
       where, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
         id: true, numero: true, statut: true, echeanceDebut: true,
-        echeancesFacturees: { orderBy: { factureLigne: { ordre: 'asc' } }, include: { factureLigne: { select: { tauxTva: true } } } },
+        echeancesFacturees: {
+          orderBy: { factureLigne: { ordre: 'asc' } },
+          include: { factureLigne: { select: { tauxTva: true } }, creditee: { select: { avoirId: true, montantCrediteHt: true, effetLe: true, avoir: { select: { numero: true } } } } },
+        },
       },
     }),
     tx.facture.findMany({ where: { AND: [where, facturesVisibles(role)] }, select: { id: true } }),
@@ -216,14 +219,22 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
   })));
   const ecart = ecartConcordance(echeancier.periodes, figees, echeancier.finResiliation);
   // Résiliation notée (lot K-3a-2a) : périodes dont une facture vivante (brouillon compris) couvre un jour après la date
-  // d'effet, avec ces factures ; elles restent listées jusqu'à l'avoir total ou l'abandon du brouillon (K-3a-2b : avoir partiel).
+  // d'effet, avec ces factures ; elles restent listées jusqu'à l'avoir total, l'abandon du brouillon ou, depuis K-3a-2b, le
+  // crédit de la part après la date d'effet (une échéance créditée ne compte plus). Pour chaque facture émise ou réglée que le
+  // lecteur voit : l'avoir de résiliation possible à partir de la date d'effet (`avoirResiliation`).
   const finResiliation = echeancier.finResiliation;
-  const auDela = finResiliation === null ? [] : factures.filter((f) => f.statut !== 'ANNULEE' && f.echeancesFacturees.some((e) => jour(e.fin) > finResiliation));
+  const aCrediter = (e: FactureDuContrat['echeancesFacturees'][number]) => finResiliation !== null && jour(e.fin) > finResiliation && !e.creditee;
+  const auDela = finResiliation === null ? [] : factures.filter((f) => f.statut !== 'ANNULEE' && f.echeancesFacturees.some(aCrediter));
   const periodesAuDela = [...new Set(auDela.map((f) => jour(f.echeancesFacturees[0].periodeDebut)))].sort().map((debut) => {
     const deLaPeriode = auDela.filter((f) => jour(f.echeancesFacturees[0].periodeDebut) === debut);
     return {
-      periodeDebut: debut, fin: maxJour(deLaPeriode.flatMap((f) => f.echeancesFacturees.map((e) => jour(e.fin)))),
-      factures: facturesLisibles(deLaPeriode), message: factureeAuDelaResiliation(finResiliation as string),
+      periodeDebut: debut, fin: maxJour(deLaPeriode.flatMap((f) => f.echeancesFacturees.filter(aCrediter).map((e) => jour(e.fin)))),
+      factures: facturesLisibles(deLaPeriode).map((f, i) => ({
+        ...f,
+        avoirResiliation: f.id !== null && ['EMISE', 'REGLEE'].includes(deLaPeriode[i].statut)
+          ? { aPartirDu: finResiliation as string, possible: aujourdhui >= (finResiliation as string) } : null,
+      })),
+      message: factureeAuDelaResiliation(finResiliation as string),
     };
   });
   const periodes = echeancier.periodes.map((periode) => {
@@ -234,10 +245,17 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
     const echeancesVivantes = vivantes.flatMap((f) => f.echeancesFacturees);
     const ligneFigee = (e: FactureDuContrat['echeancesFacturees'][number]) => {
       const ligne = lignesContrat.get(e.contratRecurrentLigneId);
+      const lisible = vivantes.some((f) => f.visible && f.echeancesFacturees.some((x) => x.id === e.id));
       return {
         ligneId: e.contratRecurrentLigneId, ordre: ligne?.ordre ?? null, designation: ligne?.designation ?? '', debut: jour(e.debut), fin: jour(e.fin),
         montantHt: e.montantHt, montantBaseHt: e.montantBaseHt, remiseHt: e.remiseHt, tauxTva: e.factureLigne.tauxTva, regularisation: e.regularisation,
         statutFacturation: facturation.parLigne.get(e.contratRecurrentLigneId) ?? statutFacturation, montantFige: true,
+        // Part après la date d'effet créditée (lot K-3a-2b) : l'avoir (identifiant et numéro nuls hors du périmètre du lecteur,
+        // comme la facture) et le montant crédité, nul pour un crédit sans avoir.
+        creditee: e.creditee ? {
+          avoirId: e.creditee.avoirId && lisible ? e.creditee.avoirId : null, avoirNumero: e.creditee.avoir && lisible ? e.creditee.avoir.numero : null,
+          avecAvoir: e.creditee.avoirId !== null, montantCrediteHt: e.creditee.montantCrediteHt, effetLe: jour(e.creditee.effetLe),
+        } : null,
       };
     };
     if (!echeancesVivantes.length) {
@@ -300,10 +318,11 @@ export async function refusAjoutLigneFacturee(tx: Prisma.TransactionClient, cont
 }
 
 // Clôture d'une ligne : refus si sa date de fin tombe avant la fin de sa dernière échéance facturée non annulée (cas de
-// −50,00 € montré à Nelson ; après l'avoir total, la clôture est admise).
+// −50,00 € montré à Nelson ; après l'avoir total, la clôture est admise). Une échéance créditée après la date d'effet d'une
+// résiliation (lot K-3a-2b) compte pour la date d'effet notée avec le crédit, comme la garde en base (N7 du contrôle du cadrage).
 export async function refusClotureLigneFacturee(tx: Prisma.TransactionClient, ligneId: string, dateFin: Date | string): Promise<string | null> {
-  const fins = await tx.echeanceFacturee.findMany({ where: { contratRecurrentLigneId: ligneId, annulee: false }, select: { fin: true } });
-  const derniere = dernierJourFactureDeLaLigne(fins.map((f) => jour(f.fin)));
+  const fins = await tx.echeanceFacturee.findMany({ where: { contratRecurrentLigneId: ligneId, annulee: false }, select: { fin: true, creditee: { select: { effetLe: true } } } });
+  const derniere = dernierJourFactureDeLaLigne(fins.map((f) => jour(f.creditee ? f.creditee.effetLe : f.fin)));
   if (derniere && jour(dateFin) < derniere) return `Cette ligne est facturée jusqu’au ${jourFr(derniere)} : sa date de fin ne peut pas être antérieure.`;
   return null;
 }

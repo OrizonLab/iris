@@ -25,7 +25,7 @@ import {
 import { tempsPasseDeLaChaine } from './tempsPasse';
 import { champsIdentiteManquants, figerIdentiteEmetteur, IdentiteEmetteurIncompleteError } from '../documents/identite';
 import { IdentiteClientIncompleteError } from '../documents/identiteClient';
-import { avecSoldes, synchroniserStatutReglement } from '../reglements/metier';
+import { avecSoldes } from '../reglements/metier';
 import { lireReglementsEtAvoirsDeLaFacture } from '../reglements/lectureFacture';
 import { FACTURE_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiFacture } from '../documents/envois';
 import { envoyerDocument, propositionMicrosoft365 } from '../documents/envoiMicrosoft365';
@@ -42,7 +42,9 @@ import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './contro
 import { copiesAvoir } from './copiesEmission';
 import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission } from './emission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
-import { casDistincts, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecCopies, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
+import { casDistincts, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
+import { emettreAvoirPartielChiffre } from './emissionAvoirPartiel';
+import { partApresEffetACrediter, refusAvoirGeneriqueBloque, refusReglementPartApresEffet } from './avoirResiliation';
 
 // Refus d'un avoir partiel, un par statut de la pièce visée (#588 ; choix par défaut, à confirmer).
 const REFUS_AVOIR_PARTIEL = {
@@ -466,7 +468,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // Un règlement affecté est un encaissement réel : l'annulation totale le laisserait sans
         // facture. Le garde SQL `facture_statut_reglements` porte la même règle.
         const reglee = await tx.affectationReglement.count({ where: { factureId: facture.id, reglement: { statut: 'ENREGISTRE' } } });
-        if (reglee) return { erreur: 'PAYMENTS_EXIST' as const };
+        if (reglee) {
+          // Part au-delà de la date d'effet d'une résiliation à créditer (lot K-3a-2b) : le refus renvoie à l'avoir de résiliation.
+          const effet = await partApresEffetACrediter(tx, facture.id);
+          return effet ? { erreur: 'PAYMENTS_EXIST' as const, effet } : { erreur: 'PAYMENTS_EXIST' as const };
+        }
         // Réglée sans avoir partiel ni règlement : inatteignable (la règle de « réglée » exige l'un ou l'autre).
         if (facture.statut !== 'EMISE') return { erreur: 'NOT_EMITTED' as const };
         // Pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026, « Refuser l'annulation (Recommandé) ») : une facture à
@@ -506,6 +512,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         if (resultat.erreur === 'PARTIAL_CREDITS_EXIST') return res.status(409).json({ error: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.' });
         // La contre-passation d'un règlement relève de l'administration (/api/reglements) : le refus le dit, pour
         // l'assistante technique qui annule aussi les factures de son poste (#518 N1).
+        if (resultat.erreur === 'PAYMENTS_EXIST' && 'effet' in resultat && resultat.effet) return res.status(409).json({ error: refusReglementPartApresEffet(resultat.effet) });
         if (resultat.erreur === 'PAYMENTS_EXIST') return res.status(409).json({ error: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.' });
         if (resultat.erreur === 'AVOIR') return res.status(409).json({ error: 'Un avoir ne s’annule pas.' });
         if (resultat.erreur === 'BROUILLON') return res.status(409).json({ error: 'Un brouillon n’est pas numéroté : il ne s’annule pas.' });
@@ -565,6 +572,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         // plafonds, identité de l'émetteur, numéro) : une facture que l'avoir a soldée reste rejouable.
         if (cleEnvoi) {
           const existant = await tx.facture.findUnique({ where: { cleEnvoi }, include: factureInclude });
+          // Clé servie par l'avoir de résiliation (lot K-3a-2b), avec ou sans avoir : une autre demande (N9 du contrôle du cadrage).
+          if ((existant && await tx.echeanceCreditee.count({ where: { avoirId: existant.id } })) || (!existant && await tx.echeanceCreditee.count({ where: { cleEnvoi } }))) return { cleServie: true as const };
           if (existant) return { existant };
         }
         // Un refus propre à chaque statut (#588 ; choix par défaut, à confirmer).
@@ -572,6 +581,11 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         if (facture.statut === 'BROUILLON') return { erreur: 'BROUILLON' as const };
         if (facture.statut === 'ANNULEE') return { erreur: 'ANNULEE' as const };
         if (!['EMISE', 'REGLEE'].includes(facture.statut)) return { erreur: 'NOT_CREDITABLE' as const };
+        // Part au-delà de la date d'effet d'une résiliation, non encore créditée (lot K-3a-2b ; QE de l'avis sur le cadrage) :
+        // elle se crédite d'abord par l'avoir de résiliation, au calcul exact ; l'avoir saisi reste ouvert si elle ne concorde
+        // pas avec l'échéancier (RC-6).
+        const effetACrediter = await partApresEffetACrediter(tx, facture.id);
+        if (effetACrediter) return { bloque: refusAvoirGeneriqueBloque(effetACrediter) };
         const tauxSource = new Set(tauxUtilises(facture.lignes));
         for (const taux of tauxUtilises(lignes)) if (!tauxSource.has(taux)) throw new FactureInvalideError('Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.');
         const avoirsPrecedents = facture.avoirs;
@@ -608,34 +622,15 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           const tvaCumulee = cumulPrecedent(ventilation.tauxTva, 'totalTva').plus(ventilation.totalTva);
           if (htCumule.gt(source.totalHt) || tvaCumulee.gt(source.totalTva) || htCumule.plus(tvaCumulee).gt(source.totalTtc)) throw new AvoirPlafondError(`Cet avoir dépasse le plafond restant pour la TVA à ${tauxFr(ventilation.tauxTva)} % de la facture d’origine.`);
         }
-        const identiteEmetteurId = await figerIdentiteEmetteur(tx);
-        const ecritures = await ecrituresPourPiece(tx, { lignes, ventilationTva, totalTtc }, facture.id);
-        const now = new Date();
-        const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
-        const jour = jourCivilEntreprise(now, societe?.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
-        const dateAvoir = new Date(`${jour}T00:00:00.000Z`);
-        const annee = dateAvoir.getUTCFullYear();
-        const numero = await numeroterPiece(tx, 'AVOIR', annee);
-        const avoir = await tx.facture.create({ data: {
-          type: 'AVOIR', estAvoirAnnulation: false, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
-          clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
-          origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
-          motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
-          totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now, lignes: { create: await lignesAvoirAvecCopies(tx, lignes, facture.lignes) }, ventilationTva: { create: ventilationTva },
-          ecrituresComptables: { create: ecritures }, cleEnvoi,
-        }, include: factureInclude });
-        // FE-2d-3b : contrôle de l'avoir figé ; refusé seulement pour un manque propre, absent de sa facture d'origine.
-        await controlerPieceFigee(tx, avoir.id, facture.id);
-        // L'avoir rendu est celui relu après le scellement des écritures : un rejeu, qui relit la base, rend alors
-        // exactement le même corps (`updatedAt` compris).
-        const avoirScelle = await tx.facture.update({ where: { id: avoir.id }, data: { ecrituresScellees: true }, include: factureInclude });
-        await tx.journalFacture.create({ data: { factureId: avoir.id, acteurId: req.user!.id, action: 'CREATION_AVOIR_PARTIEL', detail: `Avoir partiel de la facture ${facture.numero}` } });
-        // L'avoir baisse le reste dû : une facture qu'il solde passe « réglée », réglée en partie ou non (lecture
-        // retenue de la réponse de Nelson du 09-11-2026, reglements/metier.ts).
-        await synchroniserStatutReglement(tx, facture.id, req.user!.id, `avoir partiel ${numero}`);
+        const avoirScelle = await emettreAvoirPartielChiffre(tx, {
+          facture, lignes, ventilationTva, totalHt, totalTva, totalTtc, auteur: { id: req.user!.id, role: req.user!.role }, cleEnvoi,
+          detailJournal: `Avoir partiel de la facture ${facture.numero}`,
+        });
         return { avoir: avoirScelle };
       });
       if ('erreur' in resultat && resultat.erreur) return res.status(resultat.erreur === 'NOT_FOUND' ? 404 : 409).json({ error: REFUS_AVOIR_PARTIEL[resultat.erreur] });
+      if ('bloque' in resultat) return res.status(409).json({ error: resultat.bloque });
+      if ('cleServie' in resultat) return res.status(409).json({ error: 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.' });
       if ('existant' in resultat) return repondreExistant(resultat.existant!);
       return res.status(201).json(decimalToNumber(resultat.avoir));
     } catch (error) {
