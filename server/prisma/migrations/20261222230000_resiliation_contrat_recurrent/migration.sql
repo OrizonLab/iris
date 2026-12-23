@@ -16,8 +16,9 @@ ALTER TABLE "ContratRecurrent"
 
 -- 2. Cohérence, sur la ligne même : toutes ou aucune ; listes fermées ; un motif légal n'est jamais à l'initiative de la
 --    société ; la date d'effet (dernier jour du service, inclus) ne précède pas la veille du début ; elle ne précède pas la
---    réception de la résiliation (colonne « demande »), sauf pour une rétractation, dont elle ne suit pas la réception (avis de
---    l'expert-comptable du 23-12-2026, R-1000-2 : rien n'est dû sans demande expresse d'exécution anticipée) ; le défaut
+--    réception de la résiliation (colonne « demande »), sauf pour une rétractation, dont elle ne suit pas la réception, ou la
+--    veille du début si la rétractation est reçue plus tôt (avis de l'expert-comptable du 23-12-2026, R-1000-2 : rien n'est dû
+--    sans demande expresse d'exécution anticipée) ; le défaut
 --    d'information (L215-1) suppose une reconduction tacite ; motif de 3 à 500 caractères.
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_complete_check"
   CHECK (num_nonnulls("resiliationDemandeLe", "resiliationInitiative", "resiliationNature", "resiliationEffetLe", "resiliationMotif",
@@ -31,7 +32,7 @@ ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_natu
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_dates_check"
   CHECK ("resiliationEffetLe" IS NULL
     OR ("resiliationEffetLe" >= "dateDebut" - INTERVAL '1 day'
-      AND (("resiliationNature" = 'RETRACTATION' AND "resiliationEffetLe" <= "resiliationDemandeLe")
+      AND (("resiliationNature" = 'RETRACTATION' AND "resiliationEffetLe" <= GREATEST("resiliationDemandeLe", "dateDebut" - INTERVAL '1 day'))
         OR ("resiliationNature" <> 'RETRACTATION' AND "resiliationEffetLe" >= "resiliationDemandeLe"))));
 ALTER TABLE "ContratRecurrent" ADD CONSTRAINT "ContratRecurrent_resiliation_defaut_information_check"
   CHECK ("resiliationNature" IS DISTINCT FROM 'DEFAUT_INFORMATION' OR "reconductionTacite" IS TRUE);

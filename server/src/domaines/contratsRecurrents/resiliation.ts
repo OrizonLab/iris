@@ -135,8 +135,12 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const veilleDebut = ajouterJoursCivils(debut, -1);
         if (nature === 'RETRACTATION') {
           // R-1000-2 : sans demande expresse d'exécution anticipée recueillie, rien n'est dû (effet la veille du début) ; sinon,
-          // l'effet est au plus tard le jour de la réception de la rétractation.
-          if (dateEffet > dateDemande) return refus(400, `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${jourFr(dateDemande)} (la veille du début du contrat si rien n’est dû).`);
+          // l'effet est au plus tard le jour de la réception de la rétractation. Reçue avant le début du contrat : la veille du début.
+          if (dateDemande < veilleDebut) {
+            if (dateEffet !== veilleDebut) return refus(400, `Rétractation reçue avant le début du contrat : la date d’effet est la veille du début, le ${jourFr(veilleDebut)} (rien n’est dû).`);
+          } else if (dateEffet > dateDemande) {
+            return refus(400, `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${jourFr(dateDemande)} (la veille du début du contrat si rien n’est dû).`);
+          }
         } else {
           const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
           if (dateEffet < auPlusTot) {
