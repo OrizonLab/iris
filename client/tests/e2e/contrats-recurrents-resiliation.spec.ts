@@ -106,7 +106,7 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   await expect(entrees).toHaveCount(2);
   expect(await entrees.evaluateAll((items) => items.map((li) => li.querySelector('span')?.textContent ?? ''))).toEqual(['Résiliation notée', 'Création']);
   await expect(entrees.nth(0)).toContainText('Résiliation reçue le 10-02-2025 ; dernier jour du service : 17-03-2025');
-  await expect(entrees.nth(0)).toContainText('Initiative : Le client ; nature : Ordinaire, avec le préavis du contrat');
+  await expect(entrees.nth(0)).toContainText('Initiative : le client ; nature : Ordinaire, avec le préavis du contrat');
   await expect(entrees.nth(0)).toContainText(`Motif : ${motif}`);
   await expect(entrees.nth(0)).toContainText(/ · \d{2}-\d{2}-\d{4} \d{2}:\d{2} · /);
   expect((await historique(page).textContent()) ?? '').not.toMatch(/[{}]|\d{4}-\d{2}-\d{2}|T\d{2}:\d{2}|resiliation|RESILIATION|CLIENT|ORDINAIRE|null/);

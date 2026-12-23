@@ -581,19 +581,20 @@ test('historique : un résumé français pour chacune des douze actions, champs 
     // Lot K-3a-2a : la résiliation notée (avant : le contrat sans résiliation ; après : le contrat avec ses sept colonnes) et son
     // annulation (avant : le contrat résilié ; après : le contrat vidé, avec l'accord du client), comme le serveur les écrit.
     // Textes de la correction ce7a1410 (avis de l'expert-comptable du 23-12-2026, R-1000-4 : la « demande » est la date de
-    // réception de la résiliation ; la date d'effet est le dernier jour du service).
+    // réception de la résiliation ; la date d'effet est le dernier jour du service) ; initiative en minuscule dans la phrase de
+    // l'historique depuis 69f2b692 (« Initiative : le client ; nature : … »), la fiche gardant « Le client ».
     [entree('RESILIATION', enBase(), enBase(RESILIE)), [
-      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : Le client ; nature : Ordinaire, avec le préavis du contrat',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : le client ; nature : Ordinaire, avec le préavis du contrat',
     ]],
     [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationInitiative: 'CLIENT', resiliationNature: 'DEFAUT_INFORMATION' })), [
-      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : Le client ; nature : Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : le client ; nature : Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
     ]],
     // Rétractation à effet avant sa réception (R-1000-2) : les deux dates telles qu'écrites, sans contrôle de leur ordre.
     [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationNature: 'RETRACTATION', resiliationEffetLe: '2026-12-31T00:00:00.000Z' })), [
-      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 31-12-2026', 'Initiative : Le client ; nature : Rétractation',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 31-12-2026', 'Initiative : le client ; nature : Rétractation',
     ]],
     [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationInitiative: 'SOCIETE' })), [
-      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : La société ; nature : Ordinaire, avec le préavis du contrat',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : la société ; nature : Ordinaire, avec le préavis du contrat',
     ]],
     [entree('ANNULATION_RESILIATION', enBase(RESILIE), { ...enBase(), accordClient: { date: '2027-02-20', moyen: 'Courriel du client' } }), [
       'Résiliation annulée (dernier jour du service prévu : 17-03-2027)', 'Accord du client du 20-02-2027 : Courriel du client',
