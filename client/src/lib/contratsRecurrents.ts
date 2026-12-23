@@ -522,7 +522,7 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     case 'MODIFICATION_TAUX_AUGMENTATION':
       return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
     case 'RESILIATION': {
-      const initiative = LIBELLES_INITIATIVE_RESILIATION[apres?.resiliationInitiative as InitiativeResiliation] ?? '—';
+      const initiative = (LIBELLES_INITIATIVE_RESILIATION[apres?.resiliationInitiative as InitiativeResiliation] ?? '—').toLocaleLowerCase('fr-FR');
       const nature = LIBELLES_NATURE_RESILIATION[apres?.resiliationNature as NatureResiliation] ?? '—';
       return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`];
     }

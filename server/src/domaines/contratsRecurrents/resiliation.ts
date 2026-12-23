@@ -27,8 +27,10 @@ import { echeancesFigees } from './facturation';
 // veille du début (rien n'est dû) et le jour de la réception (R-1000-2) ; défaut d'information réservé à un client consommateur
 // ou non-professionnel (régime « Oui », ou client particulier), seulement après la reconduction tacite (L215-1) ; rétractation
 // admise pour tout client, avec un avertissement pour un professionnel (L221-3, R-1000-1) ; réception au plus tard
-// aujourd'hui ; accord du client daté entre la réception et aujourd'hui. Date d'effet en cours de période d'un abonnement payé
-// d'avance avec remise : refusée, en attendant la réponse de Nelson (question qu'il s'est réservée le 05-12-2026).
+// aujourd'hui ; accord du client daté entre la réception et aujourd'hui. Résiliation ordinaire en cours de période d'un
+// abonnement payé d'avance avec remise : refusée, en attendant la réponse de Nelson (question qu'il s'est réservée le
+// 05-12-2026) ; un motif légal suit la loi, au prorata du prix convenu, remise comprise (relecture de l'avis de
+// l'expert-comptable du 23-12-2026, R-1000-8 : F33991, F10485).
 
 export const INITIATIVES_RESILIATION = ['CLIENT', 'SOCIETE'] as const;
 export const NATURES_RESILIATION = ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const;
@@ -68,20 +70,29 @@ export function dateEffetAuPlusTot(dateDemande: string, nature: string, preavisM
 }
 
 // Période d'un abonnement payé d'avance avec remise (contrat remisable, taux non nul ou prix de période saisi) que la date
-// d'effet couperait : refusée tant que Nelson n'a pas répondu (« Ne code pas le cas d'une résiliation en cours de période payée
-// d'avance avec remise : pose-moi la question au cadrage de la résiliation. », 05-12-2026). Rend le dernier jour de la période,
-// ou null si la date d'effet n'en coupe aucune.
+// d'effet d'une résiliation ordinaire couperait : refusée tant que Nelson n'a pas répondu (« Ne code pas le cas d'une
+// résiliation en cours de période payée d'avance avec remise : pose-moi la question au cadrage de la résiliation. »,
+// 05-12-2026). Rend la date d'effet admise la plus proche (dernier jour de la période, ou fin de l'engagement sans reconduction
+// tacite si elle tombe avant : la facturation s'y arrête déjà, au prorata, sans la résiliation), ou null si la date d'effet ne
+// coupe rien. L'appelant ne l'applique qu'à une résiliation ordinaire.
 export function periodeRemiseeCoupee(
-  contrat: { type: string; terme: string; periodiciteFacturationMois: number; tauxRemise: unknown; dateDebut: Date | string },
+  contrat: {
+    type: string; terme: string; periodiciteFacturationMois: number; tauxRemise: unknown; dateDebut: Date | string;
+    reconductionTacite: boolean | null; dureeEngagementMois: number | null;
+  },
   lignes: { prixPeriodeHt: unknown }[], dateEffet: string,
 ): string | null {
   if (!contratRemisable(contrat)) return null;
   const remise = (contrat.tauxRemise !== null && contrat.tauxRemise !== undefined && Number(contrat.tauxRemise) > 0)
     || lignes.some((l) => l.prixPeriodeHt !== null && l.prixPeriodeHt !== undefined);
   if (!remise || dateEffet < jour(contrat.dateDebut)) return null;
-  const fin = blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin;
-  return fin === dateEffet ? null : fin;
+  const finPeriode = blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin;
+  const finEng = contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null;
+  const admise = finEng && finEng < finPeriode ? finEng : finPeriode;
+  return admise === dateEffet ? null : admise;
 }
+export const refusResiliationRemiseeCoupee = (admise: string, finDePeriode: boolean) =>
+  `Une résiliation ordinaire en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le ${jourFr(admise)}, ${finDePeriode ? 'dernier jour de la période' : 'fin de l’engagement'}.`;
 
 // Avertissement d'un contrat de maintenance actif ou suspendu rattaché (« Non, Iris avertit seulement » ; la clôture reste
 // refusée tant qu'il l'est, « 2. A »). Le statut est relu sous son verrou, pris après celui du contrat récurrent.
@@ -128,8 +139,8 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const finEng = finEngagement(debut, contrat.dureeEngagementMois);
         if (nature === 'DEFAUT_INFORMATION') {
           // L215-1 : la résiliation à tout moment ne vaut qu'à compter de la date de reconduction.
-          if (contrat.reconductionTacite !== true || !finEng) return refus(400, 'Le défaut d’information avant reconduction (L215-1) ne vaut que pour un contrat à reconduction tacite.');
-          if (dateDemande <= finEng) return refus(400, `Le défaut d’information avant reconduction (L215-1) ne vaut qu’à compter de la reconduction tacite du contrat, après le ${jourFr(finEng)}.`);
+          if (contrat.reconductionTacite !== true || !finEng) return refus(400, 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un contrat à reconduction tacite.');
+          if (dateDemande <= finEng) return refus(400, `Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut qu’à compter de la reconduction tacite du contrat, après le ${jourFr(finEng)}.`);
         }
         if (nature === 'ORDINAIRE' && contrat.preavisMois === null) return refus(409, REFUS_PREAVIS_NON_RENSEIGNE);
         const veilleDebut = ajouterJoursCivils(debut, -1);
@@ -152,9 +163,9 @@ export function enregistrerRoutesResiliation(app: Express): void {
         if (contrat.reconductionTacite === false && finEng && dateEffet > finEng) {
           return refus(400, `Le contrat s’arrête déjà le ${jourFr(finEng)}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`);
         }
-        const coupee = periodeRemiseeCoupee(contrat, await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { prixPeriodeHt: true } }), dateEffet);
-        if (coupee) {
-          return refus(409, `Une date d’effet en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le dernier jour de la période, le ${jourFr(coupee)}, ou la veille du début du contrat.`);
+        if (nature === 'ORDINAIRE') {
+          const admise = periodeRemiseeCoupee(contrat, await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { prixPeriodeHt: true } }), dateEffet);
+          if (admise) return refus(409, refusResiliationRemiseeCoupee(admise, admise === blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin));
         }
         const maj = await tx.contratRecurrent.update({
           where: { id: contrat.id },
