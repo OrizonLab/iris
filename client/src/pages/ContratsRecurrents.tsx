@@ -5,6 +5,9 @@ import { apiFetch } from '../api';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
 import { FacturationAutomatique } from '../components/FacturationAutomatique';
 import { gereLesFactures } from '../lib/droits';
+import { jourCivilEntrepriseIso } from '../lib/dateFormatting';
+import { useCompanyTimezone } from '../companyTimezoneContext';
+import { FILTRE_RESILIES_A_CLOTURER, ligneResiliationListe, resilieACloturer } from '../lib/resiliationContrat';
 import { isAdminRole, useCurrentRole } from '../roles';
 import {
   jourDe, libelleEngagement, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TYPE, type ContratRecurrent, type StatutContratRecurrent,
@@ -16,7 +19,9 @@ import {
 // et création. Ouvert à l'administration et à l'assistante technique (route et menu, ROLES_CONTRATS_RECURRENTS).
 // La liste ne porte aucun prix : les lignes se lisent sur la fiche. Depuis K-4b, un lien mène à la liste des augmentations
 // annuelles à venir des abonnements. Depuis K-2b, la section « Facturation automatique » (réglage, passages, factures à
-// transmettre, périodes dues sans facture) suit la liste, pour les comptes qui gèrent aussi les factures.
+// transmettre, périodes dues sans facture) suit la liste, pour les comptes qui gèrent aussi les factures. Depuis K-3b-1 : la date
+// d'effet d'une résiliation notée s'affiche sous le contrat, et le filtre propose « Résiliés à clôturer » (contrat actif, date
+// d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »).
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -24,7 +29,8 @@ export default function ContratsRecurrents() {
   const [contrats, setContrats] = useState<ContratRecurrent[]>([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState('');
-  const [filtre, setFiltre] = useState<StatutContratRecurrent | ''>('');
+  const [filtre, setFiltre] = useState<StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | ''>('');
+  const fuseau = useCompanyTimezone();
   const [formulaireOuvert, setFormulaireOuvert] = useState(false);
 
   const charger = useCallback(async () => {
@@ -43,7 +49,9 @@ export default function ContratsRecurrents() {
   }, []);
   useEffect(() => { void charger(); }, [charger]);
 
-  const visibles = filtre ? contrats.filter((c) => c.statut === filtre) : contrats;
+  const aujourdhui = jourCivilEntrepriseIso(fuseau);
+  const visibles = filtre === FILTRE_RESILIES_A_CLOTURER ? contrats.filter((c) => resilieACloturer(c, aujourdhui))
+    : filtre ? contrats.filter((c) => c.statut === filtre) : contrats;
 
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -56,9 +64,10 @@ export default function ContratsRecurrents() {
     </div>
     {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
     <label className="text-sm text-gray-700 flex items-center gap-2">Statut
-      <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | '')}>
+      <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | '')}>
         <option value="">Tous les statuts</option>
         {Object.entries(LIBELLES_STATUT).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+        <option value={FILTRE_RESILIES_A_CLOTURER}>Résiliés à clôturer</option>
       </select>
     </label>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
@@ -72,6 +81,7 @@ export default function ContratsRecurrents() {
               <p className="mt-1 text-sm text-gray-600">{c.client.raisonSociale} · {LIBELLES_TYPE[c.type]}</p>
               <p className="mt-1 text-sm text-gray-500">Début : {jourDe(c.dateDebut)} · Facturation {libellePeriodicite(c.periodiciteFacturationMois).toLowerCase()} · {libelleEngagement(c)}</p>
               {c.contratMaintenance && <p className="mt-1 text-sm text-gray-500">Contrat de maintenance rattaché : {c.contratMaintenance.titre}</p>}
+              {ligneResiliationListe(c) && <p className="mt-1 text-sm text-amber-800">{ligneResiliationListe(c)}</p>}
             </div>
             <span className={`self-start rounded-full px-3 py-1 text-sm font-medium ${c.statut === 'ACTIF' ? 'bg-emerald-50 text-emerald-700' : c.statut === 'ANNULE' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{LIBELLES_STATUT[c.statut]}</span>
           </div>

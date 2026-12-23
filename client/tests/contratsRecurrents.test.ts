@@ -622,10 +622,12 @@ test('historique : un résumé français pour chacune des douze actions, champs 
 // Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 : « Oui, motifs légaux compris ») : libellés de l'initiative et de la
 // nature d'une résiliation (choix d'affichage par défaut, à confirmer ; textes de la correction ce7a1410, avis de
 // l'expert-comptable du 23-12-2026), relevés contre les listes du serveur (contratsRecurrents/resiliation.ts), avec les mots de
-// ses refus. Le refus de la nature dit « inexécution par le prestataire », l'écran « Inexécution ou mauvaise exécution par le
-// prestataire » (spécification de ce7a1410) : le test exige le mot commun, « inexécution », et la même fin, « par le
-// prestataire ». Écarte : un code affiché (SOCIETE, FAUTE_PRESTATAIRE) ; une liste qui oublierait ou ajouterait une valeur ; la
-// « faute du prestataire » d'avant ce7a1410 ; des mots qui ne seraient pas ceux du refus du serveur.
+// ses refus. L'écran dit « Inexécution ou mauvaise exécution par le prestataire » (spécification de ce7a1410) ; depuis le lot
+// K-3b-1 (cadrage, périmètre 5, « libellé unique »), les deux refus du serveur qui citent cette nature (nature invalide, motif
+// légal à l'initiative de la société) prennent ce libellé, mot pour mot, au lieu de « inexécution par le prestataire ».
+// Écarte : un code affiché (SOCIETE, FAUTE_PRESTATAIRE) ; une liste qui oublierait ou ajouterait une valeur ; la « faute du
+// prestataire » d'avant ce7a1410 ; des mots qui ne seraient pas ceux du refus du serveur ; un refus qui garderait l'ancien
+// libellé « inexécution par le prestataire ».
 test('résiliation, libellés : initiative et nature, exactement les valeurs du serveur, en français, avec les mots de ses refus', () => {
   assert.deepEqual(cles(LIBELLES_INITIATIVE_RESILIATION), triees(listeDuServeur(RESILIATION, 'INITIATIVES_RESILIATION')));
   assert.deepEqual(cles(LIBELLES_NATURE_RESILIATION), triees(listeDuServeur(RESILIATION, 'NATURES_RESILIATION')));
@@ -641,9 +643,10 @@ test('résiliation, libellés : initiative et nature, exactement les valeurs du 
   const minuscule = (texte: string) => texte.charAt(0).toLocaleLowerCase('fr-FR') + texte.slice(1);
   assert.ok(RESILIATION.includes(`: ${minuscule(LIBELLES_INITIATIVE_RESILIATION.CLIENT)} ou ${minuscule(LIBELLES_INITIATIVE_RESILIATION.SOCIETE)}.`), 'refus de l’initiative');
   assert.ok(RESILIATION.includes(`: ${minuscule(LIBELLES_NATURE_RESILIATION.ORDINAIRE)}, ou un motif légal (`), 'refus de la nature : ordinaire');
-  for (const code of ['RETRACTATION', 'MOTIF_CONTRAT'] as const) assert.ok(RESILIATION.includes(minuscule(LIBELLES_NATURE_RESILIATION[code])), `refus de la nature : ${code}`);
-  assert.match(LIBELLES_NATURE_RESILIATION.FAUTE_PRESTATAIRE, /^Inexécution .*par le prestataire$/, 'nature : inexécution par le prestataire');
-  assert.ok(RESILIATION.includes('ou un motif légal (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat).'), 'refus de la nature : mêmes notions');
+  for (const code of ['RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const) assert.ok(RESILIATION.includes(minuscule(LIBELLES_NATURE_RESILIATION[code])), `refus de la nature : ${code}`);
+  assert.ok(RESILIATION.includes('ou un motif légal (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat).'), 'refus de la nature : libellé de l’écran');
+  assert.ok(RESILIATION.includes('Ces motifs (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client.'), 'refus du motif légal de la société : libellé de l’écran');
+  assert.ok(!RESILIATION.includes('inexécution par le prestataire'), 'plus de « inexécution par le prestataire » dans les refus');
   assert.ok(!/faute du prestataire/i.test(RESILIATION), 'plus de « faute du prestataire » dans les refus');
   assert.ok(RESILIATION.includes(`Le ${minuscule(LIBELLES_NATURE_RESILIATION.DEFAUT_INFORMATION)} ne vaut`), 'refus du défaut d’information');
 });

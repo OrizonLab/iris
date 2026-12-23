@@ -10,6 +10,9 @@ import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecur
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
+import { AnnulerResiliation, AvertissementsResiliation, NoterResiliation } from '../components/ResiliationContrat';
+import { useCompanyTimezone } from '../companyTimezoneContext';
+import { annulationProposee, notationResiliation } from '../lib/resiliationContrat';
 import {
   augmentationLisible, contratActif, contratRemisable, jourDe, LIBELLE_AUGMENTATION, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
   LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, libelleDureeReconduction, libellePreavis, libelleRegime,
@@ -27,7 +30,9 @@ import {
 // création ou un refus. Augmentation annuelle d'un abonnement (K-4a) : affichée avec les options, modifiable sur un
 // abonnement actif par sa propre action, avec un motif (AugmentationContrat). Résiliation notée (K-3a-2a) : affichée en lecture
 // sous les options ; les options et le taux d'augmentation ne se modifient plus tant qu'elle l'est (refus du serveur), d'où les
-// actions masquées ; noter et annuler une résiliation se font par l'API, leurs formulaires viennent avec K-3b.
+// actions masquées. Depuis K-3b-1 : « Noter une résiliation » sur un contrat actif sans résiliation, « Annuler la résiliation »
+// jusqu'au jour de sa date d'effet (jour de la société rendu par l'échéancier ; inconnu : proposé, le serveur juge), avertissements
+// du serveur affichés jusqu'à leur fermeture, et « Notée le … par … » lu dans l'historique. Un seul formulaire ouvert à la fois.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -42,6 +47,9 @@ export default function ContratRecurrentDetail() {
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
   const [editionAugmentation, setEditionAugmentation] = useState(false);
+  const [formulaireResiliation, setFormulaireResiliation] = useState<'NOTER' | 'ANNULER' | null>(null);
+  const [avertissements, setAvertissements] = useState<string[]>([]);
+  const fuseau = useCompanyTimezone();
   const [dialogue, setDialogue] = useState<'TERMINE' | 'ANNULE' | null>(null);
 
   const charger = useCallback(async () => {
@@ -75,6 +83,8 @@ export default function ContratRecurrentDetail() {
 
   const actif = contratActif(contrat);
   const resilie = resiliationNotee(contrat);
+  const formulaireOuvert = edition || editionAugmentation || formulaireResiliation !== null;
+  const notation = resilie ? notationResiliation(journal, fuseau) : null;
   const options: [string, string][] = [
     ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
@@ -95,6 +105,7 @@ export default function ContratRecurrentDetail() {
       <h1 className="text-2xl font-bold text-gray-900 break-words">{contrat.libelle}</h1>
     </div>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
+    <AvertissementsResiliation avertissements={avertissements} onFermer={() => setAvertissements([])} />
     <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{options.map(([terme, valeur]) => (
         <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
@@ -102,15 +113,23 @@ export default function ContratRecurrentDetail() {
         <h2 id="titre-resiliation" className="text-base font-semibold text-amber-900 m-0">Résiliation notée</h2>
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{lignesResiliation(contrat).map(([terme, valeur]) => (
           <div key={terme} className="min-w-0"><dt className="text-sm text-gray-600">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
+        {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
       </div>}
-      {actif && !edition && <div className="flex flex-wrap gap-2">
+      {actif && !formulaireOuvert && <div className="flex flex-wrap gap-2">
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
-        {contrat.type === 'ABONNEMENT' && !editionAugmentation && !resilie
+        {contrat.type === 'ABONNEMENT' && !resilie
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
+        {!resilie && <button type="button" className="btn btn-secondary" onClick={() => { setAvertissements([]); setFormulaireResiliation('NOTER'); }}>Noter une résiliation</button>}
+        {annulationProposee(contrat, aujourdhui)
+          && <button type="button" className="btn btn-secondary" onClick={() => setFormulaireResiliation('ANNULER')}>Annuler la résiliation</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
     </section>
+    {actif && formulaireResiliation === 'NOTER' && !resilie && <NoterResiliation contrat={contrat} echeancier={echeancier} aujourdhui={aujourdhui}
+      onFermer={() => setFormulaireResiliation(null)} onFait={(liste) => { setFormulaireResiliation(null); setAvertissements(liste); void charger(); }} />}
+    {actif && formulaireResiliation === 'ANNULER' && resilie && <AnnulerResiliation contrat={contrat}
+      onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}
     {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
       onFait={() => { setEditionAugmentation(false); void charger(); }} />}
     {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}

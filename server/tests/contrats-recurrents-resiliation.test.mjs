@@ -72,7 +72,8 @@ const TITRE = 'Lot K-3a-2a : résiliation d’un contrat récurrent — noter, a
 
 // Messages exacts (apostrophe typographique), relevés dans le code du lot aux commits ce7a1410, f1445570 et 69f2b692
 // (contratsRecurrents/resiliation.ts, routes.ts, lignes.ts, facturationCalcul.ts, augmentation.ts et la migration, apostrophe
-// droite du SQL).
+// droite du SQL). Lot K-3b-1 (cadrage, périmètre 5, « libellé unique ») : les refus de la nature et du motif légal de la
+// société prennent le libellé de l'écran, « inexécution ou mauvaise exécution par le prestataire ».
 const REFUS = {
   garde: REFUS_BANC.garde,
   authentification: REFUS_BANC.authentification,
@@ -83,11 +84,11 @@ const REFUS = {
   dateDemande: 'La date de réception de la résiliation doit être valide au format JJ-MM-AAAA.',
   dateEffet: 'La date d’effet (dernier jour du service, inclus) doit être valide au format JJ-MM-AAAA.',
   initiative: 'Indiquez l’initiative de la résiliation : le client ou la société.',
-  nature: 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat).',
+  nature: 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat).',
   jusquAuTerme: 'La facturation jusqu’au terme n’est pas encore disponible : notez la résiliation sans elle.',
   dejaNotee: 'Une résiliation est déjà notée sur ce contrat : annulez-la avant d’en noter une autre.',
   demandeFuture: 'La date de réception de la résiliation ne peut pas être future.',
-  motifLegalSociete: 'Ces motifs (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client. Pour une résiliation par la société, choisissez « ordinaire ».',
+  motifLegalSociete: 'Ces motifs (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client. Pour une résiliation par la société, choisissez « ordinaire ».',
   motifConsommateur: 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un client consommateur ou non-professionnel.',
   preavisNonRenseigne: 'Le préavis du contrat n’est pas renseigné : renseignez-le avant de noter une résiliation ordinaire.',
   defautInformationSansReconduction: 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un contrat à reconduction tacite.',
