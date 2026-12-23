@@ -213,7 +213,7 @@ export const ROUTES_SESSION = {
   'POST /api/contrats-recurrents/:id/resiliation': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/resiliation/annulation': A('contrat-recurrent'),
   // Correction motivée de la date d'effet d'une résiliation notée (lot K-3a-4 ; réponse de Nelson du 23-12-2026, « Oui, correction
-  // motivée » ; mêmes droits que la saisie et l'annulation) : même garde, en session seulement. Écriture (a) : un corps vide est
+  // motivée » ; mêmes droits que la saisie et l'annulation, choix par défaut, à confirmer) : même garde, en session seulement. Écriture (a) : un corps vide est
   // refusé (400 de la date d'effet corrigée) avant toute lecture, même sur un contrat inexistant ; non marquée
   // validation-avant-droit : le gestionnaire ne fait aucun contrôle de droit ni de périmètre après la garde (le périmètre des
   // factures ne règle que le numéro cité dans un refus). Réponses éprouvées par contrats-recurrents-correction-resiliation.test.mjs.

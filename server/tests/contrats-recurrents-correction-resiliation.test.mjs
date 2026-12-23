@@ -89,9 +89,11 @@ const REFUS = {
   baseEngagement: 'Contrat récurrent : l\'engagement restant de sa résiliation est facturé ; la résiliation ne s\'annule plus et ne change plus.',
 };
 const TEXTES = {
-  // B4 (texte reformulé par le code : « Les jours du … au … deviennent dus », au lieu de « Les périodes jusqu’au … redeviennent à
-  // facturer » du cadrage ; même sens, choix par défaut à confirmer).
-  joursDus: (depuisFr, jusquaFr) => `Les jours du ${depuisFr} au ${jusquaFr} deviennent dus : ils se facturent au prix gelé à la résiliation, et la facturation automatique, si elle est activée, les facturera à son prochain passage.`,
+  // B4 (texte corrigé après l'audit des montants de #1023 : « deviennent dus » et « les facturera » étaient faux pour des jours déjà
+  // facturés en entier, ou déjà dus au titre de l'engagement restant ; choix par défaut, à confirmer).
+  joursDus: (depuisFr, jusquaFr) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`,
+  // R-1023-1 de l'avis de l'expert-comptable sur #1023 : terme déplacé par la correction, dit avant les jours qui changent de pièce.
+  termeDeplace: (avantFr, apresFr) => `Le terme de l’engagement passe du ${avantFr} au ${apresFr} : les sommes restant dues courent jusqu’à cette nouvelle date.`,
   ligneClose: (designation, finFr) => `La ligne « ${designation} », close le ${finFr}, n’est pas facturée au-delà de cette date, même avec la date d’effet corrigée.`,
   unePeriode: (effetFr) => `Une période est déjà facturée au-delà de la date d’effet : à partir du ${effetFr}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.`,
   periodes: (n, effetFr) => `${n} périodes sont déjà facturées au-delà de la date d’effet : à partir du ${effetFr}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez leurs brouillons puis facturez les périodes raccourcies.`,
@@ -480,7 +482,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const { res, nouvelles } = await ecriture(() => corriger(c.id, corpsCorrection({ dateEffet: '20-01-2025' })), 200, 'correction jusqu’au terme');
       assert.deepEqual(choisir(res.body, ['resiliationEffetLe', 'resiliationJusquAuTerme', 'resiliationTermeLe']),
         { resiliationEffetLe: minuit('2025-01-20'), resiliationJusquAuTerme: true, resiliationTermeLe: minuit('2025-12-31') }, 'réponse');
-      assert.deepEqual(res.body.avertissements, [TEXTES.jusquAuTerme('31-12-2025', true), TEXTES.joursDus('16-06-2024', '20-01-2025'), TEXTES.ligneClose(ligne2, '30-09-2024')], 'avertissements');
+      assert.deepEqual(res.body.avertissements, [TEXTES.jusquAuTerme('31-12-2025', true), TEXTES.termeDeplace('31-12-2024', '31-12-2025'), TEXTES.joursDus('16-06-2024', '20-01-2025'), TEXTES.ligneClose(ligne2, '30-09-2024')], 'avertissements');
       const lu = await enBase(c.id);
       assert.deepEqual([lu.effet, lu.jusquAuTerme, lu.terme], ['2025-01-20', true, '2025-12-31'], 'en base');
       assert.deepEqual([choisir(nouvelles[0].avant, ['resiliationEffetLe', 'resiliationTermeLe']), choisir(nouvelles[0].apres, ['resiliationEffetLe', 'resiliationTermeLe'])],
@@ -591,6 +593,38 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => corriger(c.id, corpsCorrection({ dateEffet: '20-02-2025' })), 422, REFUS.tropLong, 'échéance qui finit après la date corrigée');
       assert.equal((await corrige(c.id, { dateEffet: '01-03-2025' })).resiliationEffetLe, minuit('2025-03-01'), 'admise');
     });
+
+    // Audit des montants de #1023 (ajout) : facturation jusqu'au terme et échéance figée qui dépasse le terme. Contrat du
+    // 15-01-2024, engagement de 12 mois (fin le 14-01-2025), reconduction tacite de 12 mois, 100,00 € HT par mois ; janvier 2025
+    // facturé en entier et émis avant la résiliation ; résiliation jusqu'au terme à effet du 30-11-2024 (terme : 14-01-2025),
+    // corrigée au 15-12-2024 (même terme). B3 : l'échéance de janvier finit après la date corrigée, elle se compare à l'échéancier
+    // sans résiliation (100,00 €) et concorde : la correction est admise, et la part qui suit le terme reste à créditer. Puis
+    // décembre raccourci au 15 : arrondi(100 × 15 / 31) = 48,39 € ; engagement restant : 100,00 − 48,39 = 51,61 € (janvier,
+    // facturé en entier, n'y entre pas) ; avoir de janvier : 100,00 − arrondi(100 × 14 / 31) = 100,00 − 45,16 = 54,84 € HT.
+    // Écarte : l'échéance comparée à l'échéancier au terme (janvier au 14 : 45,16 €, refus 409 à tort) ; un engagement restant qui
+    // compterait encore janvier (96,77 €) ; un avoir calculé à l'ancienne date ou à la date corrigée au lieu du terme.
+    test('audit : jusqu’au terme, échéance qui dépasse le terme — correction admise (échéancier sans résiliation, et non au terme), décembre à 48,39 €, engagement restant à 51,61 €, avoir de janvier à 54,84 € HT', async () => {
+      assert.equal(ht('100', '2024-12-01', '2024-12-15'), 4839n, 'témoin : décembre au 15');
+      assert.equal(ht('100', '2025-01-01', '2025-01-14'), 4516n, 'témoin : janvier au terme (lecture écartée pour la concordance)');
+      const designation = `TEST Ligne audit terme ${b.suffixe()}`;
+      const c = await contrat({ dateDebut: '15-01-2024', dureeEngagementMois: 12, reconductionTacite: true, lignes: [b.ligne({ designation, dateDebut: '15-01-2024' })] });
+      const janvier = await factureEcheance(c.id, '2025-01-01', { emise: true });
+      assert.equal((await b.facture(janvier.id)).totalHt, '100.00', 'janvier 2025 facturé en entier');
+      const notee = await resilie(c.id, { dateDemande: '15-10-2024', dateEffet: '30-11-2024', jusquAuTerme: true });
+      assert.equal(notee.resiliationTermeLe, minuit('2025-01-14'), 'terme noté : fin de l’engagement');
+      const r = await corrige(c.id, { dateEffet: '15-12-2024' });
+      assert.deepEqual([r.resiliationEffetLe, r.resiliationTermeLe], [minuit('2024-12-15'), minuit('2025-01-14')], 'correction admise, terme inchangé');
+      assert.equal(r.avertissements[0], 'Une période est déjà facturée au-delà du terme de l’engagement (14-01-2025) ou en brouillon au-delà de la date d’effet : à partir du 15-12-2024, créditez la part qui suit le terme depuis la fiche du contrat (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne avant la facture de l’engagement restant.', 'janvier au-delà du terme');
+      assert.equal(r.avertissements[1], TEXTES.jusquAuTerme('14-01-2025', false));
+      assert.ok(r.avertissements[2]?.startsWith('Les jours du 01-12-2024 au 15-12-2024 '), JSON.stringify(r.avertissements));
+      const decembre = await factureEcheance(c.id, '2024-12-01', { emise: true });
+      assert.equal((await b.facture(decembre.id)).totalHt, '48.39', 'décembre raccourci à la date corrigée');
+      const a = await apercuEngagement(c.id);
+      assert.equal(centimes(a.totalHt), 10000n - 4839n, 'engagement restant : 51,61 €');
+      const { avoir } = await avoirResiliation(janvier.id);
+      assert.equal(centimes(avoir.totalHt), 10000n - 4516n, 'avoir de janvier : part après le terme, 54,84 € HT');
+    });
+
 
     // ==================================================================================================================
     // Refus après un crédit ou une facture de l'engagement restant (B2, C3 : refus provisoire, choix par défaut à confirmer ;
@@ -850,6 +884,29 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual([erreur?.code, erreur?.constraint], ['23514', 'ContratRecurrent_resiliation_correction_check'], `${ensemble.slice(0, 140)} : ${JSON.stringify(erreur)}`);
       }
       assert.equal(await essai(c.id, `"resiliationEffetLe" = '2025-03-20', "resiliationCorrigeeLe" = "resiliationNoteeLe" + interval '1 millisecond', "resiliationCorrigeeParId" = '${AD}'`), null, 'une milliseconde après la saisie : admis');
+    });
+
+    // Proposé par l'audit des droits de #1023 (T) : le numéro de l'avoir ou de la facture de l'engagement restant est nommé à
+    // l'assistante technique quand la pièce est dans son périmètre (pièces créées par une assistante technique, quelle qu'elle soit).
+    // Écarte : un refus qui cacherait toujours le numéro à l'assistante (périmètre lu comme vide), ou qui ne le montrerait qu'à
+    // l'assistante qui a créé la pièce (périmètre nominatif, contraire au point 33 du 24-10-2026, « non nomminative »).
+    test('après un crédit ou une facture de l’engagement restant de son poste : le numéro est nommé à chaque assistante technique, comme à l’administration', async () => {
+      const c = await contrat();
+      const mars = await b.facturer(c.id, '2025-03-01', { auth: b.par('AT') });
+      await b.emise(mars.id, b.par('AT'));
+      await resilie(c.id);
+      const { avoir } = await b.ok(b.appeler('post', `/factures/${mars.id}/avoir-resiliation`, {}, b.par('AT')), 201);
+      assert.ok(avoir?.numero, 'avoir numéroté');
+      for (const code of ['SA', ...ASSISTANTES]) await b.refuse(() => corriger(c.id, corpsCorrection(), b.par(code)), 409, REFUS.creditAvoir(avoir.numero), `${code} : avoir de son poste`);
+      const t = await contrat({ dateDebut: '01-01-2024', dureeEngagementMois: 12, reconductionTacite: true, lignes: [b.ligne({ designation: `TEST Ligne engagement AT ${b.suffixe()}`, dateDebut: '01-01-2024' })] });
+      await resilie(t.id, { dateDemande: '15-05-2024', dateEffet: '30-06-2024', jusquAuTerme: true });
+      await factureEcheance(t.id, '2024-06-01', { emise: true });
+      const a = await apercuEngagement(t.id);
+      const engagement = await b.ok(b.appeler('post', `/contrats-recurrents/${t.id}/engagement-restant/facture`, { dateEmission: fr(b.jour), dateEcheance: fr(b.jour), totalHtAttendu: a.totalHt }, b.par('AT')), 201);
+      await b.emise(engagement.id, b.par('AT'));
+      const numero = (await b.facture(engagement.id)).numero;
+      assert.ok(numero, 'facture numérotée');
+      for (const code of ['SA', ...ASSISTANTES]) await b.refuse(() => corriger(t.id, corpsCorrection({ dateEffet: '31-07-2024' }), b.par(code)), 409, REFUS.engagementFacture(numero), `${code} : facture de son poste`);
     });
 
     // ==================================================================================================================

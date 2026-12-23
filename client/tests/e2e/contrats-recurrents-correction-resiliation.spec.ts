@@ -10,7 +10,7 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // de cohérence) : bouton « Corriger la date d’effet » quand « Annuler la résiliation » ne l'est plus (B1 : date notée passée) ;
 // formulaire prérempli avec la date notée, rappel de la réception, de l'initiative et de la nature ; même date refusée sans
 // requête ; confirmation quand la date corrigée est passée (N6) ; refus du serveur affiché, saisie gardée ; avertissements du
-// serveur affichés tels quels (B4 : jours redevenus dus) ; « Date d’effet corrigée le … par … (motif : …) » (N7) ; historique
+// serveur affichés tels quels (B4 : jours qui relèvent des échéances) ; « Date d’effet corrigée le … par … (motif : …) » (N7) ; historique
 // « Correction de la date d’effet de la résiliation ».
 //
 // Parcours critique (règle 2 : la date d'effet borne la facturation), dans Chromium, par une assistante technique (mêmes droits
@@ -45,7 +45,7 @@ const REFUS_MEME_DATE = 'La date d’effet corrigée est celle déjà notée : r
 const MESSAGE_MOTIF = 'Le motif doit compter de 3 à 500 caractères, sans retour à la ligne ni caractère de contrôle.';
 const EFFET_CORRIGE_PASSE = (effetFr: string) => `La date d’effet corrigée, le ${effetFr}, est passée : une fois corrigée, la facturation s’arrêtera à cette date.`;
 const REFUS_AVANT_RECEPTION = (receptionFr: string) => `La date d’effet est au plus tôt le ${receptionFr} (le jour de la réception de la résiliation).`;
-const JOURS_DUS = (depuisFr: string, jusquaFr: string) => `Les jours du ${depuisFr} au ${jusquaFr} deviennent dus : ils se facturent au prix gelé à la résiliation, et la facturation automatique, si elle est activée, les facturera à son prochain passage.`;
+const JOURS_DUS = (depuisFr: string, jusquaFr: string) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`;
 const TITRE_AVERTISSEMENTS = 'Date d’effet corrigée. Points à vérifier :';
 const LIBELLE_HISTORIQUE = 'Correction de la date d’effet de la résiliation';
 // Actions de la fiche d'un contrat actif résilié, toutes masquées tant qu'un formulaire est ouvert (un seul formulaire à la fois).
@@ -191,7 +191,7 @@ test.describe('contrats récurrents : correction motivée de la date d’effet d
     await expect(f).toHaveCount(0);
     expect(envois.map((e) => e.corps)).toEqual([{ dateEffet: fr(veilleReception), motif }, { dateEffet: fr(corrigee), motif }]);
 
-    // Avertissements du serveur, titrés pour la correction (B4 : jours redevenus dus).
+    // Avertissements du serveur, titrés pour la correction (B4 : jours qui relèvent des échéances).
     const zone = avertissements(page);
     await expect(zone).toContainText(TITRE_AVERTISSEMENTS);
     await expect(zone.locator('li')).toHaveText([JOURS_DUS(fr(`${mois}-18`), fr(corrigee))]);

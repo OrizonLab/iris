@@ -179,7 +179,7 @@ for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
 // du 28-11-2026) : noter une résiliation d'un contrat récurrent et l'annuler, par AT comme par l'administration.
 const ROUTES_COMME_AD_K3A2A = ['POST /api/contrats-recurrents/:id/resiliation', 'POST /api/contrats-recurrents/:id/resiliation/annulation'];
 for (const route of ROUTES_COMME_AD_K3A2A) ROUTES_COMME_AD.add(route);
-// Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction motivée » ; mêmes droits que la saisie et l'annulation) : corriger
+// Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction motivée » ; mêmes droits que la saisie et l'annulation, choix par défaut, à confirmer) : corriger
 // la date d'effet d'une résiliation notée, avec un motif, par AT comme par l'administration.
 const ROUTES_COMME_AD_K3A4 = ['POST /api/contrats-recurrents/:id/resiliation/correction'];
 for (const route of ROUTES_COMME_AD_K3A4) ROUTES_COMME_AD.add(route);

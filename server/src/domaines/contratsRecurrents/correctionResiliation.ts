@@ -31,8 +31,11 @@ import {
 // - refusée si une facture d'échéance ne concorde plus (B3) : une échéance qui finit au plus tard à la date corrigée concorde avec
 //   l'échéancier à cette date ; une échéance qui finit après concorde avec l'échéancier sans résiliation (même test que l'avoir de
 //   résiliation, qui la créditera) ;
-// - aucune facture ni aucun avoir n'est écrit ; une date plus tardive rend dus des jours, facturés au prix gelé à la résiliation
-//   (« Non, prix gelé à la résiliation ») et, si elle est activée, par la facturation automatique à son prochain passage (B4).
+// - aucune facture ni aucun avoir n'est écrit ; avec une date plus tardive, les jours entre les deux dates relèvent des échéances du
+//   contrat, au prix gelé à la résiliation (« Non, prix gelé à la résiliation ») ; ceux qui ne sont pas encore facturés le sont par
+//   leur facture d'échéance, que la facturation automatique crée à son prochain passage si elle est activée (B4). L'avertissement ne
+//   dit pas qu'ils « deviennent dus » : déjà facturés en entier, ou dus au titre de l'engagement restant avec la facturation
+//   jusqu'au terme, ils l'étaient déjà (audit des montants de #1023).
 // Mêmes droits que la saisie et l'annulation. Horodatage et auteur de la correction sur le contrat (garde en base) ; chaque
 // correction au journal (CORRECTION_RESILIATION), avec son motif.
 
@@ -40,7 +43,8 @@ const REFUS_DATE_EFFET_CORRIGEE = 'La date d’effet corrigée (dernier jour du 
 export const REFUS_MEME_DATE = 'La date d’effet corrigée est celle déjà notée : rien n’est corrigé.';
 export const refusPasEncorePassee = (effet: string) => `La date d’effet notée, le ${jourFr(effet)}, n’est pas encore passée : pour la changer, annulez la résiliation avec l’accord du client, puis notez-la de nouveau.`;
 export const refusConcordanceCorrection = (designation: string, periodeDebut: string) => `Une facture d’échéance ne concorderait plus avec la date d’effet corrigée (ligne « ${designation} », période commençant le ${jourFr(periodeDebut)}) : annulez-la par un avoir total (la contrepassation d’un règlement reçu est réservée à l’administration), ou abandonnez son brouillon, avant de corriger la date d’effet.`;
-export const avertissementJoursDus = (depuis: string, jusqua: string) => `Les jours du ${jourFr(depuis)} au ${jourFr(jusqua)} deviennent dus : ils se facturent au prix gelé à la résiliation, et la facturation automatique, si elle est activée, les facturera à son prochain passage.`;
+export const avertissementJoursDus = (depuis: string, jusqua: string) => `Les jours du ${jourFr(depuis)} au ${jourFr(jusqua)} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`;
+export const avertissementTermeDeplace = (avant: string, apres: string) => `Le terme de l’engagement passe du ${jourFr(avant)} au ${jourFr(apres)} : les sommes restant dues courent jusqu’à cette nouvelle date.`;
 export const avertissementLigneClose = (designation: string, fin: string) => `La ligne « ${designation} », close le ${jourFr(fin)}, n’est pas facturée au-delà de cette date, même avec la date d’effet corrigée.`;
 
 const jourSaisi = (valeur: unknown): string | null => dateIsoStricte(valeur)?.slice(0, 10) ?? null;
@@ -131,6 +135,9 @@ export function enregistrerRoutesCorrectionResiliation(app: Express): void {
         const maintenance = await avertissementMaintenance(tx, contrat.contratMaintenance);
         if (maintenance) avertissements.push(maintenance);
         avertissements.push(...await avertissementsDeLaDateEffet(tx, contrat.id, dateEffet, termeJusquAuTerme));
+        // Terme déplacé par la correction (R-1023-1 de l'avis de l'expert-comptable) : dit avant les jours qui changent de pièce.
+        const termeNote = contrat.resiliationTermeLe ? jour(contrat.resiliationTermeLe) : null;
+        if (termeJusquAuTerme && termeNote && termeJusquAuTerme.terme !== termeNote) avertissements.push(avertissementTermeDeplace(termeNote, termeJusquAuTerme.terme));
         if (dateEffet > effetNote) avertissements.push(avertissementJoursDus(ajouterJoursCivils(effetNote, 1), dateEffet));
         // Ligne close entre les deux dates, ou avant le terme recalculé (N5) : elle n'est pas facturée au-delà de sa date de fin.
         const borne = termeJusquAuTerme ? termeJusquAuTerme.terme : dateEffet;

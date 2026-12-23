@@ -1618,7 +1618,8 @@ model ContratRecurrent {
   resiliationNoteeLe         DateTime?
   // Facturation jusqu'au terme (lot K-3a-3a ; réponses de Nelson du 23-12-2026, « Une facture unique à la date d'effet » et
   // « Aussi pendant une reconduction ») : choix posé avec la résiliation (ordinaire, du client, régime « Non ») et terme, fin
-  // de la période d'engagement ou reconduite qui contient la date d'effet ; figés avec elle (CHECK et déclencheurs en base).
+  // de la période d'engagement ou reconduite qui contient la date d'effet ; figés avec elle (CHECK et déclencheurs en base), le terme
+  // suivant seulement une correction de la date d'effet (lot K-3a-4).
   resiliationJusquAuTerme    Boolean   @default(false)
   resiliationTermeLe         DateTime?
   // Correction motivée de la date d'effet (lot K-3a-4 ; réponse de Nelson du 23-12-2026, « Oui, correction motivée ») : horodatage
