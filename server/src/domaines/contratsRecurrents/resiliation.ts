@@ -46,6 +46,8 @@ const REFUS_MOYEN_ACCORD = 'Indiquez le moyen de l’accord du client (de 3 à 1
 const REFUS_DATE_ACCORD = 'La date de l’accord du client doit être valide au format JJ-MM-AAAA.';
 
 export const enDate = (j: string) => new Date(`${j}T00:00:00.000Z`);
+// Jour saisi (JJ-MM-AAAA, AAAA-MM-JJ ou date-heure ISO, lue au jour écrit), rendu en AAAA-MM-JJ pour les comparaisons.
+const jourSaisi = (valeur: unknown): string | null => dateIsoStricte(valeur)?.slice(0, 10) ?? null;
 const jour = (valeur: Date | string) => dateSeuleEnJourCivil(valeur);
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
@@ -75,13 +77,13 @@ export function enregistrerRoutesResiliation(app: Express): void {
   app.post('/api/contrats-recurrents/:id/resiliation', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
-      const dateDemande = dateIsoStricte(body.dateDemande);
+      const dateDemande = jourSaisi(body.dateDemande);
       if (!dateDemande) return res.status(400).json({ error: REFUS_DATE_DEMANDE });
       const initiative = String(body.initiative ?? '');
       if (!(INITIATIVES_RESILIATION as readonly string[]).includes(initiative)) return res.status(400).json({ error: REFUS_INITIATIVE });
       const nature = String(body.nature ?? '');
       if (!(NATURES_RESILIATION as readonly string[]).includes(nature)) return res.status(400).json({ error: REFUS_NATURE });
-      const dateEffet = dateIsoStricte(body.dateEffet);
+      const dateEffet = jourSaisi(body.dateEffet);
       if (!dateEffet) return res.status(400).json({ error: REFUS_DATE_EFFET });
       if (body.jusquAuTerme !== undefined && body.jusquAuTerme !== null && body.jusquAuTerme !== false) return res.status(400).json({ error: REFUS_JUSQU_AU_TERME });
       const motif = motifContratValide(body.motif);
@@ -156,7 +158,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
       const body = (req.body || {}) as Record<string, unknown>;
       const motif = motifContratValide(body.motif);
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
-      const dateAccord = dateIsoStricte(body.dateAccordClient);
+      const dateAccord = jourSaisi(body.dateAccordClient);
       if (!dateAccord) return res.status(400).json({ error: REFUS_DATE_ACCORD });
       const moyenAccord = texteSansControle(body.moyenAccordClient, 3, 100);
       if (!moyenAccord) return res.status(400).json({ error: REFUS_MOYEN_ACCORD });

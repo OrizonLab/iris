@@ -309,8 +309,14 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           // Contrat résilié : la date d'effet borne chaque ligne (finFacturationContrat), ouverte comprise ; la clôture est admise
           // dès ce jour atteint, comme celle de tout contrat (4 « C »).
           const dernier = dernierJourFacture(contrat, lignes);
-          if (dernier && dernier > await aujourdhuiSociete(tx)) {
+          const aujourdhui = await aujourdhuiSociete(tx);
+          if (dernier && dernier > aujourdhui) {
             return refus(409, `Une ligne se facture encore jusqu’au ${dateFrancaise(new Date(`${dernier}T00:00:00.000Z`))} : le contrat se clôt à partir de cette date.`);
+          }
+          // Contrat résilié : clôture à partir de la date d'effet (B4 du contrôle du cadrage), même si ses lignes finissent
+          // avant ; jusque-là, la résiliation reste annulable.
+          if (contrat.resiliationEffetLe && contrat.resiliationEffetLe.toISOString().slice(0, 10) > aujourdhui) {
+            return refus(409, `La résiliation prend effet le ${dateFrancaise(contrat.resiliationEffetLe)} : le contrat se clôt à partir de cette date.`);
           }
         }
         // Un contrat de maintenance actif ou suspendu rattaché ne pourrait plus être détaché d'un contrat terminal,
@@ -333,7 +339,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           // peut pas finir avant sa dernière échéance facturée (garde en base) ; son avoir total, ou l'abandon du brouillon,
           // vient d'abord (K-3a-2b : avoir partiel).
           const effet = contrat.resiliationEffetLe;
-          const auDela = await tx.echeanceFacturee.findFirst({ where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet } }, select: { periodeDebut: true } });
+          const auDela = await tx.echeanceFacturee.findFirst({
+            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet } }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
+          });
           if (auDela) {
             return refus(409, `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : annulez sa facture par un avoir total, ou abandonnez son brouillon, avant de clôturer le contrat.`);
           }
