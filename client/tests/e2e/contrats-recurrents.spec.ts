@@ -457,7 +457,7 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect.poll(() => new URL(page.url()).pathname).toBe('/contrats-recurrents');
   const filtre = liste(page.locator('main'), 'Statut');
   await expect(filtre).toHaveValue('');
-  expect(await options(filtre)).toEqual(['Tous les statuts', 'Actif', 'Terminé', 'Annulé']);
+  expect(await options(filtre)).toEqual(['Tous les statuts', 'Actif', 'Terminé', 'Annulé', 'Résiliés à clôturer']);
   const carte = page.locator('article').filter({ has: page.getByRole('link', { name: libelle, exact: true }) });
   await expect(carte).toContainText(`${client.raisonSociale} · Maintenance`);
   await expect(carte).toContainText('Début : 15-01-2025 · Facturation annuelle · Sans engagement');
