@@ -3,7 +3,7 @@ import { FileText } from 'lucide-react';
 import { apiFetch } from '../api';
 import {
   AIDE_CATEGORIE, AIDE_DATE_PRESTATION, CATEGORIES_OPERATION, CHAMPS_DATES_EN_TETE, LIBELLES_CATEGORIE, OPTION_PROPOSITION, RAPPEL_A_CHOISIR,
-  RAPPEL_ECART, RENVOI_MENTIONS_ECHEANCE, champsEnTeteModifies, controleEnTete, estCategorie, etatCategorie, lectureEnTete, libelleProposition,
+  RAPPEL_ECART, RENVOI_MENTIONS_ECHEANCE, RENVOI_MENTIONS_ENGAGEMENT_RESTANT, champsEnTeteModifies, controleEnTete, estCategorie, etatCategorie, lectureEnTete, libelleProposition,
   naturesDesLignes, saisieDeLaPiece, type PieceEnTete, type SaisieEnTete,
 } from '../lib/enTeteFacture';
 import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
@@ -16,7 +16,7 @@ import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
 //   « Mentions de l’échéance » (MC-26). Contrôles des dates avant l'envoi, aux messages du serveur ; un refus de l'API s'affiche
 //   tel quel, et un 404 ou un 409 relit la liste (pièce émise ou sortie du périmètre entre-temps).
 // - Autre pièce : catégorie retenue à l'émission, référence, période et date, en lecture.
-export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null };
+export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; engagementRestant?: boolean };
 
 export function BoutonEnTeteFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
   return <button type="button" className="btn btn-secondary" aria-label={`En-tête de ${libellePiece}`} aria-expanded={ouvert} aria-controls="en-tete-facture" onClick={onBasculer}><FileText size={16} /> En-tête</button>;
@@ -123,7 +123,7 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
               onChange={(e) => setSaisie((actuelle) => ({ ...actuelle, referenceAchat: e.target.value }))} />
           </div>
           {echeance
-            ? <p className="text-sm text-gray-600 m-0">{RENVOI_MENTIONS_ECHEANCE}</p>
+            ? <p className="text-sm text-gray-600 m-0">{piece.engagementRestant ? RENVOI_MENTIONS_ENGAGEMENT_RESTANT : RENVOI_MENTIONS_ECHEANCE}</p>
             : (
               <div className="space-y-2">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

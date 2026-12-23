@@ -36,7 +36,7 @@ import { MOTIF_TAUX_REMISE } from '../src/lib/saisiesDecimales.ts';
 import {
   apercuPrixLigne, augmentationLisible, contratActif, contratRemisable, corpsCreation, corpsLigne, corpsModification, detachementPossible, fichesProposables, finDeLigne,
   horodatageEntree, jourDe, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat, LIBELLES_ACTION, LIBELLES_NATURE,
-  LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, lignesResiliation, resiliationNotee,
+  LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, lignesResiliation, resiliationNotee, LIBELLE_JUSQU_AU_TERME,
   LIBELLES_PERIODE_PRIX, LIBELLES_PERIODICITE, LIBELLES_STATUT, LIBELLES_STATUT_MAINTENANCE, LIBELLES_TERME, LIBELLES_TYPE, ligneDepuisFiche, ligneVide,
   natureDeFamille, optionsDe, optionsVides, periodeLisible, prixPeriodeAEnvoyer, prixPeriodePrerempli, prixUnitaireLisible, quantiteLisible,
   remiseLisible, resumeEntree, saisieDe, tauxRemiseSociete, tvaLisible,
@@ -686,14 +686,68 @@ test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesRes
 // clôturée inchangée, contrat de maintenance actif ou suspendu détaché ou clôturé d'abord. Écarte : l'aide d'avant ce7a1410, qui
 // taisait la veille du début et la ligne déjà clôturée (N4 des deux audits de 3987bd72) ; l'aide d'un contrat non résilié
 // (« Clôturez d'abord les lignes ») servie à un contrat résilié ; un sigle ou un code dans le texte.
+// Depuis K-3a-3b (cadrage, périmètre 7), sur instruction de Claude Code : une troisième aide, propre à un contrat résilié avec la
+// facturation jusqu'au terme (test suivant) ; l'aide d'un contrat résilié sans ce choix reste celle-ci, mot pour mot.
 test('aide de la clôture d’un contrat résilié : date d’effet atteinte, aucune facture au-delà, lignes ouvertes closes à la date d’effet ou à la veille de leur début, ligne déjà clôturée inchangée, contrat de maintenance d’abord ; en français, sans sigle', () => {
   const textes = textesDEcran('pages/ContratRecurrentDetail.tsx');
   const aides = textes.filter((t) => t.startsWith('Le contrat passera « Terminé »'));
-  assert.equal(aides.length, 2, `deux aides de clôture (contrat résilié ou non) : ${aides.join(' | ')}`);
-  const [resilie] = aides.filter((t) => t.includes('date d’effet de la résiliation'));
+  assert.equal(aides.length, 3, `trois aides de clôture (contrat résilié avec ou sans la facturation jusqu’au terme, contrat non résilié) : ${aides.join(' | ')}`);
+  const [resilie] = aides.filter((t) => t.includes('date d’effet de la résiliation') && !t.includes('engagement restant'));
   assert.equal(resilie, 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
   assert.ok(!resilie.includes('Clôturez d’abord') && !resilie.includes('toutes ses lignes doivent avoir une date de fin'), 'pas l’aide d’un contrat non résilié');
   assert.doesNotMatch(resilie, /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, 'aucun sigle');
+});
+
+// Lot K-3a-3b, cadrage, périmètre 7 : aide de la clôture d'un contrat résilié avec la facturation jusqu'au terme, qui dit ce que
+// fait le serveur (routes.ts, PATCH …/statut ; refusClotureEngagementRestant, engagementRestant.ts) : date d'effet atteinte ;
+// facture de l'engagement restant émise, sauf s'il n'y a rien à facturer (un brouillon en cours refuse la clôture) ; aucune
+// facture au-delà du terme ; lignes ouvertes closes au terme (borne des sommes dues), ou à la veille de leur début ; contrat de
+// maintenance d'abord. Servie seulement si `resiliationJusquAuTerme` est vrai. Écarte : l'aide d'un contrat résilié sans ce choix
+// (« closes à la date d'effet », faux ici) ; une aide qui tairait la facture de l'engagement restant ; une aide servie sur un
+// simple contrat résilié ; un sigle.
+test('aide de la clôture d’un contrat résilié jusqu’au terme : facture de l’engagement restant émise, aucune facture au-delà du terme, lignes closes au terme ; servie seulement avec le choix noté', () => {
+  const aides = textesDEcran('pages/ContratRecurrentDetail.tsx').filter((t) => t.startsWith('Le contrat passera « Terminé »') && t.includes('engagement restant'));
+  assert.deepEqual(aides, ['Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant doit être émise (sauf s’il n’y a rien à facturer jusqu’au terme), et aucune facture ne doit couvrir un jour après le terme de l’engagement. Ses lignes encore ouvertes prendront pour date de fin le terme (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.']);
+  assert.doesNotMatch(aides[0], /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, 'aucun sigle');
+  const page = readFileSync(path.join(SOURCES_CLIENT, 'pages/ContratRecurrentDetail.tsx'), 'utf8').replace(/\s+/g, ' ');
+  assert.ok(page.includes("aide={dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant"), 'aide servie à un contrat résilié avec le choix noté seulement, avant celle d’un contrat résilié');
+  // Le serveur refuse bien la clôture sur un brouillon en cours et sur un engagement restant non nul jamais facturé.
+  const engagement = source('src/domaines/contratsRecurrents/engagementRestant.ts');
+  assert.ok(engagement.includes('Le brouillon de la facture de l’engagement restant est en cours : émettez-le ou abandonnez-le avant de clôturer le contrat.'));
+  assert.ok(engagement.includes('if (calcul.totalHt === 0) return null;'), 'rien à facturer : la clôture passe sans facture');
+});
+
+// Lot K-3a-3b, cadrage, périmètre 2 : dans le bloc « Résiliation notée », la ligne « Facturation jusqu’au terme » : « Oui, par une
+// facture unique jusqu’au JJ-MM-AAAA » quand le choix est noté (terme figé par le serveur à la résiliation), et pas de ligne
+// sinon. Écarte : une ligne « Non » ajoutée sans le choix ; le terme en ISO ou reculé d'un jour (1er janvier sous UTC−9) ; une
+// ligne affichée sans terme ; une ligne affichée sans résiliation.
+test('résiliation, fiche : ligne « Facturation jusqu’au terme » « Oui, par une facture unique jusqu’au JJ-MM-AAAA » avec le choix noté ; absente sans lui', () => {
+  const contrat = (extra: Record<string, unknown> = {}) => ({ ...enBase(), lignes: [], ...extra }) as unknown as ContratRecurrent;
+  const cinq = lignesResiliation(contrat(RESILIE));
+  assert.equal(LIBELLE_JUSQU_AU_TERME, 'Facturation jusqu’au terme');
+  assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2028-01-01T00:00:00.000Z' })), [
+    ...cinq, ['Facturation jusqu’au terme', 'Oui, par une facture unique jusqu’au 01-01-2028'],
+  ]);
+  assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31' })).at(-1), ['Facturation jusqu’au terme', 'Oui, par une facture unique jusqu’au 31-12-2027']);
+  for (const extra of [{ resiliationJusquAuTerme: false, resiliationTermeLe: null }, { resiliationJusquAuTerme: undefined }, { resiliationJusquAuTerme: true, resiliationTermeLe: null }]) {
+    assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, ...extra })), cinq, JSON.stringify(extra));
+  }
+  assert.equal(cinq.length, 5);
+  assert.deepEqual(lignesResiliation(contrat({ resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31' })), [], 'sans résiliation : aucune ligne');
+});
+
+// N12 du contrôle du cadrage de K-3a-3b : l'historique d'une résiliation notée avec la facturation jusqu'au terme dit le choix et
+// le terme (entrée RESILIATION écrite par le serveur : contrat après, avec resiliationJusquAuTerme et resiliationTermeLe à minuit
+// UTC). Écarte : le choix tu ; le terme en ISO ou reculé d'un jour ; une troisième ligne écrite pour une résiliation sans le choix
+// (faux, ou vrai sans terme) ; une valeur non booléenne (« true » écrit en texte) prise pour le choix.
+test('historique d’une résiliation jusqu’au terme : troisième ligne « Engagement restant facturé jusqu’au terme, le JJ-MM-AAAA, par une facture unique » ; rien de plus sans le choix', () => {
+  const deux = ['Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : le client ; nature : Ordinaire, avec le préavis du contrat'];
+  assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2028-01-01T00:00:00.000Z' }))), [
+    ...deux, 'Engagement restant facturé jusqu’au terme, le 01-01-2028, par une facture unique',
+  ]);
+  for (const extra of [{ resiliationJusquAuTerme: false, resiliationTermeLe: null }, { resiliationJusquAuTerme: true, resiliationTermeLe: null }, { resiliationJusquAuTerme: 'true', resiliationTermeLe: '2028-01-01T00:00:00.000Z' }, {}]) {
+    assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, ...extra }))), deux, JSON.stringify(extra));
+  }
 });
 
 // Cadrage v2, « Journaux » (C8) : la remise du contrat dans l'historique, « Remise pour paiement d’avance : 10 % → 5 % », vide

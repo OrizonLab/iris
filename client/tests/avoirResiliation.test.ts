@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  LIBELLE_BOUTON_AVOIR_RESILIATION, aPartirDuLisible, avertissementAvoirsAnterieurs, mentionCreditee, messageApresAvoir, resteApresLisible,
+  LIBELLE_BOUTON_AVOIR_RESILIATION, aPartirDuLisible, avertissementAvoirsAnterieurs, mentionCreditee, messageApresAvoir, partCreditee, resteApresLisible,
   type AvoirAnterieurApercu,
 } from '../src/lib/avoirResiliation.ts';
 
@@ -96,4 +96,64 @@ test('message après l’émission : avoir n° et son TTC au format français, o
   const sansAvoir = 'Rien n’était à créditer : la part après la date d’effet est notée créditée, sans avoir.';
   assert.equal(messageApresAvoir({ avoir: null, sansAvoir: true }), sansAvoir);
   assert.equal(messageApresAvoir({ avoir: null, sansAvoir: false }), sansAvoir);
+});
+
+// --- Facturation jusqu'au terme (lot K-3a-3b, B3 du contrôle du cadrage) ---------------------------------------------------
+// Avec la facturation de l'engagement restant jusqu'au terme (#1016), la borne des sommes dues est le terme : l'avoir crédite ce
+// qui a été facturé après le terme, et non après la date d'effet. Les textes le disent quand l'aperçu (`termeLe`) ou l'échéancier
+// (`engagementRestant.terme`) rend un terme ; sans terme, ils restent ceux de K-3a-2b. Le libellé du bouton ne change pas (N-2 de
+// #1017 : les textes du serveur le citent). Écarte : « après la date d'effet » servi avec un terme (l'avoir crédite moins que ce
+// que le texte annonce) ; « après le terme » servi sans terme ; un terme vide ('') pris pour un terme ; le libellé du bouton changé.
+test('part créditée : après le terme de l’engagement avec la facturation jusqu’au terme, après la date d’effet sinon ; bouton inchangé', () => {
+  assert.equal(partCreditee('2027-12-31'), 'la part après le terme de l’engagement');
+  assert.equal(partCreditee('2027-12-31T00:00:00.000Z'), 'la part après le terme de l’engagement');
+  for (const sans of [null, undefined, '']) assert.equal(partCreditee(sans), 'la part après la date d’effet', `sans terme (${JSON.stringify(sans)})`);
+  assert.equal(LIBELLE_BOUTON_AVOIR_RESILIATION, 'Créditer la part après la date d’effet', 'libellé du bouton inchangé (N-2 de #1017)');
+});
+
+// À partir de quand l'avoir est possible (la date rendue par le serveur, `aPartirDu`, telle qu'écrite) : seul le nom de la part
+// change avec un terme. Écarte : la date du terme mise à la place de `aPartirDu` ; un recul d'un jour au fuseau UTC−9.
+test('à partir de quand l’avoir est possible, avec un terme : « Avoir de la part après le terme de l’engagement possible à partir du JJ-MM-AAAA. »', () => {
+  assert.equal(aPartirDuLisible('2026-11-30', '2027-10-31'), 'Avoir de la part après le terme de l’engagement possible à partir du 30-11-2026.');
+  assert.equal(aPartirDuLisible('2027-01-01T00:00:00.000Z', '2027-12-31'), 'Avoir de la part après le terme de l’engagement possible à partir du 01-01-2027.');
+  assert.equal(aPartirDuLisible('2026-06-23', null), 'Avoir de la part après la date d’effet possible à partir du 23-06-2026.');
+  assert.equal(aPartirDuLisible('2026-06-23', undefined), aPartirDuLisible('2026-06-23'));
+});
+
+// Avoirs déjà émis et message après l'émission, avec un terme : même phrase, part après le terme. Le message d'un avoir émis ne
+// nomme pas la part : il ne change pas. Écarte : « date d'effet » restée dans l'un des textes avec un terme.
+test('avoirs déjà émis et message après l’émission, avec un terme : la part après le terme de l’engagement ; message d’un avoir émis inchangé', () => {
+  const terme = '2027-10-31';
+  assert.equal(avertissementAvoirsAnterieurs([], terme), '');
+  assert.equal(avertissementAvoirsAnterieurs([avoir('AV-2027-0004')], terme),
+    'Cette facture porte déjà l’avoir n° AV-2027-0004 : s’il crédite déjà la part après le terme de l’engagement, désignez-le ; sinon, il reste acquis au client.');
+  assert.equal(avertissementAvoirsAnterieurs([avoir('AV-2027-0004'), avoir(null)], terme),
+    'Cette facture porte déjà les avoirs n° AV-2027-0004, n° — : désignez ceux qui créditent déjà la part après le terme de l’engagement ; les autres restent acquis au client.');
+  assert.equal(avertissementAvoirsAnterieurs([avoir('AV-2027-0004')], null), avertissementAvoirsAnterieurs([avoir('AV-2027-0004')]), 'sans terme : texte de K-3a-2b');
+  for (const r of [{ avoir: null, sansAvoir: true }, { avoir: null, sansAvoir: false }]) {
+    assert.equal(messageApresAvoir(r, terme), 'Rien n’était à créditer : la part après le terme de l’engagement est notée créditée, sans avoir.');
+  }
+  assert.equal(messageApresAvoir({ avoir: { numero: 'AV-2027-0012', totalTtc: 1234.5 }, sansAvoir: false }, terme), `Avoir n° AV-2027-0012 émis : 1${FINE}234,50 € TTC. Il se retrouve dans Factures.`);
+});
+
+// Mention d'une ligne figée créditée (B3) : la borne rendue par le serveur (`borneLe`, depuis #1016), suivie de « (terme de
+// l'engagement) » quand elle diffère de la date d'effet ; égale à la date d'effet (résiliation sans le choix) ou absente (réponse
+// d'avant #1016) : la date d'effet, sans ajout. Comparaison au jour (date seule ou minuit UTC). Écarte : la date d'effet affichée
+// alors que la part créditée suit le terme ; « (terme de l'engagement) » ajouté quand la borne est la date d'effet (formes
+// différentes du même jour comprises) ; un recul d'un jour au fuseau UTC−9 (borne au 1er janvier).
+test('mention d’une ligne créditée : la borne des sommes dues, suivie de « (terme de l’engagement) » quand elle diffère de la date d’effet ; sans ajout quand elle lui est égale ou absente', () => {
+  assert.equal(mentionCreditee({ avoirId: 'x', avoirNumero: 'AV-2027-0012', avecAvoir: true, montantCrediteHt: 150, effetLe: '2026-11-30', borneLe: '2027-10-31' }),
+    'part après le 31-10-2027 (terme de l’engagement) créditée par l’avoir n° AV-2027-0012 (150,00 € HT)');
+  assert.equal(mentionCreditee({ avoirId: null, avoirNumero: null, avecAvoir: true, montantCrediteHt: 0.01, effetLe: '2026-11-30', borneLe: '2028-01-01' }),
+    'part après le 01-01-2028 (terme de l’engagement) créditée par un avoir (0,01 € HT)');
+  assert.equal(mentionCreditee({ avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2026-11-30', borneLe: '2027-10-31' }),
+    'part après le 31-10-2027 (terme de l’engagement) notée créditée sans avoir');
+  // Borne égale à la date d'effet, sous deux formes du même jour : la date d'effet, sans ajout.
+  assert.equal(mentionCreditee({ avoirId: 'x', avoirNumero: 'AV-2027-0013', avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23T00:00:00.000Z', borneLe: '2026-06-23' }),
+    'part après le 23-06-2026 créditée par l’avoir n° AV-2027-0013 (501,03 € HT)');
+  assert.equal(mentionCreditee({ avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2026-06-23', borneLe: '2026-06-23T00:00:00.000Z' }),
+    'part après le 23-06-2026 notée créditée sans avoir');
+  // Réponse d'avant #1016, sans borne : la date d'effet.
+  assert.equal(mentionCreditee({ avoirId: 'x', avoirNumero: 'AV-2026-0012', avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23' }),
+    'part après le 23-06-2026 créditée par l’avoir n° AV-2026-0012 (501,03 € HT)');
 });

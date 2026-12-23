@@ -112,7 +112,7 @@ export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureRes
   if (!planningDayToIso(s.dateEffet.trim())) return 'Date d’effet invalide (JJ-MM-AAAA).';
   return null;
 }
-// Corps envoyé : dates telles que saisies (le serveur lit JJ-MM-AAAA), jamais « jusqu'au terme » (K-3a-3).
+// Corps envoyé : dates telles que saisies (le serveur lit JJ-MM-AAAA) ; « jusqu'au terme » (#1016) seulement si la case est cochée.
 export const corpsResiliation = (s: SaisieResiliation, motif: string) => ({
   dateDemande: s.dateDemande.trim(), initiative: s.initiative, nature: s.nature, dateEffet: s.dateEffet.trim(), motif,
   ...(s.jusquAuTerme ? { jusquAuTerme: true } : {}),

@@ -670,6 +670,12 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // (FacturesListe.tsx : une espace insécable avant « € »), qui ferait différer l'aperçu de l'échéancier.
   ['components/AvoirResiliation.tsx', 'forme des documents'],
   ['lib/avoirResiliation.ts', 'forme des documents'],
+  // Lot K-3a-3b (facture unique de l'engagement restant jusqu'au terme, écran de #1016) : l'aperçu de cette facture sous
+  // l'échéancier (PreparationFactureEngagementRestant.tsx : colonnes, ventilation et totaux), à la forme des documents
+  // (fmtMontantDocument), comme l'aperçu de la facture d'une échéance (PreparationFactureEcheance.tsx), dont il reprend la forme,
+  // et le PDF de la facture. Lecture écartée : le centime en devise de la liste des factures (FacturesListe.tsx : une espace
+  // insécable avant « € »), qui ferait différer l'aperçu du PDF.
+  ['components/PreparationFactureEngagementRestant.tsx', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {
