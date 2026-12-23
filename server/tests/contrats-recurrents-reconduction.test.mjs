@@ -13,9 +13,12 @@
 // Choix retenus dans le code, testés tels quels (choix par défaut, à confirmer, corps de la PR) :
 //  - reconductions suivies : la dernière atteinte (jusqu'à la suivante), les suivantes dont la fenêtre est ouverte, et toujours la
 //    première à venir ; aucune après la date d'effet d'une résiliation notée qui la précède ;
-//  - date limite : fonction unique de la résiliation (preavis.ts, « de date à date » en attendant la réponse de Nelson à la carte
-//    du préavis) ; les exemples de l'avis sont écrits sous cette convention, et la lecture « la veille du même jour » (F33991) est
-//    nommée comme lecture écartée, sans figer la convention au-delà de ces exemples ;
+//  - date limite : fonction unique de la résiliation (preavis.ts). Lot K-3 « préavis veille » : réponse de Nelson du 23-12-2026 à
+//    06:48:57 UTC à la carte « Comment compter un préavis en mois, sachant qu'il fixe aussi la date limite de non-reconduction ? »,
+//    « La veille du même jour » (commentaire 7983657576 de #995 ; « Date limite comme la fiche officielle (reconduction le 15-03,
+//    préavis 1 mois : le 15-02) ») ; les exemples de l'avis sont écrits sous cette convention (sa colonne F33991), et « de date à
+//    date », règle d'avant ce lot, est nommée comme lecture écartée ; dates recalculées à part (/tmp/k3pv/ctrl/verif_dates.py,
+//    section 2 du contrôle de cohérence) ;
 //  - aucune entrée au journal du contrat (C3, option A : la table en ajout seul est la trace) ;
 //  - date d'envoi au plus tôt le plus ancien du début du contrat et de l'ouverture de la fenêtre, au plus tard aujourd'hui ;
 //    référence facultative, de 3 à 100 caractères ; avertissement hors fenêtre confirmé par son texte exact (409
@@ -72,6 +75,8 @@ const REFUS = {
   nonSuivie: (admises) => `Cette date n’est pas une reconduction suivie du contrat${admises.length ? ` : choisissez ${admises.length > 1 ? 'parmi ' : ''}${admises.join(', ')}` : ''}.`,
   future: (jourFr) => `L’envoi ne peut pas être daté après aujourd’hui, le ${jourFr}.`,
   avantDebut: (jourFr) => `L’envoi ne peut pas précéder le ${jourFr} (date de début du contrat ou ouverture de la fenêtre d’information).`,
+  // Refus de la résiliation (resiliation.ts, lot K-3 « préavis veille »).
+  effetAvantPreavis: (jourFr, mois) => `La date d’effet est au plus tôt le ${jourFr} (veille du même jour, ${mois} mois après la réception de la résiliation).`,
 };
 // Alertes des options incomplètes (R-K3b2-4 ; texte de l'avis pour le préavis).
 const ALERTE = {
@@ -123,12 +128,13 @@ const ajouterMois = (jourIso, n) => {
   const dernier = new Date(Date.UTC(annee, mois + 1, 0)).getUTCDate();
   return `${String(annee).padStart(4, '0')}-${String(mois + 1).padStart(2, '0')}-${String(Math.min(j, dernier)).padStart(2, '0')}`;
 };
-// Effet au plus tôt d'une résiliation ordinaire reçue le jour `d` : « de date à date », d + préavis ; sans préavis, d (#1000).
-const effetDeDateADate = (d, preavis) => (preavis === 0 ? d : ajouterMois(d, preavis));
-// Lecture écartée (fiche F33991, « la veille du même jour ») : d + préavis − 1 jour.
+// Effet au plus tôt d'une résiliation ordinaire reçue le jour `d` : « la veille du même jour » (réponse de Nelson du 23-12-2026),
+// d + préavis (jour ramené au dernier jour du mois) − 1 jour ; sans préavis, d.
 const effetVeilleDuMemeJour = (d, preavis) => (preavis === 0 ? d : ajouterJours(ajouterMois(d, preavis), -1));
+// Lecture écartée (« de date à date », règle d'avant ce lot, R-1000-3) : d + préavis.
+const effetDeDateADate = (d, preavis) => (preavis === 0 ? d : ajouterMois(d, preavis));
 // Date limite : dernier jour de réception d'une demande dont l'effet tombe au plus tard la veille de la reconduction (A1).
-function dateLimiteTemoin(reconduction, preavis, effet = effetDeDateADate) {
+function dateLimiteTemoin(reconduction, preavis, effet = effetVeilleDuMemeJour) {
   const borne = ajouterJours(reconduction, -1);
   let jour = borne;
   while (effet(jour, preavis) > borne) jour = ajouterJours(jour, -1);
@@ -186,9 +192,10 @@ if (!process.env.TEST_DATABASE_URL) {
       return b.creerContrat(corps);
     };
     // Contrat de la fiche F33991 (avis, section 4) : signé et commencé le 31-03-2025, 12 mois, préavis de 3 mois.
-    // R1 le 31-03-2026 : date limite le 30-12-2025, fenêtre du 30-09-2025 au 30-11-2025.
-    const F = { reconduction: '2026-03-31', dateLimite: '2025-12-30', fenetreDebut: '2025-09-30', fenetreFin: '2025-11-30' };
-    const F2 = { reconduction: '2027-03-31', dateLimite: '2026-12-30', fenetreDebut: '2026-09-30', fenetreFin: '2026-11-30' };
+    // R1 le 31-03-2026 : date limite le 31-12-2025, fenêtre du 01-10-2025 au 30-11-2025 (la veille du même jour ; « de date à
+    // date » donnait le 30-12-2025 et une fenêtre du 30-09-2025 au 30-11-2025). R2 de même, un an plus tard.
+    const F = { reconduction: '2026-03-31', dateLimite: '2025-12-31', fenetreDebut: '2025-10-01', fenetreFin: '2025-11-30' };
+    const F2 = { reconduction: '2027-03-31', dateLimite: '2026-12-31', fenetreDebut: '2026-10-01', fenetreFin: '2026-11-30' };
     const contratF = (extra = {}) => contrat({ debut: '2025-03-31', preavis: 3, ...extra });
     const datesF = { dateReconduction: F.reconduction, dateLimite: F.dateLimite, fenetreDebut: F.fenetreDebut, fenetreFin: F.fenetreFin };
     const datesF2 = { dateReconduction: F2.reconduction, dateLimite: F2.dateLimite, fenetreDebut: F2.fenetreDebut, fenetreFin: F2.fenetreFin };
@@ -244,27 +251,36 @@ if (!process.env.TEST_DATABASE_URL) {
     // Témoin et modèle.
     // ==================================================================================================================
 
-    // Le témoin redonne les valeurs de l'avis (section 4), et ses lectures écartées les leurs : s'il dérivait, les attendus
-    // ci-dessous, comparés à lui, ne prouveraient plus rien.
-    test('témoin des dates : il redonne chaque exemple de l’avis (E1a à E1d, F33991, L1 à L5) ; la lecture « la veille du même jour » redonne la colonne de F33991, un jour plus tard', () => {
+    // Le témoin redonne les valeurs de l'avis (section 4, colonne F33991, « la veille du même jour ») et celles du contrôle de
+    // cohérence (section 2 et N4 : reconductions le 28-02-2029 et le 30-04-2028), et sa lecture écartée « de date à date » les
+    // siennes : s'il dérivait, les attendus ci-dessous, comparés à lui, ne prouveraient plus rien. Écarte aussi la date limite
+    // de la fiche, Rk − préavis, là où elle diffère (reconduction le dernier jour d'un mois de 28 à 30 jours : 28-01-2029 et
+    // 30-03-2028, plus tôt que la date que la règle donne).
+    test('témoin des dates : la veille du même jour redonne chaque exemple de l’avis (E1a à E1d, F33991, L1 à L5) et ceux du contrôle (28-02-2029 : 31-01-2029 ; 30-04-2028 : 31-03-2028) ; « de date à date » redonne ses dates, un jour plus tôt, jusqu’à quatre en fin de février, sauf E1c, E1d et L2', () => {
       const cas = [
-        ['E1a', '2028-03-15', 1, '2028-02-14', '2027-11-14', '2028-01-14', '2028-02-15'],
-        ['E1a R2', '2029-03-15', 1, '2029-02-14', '2028-11-14', '2029-01-14', '2029-02-15'],
-        ['E1b', '2028-03-15', 3, '2027-12-14', '2027-09-14', '2027-11-14', '2027-12-15'],
+        // [nom, reconduction, préavis, date limite, début et fin de la fenêtre, date limite « de date à date »]
+        ['E1a', '2028-03-15', 1, '2028-02-15', '2027-11-15', '2028-01-15', '2028-02-14'],
+        ['E1a R2', '2029-03-15', 1, '2029-02-15', '2028-11-15', '2029-01-15', '2029-02-14'],
+        ['E1b', '2028-03-15', 3, '2027-12-15', '2027-09-15', '2027-11-15', '2027-12-14'],
         ['E1c', '2028-05-31', 3, '2028-02-29', '2027-11-29', '2028-01-29', '2028-02-29'],
         ['E1c R2', '2029-05-31', 3, '2029-02-28', '2028-11-28', '2029-01-28', '2029-02-28'],
         ['E1d', '2028-05-31', 0, '2028-05-30', '2028-03-01', '2028-04-30', '2028-05-30'],
-        ['F33991', '2026-03-31', 3, '2025-12-30', '2025-09-30', '2025-11-30', '2025-12-31'],
-        ['L1', '2028-03-01', 1, '2028-01-31', '2027-10-31', '2027-12-31', '2028-02-01'],
+        ['F33991', '2026-03-31', 3, '2025-12-31', '2025-10-01', '2025-11-30', '2025-12-30'],
+        ['L1', '2028-03-01', 1, '2028-02-01', '2027-11-01', '2028-01-01', '2028-01-31'],
         ['L2', '2028-03-31', 1, '2028-02-29', '2027-11-29', '2028-01-29', '2028-02-29'],
-        ['L3', '2028-02-15', 1, '2028-01-14', '2027-10-14', '2027-12-14', '2028-01-15'],
-        ['L4', '2028-06-01', 1, '2028-04-30', '2028-01-30', '2028-03-30', '2028-05-01'],
-        ['L5', '2030-03-15', 1, '2030-02-14', '2029-11-14', '2030-01-14', '2030-02-15'],
+        ['L3', '2028-02-15', 1, '2028-01-15', '2027-10-15', '2027-12-15', '2028-01-14'],
+        ['L4', '2028-06-01', 1, '2028-05-01', '2028-02-01', '2028-04-01', '2028-04-30'],
+        ['L5', '2030-03-15', 1, '2030-02-15', '2029-11-15', '2030-01-15', '2030-02-14'],
+        ['fin de février', '2029-02-28', 1, '2029-01-31', '2028-10-31', '2028-12-31', '2029-01-27'],
+        ['30-04', '2028-04-30', 1, '2028-03-31', '2027-12-31', '2028-02-29', '2028-03-29'],
       ];
-      for (const [nom, r, p, limite, debut, fin, veilleDuMemeJour] of cas) {
+      for (const [nom, r, p, limite, debut, fin, deDateADate] of cas) {
         assert.deepEqual(temoin(r, p), { dateReconduction: r, dateLimite: limite, fenetreDebut: debut, fenetreFin: fin }, nom);
-        assert.equal(dateLimiteTemoin(r, p, effetVeilleDuMemeJour), veilleDuMemeJour, `${nom} : lecture « la veille du même jour »`);
+        assert.equal(dateLimiteTemoin(r, p, effetDeDateADate), deDateADate, `${nom} : lecture « de date à date »`);
+        // Bornes de A1 : reçue à la date limite, effet au plus tard la veille de la reconduction ; reçue le lendemain, elle l'entame.
+        assert.ok(effetVeilleDuMemeJour(limite, p) < r && effetVeilleDuMemeJour(lendemain(limite), p) >= r, `${nom} : bornes de A1`);
       }
+      assert.deepEqual([ajouterMois('2029-02-28', -1), ajouterMois('2028-04-30', -1)], ['2029-01-28', '2028-03-30'], 'fiche (Rk − préavis) écartée en fin de mois');
       // Bornes « au plus tôt » prudentes de R-K3b2-2 (date limite en fin de mois), et non le calcul à rebours plafonné.
       for (const [limite, prudente, aRebours] of [['2028-05-30', '2028-03-01', '2028-02-29'], ['2028-05-31', '2028-03-01', '2028-02-29'], ['2027-05-29', '2027-03-01', '2027-02-28'],
         ['2028-07-31', '2028-05-01', '2028-04-30'], ['2028-12-31', '2028-10-01', '2028-09-30']]) {
@@ -368,37 +384,42 @@ if (!process.env.TEST_DATABASE_URL) {
     // Calendrier : exemples de l'avis.
     // ==================================================================================================================
 
-    // E1a : début 15-03-2027, 12 mois, préavis de 1 mois. Écarte : la date limite de F33991 (Rk − préavis, 15-02-2028), qui ferait
-    // prendre effet le 15-03-2028 à une demande reçue ce jour-là, jour même de la reconduction ; une fenêtre comptée depuis la
+    // E1a : début 15-03-2027, 12 mois, préavis de 1 mois ; exemple de la carte du préavis (« reconduction le 15-03, préavis 1
+    // mois : le 15-02 », comme la fiche) : une demande reçue le 15-02-2028 prend effet au plus tôt le 14-03-2028, veille de la
+    // reconduction. Écarte : « de date à date » (14-02-2028, fenêtre du 14-11-2027 au 14-01-2028) ; une fenêtre comptée depuis la
     // reconduction (15-12-2027 au 15-02-2028) ; R2 enchaîné sur R1 plutôt que compté depuis le début (même date ici ; E1c le
     // départage) ; la dernière reconduction atteinte oubliée (R1, le 20-11-2028, sans envoi : alerte jusqu'à R2).
-    test('E1a : reconduction le 15-03-2028, date limite le 14-02-2028 (de date à date ; et non le 15-02-2028), fenêtre du 14-11-2027 au 14-01-2028 ; R2 : date limite le 14-02-2029, fenêtre du 14-11-2028 au 14-01-2029, suivie avec R1 atteinte', async () => {
+    test('E1a : reconduction le 15-03-2028, date limite le 15-02-2028 (la veille du même jour, comme la fiche ; et non le 14-02-2028 de date à date), fenêtre du 15-11-2027 au 15-01-2028 ; R2 : date limite le 15-02-2029, fenêtre du 15-11-2028 au 15-01-2029, suivie avec R1 atteinte', async () => {
       const c = await contrat({ debut: '2027-03-15', preavis: 1 });
-      const r1 = { dateReconduction: '2028-03-15', dateLimite: '2028-02-14', fenetreDebut: '2027-11-14', fenetreFin: '2028-01-14' };
-      const r2 = { dateReconduction: '2029-03-15', dateLimite: '2029-02-14', fenetreDebut: '2028-11-14', fenetreFin: '2029-01-14' };
+      const r1 = { dateReconduction: '2028-03-15', dateLimite: '2028-02-15', fenetreDebut: '2027-11-15', fenetreFin: '2028-01-15' };
+      const r2 = { dateReconduction: '2029-03-15', dateLimite: '2029-02-15', fenetreDebut: '2028-11-15', fenetreFin: '2029-01-15' };
       assert.deepEqual([temoin(r1.dateReconduction, 1), temoin(r2.dateReconduction, 1)], [r1, r2], 'témoin');
       await sousHorloge('2027-12-01', async () => {
         const cal = await b.sansEcriture(() => b.appeler('get', `/contrats-recurrents/${c.id}/reconduction`, undefined, parSA()), 200, 'E1a, 01-12-2027');
         assert.deepEqual(cal, { aujourdhui: '2027-12-01', concerne: true, alerteOptions: null, envois: [],
-          reconductions: [suivie(r1, 'A_INFORMER', TEXTES.aInformer('14-11-2027', '14-01-2028'), true)] });
+          reconductions: [suivie(r1, 'A_INFORMER', TEXTES.aInformer('15-11-2027', '15-01-2028'), true)] });
       });
       await sousHorloge('2028-11-20', async () => {
         const cal = await calendrier(c.id);
         assert.deepEqual(cal.reconductions, [
-          suivie(r1, 'NON_INFORME', TEXTES.nonInforme('14-01-2028'), false, TEXTES.alerte('15-03-2028')),
-          suivie(r2, 'A_INFORMER', TEXTES.aInformer('14-11-2028', '14-01-2029'), true),
+          suivie(r1, 'NON_INFORME', TEXTES.nonInforme('15-01-2028'), false, TEXTES.alerte('15-03-2028')),
+          suivie(r2, 'A_INFORMER', TEXTES.aInformer('15-11-2028', '15-01-2029'), true),
         ]);
       });
     });
 
-    // E1b : préavis de 3 mois. Écarte : la date limite de F33991 (15-12-2027) et sa fenêtre (15-09-2027 au 15-11-2027).
-    test('E1b : préavis de 3 mois — date limite le 14-12-2027, fenêtre du 14-09-2027 au 14-11-2027', async () => {
+    // E1b : préavis de 3 mois. Écarte : « de date à date » (date limite le 14-12-2027, fenêtre du 14-09-2027 au 14-11-2027, ouverte
+    // dès le 14-09).
+    test('E1b : préavis de 3 mois — date limite le 15-12-2027, fenêtre du 15-09-2027 au 15-11-2027 : fermée le 14-09, ouverte le jour de son début', async () => {
       const c = await contrat({ debut: '2027-03-15', preavis: 3 });
+      const r1 = { dateReconduction: '2028-03-15', dateLimite: '2027-12-15', fenetreDebut: '2027-09-15', fenetreFin: '2027-11-15' };
+      assert.deepEqual(r1, temoin('2028-03-15', 3));
+      const aInformer = TEXTES.aInformer('15-09-2027', '15-11-2027');
       await sousHorloge('2027-09-14', async () => {
-        const cal = await calendrier(c.id);
-        const r1 = { dateReconduction: '2028-03-15', dateLimite: '2027-12-14', fenetreDebut: '2027-09-14', fenetreFin: '2027-11-14' };
-        assert.deepEqual(r1, temoin('2028-03-15', 3));
-        assert.deepEqual(cal.reconductions, [suivie(r1, 'A_INFORMER', TEXTES.aInformer('14-09-2027', '14-11-2027'), true)], 'fenêtre ouverte le jour de son début');
+        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(r1, 'A_INFORMER', aInformer, false)], 'veille de la fenêtre : fermée');
+      });
+      await sousHorloge('2027-09-15', async () => {
+        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(r1, 'A_INFORMER', aInformer, true)], 'fenêtre ouverte le jour de son début');
       });
     });
 
@@ -445,31 +466,56 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await etat('2028-05-01'), { r: [suivie(r1, 'NON_INFORME', TEXTES.nonInforme('30-04-2028'), false, TEXTES.alerte('31-05-2028'))], listee: 0, alertes: 1 }, 'lendemain de la fin');
     });
 
-    // Exemple de la fiche F33991 (contrat signé le 31-03-2025, préavis de 3 mois). Écarte : le 31-12-2025 de la fiche (lecture « la
-    // veille du même jour », à redire à Nelson avec la carte du préavis, C1) ; une fenêtre du 30-09-2025 au 31-10-2025 ou au
-    // 30-12-2025 ; la date de signature prise pour la reconduction.
-    test('F33991 : date limite le 30-12-2025 (de date à date, un jour avant le 31-12-2025 de la fiche), fenêtre du 30-09-2025 au 30-11-2025 ; une demande reçue à la date limite prend effet la veille de la reconduction', async () => {
+    // Exemple de la fiche F33991 (contrat signé le 31-03-2025, préavis de 3 mois), et A1 de l'avis sur K-3b-2 (une seule règle :
+    // la date limite annoncée est celle qu'Iris applique à une résiliation reçue ce jour-là), éprouvé par la route de la
+    // résiliation et non par le seul témoin. Fenêtre aux bornes (N4 du contrôle de cohérence : elle s'ouvre le 01-10-2025, sa fin
+    // ne bouge pas). Écarte : « de date à date » (date limite le 30-12-2025, fenêtre ouverte dès le 30-09-2025 ; une demande reçue
+    // le 31-12-2025 n'aurait pu prendre effet que le 31-03-2026, jour de la reconduction) ; une fenêtre du 01-10-2025 au
+    // 31-10-2025 ou au 31-12-2025 ; la date de signature prise pour la reconduction.
+    test('F33991 : date limite le 31-12-2025 (la veille du même jour, comme la fiche), fenêtre du 01-10-2025 au 30-11-2025 (fermée le 30-09, ouverte le 01-10 et le 30-11, close le 01-12) ; une demande reçue à la date limite prend effet la veille de la reconduction (admise par la route), reçue le lendemain au plus tôt le jour de la reconduction (refus 400)', async () => {
       const c = await contratF();
       assert.deepEqual(temoin(F.reconduction, 3), datesF);
-      assert.equal(effetDeDateADate(F.dateLimite, 3), '2026-03-30', 'reçue le 30-12-2025 : effet le 30-03-2026, veille de la reconduction');
-      assert.equal(effetDeDateADate(lendemain(F.dateLimite), 3), F.reconduction, 'reçue le lendemain : effet le jour de la reconduction');
+      assert.equal(effetVeilleDuMemeJour(F.dateLimite, 3), '2026-03-30', 'reçue le 31-12-2025 : effet le 30-03-2026, veille de la reconduction');
+      assert.equal(effetVeilleDuMemeJour(lendemain(F.dateLimite), 3), F.reconduction, 'reçue le lendemain : effet le jour de la reconduction');
       await sousHorloge('2025-10-15', async () => {
         assert.deepEqual(await calendrier(c.id), { aujourdhui: '2025-10-15', concerne: true, alerteOptions: null, envois: [],
-          reconductions: [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('30-09-2025', '30-11-2025'), true)] });
+          reconductions: [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('01-10-2025', '30-11-2025'), true)] });
+      });
+      const aInformer = TEXTES.aInformer('01-10-2025', '30-11-2025');
+      for (const [jour, attendu] of [
+        ['2025-09-30', suivie(datesF, 'A_INFORMER', aInformer, false)],
+        ['2025-10-01', suivie(datesF, 'A_INFORMER', aInformer, true)],
+        ['2025-11-30', suivie(datesF, 'A_INFORMER', aInformer, true)],
+        ['2025-12-01', suivie(datesF, 'NON_INFORME', TEXTES.nonInforme('30-11-2025'), false, TEXTES.alerte('31-03-2026'))],
+      ]) await sousHorloge(jour, async () => assert.deepEqual((await calendrier(c.id)).reconductions, [attendu], `fenêtre, le ${jour}`));
+      // La route de la résiliation applique la même règle : reçue à la date limite, effet admis la veille de la reconduction (le
+      // calendrier ne suit alors plus R1) ; reçue le lendemain, la veille de la reconduction est refusée, au message exact.
+      const corps = (dateDemande) => ({ dateDemande, initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-03-2026', motif: 'TEST résiliation à la date limite' });
+      const aLaLimite = await contratF();
+      const tardive = await contratF();
+      await sousHorloge('2026-01-05', async () => {
+        const res = await b.ok(b.appeler('post', `/contrats-recurrents/${aLaLimite.id}/resiliation`, corps('31-12-2025'), parSA()));
+        assert.equal(res.resiliationEffetLe, '2026-03-30T00:00:00.000Z', 'reçue le 31-12-2025 : effet le 30-03-2026 admis');
+        assert.deepEqual((await calendrier(aLaLimite.id)).reconductions, [], 'effet la veille de R1 : aucune reconduction suivie');
+        await b.refuse(() => b.appeler('post', `/contrats-recurrents/${tardive.id}/resiliation`, corps('01-01-2026'), parSA()), 400, REFUS.effetAvantPreavis('31-03-2026', 3), 'reçue le 01-01-2026 : effet au plus tôt le jour de R1');
       });
     });
 
-    // Cas limites de la section 4 de l'avis (L1 à L5) et bornes prudentes de R-K3b2-2 pour d'autres fins de mois. Chaque contrat
-    // est lu un jour de sa fenêtre. Écarte, pour chacun, la colonne F33991 (un jour plus tard sauf L2) et, pour les fins de mois, la
-    // borne à rebours plafonnée (veille de la borne prudente).
-    test('cas limites L1 à L5 (fin de mois, année bissextile, changement d’année, reconduction de 24 mois) et bornes prudentes de R-K3b2-2 (31-07, 31-12, 29-05) : égaux à l’avis et au témoin', async () => {
+    // Cas limites de la section 4 de l'avis (L1 à L5, colonne F33991), reconductions en fin de mois du contrôle de cohérence (N4 :
+    // 28-02-2029 et 30-04-2028) et bornes prudentes de R-K3b2-2 pour d'autres fins de mois. Chaque contrat est lu un jour de sa
+    // fenêtre. Écarte, pour chacun, « de date à date » (un jour plus tôt sauf L2 : L1 31-01-2028, L3 14-01-2028, L4 30-04-2028, L5
+    // 14-02-2030 ; 27-01-2029 et 29-03-2028 pour N4, quatre et deux jours plus tôt), la date de la fiche Rk − préavis pour N4
+    // (28-01-2029, 30-03-2028) et, pour les fins de mois, la borne à rebours plafonnée (veille de la borne prudente).
+    test('cas limites L1 à L5 (fin de mois, année bissextile, changement d’année, reconduction de 24 mois), reconductions le 28-02-2029 (date limite le 31-01-2029) et le 30-04-2028 (le 31-03-2028), bornes prudentes de R-K3b2-2 (31-07, 31-12, 29-05) : égaux à l’avis, au contrôle et au témoin', async () => {
       const cas = [
         // [nom, début, engagement, reconduction, préavis, date lue, reconduction visée, attendu de l'avis]
-        ['L1', '2027-03-01', 12, 12, 1, '2027-11-15', '2028-03-01', ['2028-01-31', '2027-10-31', '2027-12-31']],
+        ['L1', '2027-03-01', 12, 12, 1, '2027-11-15', '2028-03-01', ['2028-02-01', '2027-11-01', '2028-01-01']],
         ['L2', '2027-03-31', 12, 12, 1, '2027-12-01', '2028-03-31', ['2028-02-29', '2027-11-29', '2028-01-29']],
-        ['L3', '2027-02-15', 12, 12, 1, '2027-11-01', '2028-02-15', ['2028-01-14', '2027-10-14', '2027-12-14']],
-        ['L4', '2027-06-01', 12, 12, 1, '2028-02-15', '2028-06-01', ['2028-04-30', '2028-01-30', '2028-03-30']],
-        ['L5', '2027-03-15', 12, 24, 1, '2029-12-01', '2030-03-15', ['2030-02-14', '2029-11-14', '2030-01-14']],
+        ['L3', '2027-02-15', 12, 12, 1, '2027-11-01', '2028-02-15', ['2028-01-15', '2027-10-15', '2027-12-15']],
+        ['L4', '2027-06-01', 12, 12, 1, '2028-02-15', '2028-06-01', ['2028-05-01', '2028-02-01', '2028-04-01']],
+        ['L5', '2027-03-15', 12, 24, 1, '2029-12-01', '2030-03-15', ['2030-02-15', '2029-11-15', '2030-01-15']],
+        ['reconduction le 28-02-2029', '2028-02-28', 12, 12, 1, '2028-11-15', '2029-02-28', ['2029-01-31', '2028-10-31', '2028-12-31']],
+        ['reconduction le 30-04-2028', '2027-04-30', 12, 12, 1, '2028-01-15', '2028-04-30', ['2028-03-31', '2027-12-31', '2028-02-29']],
         ['date limite 31-07-2028', '2027-08-01', 12, 12, 0, '2028-05-01', '2028-08-01', ['2028-07-31', '2028-05-01', '2028-06-30']],
         ['date limite 31-12-2028', '2028-01-01', 12, 12, 0, '2028-10-01', '2029-01-01', ['2028-12-31', '2028-10-01', '2028-11-30']],
         ['date limite 29-05-2027', '2026-05-30', 12, 12, 0, '2027-03-01', '2027-05-30', ['2027-05-29', '2027-03-01', '2027-04-29']],
@@ -484,28 +530,41 @@ if (!process.env.TEST_DATABASE_URL) {
         // comptées à la durée de l'engagement (R2 le 15-03-2029, atteinte, et R3 le 15-03-2030).
         if (nom === 'L5') assert.deepEqual(lu.reconductions.map((r) => r.dateReconduction), ['2028-03-15', '2030-03-15'], 'L5 : R1 atteinte, puis R2');
       }
+      // L4 aux bornes de sa fenêtre (N4) : du 01-02-2028 au 01-04-2028, deux jours plus tard au début et un à la fin que « de date
+      // à date » (30-01-2028 au 30-03-2028). Écarte : la fenêtre ouverte le 31-01, ou close le 01-04.
+      const l4 = await contrat({ debut: '2027-06-01', preavis: 1 });
+      const datesL4 = { dateReconduction: '2028-06-01', dateLimite: '2028-05-01', fenetreDebut: '2028-02-01', fenetreFin: '2028-04-01' };
+      const aInformerL4 = TEXTES.aInformer('01-02-2028', '01-04-2028');
+      for (const [jour, attendu] of [
+        ['2028-01-31', suivie(datesL4, 'A_INFORMER', aInformerL4, false)],
+        ['2028-02-01', suivie(datesL4, 'A_INFORMER', aInformerL4, true)],
+        ['2028-04-01', suivie(datesL4, 'A_INFORMER', aInformerL4, true)],
+        ['2028-04-02', suivie(datesL4, 'NON_INFORME', TEXTES.nonInforme('01-04-2028'), false, TEXTES.alerte('01-06-2028'))],
+      ]) await sousHorloge(jour, async () => assert.deepEqual(reconductionDe(await calendrier(l4.id), '2028-06-01'), attendu, `L4, le ${jour}`));
     });
 
-    // N-K3b2-3 : préavis égal à la durée (12 mois pour 12 mois). Date limite de R1 la veille du début (14-03-2025), fenêtre avant le
-    // contrat (14-12-2024 au 14-02-2025) ; la fenêtre de R2 (date limite le 14-03-2026) s'ouvre le 14-12-2025, avant R1 : R2 est
-    // suivie avec R1. Écarte : la seule « première reconduction à venir » du cadrage (R2 oubliée jusqu'au 15-03-2026, sa fenêtre
-    // close entre-temps) ; R3 suivie avant l'ouverture de sa fenêtre ; un envoi refusé avant le début du contrat quand la fenêtre
+    // N-K3b2-3 : préavis égal à la durée (12 mois pour 12 mois). Date limite de R1 le jour du début (15-03-2025 : une demande reçue
+    // ce jour-là prend effet au plus tôt le 14-03-2026, veille de R1), fenêtre avant le contrat (15-12-2024 au 15-02-2025) ; la
+    // fenêtre de R2 (date limite le 15-03-2026) s'ouvre le 15-12-2025, avant R1 : R2 est suivie avec R1. Écarte : « de date à
+    // date » (date limite de R1 la veille du début, 14-03-2025, fenêtre du 14-12-2024 au 14-02-2025 : un envoi du 14-12-2024 y
+    // serait admis) ; la seule « première reconduction à venir » du cadrage (R2 oubliée jusqu'au 15-03-2026, sa fenêtre close
+    // entre-temps) ; R3 suivie avant l'ouverture de sa fenêtre ; un envoi refusé avant le début du contrat quand la fenêtre
     // s'ouvre avant lui (date au plus tôt : la plus ancienne des deux).
-    test('préavis long (N-K3b2-3) : date limite de R1 la veille du début, fenêtre avant le contrat ; R2, dont la fenêtre s’ouvre avant R1, est suivie avec elle, pas R3 ; un envoi daté dans la fenêtre avant le début du contrat est admis, la veille de la fenêtre refusée', async () => {
+    test('préavis long (N-K3b2-3) : date limite de R1 le jour du début, fenêtre avant le contrat ; R2, dont la fenêtre s’ouvre avant R1, est suivie avec elle, pas R3 ; un envoi daté dans la fenêtre avant le début du contrat est admis, la veille de la fenêtre refusée', async () => {
       const c = await contrat({ debut: '2025-03-15', preavis: 12 });
-      const r1 = { dateReconduction: '2026-03-15', dateLimite: '2025-03-14', fenetreDebut: '2024-12-14', fenetreFin: '2025-02-14' };
-      const r2 = { dateReconduction: '2027-03-15', dateLimite: '2026-03-14', fenetreDebut: '2025-12-14', fenetreFin: '2026-02-14' };
+      const r1 = { dateReconduction: '2026-03-15', dateLimite: '2025-03-15', fenetreDebut: '2024-12-15', fenetreFin: '2025-02-15' };
+      const r2 = { dateReconduction: '2027-03-15', dateLimite: '2026-03-15', fenetreDebut: '2025-12-15', fenetreFin: '2026-02-15' };
       assert.deepEqual([temoin(r1.dateReconduction, 12), temoin(r2.dateReconduction, 12)], [r1, r2]);
       await sousHorloge('2025-02-01', async () => {
-        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(r1, 'A_INFORMER', TEXTES.aInformer('14-12-2024', '14-02-2025'), true)], 'R1 seule, fenêtre ouverte');
-        await b.refuse(() => noter(c.id, corpsEnvoi({ dateReconduction: '15-03-2026', dateEnvoi: '13-12-2024' })), 400, REFUS.avantDebut('14-12-2024'), 'veille de la fenêtre');
-        const admis = await note(c.id, { dateReconduction: '15-03-2026', dateEnvoi: '14-12-2024' });
-        assert.deepEqual([admis.dateEnvoi, admis.avertissement], ['2024-12-14', null], 'premier jour de la fenêtre, avant le début du contrat');
+        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(r1, 'A_INFORMER', TEXTES.aInformer('15-12-2024', '15-02-2025'), true)], 'R1 seule, fenêtre ouverte');
+        await b.refuse(() => noter(c.id, corpsEnvoi({ dateReconduction: '15-03-2026', dateEnvoi: '14-12-2024' })), 400, REFUS.avantDebut('15-12-2024'), 'veille de la fenêtre');
+        const admis = await note(c.id, { dateReconduction: '15-03-2026', dateEnvoi: '15-12-2024' });
+        assert.deepEqual([admis.dateEnvoi, admis.avertissement], ['2024-12-15', null], 'premier jour de la fenêtre, avant le début du contrat');
       });
       await sousHorloge('2025-12-20', async () => {
         assert.deepEqual((await calendrier(c.id)).reconductions, [
-          suivie(r1, 'INFORME', TEXTES.informe('14-12-2024'), false),
-          suivie(r2, 'A_INFORMER', TEXTES.aInformer('14-12-2025', '14-02-2026'), true),
+          suivie(r1, 'INFORME', TEXTES.informe('15-12-2024'), false),
+          suivie(r2, 'A_INFORMER', TEXTES.aInformer('15-12-2025', '15-02-2026'), true),
         ], 'R2 suivie avant R1, R3 non');
       });
     });
@@ -521,7 +580,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await atteinte('2026-03-30'), [F.reconduction], 'veille de R1 : R1 à venir');
       assert.deepEqual(await atteinte('2026-03-31'), [F.reconduction, F2.reconduction], 'jour de R1 : R1 atteinte, R2 à venir');
       assert.deepEqual(await atteinte('2027-03-31'), [F2.reconduction, '2028-03-31'], 'jour de R2 : R1 n’est plus suivie');
-      // Résiliations notées le 10-12-2025, d'effet la veille de R1 ou le jour même (préavis de 3 mois : au plus tôt le 10-03-2026).
+      // Résiliations notées le 10-12-2025, d'effet la veille de R1 ou le jour même (préavis de 3 mois : au plus tôt le 09-03-2026).
       for (const [effet, attendu] of [['30-03-2026', []], ['31-03-2026', [F.reconduction]]]) {
         const r = await contratF();
         await sousHorloge('2025-12-10', () => b.ok(b.appeler('post', `/contrats-recurrents/${r.id}/resiliation`, { dateDemande: '10-12-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: effet, motif: 'TEST résiliation K-3b-2' }, parSA())));
@@ -570,7 +629,7 @@ if (!process.env.TEST_DATABASE_URL) {
       await sousHorloge('2025-10-15', async () => {
         const lu = await liste();
         for (const [quoi, c] of Object.entries(concernes)) {
-          assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('30-09-2025', '30-11-2025'), true)], `${quoi} : calendrier`);
+          assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('01-10-2025', '30-11-2025'), true)], `${quoi} : calendrier`);
           assert.equal(duContrat(lu, c.id).aInformer.length, 1, `${quoi} : listé`);
         }
         for (const [quoi, c, refus] of [...Object.entries(nonConcernes).map(([q, c]) => [q, c, REFUS.nonConcerne]), ['terminé', termine, REFUS.terminal], ['annulé', annule, REFUS.terminal]]) {
@@ -615,15 +674,15 @@ if (!process.env.TEST_DATABASE_URL) {
     // R-K3b2-3) ; « date limite passée » dit pendant le dernier mois (C4) ; le dernier envoi conforme retenu au lieu du premier (S2) ;
     // un statut « informé » d'après un envoi visant une autre reconduction.
     test('statuts S1 à S4 : à informer (fenêtre à venir, ouverte, avec un envoi prématuré à renouveler), informé le jour du premier envoi conforme, information tardive, aucune information conforme ; seuls les envois non annulés datés dans la fenêtre comptent', async () => {
-      const aInformer = TEXTES.aInformer('30-09-2025', '30-11-2025');
+      const aInformer = TEXTES.aInformer('01-10-2025', '30-11-2025');
       // S1, fenêtre à venir puis ouverte ; envoi prématuré (confirmé) : toujours à informer, à renouveler.
       const s1 = await contratF();
       await sousHorloge('2025-09-15', async () => {
         assert.deepEqual((await calendrier(s1.id)).reconductions, [suivie(datesF, 'A_INFORMER', aInformer, false)]);
-        await note(s1.id, { dateEnvoi: '10-09-2025', avertissementConfirme: TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025') });
+        await note(s1.id, { dateEnvoi: '10-09-2025', avertissementConfirme: TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025') });
       });
       await sousHorloge('2025-10-15', async () => {
-        assert.deepEqual((await calendrier(s1.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('30-09-2025', '30-11-2025', '10-09-2025'), true)]);
+        assert.deepEqual((await calendrier(s1.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('01-10-2025', '30-11-2025', '10-09-2025'), true)]);
       });
       // S2 : deux envois conformes ; le premier par sa date d'envoi est retenu, même noté après l'autre ; un envoi pour une autre
       // reconduction ne compte pas.
@@ -633,9 +692,9 @@ if (!process.env.TEST_DATABASE_URL) {
         await note(s2.id, { dateEnvoi: '02-10-2025', canal: 'COURRIEL_DEDIE' });
         assert.deepEqual((await calendrier(s2.id)).reconductions, [suivie(datesF, 'INFORME', TEXTES.informe('02-10-2025'), true)]);
       });
-      // S2 aux bornes : un envoi le premier ou le dernier jour de la fenêtre est conforme. Écarte : une borne exclue (le statut
-      // resterait « à informer », puis l'alerte viendrait malgré l'information faite).
-      for (const borne of ['30-09-2025', '30-11-2025']) {
+      // S2 aux bornes : un envoi le premier (01-10-2025, et non le 30-09 « de date à date ») ou le dernier jour de la fenêtre est
+      // conforme. Écarte : une borne exclue (le statut resterait « à informer », puis l'alerte viendrait malgré l'information faite).
+      for (const borne of ['01-10-2025', '30-11-2025']) {
         const c = await contratF();
         await sousHorloge('2025-12-01', async () => {
           await note(c.id, { dateEnvoi: borne });
@@ -645,7 +704,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // S3 : envoi tardif (avant la date limite), confirmé.
       const s3 = await contratF();
       await sousHorloge('2025-12-10', async () => {
-        await note(s3.id, { dateEnvoi: '05-12-2025', avertissementConfirme: TEXTES.tardive('30-11-2025', '30-12-2025', '31-03-2026') });
+        await note(s3.id, { dateEnvoi: '05-12-2025', avertissementConfirme: TEXTES.tardive('30-11-2025', '31-12-2025', '31-03-2026') });
         assert.deepEqual((await calendrier(s3.id)).reconductions, [suivie(datesF, 'TARDIVE', TEXTES.tardiveStatut('05-12-2025', '31-03-2026'), false, TEXTES.alerte('31-03-2026'))]);
       });
       // S4 : aucun envoi, le lendemain de la fin de la fenêtre (et non le lendemain de la date limite).
@@ -686,7 +745,7 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual({ contratId: ligne.contratId, client: ligne.client, ...Object.fromEntries(Object.keys(datesF).map((k) => [k, ligne[k]])) },
           { contratId: c.id, client: { id: client.id, raisonSociale: client.raisonSociale }, ...datesF }, 'ligne à informer : le contrat, son client et ses dates');
         assert.deepEqual(duContrat(lu, c.id).alertes, []);
-        await note(c.id, { dateEnvoi: '25-09-2025', avertissementConfirme: TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025') });
+        await note(c.id, { dateEnvoi: '25-09-2025', avertissementConfirme: TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025') });
         assert.equal(duContrat(await liste(), c.id).aInformer.length, 1, 'envoi prématuré : toujours à informer');
         const conforme = await note(c.id, { dateEnvoi: '14-10-2025' });
         assert.deepEqual(duContrat(await liste(), c.id), { aInformer: [], alertes: [] }, 'envoi conforme : sorti de la liste');
@@ -781,7 +840,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.refuse(() => noter(c.id, corpsEnvoi({ dateEnvoi: '16-10-2025' })), 400, REFUS.future('15-10-2025'), 'lendemain');
         await b.refuse(() => noter(c.id, corpsEnvoi({ dateEnvoi: '30-03-2025', avertissementConfirme: 'x' })), 400, REFUS.avantDebut('31-03-2025'), 'veille du début du contrat');
         // Le jour du début, bien avant la fenêtre : admis, avec l'avertissement prématuré confirmé ; le jour même, dans la fenêtre.
-        assert.equal((await note(c.id, { dateEnvoi: '31-03-2025', avertissementConfirme: TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025') })).dateEnvoi, '2025-03-31');
+        assert.equal((await note(c.id, { dateEnvoi: '31-03-2025', avertissementConfirme: TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025') })).dateEnvoi, '2025-03-31');
         assert.equal((await note(c.id, { dateEnvoi: '15-10-2025' })).dateEnvoi, '2025-10-15');
       });
       await sousHorloge('2026-06-01', async () => {
@@ -810,7 +869,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const c = await contratF();
       await sousHorloge('2025-12-01', async () => {
         const cas = [
-          [{ dateEnvoi: '30-09-2025', canal: 'LETTRE_NOMINATIVE', reference: '  TEST LR 1A 000 000 0001 2  ' }, ['2025-09-30', 'LETTRE_NOMINATIVE', 'TEST LR 1A 000 000 0001 2']],
+          [{ dateEnvoi: '01-10-2025', canal: 'LETTRE_NOMINATIVE', reference: '  TEST LR 1A 000 000 0001 2  ' }, ['2025-10-01', 'LETTRE_NOMINATIVE', 'TEST LR 1A 000 000 0001 2']],
           [{ dateEnvoi: '2025-11-30', dateReconduction: '2026-03-31', canal: 'COURRIEL_DEDIE', reference: 'abc' }, ['2025-11-30', 'COURRIEL_DEDIE', 'abc']],
           [{ dateEnvoi: '01-11-2025', reference: 'é'.repeat(100) }, ['2025-11-01', 'LETTRE_NOMINATIVE', 'é'.repeat(100)]],
           [{ dateEnvoi: '02-11-2025', reference: '' }, ['2025-11-02', 'LETTRE_NOMINATIVE', null]],
@@ -837,14 +896,17 @@ if (!process.env.TEST_DATABASE_URL) {
     // un refus (la preuve d'un envoi réel ne se refuse pas) ; le texte confirmé non gardé.
     test('avertissements T-A2 : prématuré, fenêtre ouverte (T-A2-1) ou close (T-A2-1 bis) ; tardif jusqu’à la date limite incluse (T-A2-2) ; après la date limite (T-A2-3) — 409 AVERTISSEMENT_A_CONFIRMER au texte exact, sans écriture ; un autre texte, 409 ; le texte exact, 201 et texte gardé', async () => {
       const cas = [
-        ['T-A2-1, fenêtre à venir', '2025-09-15', '14-09-2025', TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025')],
-        ['T-A2-1, fenêtre ouverte', '2025-10-15', '29-09-2025', TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025')],
-        ['T-A2-1, dernier jour de la fenêtre', '2025-11-30', '29-09-2025', TEXTES.prematuree('30-09-2025', '30-11-2025', '30-12-2025')],
-        ['T-A2-1 bis, fenêtre close', '2025-12-01', '29-09-2025', TEXTES.prematureeClose('30-09-2025', '30-11-2025', '30-12-2025', '31-03-2026')],
-        ['T-A2-2, lendemain de la fenêtre', '2025-12-01', '01-12-2025', TEXTES.tardive('30-11-2025', '30-12-2025', '31-03-2026')],
-        ['T-A2-2, date limite', '2026-01-10', '30-12-2025', TEXTES.tardive('30-11-2025', '30-12-2025', '31-03-2026')],
-        ['T-A2-3, lendemain de la date limite', '2026-01-10', '31-12-2025', TEXTES.apresLimite('30-12-2025', '30-11-2025', '31-03-2026')],
-        ['T-A2-3, après la reconduction', '2026-04-10', '01-04-2026', TEXTES.apresLimite('30-12-2025', '30-11-2025', '31-03-2026')],
+        // Fenêtre du 01-10-2025 au 30-11-2025, date limite le 31-12-2025 (la veille du même jour). Les envois du 30-09-2025 (veille
+        // de la fenêtre) et du 31-12-2025 (date limite) écartent « de date à date » : le premier y serait conforme, sans
+        // avertissement (201), le second après la date limite (T-A2-3).
+        ['T-A2-1, fenêtre à venir', '2025-09-15', '14-09-2025', TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025')],
+        ['T-A2-1, fenêtre ouverte, envoi la veille de son début', '2025-10-15', '30-09-2025', TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025')],
+        ['T-A2-1, dernier jour de la fenêtre', '2025-11-30', '30-09-2025', TEXTES.prematuree('01-10-2025', '30-11-2025', '31-12-2025')],
+        ['T-A2-1 bis, fenêtre close', '2025-12-01', '30-09-2025', TEXTES.prematureeClose('01-10-2025', '30-11-2025', '31-12-2025', '31-03-2026')],
+        ['T-A2-2, lendemain de la fenêtre', '2025-12-01', '01-12-2025', TEXTES.tardive('30-11-2025', '31-12-2025', '31-03-2026')],
+        ['T-A2-2, date limite', '2026-01-10', '31-12-2025', TEXTES.tardive('30-11-2025', '31-12-2025', '31-03-2026')],
+        ['T-A2-3, lendemain de la date limite', '2026-01-10', '01-01-2026', TEXTES.apresLimite('31-12-2025', '30-11-2025', '31-03-2026')],
+        ['T-A2-3, après la reconduction', '2026-04-10', '01-04-2026', TEXTES.apresLimite('31-12-2025', '30-11-2025', '31-03-2026')],
       ];
       const autres = [...new Set(cas.map(([, , , t]) => t))];
       for (const [quoi, jour, dateEnvoi, texte] of cas) {
@@ -873,7 +935,7 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(rappel.status, 201, `rappel tardif après un envoi conforme : ${rappel.status} ${JSON.stringify(rappel.body)}`);
         assert.equal(rappel.body.avertissement, null, 'aucun avertissement gardé');
         await b.ok(annuler(c.id, conforme.id));
-        await b.refuse(() => noter(c.id, corpsEnvoi({ dateEnvoi: '06-12-2025' })), 409, TEXTES.tardive('30-11-2025', '30-12-2025', '31-03-2026'), 'envoi conforme annulé : avertissement');
+        await b.refuse(() => noter(c.id, corpsEnvoi({ dateEnvoi: '06-12-2025' })), 409, TEXTES.tardive('30-11-2025', '31-12-2025', '31-03-2026'), 'envoi conforme annulé : avertissement');
       });
     });
 
@@ -889,8 +951,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const envoi = await sousHorloge('2025-10-15', () => note(c.id, {}, parCompte));
       await b.ok(b.modifierContrat(c.id, { preavisMois: 1 }));
       await b.prisma.user.update({ where: { id: compte.id }, data: { name: 'TEST Nom changé après coup' } });
-      // Préavis de 1 mois, R1 le 31-03-2026 : date limite le 28-02-2026 (31-03 − 1 mois plafonné ; une demande du 01-03 prendrait
-      // effet le 01-04), fenêtre du 28-11-2025 au 28-01-2026.
+      // Préavis de 1 mois, R1 le 31-03-2026 : date limite le 28-02-2026 (une demande du 28-02 prend effet au plus tôt le 27-03,
+      // une demande du 01-03 le 31-03, jour de R1 ; même date sous « de date à date »), fenêtre du 28-11-2025 au 28-01-2026.
       const r1 = temoin(F.reconduction, 1);
       assert.deepEqual(r1, { dateReconduction: F.reconduction, dateLimite: '2026-02-28', fenetreDebut: '2025-11-28', fenetreFin: '2026-01-28' });
       await sousHorloge('2025-12-01', async () => {
@@ -910,7 +972,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // « (envoi du JJ-MM-AAAA : date limite annoncée le JJ-MM-AAAA, différente de la date limite en vigueur : à renouveler) » ;
     // la liste, l'alerte et T-N1 suivent ce statut. Scénario de l'avis, section 3 : contrat de la fiche F33991 (début le
     // 31-03-2025, R1 le 31-03-2026), préavis passé de 1 à 3 mois après un envoi du 29-11-2025, et l'inverse. Préavis de 1 mois :
-    // date limite le 28-02-2026, fenêtre du 28-11-2025 au 28-01-2026 ; de 3 mois : le 30-12-2025, du 30-09-2025 au 30-11-2025 ;
+    // date limite le 28-02-2026, fenêtre du 28-11-2025 au 28-01-2026 ; de 3 mois : le 31-12-2025, du 01-10-2025 au 30-11-2025 ;
     // le 29-11-2025 est dans les deux fenêtres.
     // Écarte : l'envoi jugé sur sa seule date d'envoi (« Informé le 29-11-2025 », lecture d'avant la correction) ; la mention
     // absente, ou ses deux dates inversées (date annoncée lue sur le calendrier) ; un envoi annulé encore cité ; le premier envoi
@@ -935,10 +997,10 @@ if (!process.env.TEST_DATABASE_URL) {
         return { c, envoi, libelle };
       };
 
-      // 1 → 3 mois : l'envoi annonçait le 28-02-2026 ; la date limite en vigueur est le 30-12-2025.
+      // 1 → 3 mois : l'envoi annonçait le 28-02-2026 ; la date limite en vigueur est le 31-12-2025.
       const { c, envoi, libelle } = await prepare(1, 3);
       assert.deepEqual([envoi.dateLimite, envoi.fenetreDebut, envoi.fenetreFin], [preavis1.dateLimite, preavis1.fenetreDebut, preavis1.fenetreFin], 'date limite annoncée copiée');
-      const s1 = TEXTES.aInformer('30-09-2025', '30-11-2025') + mention('29-11-2025', '28-02-2026');
+      const s1 = TEXTES.aInformer('01-10-2025', '30-11-2025') + mention('29-11-2025', '28-02-2026');
       const s4 = TEXTES.nonInforme('30-11-2025') + mention('29-11-2025', '28-02-2026');
       const resume = { contratId: c.id, libelle, client: { id: client.id, raisonSociale: client.raisonSociale } };
       await sousHorloge('2025-11-30', async () => {
@@ -961,7 +1023,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // Envoi annulé : il n'est plus cité ; le statut redevient celui d'une reconduction sans envoi.
       await sousHorloge('2026-01-15', () => b.ok(annuler(c.id, envoi.id)));
       await sousHorloge('2025-11-30', async () => {
-        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('30-09-2025', '30-11-2025'), true)], 'envoi annulé : sans mention');
+        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('01-10-2025', '30-11-2025'), true)], 'envoi annulé : sans mention');
       });
 
       // Nouvel envoi conforme, le 30-11-2025, qui annonce la date en vigueur : « Informé le 30-11-2025 », et non le 29-11-2025.
@@ -973,23 +1035,24 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(duContrat(await liste(), renouvele.c.id), { aInformer: [], alertes: [] }, 'renouvelé : sorti de la liste');
       });
 
-      // Inverse, 3 → 1 mois : l'envoi annonçait le 30-12-2025, deux mois trop tôt ; la date limite en vigueur est le 28-02-2026.
+      // Inverse, 3 → 1 mois : l'envoi annonçait le 31-12-2025, deux mois trop tôt ; la date limite en vigueur est le 28-02-2026.
       const inverse = await prepare(3, 1);
       assert.equal(inverse.envoi.dateLimite, F.dateLimite);
       await sousHorloge('2025-12-01', async () => {
         assert.deepEqual((await calendrier(inverse.c.id)).reconductions,
-          [suivie(preavis1, 'A_INFORMER', TEXTES.aInformer('28-11-2025', '28-01-2026') + mention('29-11-2025', '30-12-2025'), true)], 'inverse : S1 avec la mention');
+          [suivie(preavis1, 'A_INFORMER', TEXTES.aInformer('28-11-2025', '28-01-2026') + mention('29-11-2025', '31-12-2025'), true)], 'inverse : S1 avec la mention');
       });
       await sousHorloge('2026-01-29', async () => {
         assert.deepEqual((await calendrier(inverse.c.id)).reconductions,
-          [suivie(preavis1, 'NON_INFORME', TEXTES.nonInforme('28-01-2026') + mention('29-11-2025', '30-12-2025'), false, TEXTES.alerte('31-03-2026'))], 'inverse : S4 avec la mention');
+          [suivie(preavis1, 'NON_INFORME', TEXTES.nonInforme('28-01-2026') + mention('29-11-2025', '31-12-2025'), false, TEXTES.alerte('31-03-2026'))], 'inverse : S4 avec la mention');
       });
 
       // T-N1 suit ce statut (N-K3b2-1 : résiliation notée après la reconduction du 31-03-2026). Demande reçue le 01-04-2026 :
-      // ordinaire, effet au plus tôt le 01-07-2026 (préavis de 3 mois) ; défaut d'information, effet le jour même. Témoin : le même
-      // envoi du 29-11-2025 noté sous le préavis de 3 mois, inchangé, informe ; ni T-N1 ni signal inverse ne changent pour lui.
+      // ordinaire, effet au plus tôt le 30-06-2026 (préavis de 3 mois, la veille du même jour ; le 01-07-2026 « de date à date »,
+      // qui refuserait cette date) ; défaut d'information, effet le jour même. Témoin : le même envoi du 29-11-2025 noté sous le
+      // préavis de 3 mois, inchangé, informe ; ni T-N1 ni signal inverse ne changent pour lui.
       const resilier = (id, corps) => sousHorloge('2026-04-01', () => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation R-1006-1', dateDemande: '01-04-2026', ...corps }, parSA())));
-      const ordinaire = { nature: 'ORDINAIRE', dateEffet: '01-07-2026' };
+      const ordinaire = { nature: 'ORDINAIRE', dateEffet: '30-06-2026' };
       const defaut = { nature: 'DEFAUT_INFORMATION', dateEffet: '01-04-2026' };
       assert.deepEqual((await resilier((await prepare(1, 3)).c.id, ordinaire)).avertissements, [TEXTES.tN1('31-03-2026')], 'T-N1 : l’envoi annonçait une autre date limite');
       assert.deepEqual((await resilier((await prepare(1, 3)).c.id, defaut)).avertissements, [], 'défaut d’information : aucun signal inverse');
@@ -1140,7 +1203,7 @@ if (!process.env.TEST_DATABASE_URL) {
         }
         return c;
       };
-      const tardif = TEXTES.tardive('30-11-2025', '30-12-2025', '31-03-2026');
+      const tardif = TEXTES.tardive('30-11-2025', '31-12-2025', '31-03-2026');
       const cas = [
         ['sans envoi', [], ordinaire, [TEXTES.tN1('31-03-2026')]],
         ['envoi conforme', [['10-10-2025']], ordinaire, []],

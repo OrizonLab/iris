@@ -10,8 +10,9 @@
 // du lot (commit 66bb9e8b) : B2 (une échéance au-delà de la date d'effet n'est pas un écart de concordance, elle est listée à
 // part), B3 (finFacturationContrat = min(fin d'engagement sans reconduction, date d'effet) ; garde RESILIATION dans
 // evaluerAugmentation, après NON_CONCERNEE et DATE_DE_FIN, avant FIN_ENGAGEMENT et PERIODE_FACTUREE). Corrections du commit
-// ce7a1410 (avis de l'expert-comptable du 23-12-2026), qui priment : préavis de date à date (R-1000-3, question posée à Nelson ;
-// exemple E2 : réception le 10-03-2027, préavis de 1 mois, dernier jour du service le 10-04-2027, et non le 09-04) ; date d'effet
+// ce7a1410 (avis de l'expert-comptable du 23-12-2026), qui priment (le préavis « de date à date » qu'il posait, R-1000-3, est
+// remplacé par la réponse de Nelson du 23-12-2026 à 06:48:57 UTC, « La veille du même jour » : exemple E2, réception le
+// 10-03-2027, préavis de 1 mois, dernier jour du service le 09-04-2027, et non le 10-04) ; date d'effet
 // qui coupe une période d'un abonnement payé d'avance avec remise refusée (message de Nelson du 05-12-2026 : « Ne code pas le cas
 // d'une résiliation en cours de période payée d'avance avec remise : pose-moi la question au cadrage de la résiliation. ») ;
 // commit 69f2b692 (relecture de l'avis de l'expert-comptable du 23-12-2026, R-1000-8) : refus limité à la résiliation
@@ -175,22 +176,36 @@ describe(TITRE, () => {
     assert.deepEqual([...NATURES_RESILIATION], ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT']);
   });
 
-  // Préavis de date à date (R-1000-3, correction de ce7a1410 ; lecture retenue, question posée à Nelson) : le même quantième,
-  // préavis mois après la réception, ou le dernier jour du mois s'il n'existe pas ; le jour de la réception sans préavis ou pour
-  // un autre motif légal (R-K3-3). Chaque attendu écarte :
-  //  - la veille du même jour, lecture d'avant ce7a1410 (E2 : 09-04 ; 15-01 + 2 mois : 14-03 ; 31-01 : 27-02 ; 31-01-2024 : 28-02) ;
-  //  - 30 jours par mois (E2 : 09-04 ; 31-01 : 02-03 ; 31-01-2024 : 01-03) ;
-  //  - le débordement de Date.UTC (31-01 + 1 mois : 03-03 ; 31-12 + 2 mois : 03-03) ;
-  //  - le dernier jour du mois (E2 : 30-04 ; 15-01 + 2 mois : 31-03) ;
-  //  - un février de 28 jours en année bissextile (31-01-2024 : 28-02) ;
-  //  - un préavis appliqué à un motif légal.
-  test('dateEffetAuPlusTot, de date à date : E2 (10-03-2027, 1 mois → 10-04-2027) ; 15-01, 2 mois → 15-03 ; dernier jour du mois (31-01 → 28-02 ; 31-01-2024, bissextile → 29-02-2024 ; 31-03 → 30-04 ; 31-12-2024, 2 mois → 28-02-2025 ; 31-12-2023, 2 mois → 29-02-2024) ; 12 mois ; préavis 0 et motifs légaux : le jour de la réception', () => {
+  // Préavis compté « la veille du même jour » : réponse de Nelson du 23-12-2026 à 06:48:57 UTC à la carte « Comment compter un
+  // préavis en mois, sachant qu'il fixe aussi la date limite de non-reconduction ? » (commentaire 7983657576 de #995 ; exemple de
+  // la carte : « Reçue le 15-01, préavis 2 mois : fin au plus tôt le 14-03 »). Cadrage du lot K-3 « préavis veille », périmètre 1 :
+  // date d'effet au plus tôt = finEngagement(réception, préavis), la veille du même jour préavis mois après la réception, le jour
+  // ramené au dernier jour d'un mois plus court (même règle que la fin d'engagement, réponse 6 « A » du 29-11-2026 :
+  // « 18 mois depuis le 31-08-2027 finissent le 27-02-2029 » ; lecture retenue pour le préavis, à confirmer) ; le jour de la
+  // réception sans préavis ou pour un autre motif légal (R-K3-3). Dates recalculées à part (/tmp/k3pv/ctrl/verif_dates.py).
+  // Chaque attendu écarte :
+  //  - « de date à date », règle d'avant ce lot (R-1000-3) : un jour plus tard (E2 : 10-04 ; 15-01 + 2 mois : 15-03 ; 31-01 :
+  //    28-02 ; 31-01-2024 : 29-02 ; 01-01 + 3 mois : 01-04 ; 01-01-2027 + 2 mois : 01-03) ;
+  //  - la fin de mois sans ramener le jour (débordement de Date.UTC, puis la veille : 31-01 + 1 mois → 02-03 ; 31-03 → 30-04 ;
+  //    31-12 + 2 mois → 02-03 ; 29-02-2024 + 12 mois → 28-02-2025) ;
+  //  - la veille de la réception, puis préavis mois plafonnés (31-01 → 30-01 + 1 mois = 28-02 ; 31-03 → 30-04) ;
+  //  - 30 jours par mois (31-01 : 01-03) ; le dernier jour du mois (E2 : 30-04 ; 15-01 + 2 mois : 31-03) ;
+  //  - un février de 28 jours en année bissextile (31-01-2024 : 27-02) ;
+  //  - un préavis appliqué à un motif légal ou à un préavis nul.
+  test('dateEffetAuPlusTot, la veille du même jour : E2 (10-03-2027, 1 mois → 09-04-2027) ; 15-01-2027, 2 mois → 14-03-2027 (carte) ; jour ramené au dernier jour du mois, puis la veille (31-01-2027 → 27-02-2027 ; 31-01-2024, bissextile → 28-02-2024 ; 31-03 → 29-04 ; 31-12-2024, 2 mois → 27-02-2025 ; 31-12-2023, 2 mois → 28-02-2024) ; veille qui change de mois (01-01, 3 mois → 31-03 ; 01-01-2027, 2 mois → 28-02-2027) ; 12 et 18 mois (31-08-2027 → 27-02-2029, réponse 6 « A ») ; préavis 0 et motifs légaux : le jour de la réception', () => {
     for (const [demande, preavis, attendu] of [
-      ['2027-03-10', 1, '2027-04-10'], ['2025-03-10', 1, '2025-04-10'], ['2025-01-15', 2, '2025-03-15'], ['2025-01-31', 1, '2025-02-28'],
-      ['2024-01-31', 1, '2024-02-29'], ['2025-03-31', 1, '2025-04-30'], ['2024-12-31', 2, '2025-02-28'], ['2023-12-31', 2, '2024-02-29'],
-      ['2025-02-28', 12, '2026-02-28'], ['2024-02-29', 12, '2025-02-28'], ['2025-01-01', 3, '2025-04-01'], ['2025-12-15', 1, '2026-01-15'],
+      ['2027-03-10', 1, '2027-04-09'], ['2025-03-10', 1, '2025-04-09'], ['2027-01-15', 2, '2027-03-14'], ['2025-01-15', 2, '2025-03-14'],
+      ['2027-01-31', 1, '2027-02-27'], ['2025-01-31', 1, '2025-02-27'], ['2024-01-31', 1, '2024-02-28'], ['2025-03-31', 1, '2025-04-29'],
+      ['2024-12-31', 2, '2025-02-27'], ['2023-12-31', 2, '2024-02-28'], ['2025-02-28', 12, '2026-02-27'], ['2024-02-29', 12, '2025-02-27'],
+      ['2025-01-01', 3, '2025-03-31'], ['2027-01-01', 2, '2027-02-28'], ['2025-12-15', 1, '2026-01-14'], ['2027-08-31', 18, '2029-02-27'],
       ['2025-03-10', 0, '2025-03-10'],
     ]) assert.equal(dateEffetAuPlusTot(demande, 'ORDINAIRE', preavis), attendu, `${demande}, ${preavis} mois`);
+    // Réceptions du 27 au 31-01-2027 avec 1 mois : le jour ramené au 28-02, puis la veille, d'où le 27-02 pour les quatre
+    // dernières. Écarte « de date à date » (27, 28, 28, 28 et 28-02) et la veille prise avant de ramener le jour (26, 27, 28, 28
+    // et 28-02).
+    assert.deepEqual(['2027-01-27', '2027-01-28', '2027-01-29', '2027-01-30', '2027-01-31'].map((d) => dateEffetAuPlusTot(d, 'ORDINAIRE', 1)),
+      ['2027-02-26', '2027-02-27', '2027-02-27', '2027-02-27', '2027-02-27']);
+    assert.equal(dateEffetAuPlusTot('2027-02-01', 'ORDINAIRE', 1), '2027-02-28', 'reçue le 01-02-2027 : la veille du 01-03');
     for (const nature of ['DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT']) {
       assert.equal(dateEffetAuPlusTot('2025-03-10', nature, 3), '2025-03-10', `${nature} : sans préavis`);
     }

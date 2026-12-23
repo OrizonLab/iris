@@ -72,9 +72,11 @@ test('natures proposées : aucune sans initiative ; « La société » : l’ord
 });
 
 // --- Aides selon la nature -----------------------------------------------------------------------------------------------
-// Cadrage, périmètre 1 : ordinaire « Préavis du contrat : N mois. Date d’effet au plus tôt le même quantième, N mois après la
-// réception (le dernier jour du mois s’il n’existe pas). » (« Aucun préavis : date d’effet au plus tôt le jour de la
-// réception. » ; préavis non renseigné : « Renseignez d’abord le préavis du contrat. ») ; autre motif légal « Date d’effet au
+// Cadrage, périmètre 1 : ordinaire « Préavis du contrat : N mois. Date d’effet au plus tôt la veille du même jour, N mois après
+// la réception (le jour ramené au dernier jour du mois s’il n’existe pas). » (lot K-3 « préavis veille » : réponse de Nelson du
+// 23-12-2026, « La veille du même jour », texte de C2 du contrôle de cohérence ; écarte l'aide d'avant, « le même quantième, N
+// mois après la réception (le dernier jour du mois s’il n’existe pas) », fausse d'un jour) ; « Aucun préavis : date d’effet au
+// plus tôt le jour de la réception. » ; préavis non renseigné : « Renseignez d’abord le préavis du contrat. » ; autre motif légal « Date d’effet au
 // plus tôt le jour de la réception, sans préavis. » ; rétractation : T4 ; défaut d'information : « Pour un client consommateur
 // ou non-professionnel, après la reconduction tacite du contrat. », suivi, à la demande de Claude Code (réponse 1 du
 // 23-12-2026, phrase voulue), de la règle de date commune aux motifs légaux, « Date d’effet au plus tôt le jour de la
@@ -82,8 +84,8 @@ test('natures proposées : aucune sans initiative ; « La société » : l’ord
 // renseigné (test de vérité au lieu de null) ou l'inverse ; une aide de l'ordinaire servie à un motif légal ; T4 reformulé ;
 // une aide sans nature ; le défaut d'information sans sa règle de date, ou avec celle de l'ordinaire.
 test('aide de la nature : ordinaire selon le préavis du contrat (N mois, aucun, non renseigné) ; motif légal sans préavis ; rétractation : T4 de l’avis mot pour mot ; défaut d’information ; rien sans nature', () => {
-  assert.equal(aideNature('ORDINAIRE', { preavisMois: 1 }), 'Préavis du contrat : 1 mois. Date d’effet au plus tôt le même quantième, 1 mois après la réception (le dernier jour du mois s’il n’existe pas).');
-  assert.equal(aideNature('ORDINAIRE', { preavisMois: 3 }), 'Préavis du contrat : 3 mois. Date d’effet au plus tôt le même quantième, 3 mois après la réception (le dernier jour du mois s’il n’existe pas).');
+  assert.equal(aideNature('ORDINAIRE', { preavisMois: 1 }), 'Préavis du contrat : 1 mois. Date d’effet au plus tôt la veille du même jour, 1 mois après la réception (le jour ramené au dernier jour du mois s’il n’existe pas).');
+  assert.equal(aideNature('ORDINAIRE', { preavisMois: 3 }), 'Préavis du contrat : 3 mois. Date d’effet au plus tôt la veille du même jour, 3 mois après la réception (le jour ramené au dernier jour du mois s’il n’existe pas).');
   assert.equal(aideNature('ORDINAIRE', { preavisMois: 0 }), 'Aucun préavis : date d’effet au plus tôt le jour de la réception.');
   for (const preavis of [null, undefined]) assert.equal(aideNature('ORDINAIRE', { preavisMois: preavis }), 'Renseignez d’abord le préavis du contrat.', String(preavis));
   for (const nature of ['FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const) {
