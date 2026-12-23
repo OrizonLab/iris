@@ -162,7 +162,7 @@ export default function PreparationFactureEngagementRestant({ contratId, onFerme
           {apercu.mentions.periodeDebut && apercu.mentions.periodeFin && <p className="m-0">{periodeCouverteLisible(apercu.mentions.periodeDebut, apercu.mentions.periodeFin)}</p>}
           <p className="m-0">Date de la prestation (date d’effet de la résiliation) : {jourDe(apercu.mentions.datePrestation)}</p>
           <p className="m-0">Mention imprimée sur la facture : {apercu.mentionResiliation}</p>
-          <p className="m-0 text-gray-600">Elles ne se modifient pas : seules la date de la facture et l’échéance de paiement se modifient sur le brouillon, depuis Factures.</p>
+          <p className="m-0 text-gray-600">Elles suivent la résiliation et ne se modifient pas ; la date de la facture et l’échéance de paiement se modifient sur le brouillon, depuis Factures.</p>
           <p className="m-0 text-gray-600">Aperçu des lignes et des totaux : les mentions légales et les conditions d’escompte s’y ajouteront à l’émission.</p>
         </div>
         {alertes.creation.length > 0 && <div role="alert" aria-label="Refus de la création" className="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">

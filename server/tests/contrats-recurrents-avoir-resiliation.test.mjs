@@ -8,8 +8,8 @@
 //  - « À la main » (clôture) et « Avant l'effet, accord noté » (annulation de la résiliation jusqu'au jour de l'effet inclus) ;
 //  - réponse de Nelson du 23-12-2026 à 06:48:25 UTC, « Remise au prorata, même taux » (#1010) : le dû recalculé d'une période coupée ;
 //  - R-K3-4 de l'avis de cadrage de K-3 : « facturé moins dû recalculé » ;
-//  - avoirs déjà émis sur la facture : option recommandée « Seulement ceux que je désigne », codée en attendant la réponse de
-//    Nelson à la carte du 23-12-2026 (choix par défaut, à confirmer ; QA de l'avis : (c) aucune
+//  - avoirs déjà émis sur la facture : « Seulement ceux que je désigne », réponse de Nelson du 23-12-2026 à 15:29:43 UTC,
+//    option recommandée et codée par #1012 (QA de l'avis : (c) aucune
 //    déduction présumée, plus (d) la désignation par la personne ; sans désignation, le HT est plafonné au reste de la facture).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, et en SQL direct :

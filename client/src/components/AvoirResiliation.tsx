@@ -10,7 +10,8 @@ import { avertissementAvoirsAnterieurs, messageApresAvoir, partCreditee, resteAp
 // fiche d'un contrat récurrent : aperçu calculé par le serveur (GET /api/factures/:id/avoir-resiliation, avec les avoirs
 // désignés), puis émission (POST, avec la clé d'envoi tirée à l'ouverture et le total TTC lu : un montant changé entre les deux
 // est refusé). Les avoirs déjà émis sur la facture sont listés ; aucun n'est déduit sans être désigné (QA de l'avis de
-// l'expert-comptable sur le cadrage ; « Seulement ceux que je désigne », réponse de Nelson du 23-12-2026). Le serveur reste juge de
+// l'expert-comptable sur le cadrage ; « Seulement ceux que je désigne », réponse de Nelson du 23-12-2026 à 15:29:43 UTC à la carte
+// « Déduire un avoir déjà émis sur la facture quand on crédite la part après la résiliation ? »). Le serveur reste juge de
 // tout refus. Depuis K-3a-3b : avec la facturation jusqu'au terme (aperçu qui rend `termeLe`), les textes parlent de la part après
 // le terme de l'engagement (B3 du contrôle du cadrage).
 // ---------------------------------------------------------------------------

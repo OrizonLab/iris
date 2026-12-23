@@ -7,9 +7,10 @@ import { jourDe, type LigneCreditee } from './contratsRecurrents';
 // avoirResiliationCalcul.ts : facturé moins dû recalculé, TVA par différence du reste de la facture) ; l'écran n'additionne
 // rien. Textes : choix par défaut, à confirmer ; avertissement des avoirs déjà émis repris de l'avis de l'expert-comptable sur
 // le cadrage (QA, options (c) et (d) : aucun avoir déduit sans être désigné ; « Seulement ceux que je désigne », réponse de Nelson
-// du 23-12-2026). Depuis K-3a-3b (B3 du contrôle du cadrage) : avec la facturation jusqu'au terme (#1016), la part créditée est
+// du 23-12-2026 à 15:29:43 UTC à la carte « Déduire un avoir déjà émis sur la facture quand on crédite la part après la
+// résiliation ? »). Depuis K-3a-3b (B3 du contrôle du cadrage) : avec la facturation jusqu'au terme (#1016), la part créditée est
 // celle qui suit le terme ; les textes le disent (`terme` rendu par l'aperçu ou l'échéancier). Le libellé du bouton reste
-// inchangé : les textes du serveur le citent (N-2 de #1017).
+// inchangé : les textes du serveur le citent (N-M2 / N-C2 de #1017).
 // ---------------------------------------------------------------------------
 export type AvoirAnterieurApercu = { id: string; numero: string | null; dateEmission: string; totalHt: number; totalTva: number; totalTtc: number };
 export type ApercuAvoirResiliation = {
