@@ -31,7 +31,7 @@ export function FacturesAvoirPartiel({ creerAvoirPartiel, factureAvoir, setFactu
           </div>
           <p className="text-sm text-gray-600">Les plafonds cumulés et les taux autorisés sont contrôlés par le serveur lors de la création.</p>
           {casRepris && <p data-testid="cas-repris-avoir" className="text-sm text-gray-700">{casRepris}</p>}
-          {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas l’échéance : elle reste facturée et ne pourra pas être refacturée ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.</p>}
+          {factureAvoir.origine === 'CONTRAT_RECURRENT' && <p className="text-sm text-amber-800">Un avoir partiel ne libère pas {factureAvoir.engagementRestant ? 'l’engagement restant : il reste facturé' : 'l’échéance : elle reste facturée'} et ne pourra pas être refacturé{factureAvoir.engagementRestant ? '' : 'e'} ; la facture ne pourra plus être annulée en totalité, seuls d’autres avoirs partiels resteront possibles.</p>}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">Lignes à créditer</h3>

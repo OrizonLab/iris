@@ -4,6 +4,8 @@ import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, periodeLisible, phrasesAugmentation, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
 import { libelleStatutFacturation, peutPreparer, type FactureDeLaPeriode } from '../lib/factureEcheance';
 import PreparationFactureEcheance from './PreparationFactureEcheance';
+import PreparationFactureEngagementRestant from './PreparationFactureEngagementRestant';
+import { LIBELLE_BOUTON_ENGAGEMENT_RESTANT, etatEngagementRestant, preparationEngagementRestantProposee } from '../lib/engagementRestant';
 import AvoirResiliation from './AvoirResiliation';
 import { LIBELLE_BOUTON_AVOIR_RESILIATION, aPartirDuLisible, mentionCreditee } from '../lib/avoirResiliation';
 
@@ -34,6 +36,10 @@ import { LIBELLE_BOUTON_AVOIR_RESILIATION, aPartirDuLisible, mentionCreditee } f
 // date d'effet, le bouton « Créditer la part après la date d’effet » (comptes qui facturent) ouvre l'aperçu sous le tableau ;
 // avant la date d'effet, la date à partir de laquelle il le sera. Une ligne figée créditée le mentionne. Un seul panneau à la
 // fois (préparation d'une facture ou avoir).
+// Engagement restant facturé jusqu'au terme (K-3a-3b, écran de #1016) : sous l'en-tête, le terme et l'état de la facture unique
+// (statut, numéro et lien si elle est dans le périmètre du lecteur ; N6 et N8 du contrôle du cadrage) ; « Préparer la facture de
+// l'engagement restant » (comptes qui facturent, contrat actif, aucune facture vivante ; N11) ouvre l'aperçu sous le tableau,
+// toujours un seul panneau à la fois. Avec ce choix, la part créditée par l'avoir est celle qui suit le terme (B3).
 // ---------------------------------------------------------------------------
 // Pièces d'une période facturée au-delà de la date d'effet : numéro, ou « brouillon » pour un brouillon (sans numéro) ; une pièce
 // hors du périmètre du lecteur n'est pas nommée.
@@ -42,14 +48,17 @@ const piecesLisibles = (factures: FactureDeLaPeriode[]) => {
   return noms.length ? ` (${noms.join(', ')})` : '';
 };
 
-export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, onModifie }: {
+export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, contratActif = false, onModifie }: {
   echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
   // Facture d'une échéance : identifiant du contrat, droit du compte (gereLesFactures ; le serveur reste juge) et relecture
-  // de la fiche et de l'échéancier après une création ou un refus.
-  contratId: string; peutFacturer?: boolean; onModifie: () => void;
+  // de la fiche et de l'échéancier après une création ou un refus. `contratActif` : statut ACTIF (facture de l'engagement restant).
+  contratId: string; peutFacturer?: boolean; contratActif?: boolean; onModifie: () => void;
 }) {
   const [periodeOuverte, setPeriodeOuverte] = useState<{ debut: string; fin: string } | null>(null);
   const [avoirOuvert, setAvoirOuvert] = useState<{ id: string; numero: string | null } | null>(null);
+  const [engagementOuvert, setEngagementOuvert] = useState(false);
+  const engagementRestant = echeancier?.engagementRestant ?? null;
+  const terme = engagementRestant?.terme ?? null;
   const [messageAvoir, setMessageAvoir] = useState('');
   // Le panneau de préparation suit la section, hors d'elle : le tableau de l'échéancier reste le seul de la section.
   return <><section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0" aria-labelledby="titre-echeancier">
@@ -59,6 +68,14 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
         <p className="m-0">Montants hors taxes. Ceux d’une ligne sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une ligne qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.</p>
         {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : {echeancier.finResiliation && echeancier.finResiliation === echeancier.finFacturation ? 'date d’effet de la résiliation notée' : 'fin de l’engagement, sans reconduction tacite'}.</p>}
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
+        {engagementRestant && <div aria-label="Engagement restant" className="space-y-1 text-gray-700">
+          <p className="m-0">{etatEngagementRestant(engagementRestant)}</p>
+          {engagementRestant.facture?.id && <p className="m-0"><Link to="/factures" className="underline">Ouvrir Factures</Link></p>}
+          {preparationEngagementRestantProposee(engagementRestant, peutFacturer, contratActif) && <p className="m-0">
+            <button type="button" className="btn btn-secondary" aria-expanded={engagementOuvert} aria-controls="preparation-facture-engagement-restant"
+              onClick={() => { setMessageAvoir(''); setPeriodeOuverte(null); setAvoirOuvert(null); setEngagementOuvert(!engagementOuvert); }}>{LIBELLE_BOUTON_ENGAGEMENT_RESTANT}</button>
+          </p>}
+        </div>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}
       </div>
       {echeancier.augmentation && <div aria-label="Augmentation annuelle" className="text-sm text-gray-700 space-y-1">
@@ -74,9 +91,9 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
             {f.avoirResiliation!.possible
               ? peutFacturer && <button type="button" className="btn btn-secondary" aria-expanded={avoirOuvert?.id === f.id} aria-controls="avoir-resiliation"
                 aria-label={`${LIBELLE_BOUTON_AVOIR_RESILIATION}${f.numero ? ` (facture ${f.numero})` : ''}`}
-                onClick={() => { setMessageAvoir(''); setPeriodeOuverte(null); setAvoirOuvert(avoirOuvert?.id === f.id ? null : { id: f.id!, numero: f.numero }); }}>
+                onClick={() => { setMessageAvoir(''); setPeriodeOuverte(null); setEngagementOuvert(false); setAvoirOuvert(avoirOuvert?.id === f.id ? null : { id: f.id!, numero: f.numero }); }}>
                 {LIBELLE_BOUTON_AVOIR_RESILIATION}{f.numero ? ` (${f.numero})` : ''}</button>
-              : <span>{f.numero ? `Facture ${f.numero} : ` : ''}{aPartirDuLisible(f.avoirResiliation!.aPartirDu)}</span>}
+              : <span>{f.numero ? `Facture ${f.numero} : ` : ''}{aPartirDuLisible(f.avoirResiliation!.aPartirDu, terme)}</span>}
           </p>)}
         </div>)}
       </div>}
@@ -113,7 +130,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
                   {factures.some((f) => f.id) && <Link to="/factures" className="block text-sm underline whitespace-nowrap">Ouvrir Factures</Link>}
                   {peutFacturer && peutPreparer(p.statutFacturation, contratAnnule) && <button type="button" className="btn btn-secondary whitespace-nowrap"
                     aria-expanded={ouverte} aria-controls="preparation-facture-echeance"
-                    onClick={() => { setAvoirOuvert(null); setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin }); }}>{p.statutFacturation === 'COMPLEMENT_A_FACTURER' ? 'Préparer la facture complémentaire' : 'Préparer la facture'}</button>}
+                    onClick={() => { setAvoirOuvert(null); setEngagementOuvert(false); setPeriodeOuverte(ouverte ? null : { debut: p.debut, fin: p.fin }); }}>{p.statutFacturation === 'COMPLEMENT_A_FACTURER' ? 'Préparer la facture complémentaire' : 'Préparer la facture'}</button>}
                 </td>
               </tr>;
             })}</tbody>
@@ -123,6 +140,8 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
   </section>
   {periodeOuverte && echeancier && !erreur && <PreparationFactureEcheance key={periodeOuverte.debut} contratId={contratId} periode={periodeOuverte}
     onFermer={() => setPeriodeOuverte(null)} onModifie={onModifie} />}
+  {engagementOuvert && engagementRestant && !erreur && <PreparationFactureEngagementRestant contratId={contratId}
+    onFermer={() => setEngagementOuvert(false)} onModifie={onModifie} />}
   {avoirOuvert && echeancier && !erreur && <AvoirResiliation key={avoirOuvert.id} factureId={avoirOuvert.id} numeroFacture={avoirOuvert.numero}
     onFermer={() => setAvoirOuvert(null)} onFait={(message) => { setAvoirOuvert(null); setMessageAvoir(message); onModifie(); }} />}
   </>;

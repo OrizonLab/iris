@@ -74,11 +74,36 @@ export const effetPasse = (effetIso: string, aujourdhui: string | undefined, jou
   return effetIso < (jourNavigateur && jourNavigateur > serveur ? jourNavigateur : serveur);
 };
 // Jour de la société inconnu (échéancier illisible) : la confirmation ne dit pas la date passée, elle dit ce qui arrive si elle l'est.
-export const texteEffetPasse = (effetIso: string, jourConnu = true) => jourConnu
-  ? `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.`
-  : `Le jour de la société n’a pas pu être lu : si la date d’effet, le ${jourFrancais(effetIso)}, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et la facturation s’arrêtera à cette date.`;
+// Avec la facturation jusqu'au terme (lot K-3a-3b, B2 du contrôle du cadrage) : les échéances s'arrêtent à la date d'effet, et
+// l'engagement restant est facturé jusqu'au terme par une facture unique (choix d'affichage par défaut, à confirmer).
+export const texteEffetPasse = (effetIso: string, jourConnu = true, jusquAuTerme = false) => {
+  const suite = jusquAuTerme
+    ? 'les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique'
+    : 'la facturation s’arrêtera à cette date';
+  return jourConnu
+    ? `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et ${suite}.`
+    : `Le jour de la société n’a pas pu être lu : si la date d’effet, le ${jourFrancais(effetIso)}, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et ${suite}.`;
+};
 
-export type SaisieResiliation = { dateDemande: string; initiative: InitiativeResiliation | ''; nature: NatureResiliation | ''; dateEffet: string; motif: string };
+// Facturation de l'engagement restant jusqu'au terme (lot K-3a-3b, sur #1016 ; réponses de Nelson du 23-12-2026, « Une facture
+// unique à la date d'effet » et « Aussi pendant une reconduction ») : case proposée pour une résiliation ordinaire à l'initiative du
+// client, sur un contrat à durée d'engagement renseignée dont le régime consommateur n'est pas « Oui » (choix par défaut, à
+// confirmer ; le serveur juge le reste : type du client, régime non renseigné, reconduction). Seconde phrase de l'aide : texte RC-1 c
+// de l'avis de l'expert-comptable, mot pour mot ; le terme, que l'écran ne calcule pas, est donné par l'avertissement du serveur
+// après l'enregistrement.
+export const LIBELLE_CASE_JUSQU_AU_TERME = 'Facturer l’engagement restant jusqu’au terme (facture unique)';
+export const AIDE_JUSQU_AU_TERME = 'Iris facturera, par une seule facture à partir de la date d’effet, l’engagement restant jusqu’au terme de l’engagement ou de la période reconduite en cours ; le terme s’affiche après l’enregistrement. À n’utiliser que si le contrat signé prévoit, en cas de résiliation anticipée par le client, le paiement des sommes restant dues jusqu’au terme.';
+export function caseJusquAuTermeProposee(initiative: InitiativeResiliation | '', nature: NatureResiliation | '',
+  contrat: Pick<ContratRecurrent, 'regimeConsommateur' | 'dureeEngagementMois'>): boolean {
+  return initiative === 'CLIENT' && nature === 'ORDINAIRE' && contrat.regimeConsommateur !== true
+    && contrat.dureeEngagementMois !== null && contrat.dureeEngagementMois !== undefined;
+}
+
+export type SaisieResiliation = {
+  dateDemande: string; initiative: InitiativeResiliation | ''; nature: NatureResiliation | ''; dateEffet: string; motif: string;
+  // Case « jusqu'au terme » (K-3a-3b) : envoyée seulement cochée.
+  jusquAuTerme?: boolean;
+};
 // Contrôle de la saisie avant envoi (message, ou null si elle est complète) ; le serveur juge les règles de dates.
 export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureResiliation[]): string | null {
   if (!s.initiative) return 'Indiquez qui résilie : le client ou la société.';
@@ -90,6 +115,7 @@ export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureRes
 // Corps envoyé : dates telles que saisies (le serveur lit JJ-MM-AAAA), jamais « jusqu'au terme » (K-3a-3).
 export const corpsResiliation = (s: SaisieResiliation, motif: string) => ({
   dateDemande: s.dateDemande.trim(), initiative: s.initiative, nature: s.nature, dateEffet: s.dateEffet.trim(), motif,
+  ...(s.jusquAuTerme ? { jusquAuTerme: true } : {}),
 });
 
 export type SaisieAnnulation = { motif: string; dateAccordClient: string; moyenAccordClient: string };
@@ -107,7 +133,7 @@ export function erreurSaisieAnnulation(s: SaisieAnnulation): string | null {
 export const corpsAnnulation = (s: SaisieAnnulation, motif: string) => ({
   motif, dateAccordClient: s.dateAccordClient.trim(), moyenAccordClient: s.moyenAccordClient.trim(),
 });
-export const AIDE_ANNULATION = 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné.';
+export const AIDE_ANNULATION = 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné. Une fois la facture de l’engagement restant créée, la résiliation ne s’annule plus.';
 
 // Annulation proposée : contrat actif, résiliation notée, jour de la société au plus tard la date d'effet ; jour inconnu
 // (échéancier illisible) : proposée, le serveur juge.

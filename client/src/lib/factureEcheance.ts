@@ -84,10 +84,11 @@ export const CODES_RAPPEL: readonly string[] = ['RAPPEL_MENTION_DEBITS', 'FACTUR
 export const TITRE_ALERTES_CREATION = 'La création sera refusée :';
 export const TITRE_ALERTES_EMISSION = 'Le brouillon peut être créé, mais son émission sera refusée :';
 export const TITRE_RAPPELS = 'À vérifier avant l’émission :';
-export function groupesAlertes(alertes: readonly AlerteApercu[]): { creation: AlerteApercu[]; emission: AlerteApercu[]; rappels: AlerteApercu[] } {
+// Codes de création en paramètre depuis K-3a-3b (facture de l'engagement restant, N7 du contrôle du cadrage).
+export function groupesAlertes(alertes: readonly AlerteApercu[], codesCreation: readonly string[] = CODES_ALERTE_CREATION): { creation: AlerteApercu[]; emission: AlerteApercu[]; rappels: AlerteApercu[] } {
   return {
-    creation: alertes.filter((a) => CODES_ALERTE_CREATION.includes(a.code)),
-    emission: alertes.filter((a) => !CODES_ALERTE_CREATION.includes(a.code) && !CODES_RAPPEL.includes(a.code)),
+    creation: alertes.filter((a) => codesCreation.includes(a.code)),
+    emission: alertes.filter((a) => !codesCreation.includes(a.code) && !CODES_RAPPEL.includes(a.code)),
     rappels: alertes.filter((a) => CODES_RAPPEL.includes(a.code)),
   };
 }
@@ -151,8 +152,18 @@ export function controleMentions(saisie: SaisieMentions, echeancier?: { debut: s
 }
 // Seuls les champs changés, tels que saisis (JJ-MM-AAAA, admis par le serveur), espaces de bord retirés ; rien de changé :
 // un objet vide.
-export function champsModifies(initiales: SaisieMentions, saisie: SaisieMentions): Partial<SaisieMentions> {
-  return Object.fromEntries(CHAMPS_MENTIONS.filter((champ) => saisie[champ].trim() !== initiales[champ]).map((champ) => [champ, saisie[champ].trim()]));
+export function champsModifies(initiales: SaisieMentions, saisie: SaisieMentions, champs: readonly ChampMention[] = CHAMPS_MENTIONS): Partial<SaisieMentions> {
+  return Object.fromEntries(champs.filter((champ) => saisie[champ].trim() !== initiales[champ]).map((champ) => [champ, saisie[champ].trim()]));
+}
+// Brouillon de la facture de l'engagement restant (K-3a-3b, B1 du contrôle du cadrage) : seules la date de la facture et
+// l'échéance de paiement se modifient ; la période couverte et la date de la prestation suivent la résiliation (le serveur
+// refuse de les changer). Contrôle avant l'envoi limité au format de ces deux dates ; le serveur reste juge du reste.
+export const CHAMPS_DATES_FACTURE: readonly ChampMention[] = ['dateEmission', 'dateEcheance'];
+export const LIBELLE_PRESTATION_ENGAGEMENT_RESTANT = 'Date de la prestation (date d’effet de la résiliation)';
+// Titre du panneau et libellé du bouton de Factures (choix d'affichage par défaut, à confirmer).
+export const titreMentions = (engagementRestant?: boolean) => (engagementRestant ? 'Mentions de l’engagement restant' : 'Mentions de l’échéance');
+export function controleDatesFacture(saisie: SaisieMentions): string | null {
+  return CHAMPS_DATES_FACTURE.some((champ) => !planningDayToIso(saisie[champ].trim())) ? REFUS_DATES_MENTIONS : null;
 }
 // Rappel permanent (choix C10, réponse d'écran à RC-1) : la période saisie, valide et dans l'échéancier, en est plus
 // courte, seul écart que QN-1 A admet ; une période hors de l'échéancier ou illisible n'a pas de rappel (l'envoi la refuse).

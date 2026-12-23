@@ -52,6 +52,8 @@ export type Facture = {
   // période couverte, date de la prestation, référence du bon de commande et catégorie d'opération, modifiables sur le brouillon
   // (panneau « En-tête de la facture » ; dates d'un brouillon d'échéance : « Mentions de l’échéance »).
   contratRecurrentId?: string | null; echeanceDebut?: string | null; periodeDebut?: string | null; periodeFin?: string | null; datePrestation?: string | null;
+  // Facture de l'engagement restant à courir jusqu'au terme (lot K-3a-3a, #1016 ; écran K-3a-3b).
+  engagementRestant?: boolean;
   referenceAchat?: string | null; categorieOperation?: string | null;
   // Signal du lieu des travaux d'un brouillon d'un particulier (lots FE-2d-1 et QL-1 ; GET /api/factures, server/src/domaines/factures/enTete.ts).
   signalLieuTravaux?: string | null;

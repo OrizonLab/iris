@@ -9,7 +9,8 @@ import {
   type NatureResiliation,
 } from '../lib/contratsRecurrents';
 import {
-  AIDE_ANNULATION, aideDelaiRetractation, aideNature, avertissementEngagement, corpsAnnulation, corpsResiliation, effetPasse,
+  AIDE_ANNULATION, AIDE_JUSQU_AU_TERME, aideDelaiRetractation, aideNature, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
+  corpsResiliation, effetPasse, LIBELLE_CASE_JUSQU_AU_TERME,
   erreurSaisieAnnulation, erreurSaisieResiliation, MOYEN_ACCORD_MAX, MOYEN_ACCORD_MIN, naturesProposees, texteEffetPasse,
   type SaisieAnnulation, type SaisieResiliation,
 } from '../lib/resiliationContrat';
@@ -19,7 +20,8 @@ import {
 // résiliation (POST /api/contrats-recurrents/:id/resiliation) et l'annuler avant sa date d'effet, avec l'accord du client
 // (…/resiliation/annulation ; « Avant l'effet, accord noté »). Mêmes droits que le registre ; le serveur juge les dates, la nature
 // et le contrat, et l'écran affiche son refus tel quel, saisie gardée. Les règles d'affichage (natures proposées, aides, T7,
-// confirmation d'une date d'effet passée) sont dans lib/resiliationContrat.ts.
+// confirmation d'une date d'effet passée) sont dans lib/resiliationContrat.ts. Depuis K-3a-3b : case « jusqu'au terme » (facture
+// unique de l'engagement restant, #1016) ; cochée, elle remplace l'avertissement T7 par son aide (B2 du contrôle du cadrage).
 // ---------------------------------------------------------------------------
 const MESSAGE_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
 
@@ -41,18 +43,21 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
   const fuseau = useCompanyTimezone();
   // Jour de la société rendu par le serveur : celui de la fiche (gardé aussi quand l'échéancier est refusé, 422), sinon celui de l'échéancier.
   const jourSociete = aujourdhui ?? echeancier?.aujourdhui;
-  const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '' });
+  const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false });
   const [confirmation, setConfirmation] = useState(false);
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
 
   const natures = naturesProposees(saisie.initiative, contrat.reconductionTacite);
   const effetIso = planningDayToIso(saisie.dateEffet.trim());
-  const engagement = avertissementEngagement(saisie.nature, saisie.initiative, effetIso, echeancier?.finEngagement, contrat.regimeConsommateur);
+  const caseProposee = caseJusquAuTermeProposee(saisie.initiative, saisie.nature, contrat);
+  const jusquAuTerme = caseProposee && saisie.jusquAuTerme === true;
+  const engagement = jusquAuTerme ? null : avertissementEngagement(saisie.nature, saisie.initiative, effetIso, echeancier?.finEngagement, contrat.regimeConsommateur);
   const aide = aideNature(saisie.nature, contrat);
 
+  // La case se décoche quand l'initiative ou la nature change : elle ne part jamais pour une autre résiliation.
   const choisirInitiative = (initiative: InitiativeResiliation) =>
-    setSaisie((s) => ({ ...s, initiative, nature: s.nature && naturesProposees(initiative, contrat.reconductionTacite).includes(s.nature) ? s.nature : '' }));
+    setSaisie((s) => ({ ...s, initiative, jusquAuTerme: false, nature: s.nature && naturesProposees(initiative, contrat.reconductionTacite).includes(s.nature) ? s.nature : '' }));
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,7 +69,7 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
     // Date d'effet passée (ou jour de la société inconnu) : rien n'est envoyé sans la confirmation (R1 du contrôle du cadrage).
     if (effetIso && effetPasse(effetIso, jourSociete, jourCivilEntrepriseIso(fuseau)) && !confirmation) { setConfirmation(true); return; }
     setEnvoi(true);
-    const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation`, corpsResiliation(saisie, motif), 'Résiliation du contrat récurrent impossible.');
+    const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation`, corpsResiliation({ ...saisie, jusquAuTerme }, motif), 'Résiliation du contrat récurrent impossible.');
     setEnvoi(false);
     if (!resultat.ok) { setErreur(resultat.erreur); return; }
     const avertissements = Array.isArray(resultat.data.avertissements) ? resultat.data.avertissements.filter((a): a is string => typeof a === 'string') : [];
@@ -84,7 +89,7 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
       </fieldset>
       <label htmlFor={`${id}-nature`} className="text-sm text-gray-700 block">Nature
         <select id={`${id}-nature`} className="form-input mt-1" value={saisie.nature} disabled={!saisie.initiative}
-          onChange={(e) => setSaisie({ ...saisie, nature: e.target.value as NatureResiliation | '' })}>
+          onChange={(e) => setSaisie({ ...saisie, nature: e.target.value as NatureResiliation | '', jusquAuTerme: false })}>
           <option value="">Choisir la nature</option>
           {natures.map((n) => <option key={n} value={n}>{LIBELLES_NATURE_RESILIATION[n]}</option>)}
         </select>
@@ -101,12 +106,19 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
             onChange={(e) => { setSaisie({ ...saisie, dateEffet: e.target.value }); setConfirmation(false); }} />
         </label>
       </div>
+      {caseProposee && <div className="space-y-1">
+        <label className="text-sm flex items-start gap-2">
+          <input type="checkbox" className="mt-1" checked={saisie.jusquAuTerme === true} onChange={(e) => setSaisie({ ...saisie, jusquAuTerme: e.target.checked })} />
+          <span>{LIBELLE_CASE_JUSQU_AU_TERME}</span>
+        </label>
+        {jusquAuTerme && <p className="text-sm text-amber-800 m-0">{AIDE_JUSQU_AU_TERME}</p>}
+      </div>}
       {engagement && <p className="text-sm text-amber-800 m-0">{engagement}</p>}
       <label htmlFor={`${id}-motif`} className="text-sm text-gray-700 block">Motif (obligatoire)
         <input id={`${id}-motif`} className="form-input mt-1" value={saisie.motif} onChange={(e) => setSaisie({ ...saisie, motif: e.target.value })}
           placeholder={`De ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères`} />
       </label>
-      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetPasse(effetIso, Boolean(jourSociete))}</p>}
+      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetPasse(effetIso, Boolean(jourSociete), jusquAuTerme)}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={envoi} className="btn btn-primary">
