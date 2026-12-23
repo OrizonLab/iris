@@ -123,7 +123,9 @@ const BASE = {
   nouvelleLigne: 'Une facture de l\'engagement restant ne reçoit pas de nouvelle ligne.',
   ligneFigee: 'La ligne d\'une facture de l\'engagement restant ne se modifie pas.',
   resiliationFacturee: 'Contrat récurrent : l\'engagement restant de sa résiliation est facturé ; la résiliation ne s\'annule plus et ne change plus.',
-  resiliationNoteeFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
+  // Message réécrit par le lot K-3a-4 (migration 20261223200000_correction_resiliation ; réponse de Nelson du 23-12-2026,
+  // « Oui, correction motivée ») : hors d'une correction (horodatage de correction qui avance), rien ne change.
+  resiliationNoteeFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; seule sa date d\'effet se corrige, avec un motif.',
   contratAnnule: 'Contrat récurrent : il a une facture de l\'engagement restant non annulée ; abandonnez son brouillon, ou annulez par un avoir la facture émise.',
   ligneAjoutee: 'Ligne de contrat récurrent : l\'engagement restant du contrat est facturé ; aucune ligne ne s\'ajoute.',
   ligneAvantTerme: (termeFr) => `Ligne de contrat récurrent : la résiliation est notée avec la facturation jusqu'au terme, le ${termeFr} ; une ligne ne se clôt pas avant.`,

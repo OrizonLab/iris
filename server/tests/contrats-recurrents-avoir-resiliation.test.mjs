@@ -96,7 +96,9 @@ const BASE = {
   concorde: 'Une échéance créditée ne concorde pas avec son échéance facturée (non annulée, finie après la borne des sommes dues de la résiliation du contrat, crédit et dû dans son montant).',
   rattachee: 'Une échéance créditée se rattache à une ligne d\'un avoir partiel émis de sa facture, au montant crédité.',
   resiliationCreditee: 'Contrat récurrent : une part facturée au-delà de la date d\'effet de sa résiliation est créditée ; la résiliation ne s\'annule plus et sa date d\'effet ne change plus.',
-  resiliationNoteeFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
+  // Message réécrit par le lot K-3a-4 (migration 20261223200000_correction_resiliation ; réponse de Nelson du 23-12-2026,
+  // « Oui, correction motivée ») : hors d'une correction (horodatage de correction qui avance), rien ne change.
+  resiliationNoteeFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; seule sa date d\'effet se corrige, avec un motif.',
   ligneFacturee: (finFr) => `Ligne de contrat récurrent : elle est facturée jusqu'au ${finFr} ; sa date de fin ne peut pas être antérieure.`,
 };
 

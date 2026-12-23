@@ -287,6 +287,10 @@ const CORPS = {
   // sur contrat-recurrent-actif, sans résiliation : 409 ; sur la cible propre contrat-recurrent-resilie : écrit.
   'POST /api/contrats-recurrents/:id/resiliation': (_cible, d) => [{ nom: 'demande et effet du jour, client, faute du prestataire, motif', corps: () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }) }],
   'POST /api/contrats-recurrents/:id/resiliation/annulation': (_cible, d) => [{ nom: 'motif, accord du client du jour et son moyen', corps: () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }) }],
+  // Correction motivée de la date d'effet (lot K-3a-4 ; réponse de Nelson du 23-12-2026, « Oui, correction motivée ») : date
+  // corrigée dix jours avant ce jour, motivée ; sur contrat-recurrent-actif, sans résiliation : 409 ; sur la cible propre
+  // contrat-recurrent-resilie-passe (date d'effet notée passée, faute du prestataire, sans facture) : écrit.
+  'POST /api/contrats-recurrents/:id/resiliation/correction': () => [{ nom: 'date d’effet corrigée dix jours avant ce jour, motif', corps: () => ({ dateEffet: jourSociete(-10), motif: motif('correction de la date d’effet') }) }],
   // Information avant reconduction (lot K-3b-2 ; réponse de Nelson du 22-12-2026, « Oui, liste et envoi noté ») : envoi du jour,
   // par lettre nominative, pour la première reconduction de la cible propre contrat-recurrent-informable (régime « Oui »,
   // reconduction tacite, fenêtre d'information ouverte ce jour : écrit) ; sur contrat-recurrent-actif, sans reconduction tacite :
@@ -687,6 +691,12 @@ if (!TEST_DATABASE_URL) {
       const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice' });
       CIBLES_PROPRES['POST /api/contrats-recurrents/:id/resiliation/annulation'] = [{ nom: 'contrat-recurrent-resilie', ids: { id: recurrentResilie.id }, relations: {} }];
+      // Correction de la date d'effet (lot K-3a-4) : un contrat récurrent du client actif commencé soixante jours avant ce jour,
+      // résilié pour faute du prestataire (reçue quarante jours avant ce jour) à effet vingt jours avant ce jour : la date notée est
+      // passée, la correction est ouverte ; aucune facture, la concordance tient.
+      const recurrentResiliePasse = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié, effet passé, de la matrice', dateDebut: jourSociete(-60), periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResiliePasse.id}/resiliation`, { dateDemande: jourSociete(-40), initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(-20), motif: 'TEST résiliation passée de la matrice' });
+      CIBLES_PROPRES['POST /api/contrats-recurrents/:id/resiliation/correction'] = [{ nom: 'contrat-recurrent-resilie-passe', ids: { id: recurrentResiliePasse.id }, relations: {} }];
       // Information avant reconduction (lot K-3b-2) : un contrat du client actif au régime « Oui », à reconduction tacite, commencé
       // neuf mois avant ce jour (première reconduction dans trois mois environ, fenêtre d'information ouverte ce jour), et un envoi
       // noté de ce contrat, dont l'annulation écrit.
@@ -787,11 +797,12 @@ if (!TEST_DATABASE_URL) {
     // (94, dont 82 jouées) ; lot K-4a : la modification motivée du taux d'augmentation annuelle d'un abonnement (95, dont 83
     // jouées) ; lot K-3a-2a : la résiliation notée d'un contrat récurrent et son annulation (97, dont 85 jouées) ; lot K-3b-2 :
     // l'envoi noté de l'information avant reconduction et son annulation (99, dont 87 jouées) ; lot K-3a-3a : la création de la
-    // facture de l'engagement restant jusqu'au terme, réservée à 5d (100, dont 87 jouées).
-    testPrepare('périmètre : les 100 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 100, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // facture de l'engagement restant jusqu'au terme, réservée à 5d (100, dont 87 jouées) ; lot K-3a-4 : la correction motivée
+    // de la date d'effet d'une résiliation notée (101, dont 88 jouées).
+    testPrepare('périmètre : les 101 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 101, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 87, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 88, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

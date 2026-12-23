@@ -71,8 +71,9 @@ const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 // l’augmentation annuelle ». Lot K-4b (choix 8 de « Oui, les huit choix prudents », réponse de Nelson du 21-12-2026) : une
 // dixième, AUGMENTATION_LIGNE, « Augmentation annuelle d’une ligne ». Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 :
 // « Oui, motifs légaux compris », « Avant l'effet, accord noté ») : onzième et douzième, RESILIATION, « Résiliation notée », et
-// ANNULATION_RESILIATION, « Annulation de la résiliation ».
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, douze actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+// ANNULATION_RESILIATION, « Annulation de la résiliation ». Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction
+// motivée » ; N7 du contrôle du cadrage) : treizième, CORRECTION_RESILIATION, « Correction de la date d’effet de la résiliation ».
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, treize actions du journal, statuts du contrat de maintenance), chacune en français', () => {
   const types = listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT');
   const periodicites = listeDuServeur(METIER, 'PERIODICITES_FACTURATION_MOIS');
   const termes = listeDuServeur(METIER, 'TERMES_CONTRAT_RECURRENT');
@@ -93,7 +94,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 12, 'douze actions du journal du contrat');
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 13, 'treize actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -108,6 +109,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
     RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
     AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
     AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne', RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
+    CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -543,7 +545,7 @@ const entreeAugmentation = ({ taux = 2.5, prix = 49.8, nouveau = 51.05, periode 
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des douze actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des treize actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -604,6 +606,21 @@ test('historique : un résumé français pour chacune des douze actions, champs 
     [entree('ANNULATION_RESILIATION', enBase(RESILIE), { ...enBase(), accordClient: { date: '2027-02-20T00:00:00.000Z', moyen: 'Appel téléphonique' } }), [
       'Résiliation annulée (dernier jour du service prévu : 17-03-2027)', 'Accord du client du 20-02-2027 : Appel téléphonique',
     ]],
+    // Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction motivée ») : la correction de la date d'effet, avant et après
+    // étant le contrat résilié complet, comme le serveur les écrit (correctionResiliation.ts) ; le terme, avec la facturation
+    // jusqu'au terme, seulement s'il change. Écarte : l'horodatage ou l'auteur de la correction affichés comme des champs
+    // changés ; un terme inchangé répété ; une date au fuseau du processus (le 01-01 lu le 31-12 à Gambier).
+    [entree('CORRECTION_RESILIATION', enBase(RESILIE), enBase({ ...RESILIE, resiliationEffetLe: '2027-03-31T00:00:00.000Z', resiliationCorrigeeLe: '2027-04-02T08:00:00.000Z', resiliationCorrigeeParId: 'u-2', updatedAt: '2027-04-02T08:00:00.000Z' })), [
+      'Dernier jour du service : 17-03-2027 → 31-03-2027',
+    ]],
+    [entree('CORRECTION_RESILIATION', enBase({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31T00:00:00.000Z' }),
+      enBase({ ...RESILIE, resiliationEffetLe: '2028-01-01T00:00:00.000Z', resiliationJusquAuTerme: true, resiliationTermeLe: '2028-12-31T00:00:00.000Z', resiliationCorrigeeLe: '2028-01-05T08:00:00.000Z', resiliationCorrigeeParId: 'u-2' })), [
+      'Dernier jour du service : 17-03-2027 → 01-01-2028', 'Terme de l’engagement facturé jusqu’au terme : 31-12-2027 → 31-12-2028',
+    ]],
+    [entree('CORRECTION_RESILIATION', enBase({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31T00:00:00.000Z' }),
+      enBase({ ...RESILIE, resiliationEffetLe: '2027-03-20T00:00:00.000Z', resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31T00:00:00.000Z', resiliationCorrigeeLe: '2027-04-02T08:00:00.000Z', resiliationCorrigeeParId: 'u-2' })), [
+      'Dernier jour du service : 17-03-2027 → 20-03-2027',
+    ]],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -614,7 +631,7 @@ test('historique : un résumé français pour chacune des douze actions, champs 
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les douze actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les treize actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);

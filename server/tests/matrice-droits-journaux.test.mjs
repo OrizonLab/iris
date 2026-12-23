@@ -407,6 +407,11 @@ if (!TEST_DATABASE_URL) {
       const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice des journaux' });
       CIBLES_PROPRES['contrat-recurrent-resilie'] = { ids: { id: recurrentResilie.id } };
+      // Correction de la date d'effet (lot K-3a-4) : un contrat récurrent du client actif commencé soixante jours avant ce jour,
+      // résilié pour faute du prestataire (reçue quarante jours avant ce jour) à effet vingt jours avant ce jour, sans facture.
+      const recurrentResiliePasse = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié, effet passé, de la matrice des journaux', dateDebut: jourSociete(-60), periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResiliePasse.id}/resiliation`, { dateDemande: jourSociete(-40), initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(-20), motif: 'TEST résiliation passée de la matrice des journaux' });
+      CIBLES_PROPRES['contrat-recurrent-resilie-passe'] = { ids: { id: recurrentResiliePasse.id } };
       // Intervention terminée marquée « à suivre » (retrait de la marque), comme D1a-5b.
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice des journaux' }, 201);
       await terminer(aSuivre.id, 'TEST Compte rendu de l’intervention à suivre.');
@@ -783,6 +788,9 @@ if (!TEST_DATABASE_URL) {
         // l'annulation porte l'accord du client (date et moyen) dans son « après ».
         ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation', 'contrat-recurrent-actif', 'défaut, corps demande et effet du jour, client, faute du prestataire, motif', () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }));
         ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation/annulation', 'contrat-recurrent-resilie', 'défaut, corps motif, accord du client du jour et son moyen', () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }));
+        // Correction motivée de la date d'effet (lot K-3a-4 ; « Oui, correction motivée ») : entrée CORRECTION_RESILIATION au journal
+        // du contrat récurrent (cible CONTRAT_RECURRENT), motivée.
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation/correction', 'contrat-recurrent-resilie-passe', 'défaut, corps date d’effet corrigée dix jours avant ce jour, motif', () => ({ dateEffet: jourSociete(-10), motif: motif('correction de la date d’effet') }));
       }
 
       // Journal des clients (réponse 3 de Nelson du 05-12-2026) : la désactivation d'une fiche active (DELETE) et sa

@@ -14,7 +14,7 @@ import { ecartConcordance, jourFr } from './facturationCalcul';
 import { echeancesFigees } from './facturation';
 import { facturesVisibles } from '../factures/droits';
 import {
-  MOTIF_OBLIGATOIRE, REFUS_AUCUNE_RESILIATION, REFUS_INTROUVABLE, REFUS_TERMINAL, type Refus, avertissementsDeLaDateEffet, enDate, refusDateEffet,
+  MOTIF_OBLIGATOIRE, REFUS_AUCUNE_RESILIATION, REFUS_INTROUVABLE, REFUS_TERMINAL, type Refus, avertissementMaintenance, avertissementsDeLaDateEffet, enDate, refusDateEffet,
 } from './resiliation';
 
 // Correction motivée de la date d'effet d'une résiliation notée (lot K-3a-4 ; issue #995). Réponse de Nelson du 23-12-2026 à
@@ -126,7 +126,11 @@ export function enregistrerRoutesCorrectionResiliation(app: Express): void {
           include: CONTRAT_RECURRENT_INCLUDE,
         });
         await journaliserContratRecurrent(tx, req, 'CORRECTION_RESILIATION', contrat.id, avant, maj, motif);
-        const avertissements = await avertissementsDeLaDateEffet(tx, contrat.id, dateEffet, termeJusquAuTerme);
+        // Contrat de maintenance rattaché, comme à la saisie (point 1 et N8 du cadrage), avant les autres avertissements.
+        const avertissements: string[] = [];
+        const maintenance = await avertissementMaintenance(tx, contrat.contratMaintenance);
+        if (maintenance) avertissements.push(maintenance);
+        avertissements.push(...await avertissementsDeLaDateEffet(tx, contrat.id, dateEffet, termeJusquAuTerme));
         if (dateEffet > effetNote) avertissements.push(avertissementJoursDus(ajouterJoursCivils(effetNote, 1), dateEffet));
         // Ligne close entre les deux dates, ou avant le terme recalculé (N5) : elle n'est pas facturée au-delà de sa date de fin.
         const borne = termeJusquAuTerme ? termeJusquAuTerme.terme : dateEffet;
