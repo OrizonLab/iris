@@ -110,7 +110,7 @@ export default function AvoirResiliation({ factureId, numeroFacture, onFermer, o
             </div>
           </>}
         <p className="text-sm m-0">{resteApresLisible(apercu.resteDuApres)}</p>
-        <p className="text-sm text-amber-800 m-0">L’avoir est émis et numéroté aussitôt ; la période n’est jamais refacturée, et la résiliation ne s’annule plus ensuite.</p>
+        <p className="text-sm text-amber-800 m-0">{apercu.sansAvoir ? 'La part est notée créditée aussitôt, sans avoir' : 'L’avoir est émis et numéroté aussitôt'} ; la période n’est jamais refacturée, et la résiliation ne s’annule plus ensuite.</p>
         <button type="button" className="btn btn-primary" disabled={envoi || chargement} onClick={() => void emettre()}>
           {apercu.sansAvoir ? 'Noter la part créditée' : 'Émettre l’avoir'}
         </button>

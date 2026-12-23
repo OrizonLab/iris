@@ -123,7 +123,7 @@ POST /api/contrats-recurrents/:id/resiliation/annulation requireAuth#a7a161b93d6
 PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#66a253cda499
 POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ca614c90ae38
 GET /api/factures/:id/avoir-resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#4aee2a65520b
-POST /api/factures/:id/avoir-resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d593dad9365d
+POST /api/factures/:id/avoir-resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e23551293024
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed
 GET /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#3367306260fa
 GET /api/interventions/journee requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#d500f244c2e5

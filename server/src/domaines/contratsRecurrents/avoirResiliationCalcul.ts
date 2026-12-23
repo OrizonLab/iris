@@ -19,9 +19,13 @@ import { DESIGNATION_MAX, centimesDe, eurosDe, jourFr, lendemain } from './factu
 //   au même taux, puis dans l'ordre des lignes ; la part due au plafond d'abord sur la nature des avoirs non désignés.
 // - Désignation de la ligne d'avoir (QD de l'avis) : « <désignation de la ligne de la facture> : part du JJ-MM-AAAA au
 //   JJ-MM-AAAA, après la date d'effet de la résiliation (JJ-MM-AAAA) », suivie, sur une ligne réduite, de la déduction ou du
-//   plafond nommant les avoirs ; seule la désignation recopiée se tronque (« … »), pour tenir en 500 caractères.
+//   plafond nommant les avoirs ; seule la désignation recopiée se tronque (« … »), pour tenir en 500 caractères. Unité : celle de
+//   la ligne de la facture (« période », FE-2b Q4 A), dont le code (BT-130) se tire de la correspondance, comme pour tout avoir ;
+//   sans elle, le contrôle de la facture électronique activé refuserait l'avoir pour un manque propre (FE-2d-3b), et l'avoir
+//   partiel saisi étant bloqué, la part ne se créditerait plus (QD 4 de l'avis sur le cadrage : « reprendre l'unité de la ligne
+//   d'échéance »).
 
-export type LigneFactureACrediter = { id: string; ordre: number; designation: string; nature: string; tauxTva: unknown };
+export type LigneFactureACrediter = { id: string; ordre: number; designation: string; nature: string; tauxTva: unknown; unite: string | null };
 export type EcheanceACrediter = { echeanceId: string; factureLigneId: string; debut: string; fin: string; montantHt: unknown; duHt: unknown };
 export type AvoirAnterieur = {
   id: string; numero: string | null; dateEmission: string;
@@ -37,9 +41,11 @@ export type EntreeAvoirResiliation = {
   designes: string[];
 };
 export type LigneAvoirResiliation = {
-  ordre: number; designation: string; nature: string; quantite: number; prixUnitaireHt: number; tauxTva: number; totalHt: number; unite: null; echeanceId: string;
+  ordre: number; designation: string; nature: string; quantite: number; prixUnitaireHt: number; tauxTva: number; totalHt: number; unite: string | null; echeanceId: string;
 };
-export type CreditEcheance = { echeanceId: string; duHt: number; creditBrutHt: number; crediteHt: number; ligneAvoir: number | null };
+// duHt : dû retenu, plafonné au montant figé de l'échéance ; duRecalculeHt : dû recalculé par l'échéancier, gardé pour la trace
+// (R-1012-1 de l'avis de l'expert-comptable sur #1012).
+export type CreditEcheance = { echeanceId: string; duHt: number; duRecalculeHt: number; creditBrutHt: number; crediteHt: number; ligneAvoir: number | null };
 export type TauxAvoirResiliation = {
   tauxTva: number; creditBrutHt: number; duHt: number; designeHt: number; resteHt: number; resteTva: number;
   totalHt: number; totalTva: number; tvaRameneeAZero: boolean; horsAvoir: boolean; reliquatTva: number;
@@ -138,9 +144,14 @@ export function calculerAvoirResiliation(entree: EntreeAvoirResiliation): Result
     const ligne = lignesParId.get(e.factureLigneId);
     if (!ligne) throw new AvoirResiliationIncalculable('Une échéance ne correspond à aucune ligne de la facture.');
     const figee = centimesDe(e.montantHt);
-    const du = centimesDe(e.duHt);
-    if (du > figee) throw new AvoirResiliationIncalculable('Le dû recalculé dépasse le montant facturé d’une ligne.');
-    return { ...e, ligne, taux: tauxCle(ligne.tauxTva), figee, du, brut: figee - du, reduitD: 0n, reduitP: 0n };
+    // Dû plafonné au montant figé (R-1012-1 de l'avis de l'expert-comptable sur #1012) : une échéance qui porte une régularisation
+    // négative (dernière période de l'année d'une ligne à prix annuel facturée par mois, trimestre ou semestre) peut valoir moins
+    // que le dû recalculé de la période raccourcie. Rien n'est alors à créditer sur cette ligne, et Iris ne refacture pas l'écart :
+    // le dû retenu est le montant figé, le dû recalculé reste dans la trace. Un refus laisserait la part des autres lignes, et la
+    // clôture, sans issue.
+    const duRecalcule = centimesDe(e.duHt);
+    const du = duRecalcule > figee ? figee : duRecalcule;
+    return { ...e, ligne, taux: tauxCle(ligne.tauxTva), figee, du, duRecalcule, brut: figee - du, reduitD: 0n, reduitP: 0n };
   }).sort((a, b) => a.ligne.ordre - b.ligne.ordre);
 
   const tauxAvecCredit = [...new Set(echeances.filter((e) => e.brut > 0n).map((e) => e.taux))].sort((a, b) => a - b);
@@ -191,10 +202,10 @@ export function calculerAvoirResiliation(entree: EntreeAvoirResiliation): Result
       ligneAvoir = lignes.length;
       lignes.push({
         ordre: ligneAvoir, designation: designationLigneAvoirResiliation(e.ligne.designation, e.debut, e.fin, entree.effet, suffixe), nature: e.ligne.nature,
-        quantite: 1, prixUnitaireHt: eurosDe(credite), tauxTva: e.taux, totalHt: eurosDe(credite), unite: null, echeanceId: e.echeanceId,
+        quantite: 1, prixUnitaireHt: eurosDe(credite), tauxTva: e.taux, totalHt: eurosDe(credite), unite: e.ligne.unite, echeanceId: e.echeanceId,
       });
     }
-    credits.push({ echeanceId: e.echeanceId, duHt: eurosDe(e.du), creditBrutHt: eurosDe(e.brut), crediteHt: eurosDe(credite), ligneAvoir });
+    credits.push({ echeanceId: e.echeanceId, duHt: eurosDe(e.du), duRecalculeHt: eurosDe(e.duRecalcule), creditBrutHt: eurosDe(e.brut), crediteHt: eurosDe(credite), ligneAvoir });
   }
   const totalHtC = ventilationTva.reduce((s, v) => s + centimesDe(v.totalHt), 0n);
   const totalTvaC = ventilationTva.reduce((s, v) => s + centimesDe(v.totalTva), 0n);
@@ -216,8 +227,11 @@ export function traceAvoirResiliation(entree: { numeroFacture: string | null; pe
     const suite = t.horsAvoir ? ` ; rien à créditer${t.reliquatTva !== 0 ? `, écart de TVA restant ${euros(t.reliquatTva)}` : ''}` : t.tvaRameneeAZero ? ' ; TVA ramenée à 0,00 €' : '';
     return `TVA ${String(t.tauxTva).replace('.', ',')} % : dû ${euros(t.duHt)}, crédit brut ${euros(t.creditBrutHt)}, crédité ${euros(t.totalHt)} HT et ${euros(t.totalTva)} de TVA${suite}`;
   });
+  // Dû recalculé supérieur au montant figé (R-1012-1) : dû retenu = montant figé, dit dans la trace.
+  const plafonnes = resultat.credits.filter((c) => c.duRecalculeHt > c.duHt)
+    .map((c) => `dû recalculé ${euros(c.duRecalculeHt)} supérieur au montant facturé ${euros(c.duHt)} : rien à créditer sur cette ligne`);
   const cause = resultat.sansAvoir
-    ? (resultat.taux.length === 0 ? 'cause : montant facturé au-delà de la date d’effet nul' : entree.designes.length ? `cause : part déjà couverte par ${avoirsNommes(entree.designes, 'le')}` : 'cause : reste de la facture nul')
+    ? (resultat.taux.length === 0 ? (plafonnes.length ? 'cause : dû recalculé supérieur au montant facturé' : 'cause : montant facturé au-delà de la date d’effet nul') : entree.designes.length ? `cause : part déjà couverte par ${avoirsNommes(entree.designes, 'le')}` : 'cause : reste de la facture nul')
     : (entree.designes.length ? `avoirs désignés : ${entree.designes.map((a) => a.numero ?? '—').join(', ')}` : '');
-  return [tete, `période ${periodes}`, ...parTaux, cause].filter(Boolean).join(' ; ');
+  return [tete, `période ${periodes}`, ...parTaux, ...plafonnes, cause].filter(Boolean).join(' ; ');
 }

@@ -147,7 +147,7 @@ async function preparer(tx: Prisma.TransactionClient, factureId: string, role: s
   }));
   const resultat = calculerAvoirResiliation({
     effet,
-    lignesFacture: facture.lignes.map((l) => ({ id: l.id, ordre: l.ordre, designation: l.designation, nature: l.nature, tauxTva: l.tauxTva })),
+    lignesFacture: facture.lignes.map((l) => ({ id: l.id, ordre: l.ordre, designation: l.designation, nature: l.nature, tauxTva: l.tauxTva, unite: l.unite })),
     ventilationFacture: ventilationFacture(facture),
     echeances: concernees.map((e) => ({ echeanceId: e.id, factureLigneId: e.factureLigneId, debut: jour(e.debut), fin: jour(e.fin), montantHt: e.montantHt, duHt: duDe(e) })),
     avoirsAnterieurs,

@@ -6,8 +6,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot K-3a-2b : avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (contrats récurrents).
 // Décisions appliquées : réponse de Nelson du 22-12-2026 aux cartes de K-3 (issue #995), « La lister jusqu'à son avoir » (la
-// période facturée au-delà reste listée jusqu'à l'avoir, qui ne s'émet qu'à partir de la date d'effet) ; réponse de Nelson
-// « Seulement ceux que je désigne » (un avoir déjà émis n'est déduit que s'il est désigné) ; avis de l'expert-comptable sur le
+// période facturée au-delà reste listée jusqu'à l'avoir ; avoir possible à partir de la date d'effet : choix par défaut, à
+// confirmer) ; avoirs déjà émis : option recommandée « Seulement ceux que je désigne » (un avoir déjà émis n'est déduit que s'il
+// est désigné), codée en attendant la réponse de Nelson à la carte du 23-12-2026, choix par défaut, à confirmer ; avis de l'expert-comptable sur le
 // cadrage (QF, exemple E1 : montants au centime, TVA par différence du reste de la facture). Textes de l'écran : choix par défaut
 // de Claude Code, à confirmer (client/src/lib/avoirResiliation.ts, client/src/components/AvoirResiliation.tsx).
 //
@@ -184,8 +185,8 @@ test('facture réglée au-delà de la date d’effet (E1) : l’administration c
   }
 });
 
-// Avant la date d'effet, l'échéancier dit à partir de quel jour l'avoir est possible, sans bouton (réponse « La lister jusqu'à son
-// avoir »). Réponse simulée (comme le scénario 4 du parcours de la facture d'une échéance) : le serveur du parcours tourne au jour
+// Avant la date d'effet, l'échéancier dit à partir de quel jour l'avoir est possible, sans bouton (avoir à partir de la date
+// d'effet : choix par défaut, à confirmer). Réponse simulée (comme le scénario 4 du parcours de la facture d'une échéance) : le serveur du parcours tourne au jour
 // réel, et un 30-12 ou un 31-12 aucune période civile facturée ne finit après le lendemain (une facture ne se date pas avant le
 // début de sa période) ; le refus du serveur avant l'effet est éprouvé sous une horloge figée par
 // server/tests/contrats-recurrents-avoir-resiliation.test.mjs. Ici, un vrai contrat résilié dont la période facturée dépasse la date

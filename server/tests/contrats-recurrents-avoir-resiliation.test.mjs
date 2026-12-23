@@ -8,7 +8,8 @@
 //  - « À la main » (clôture) et « Avant l'effet, accord noté » (annulation de la résiliation jusqu'au jour de l'effet inclus) ;
 //  - réponse de Nelson du 23-12-2026 à 06:48:25 UTC, « Remise au prorata, même taux » (#1010) : le dû recalculé d'une période coupée ;
 //  - R-K3-4 de l'avis de cadrage de K-3 : « facturé moins dû recalculé » ;
-//  - avoirs déjà émis sur la facture : option « Seulement ceux que je désigne », choisie par Nelson (QA de l'avis : (c) aucune
+//  - avoirs déjà émis sur la facture : option recommandée « Seulement ceux que je désigne », codée en attendant la réponse de
+//    Nelson à la carte du 23-12-2026 (choix par défaut, à confirmer ; QA de l'avis : (c) aucune
 //    déduction présumée, plus (d) la désignation par la personne ; sans désignation, le HT est plafonné au reste de la facture).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, et en SQL direct :
@@ -19,6 +20,8 @@
 //    et le geste de 0,01 € qui écarte la formule du premier cadrage (RC-1) ; E7 avoir désigné qui couvre tout : notée créditée sans
 //    avoir ; E8 plafond (rétractation après un geste) ; cas résiduel HT > 0 et TVA < 0 (TVA ramenée à 0,00 €) ; facture à 0,00 € ;
 //    taux sans crédit hors de l'avoir et ligne entièrement après l'effet ; imputation par nature d'un avoir désigné (RC-4) ;
+//    dû recalculé supérieur au montant figé (R-1012-1 de l'avis sur #1012 : dû retenu = montant figé ; ligne seule notée créditée
+//    sans avoir, ou avoir pour la seule autre ligne, 1,37 € HT et 0,28 €) ;
 //    invariant « facture − tous ses avoirs = facture du reste » à chaque taux ; rejeu ; jamais refacturée (K-2) ;
 //  - refus dans l'ordre du code (factures/avoirResiliation.ts), textes exacts, chacun sans écriture (empreinte de toute la base) ;
 //  - rejeu par clé d'envoi (même compte : 200 `dejaEnregistre` ; autre compte, clé d'une autre opération ou d'une autre facture :
@@ -46,6 +49,7 @@ import assert from 'node:assert/strict';
 import test, { describe, mock } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS, banc, centimes, exact, fr, lendemain, randomUUID } from './aides/facture-echeance.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot K-3a-2b : avoir de la part d’une période facturée au-delà de la date d’effet d’une résiliation (R-1010-1, QF de l’expert-comptable) — montants au centime, refus, rejeu, droits, effets, gardes en base';
 
@@ -381,7 +385,7 @@ if (!process.env.TEST_DATABASE_URL) {
         resteDuAvant: 0, resteDuApres: -601.23, avoirsAnterieurs: [], avoirsDesignes: [],
       }, 'aperçu : totaux et trop-perçu');
       const designationLigne = TEXTES.ligne(`${designation} du 01-01-2026 au 31-12-2026`, '24-06-2026', '31-12-2026', '23-06-2026');
-      assert.deepEqual(a.lignes, [{ ordre: 0, designation: designationLigne, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 501.03, tauxTva: 20, totalHt: 501.03, unite: null }], 'aperçu : ligne');
+      assert.deepEqual(a.lignes, [{ ordre: 0, designation: designationLigne, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 501.03, tauxTva: 20, totalHt: 501.03, unite: 'période' }], 'aperçu : ligne (unité de la ligne de la facture)');
       assert.deepEqual(a.ventilationTva, [{ tauxTva: 20, totalHt: 501.03, totalTva: 100.2, totalTtc: 601.23 }], 'aperçu : ventilation');
       assert.deepEqual(a.echeances.map((x) => [x.designation, x.periodeDebut, x.debut, x.fin, x.montantHt, x.duHt, x.creditBrutHt, x.crediteHt]),
         [[designation, '2026-01-01', '2026-01-01', '2026-12-31', 964.56, 463.53, 501.03, 501.03]], 'aperçu : échéance, dû et crédit');
@@ -543,7 +547,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await resteParTaux(f.id), { 10: [4475n, 448n] }, 'reste = facture du dû (TVA 4,48 €)');
     });
 
-    // QF, point 6 (E6, geste commercial antérieur non désigné ; option (c) de QA, choisie par Nelson : aucune déduction présumée) :
+    // QF, point 6 (E6, geste commercial antérieur non désigné ; option (c) de QA, recommandée, codée en attendant la réponse de Nelson : aucune déduction présumée) :
     // E1 avec un geste de 50,00 € HT émis par la route générique avant la résiliation (TVA 10,00 €). Avoir 501,03 € HT, TVA (192,91 −
     // 10,00) − tva(413,53) = 182,91 − 82,71 = 100,20 € ; reste 413,53 € HT, 82,71 € de TVA, TTC 496,24 €. Écarte l'option (a) « tout
     // déduire » (451,03 € et 90,20 € : 60,00 € TTC de geste repris au client). Plus le geste de 0,01 € (TVA 0,00 €) : avoir 501,03
@@ -699,6 +703,126 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual((await b.echeancier(ct.id)).periodesFactureesAuDelaResiliation, [], 'liste vidée');
       await b.ok(b.changerStatut(ct.id, 'TERMINE'));
       assert.deepEqual((await lignesContrat(ct.id)).map((l) => l.dateFin), ['2025-06-30'], 'clôture admise, ligne close à la date d’effet');
+    });
+
+    // R-1012-1 de l'avis de l'expert-comptable sur #1012 (« Une ligne dont le dû recalculé atteint ou dépasse le montant figé n'a
+    // rien à créditer. On ne la refuse jamais, et on ne la refacture jamais. » ; QB de l'avis sur le cadrage), exemple de l'avis :
+    // maintenance à prix annuel de 12,06 € HT facturée par mois, année 2025 entièrement couverte ; les onze premiers mois valent
+    // arrondi(12,06 / 12) = 1,01 € (1,005), décembre porte la régularisation, 12,06 − 11 × 1,01 = 0,95 € (figé à la facture) ;
+    // résiliation à effet du 30-12-2025 : l'année n'est plus entière, donc plus régularisée (Q8 A), et le dû de décembre vaut
+    // arrondi(12,06 / 12 × 30/31) = 0,97 € (0,9725…) > 0,95 €. Dû retenu = montant figé, crédit brut 0 : notée créditée sans avoir,
+    // aucun numéro consommé ; EcheanceCreditee au dû retenu 0,95 € (montantDuHt) et crédité 0,00 € ; trace au journal avec le dû
+    // recalculé et la cause ; la période sort de la liste, l'avoir partiel saisi se débloque, la clôture est admise.
+    // Écarte : le refus 409 « Le dû recalculé dépasse le montant facturé d’une ligne. » (avant le correctif : impasse de la liste,
+    // de la clôture et de l'avoir saisi) ; la date d'effet exclue (29/31 : dû 0,94 €, avoir de 0,01 € HT) ; le dû recalculé de
+    // 0,97 € stocké (la garde en base « dû + crédit ≤ montant figé » le refuserait) ; l'écart de 0,02 € refacturé ou repris par une
+    // pièce (aucune facture ni aucun avoir nouveaux) ; un avoir à 0,00 € (décision du 10-11-2026).
+    test('R-1012-1, ligne seule à prix annuel dont décembre régularisé (0,95 €) vaut moins que le dû recalculé (0,97 €) : aperçu 200 sans avoir, 201 « notée créditée sans avoir », aucun numéro, dû retenu 0,95 € et crédité 0,00 € en base, trace « dû recalculé 0,97 € supérieur au montant facturé 0,95 € » ; liste vidée, avoir saisi débloqué, clôture admise', async () => {
+      const mois = Array.from({ length: 11 }, (_, i) => {
+        const debut = `2025-${String(i + 1).padStart(2, '0')}-01`;
+        return exact.partAnnuelle({ prix: '12.06', debut, fin: plusJours(`2025-${String(i + 2).padStart(2, '0')}-01`, -1) });
+      });
+      const figeTemoin = exact.prixAnnuel({ prix: '12.06' }) - mois.reduce((s, x) => s + x, 0n);
+      const duTemoin = exact.partAnnuelle({ prix: '12.06', debut: '2025-12-01', fin: '2025-12-30' });
+      assert.deepEqual([mois[0], mois[10], figeTemoin, duTemoin], [101n, 101n, 95n, 97n], 'témoin : mois ordinaire 1,01 €, décembre régularisé 0,95 €, dû recalculé 0,97 €');
+      assert.equal(exact.partAnnuelle({ prix: '12.06', debut: '2025-12-01', fin: '2025-12-29' }), 94n, 'lecture écartée : date d’effet exclue (dû 0,94 €, crédit 0,01 €)');
+      const designation = `TEST Maintenance annuelle R-1012-1 ${b.suffixe()}`;
+      const ct = await contrat({ type: 'MAINTENANCE', periodiciteFacturationMois: 1, lignes: [b.ligne({ designation, prixUnitaireHt: '12.06', periodePrix: 'AN' })] });
+      const f = await factureEmise(ct.id, '2025-12-01');
+      assert.deepEqual([f.totalHt, f.totalTva, f.totalTtc], ['0.95', '0.19', '1.14'], 'décembre 2025 facturé et émis, régularisation comprise');
+      const [echeance] = await b.echeancesDeFacture(f.id);
+      assert.deepEqual([echeance.debut, echeance.fin, echeance.montantHt, echeance.regularisation, echeance.periodePrix, echeance.prixAnnuelHt], ['2025-12-01', '2025-12-31', '0.95', true, 'AN', '12.06'], 'échéance figée : régularisation de fin d’année');
+      await resilie(ct.id, { dateDemande: '30-11-2025', dateEffet: '30-12-2025' });
+      // Avant le crédit : listée, avoir saisi bloqué, clôture refusée (l'impasse que le refus rendait définitive).
+      assert.deepEqual((await b.echeancier(ct.id)).periodesFactureesAuDelaResiliation.map((x) => [x.periodeDebut, x.factures.map((y) => [y.id, y.avoirResiliation])]),
+        [['2025-12-01', [[f.id, { aPartirDu: '2025-12-30', possible: true }]]]], 'période listée, bouton possible');
+      await b.refuse(() => avoirGenerique(f.id, [['TEST geste bloqué R-1012-1', 0.01, 20]]), 409, TEXTES.generiqueBloque('30-12-2025'), 'avoir partiel saisi bloqué');
+      await b.refuse(() => b.changerStatut(ct.id, 'TERMINE'), 409, TEXTES.clotureAuDela('01-12-2025', '30-12-2025'), 'clôture avant le crédit');
+
+      const a = await apercuOk(f.id);
+      assert.deepEqual([a.sansAvoir, a.lignes, a.ventilationTva, a.taux, a.totalHt, a.totalTva, a.totalTtc, a.resteDuAvant, a.resteDuApres], [true, [], [], [], 0, 0, 0, 1.14, 1.14], 'aperçu : rien à créditer, totaux à 0');
+      assert.deepEqual(a.echeances.map((x) => [x.designation, x.debut, x.fin, x.montantHt, x.duHt, x.creditBrutHt, x.crediteHt]), [[designation, '2025-12-01', '2025-12-31', 0.95, 0.95, 0, 0]], 'aperçu : dû retenu = montant figé, crédit brut 0');
+      const annee = Number(b.jour.slice(0, 4));
+      const sequenceAvant = await sequenceAvoirs(annee);
+      const cleEnvoi = randomUUID();
+      const { res, tables } = await ecriture(() => crediter(f.id, { cleEnvoi, totalTtcAttendu: 0 }), 201, 'part notée créditée sans avoir');
+      assert.deepEqual(res.body, { avoir: null, sansAvoir: true, echeancesCreditees: 1 }, 'réponse : aucun avoir');
+      assert.deepEqual(tables, ['EcheanceCreditee', 'JournalFacture'], 'seules l’échéance créditée et la trace au journal sont écrites');
+      assert.equal(await sequenceAvoirs(annee), sequenceAvant, 'aucun numéro d’avoir consommé');
+      assert.deepEqual(await avoirsDe(f.id), [], 'aucun avoir');
+      assert.deepEqual((await b.facturesDuContrat(ct.id)).map((x) => [x.id, x.totalHt]), [[f.id, '0.95']], 'aucune facture nouvelle : l’écart n’est pas refacturé');
+      assert.deepEqual((await creditsEnBase(f.id)).map((x) => [x.echeanceFactureeId, x.avoirId, x.avoirLigneId, x.effetLe, x.montantDuHt, x.montantCrediteHt, x.cleEnvoi]),
+        [[echeance.id, null, null, '2025-12-30', '0.95', '0.00', cleEnvoi]], 'échéance créditée : dû retenu 0,95 € (et non 0,97 €), crédité 0,00 €');
+      assert.deepEqual((await journalDe(f.id, 'CREDIT_RESILIATION')).map((j) => j.detail), [
+        `Part après la date d’effet de la résiliation (30-12-2025) de la facture ${f.numero} notée créditée sans avoir ; période du 01-12-2025 au 31-12-2025 ; dû recalculé ${eurosJournal(97n)} supérieur au montant facturé ${eurosJournal(95n)} : rien à créditer sur cette ligne ; cause : dû recalculé supérieur au montant facturé`,
+      ], 'trace au journal : dû recalculé et cause');
+      const e = await b.echeancier(ct.id);
+      assert.deepEqual([e.periodesFactureesAuDelaResiliation, e.periodes.flatMap((x) => x.lignes).filter((l) => l.creditee).map((l) => l.creditee)],
+        [[], [{ avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2025-12-30' }]], 'liste vidée, ligne notée créditée sans avoir');
+      // L'impasse est levée : l'avoir partiel saisi redevient possible, puis la clôture est admise (lignes closes à la date d'effet).
+      await b.ok(avoirGenerique(f.id, [['TEST geste après le crédit R-1012-1', 0.01, 20]]), 201);
+      await b.ok(b.changerStatut(ct.id, 'TERMINE'));
+      assert.deepEqual((await lignesContrat(ct.id)).map((l) => l.dateFin), ['2025-12-30'], 'clôture admise, ligne close à la date d’effet');
+    });
+
+    // R-1012-1, second cas de l'avis (« le même cas avec une seconde ligne qui a un crédit : avoir pour la seule seconde ligne ») :
+    // même contrat de maintenance (ligne A à prix annuel de 12,06 €, première), plus une ligne M à prix mensuel de 42,48 € HT, même
+    // taux de 20 %. Facture de décembre 2025 : A 0,95 € (régularisée), M 42,48 € ; 43,43 € HT, TVA 8,69 € (8,686), TTC 52,12 €.
+    // Effet le 30-12-2025 : A dû recalculé 0,97 € > 0,95 € → dû retenu 0,95 €, crédit brut 0, sans ligne d'avoir ; M dû arrondi(42,48 ×
+    // 30/31) = 41,11 € (41,1096…), crédit 1,37 €. Avoir : HT min(1,37 ; 43,43) = 1,37 € ; TVA 8,69 − tva(43,43 − 1,37 = 42,06) =
+    // 8,69 − 8,41 = 0,28 € ; TTC 1,65 € ; une seule ligne (celle de M, ordre 0) ; trace : au taux, dû 42,06 € (0,95 + 41,11), crédit
+    // brut 1,37 €, puis le dû recalculé de A. Reste 42,06 € et 8,41 € = facture du dû retenu.
+    // Écarte : le refus 409 de toute la facture (avant le correctif : la part de M restait sans issue) ; le crédit brut négatif de A
+    // (−0,02 €) compensé sur M (HT 1,35 €, TVA 0,27 €) ; le dû de 0,97 € gardé dans la TVA (8,69 − tva(42,08) = 0,27 €, TTC 1,64 €, et
+    // dû 42,08 € dans la trace) ; la TVA calculée sur le crédit, tva(1,37) = 0,27 € ; le dû de M tronqué (41,10 € : HT 1,38 €) ; la
+    // date d'effet exclue (dû de M 39,74 € : HT 2,74 €) ; une ligne d'avoir à 0,00 € pour A.
+    test('R-1012-1, avec une seconde ligne qui a un crédit : avoir pour la seule seconde ligne, 1,37 € HT, TVA 0,28 € (et non 0,27 €), TTC 1,65 € ; la ligne plafonnée sans ligne d’avoir (dû retenu 0,95 €, crédité 0,00 €) ; trace qui dit son dû recalculé', async () => {
+      const duA = exact.partAnnuelle({ prix: '12.06', debut: '2025-12-01', fin: '2025-12-30' });
+      const duM = exact.abonnement({ prix: '42.48', debut: '2025-12-01', fin: '2025-12-30' }).ht;
+      const factureHt = 95n + 4248n;
+      const factureTva = exact.tva(factureHt, '20');
+      assert.deepEqual([duA, duM, factureHt, factureTva], [97n, 4111n, 4343n, 869n], 'témoin : dû de A 0,97 €, dû de M 41,11 €, facture 43,43 € et 8,69 €');
+      const t = temoin.avoir({ factureHt, factureTva, credit: 4248n - duM, taux: '20' });
+      assert.deepEqual([t.ht, t.tva], [137n, 28n], 'témoin : avoir 1,37 € et 0,28 €');
+      const compense = temoin.avoir({ factureHt, factureTva, credit: 4248n - duM + (95n - duA), taux: '20' });
+      assert.deepEqual([compense.ht, compense.tva], [135n, 27n], 'lecture écartée : crédit négatif de A compensé (1,35 € et 0,27 €)');
+      assert.equal(temoin.cadrage({ factureTva, du: duA + duM, taux: '20' }), 27n, 'lecture écartée : dû de 0,97 € gardé dans la TVA (0,27 €)');
+      assert.equal(temoin.generique({ ht: t.ht, taux: '20' }), 27n, 'lecture écartée : TVA du crédit (0,27 €)');
+      assert.deepEqual([exact.abonnement({ prix: '42.48', debut: '2025-12-01', fin: '2025-12-30' }, exact.tronque).ht, exact.abonnement({ prix: '42.48', debut: '2025-12-01', fin: '2025-12-29' }).ht], [4110n, 3974n], 'lectures écartées : dû de M tronqué, date d’effet exclue');
+      const dA = `TEST Maintenance annuelle A ${b.suffixe()}`; const dM = `TEST Maintenance mensuelle M ${b.suffixe()}`;
+      const ct = await contrat({ type: 'MAINTENANCE', periodiciteFacturationMois: 1, lignes: [b.ligne({ designation: dA, prixUnitaireHt: '12.06', periodePrix: 'AN' }), b.ligne({ designation: dM, prixUnitaireHt: '42.48' })] });
+      const f = await factureEmise(ct.id, '2025-12-01');
+      assert.deepEqual([f.totalHt, f.totalTva, f.totalTtc], ['43.43', '8.69', '52.12'], 'décembre 2025 facturé et émis');
+      const ligneDe = Object.fromEntries((await b.echeancesDeFacture(f.id)).map((x) => [x.contratRecurrentLigneId, x]));
+      const [echA, echM] = [ligneDe[ct.lignes[0].id], ligneDe[ct.lignes[1].id]];
+      assert.deepEqual([[echA.montantHt, echA.regularisation], [echM.montantHt, echM.regularisation]], [['0.95', true], ['42.48', false]], 'échéances figées');
+      await resilie(ct.id, { dateDemande: '30-11-2025', dateEffet: '30-12-2025' });
+
+      const a = await apercuOk(f.id);
+      assert.deepEqual([a.sansAvoir, a.totalHt, a.totalTva, a.totalTtc, a.resteDuAvant, a.resteDuApres], [false, 1.37, 0.28, 1.65, 52.12, 50.47], 'aperçu : totaux');
+      assert.deepEqual(a.echeances.map((x) => [x.designation, x.montantHt, x.duHt, x.creditBrutHt, x.crediteHt]).sort(), [[dA, 0.95, 0.95, 0, 0], [dM, 42.48, 41.11, 1.37, 1.37]].sort(), 'aperçu : A plafonnée, M créditée');
+      const designationLigne = TEXTES.ligne(`${dM} du 01-12-2025 au 31-12-2025`, '31-12-2025', '31-12-2025', '30-12-2025');
+      assert.deepEqual(a.lignes, [{ ordre: 0, designation: designationLigne, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 1.37, tauxTva: 20, totalHt: 1.37, unite: 'période' }], 'aperçu : une seule ligne, celle de M');
+      assert.deepEqual(a.taux, [{ tauxTva: 20, creditBrutHt: 1.37, duHt: 42.06, designeHt: 0, resteHt: 43.43, resteTva: 8.69, totalHt: 1.37, totalTva: 0.28, tvaRameneeAZero: false, horsAvoir: false, reliquatTva: 0 }], 'aperçu : taux (dû retenu 42,06 €)');
+      const annee = Number(b.jour.slice(0, 4));
+      const sequenceAvant = await sequenceAvoirs(annee);
+      const cleEnvoi = randomUUID();
+      const r = await credite(f.id, { cleEnvoi, totalTtcAttendu: 1.65 });
+      assert.deepEqual([r.sansAvoir, r.echeancesCreditees, r.avoir.totalHt, r.avoir.totalTva, r.avoir.totalTtc], [false, 2, 1.37, 0.28, 1.65], 'avoir émis');
+      assert.equal(await sequenceAvoirs(annee), sequenceAvant + 1, 'un numéro d’avoir consommé');
+      const [avoir] = await avoirsDe(f.id);
+      assert.deepEqual([avoir.id, avoir.totalHt, avoir.totalTva, avoir.totalTtc, avoir.cleEnvoi], [r.avoir.id, '1.37', '0.28', '1.65', cleEnvoi], 'avoir en base');
+      const lignesAvoir = await b.lignesFacture(avoir.id);
+      assert.deepEqual(lignesAvoir.map((l) => [l.ordre, l.designation, l.quantite, l.prixUnitaireHt, l.tauxTva, l.totalHt]), [[0, designationLigne, '1.000', '1.37', '20.00', '1.37']], 'une seule ligne d’avoir, celle de M');
+      assert.deepEqual((await b.sql.query('SELECT "unite" FROM "FactureLigne" WHERE "factureId" = $1', [avoir.id])).rows, [{ unite: 'période' }], 'unité de la ligne de la facture');
+      assert.deepEqual(await b.ventilation(avoir.id), [{ tauxTva: '20.00', totalHt: '1.37', totalTva: '0.28', totalTtc: '1.65' }], 'ventilation de l’avoir');
+      const credits = Object.fromEntries((await creditsEnBase(f.id)).map((x) => [x.echeanceFactureeId, [x.avoirId, x.avoirLigneId, x.montantDuHt, x.montantCrediteHt]]));
+      assert.deepEqual(credits, { [echA.id]: [null, null, '0.95', '0.00'], [echM.id]: [avoir.id, lignesAvoir[0].id, '41.11', '1.37'] }, 'échéances créditées : A sans ligne d’avoir (dû retenu 0,95 €), M rattachée à la ligne d’avoir');
+      assert.deepEqual((await journalDe(f.id, 'CREDIT_RESILIATION')).map((j) => j.detail), [
+        `Avoir de résiliation ${avoir.numero} de la facture ${f.numero} (part après le 30-12-2025) ; période du 01-12-2025 au 31-12-2025 ; TVA 20 % : dû ${eurosJournal(4206n)}, crédit brut ${eurosJournal(137n)}, crédité ${eurosJournal(137n)} HT et ${eurosJournal(28n)} de TVA ; dû recalculé ${eurosJournal(97n)} supérieur au montant facturé ${eurosJournal(95n)} : rien à créditer sur cette ligne`,
+      ], 'trace : dû retenu au taux, dû recalculé de la ligne plafonnée');
+      assert.deepEqual(await resteParTaux(f.id), { 20: [4206n, 841n] }, 'reste 42,06 € et 8,41 € = facture du dû retenu');
+      assert.deepEqual((await b.echeancier(ct.id)).periodesFactureesAuDelaResiliation, [], 'liste vidée');
     });
 
     // QF, point 11 (taux sans crédit portant un avoir antérieur ; ligne entièrement après l'effet) : annuel 2025 sans remise, trois
@@ -877,6 +1001,9 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await credite(f0.id, { cleEnvoi: cleSansAvoir })).sansAvoir, true);
       await b.refuse(() => crediter(f0.id, { cleEnvoi: cleSansAvoir }, b.par('AD')), 409, TEXTES.cleServie, 'crédit sans avoir : même clé, autre compte');
       await b.refuse(() => avoirGenerique(f.id, [['TEST clé d’un crédit sans avoir', 1, 20]], b.par('SA'), cleSansAvoir), 409, TEXTES.cleServie, 'route générique, clé d’un crédit sans avoir');
+      // Clé d'un crédit sans avoir reprise par le même compte sur une autre facture : 409, et non un rejeu en 200 qui annoncerait
+      // un crédit jamais fait sur cette facture (audit des droits de #1012, T1).
+      await b.refuse(() => crediter(f.id, { cleEnvoi: cleSansAvoir }), 409, TEXTES.cleServie, 'crédit sans avoir : même clé, même compte, autre facture');
     });
 
     // ==================================================================================================================
@@ -985,6 +1112,168 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await refus(clore(l20.id, '2024-03-14'), 'ligne créditée close la veille de l’effet')).message, BASE.ligneFacturee('15-03-2024'));
       const [lAvant] = await lignesContrat(p.avant.contrat.id);
       assert.equal((await refus(clore(lAvant.id, effet), 'ligne non créditée close à la date d’effet')).message, BASE.ligneFacturee(fr(echeance.fin)));
+    });
+
+    // ==================================================================================================================
+    // Compléments de l'audit des montants (premier passage sur e1149d94) : règles du calcul que rien ne séparait encore d'une
+    // autre lecture plausible.
+    // ==================================================================================================================
+
+    // RC-4, second volet (« Pour le plafond, il faut imputer d'abord sur la nature des avoirs antérieurs », avis sur le cadrage) :
+    // annuel 2026 sans remise, deux lignes à 20 % : P (prestation, 100,00 € par mois, première) et L (article, 50,00 € par mois).
+    // Facture 1 800,00 € HT, TVA 360,00 €. Avoir antérieur de 150,00 € sur une ligne « article » (TVA 30,00 €), non désigné, puis
+    // rétractation à effet de la veille du début (comme E8) : crédits P 1 200,00 € et L 600,00 € (dû 0) ; HT plafonné au reste,
+    // min(1 800 ; 1 650) = 1 650,00 € ; TVA 330 − tva(0) = 330,00 € ; TTC 1 980,00 €. Réduction du plafond (150,00 €) imputée
+    // d'abord sur la nature de l'avoir non désigné : L 450,00 € (ligne qui dit le plafond), P 1 200,00 € entière ; écritures 706
+    // 1 200,00 € et 707 450,00 €. Écarte : l'imputation du plafond dans l'ordre des lignes seul, lecture du premier cadrage (P
+    // 1 050,00 €, L 600,00 € : 150,00 € changent de compte de ventes) ; l'imputation sur la nature des avoirs désignés (aucun).
+    test('RC-4, plafond imputé sur la nature de l’avoir non désigné : 1 650,00 € HT, TVA 330,00 € ; la ligne « article » réduite de 150,00 € et disant le plafond, la prestation entière ; écritures 706 1 200,00 € et 707 450,00 €', async () => {
+      const t = temoin.avoir({ factureHt: 180000n, factureTva: 36000n, anterieursHt: 15000n, anterieursTva: 3000n, credit: 180000n, taux: '20' });
+      assert.deepEqual([t.ht, t.tva], [165000n, 33000n], 'témoin');
+      const dP = `TEST Prestation plafond P ${b.suffixe()}`; const dL = `TEST Location plafond L ${b.suffixe()}`;
+      const ct = await contrat({ dateDebut: '01-01-2026', periodiciteFacturationMois: 12, lignes: [
+        b.ligne({ designation: dP, prixUnitaireHt: '100', dateDebut: '01-01-2026' }), b.ligne({ designation: dL, nature: 'ARTICLE', prixUnitaireHt: '50', dateDebut: '01-01-2026' }),
+      ] });
+      const f = await factureEmise(ct.id, '2026-01-01', b.par('SA'), { categorie: 'M' });
+      assert.deepEqual([f.totalHt, f.totalTva], ['1800.00', '360.00']);
+      const g = await b.ok(avoirGenerique(f.id, [['TEST geste sur la location', 150, 20, 'ARTICLE']]), 201);
+      await resilie(ct.id, { nature: 'RETRACTATION', dateDemande: '10-01-2026', dateEffet: '31-12-2025' });
+      const a = await apercuOk(f.id);
+      assert.deepEqual([a.totalHt, a.totalTva, a.totalTtc], [1650, 330, 1980], 'aperçu plafonné');
+      const r = await credite(f.id, { totalTtcAttendu: 1980 });
+      assert.deepEqual((await b.lignesFacture(r.avoir.id)).map((l) => [l.designation, l.nature, l.totalHt]), [
+        [TEXTES.ligne(`${dP} du 01-01-2026 au 31-12-2026`, '01-01-2026', '31-12-2026', '31-12-2025'), 'PRESTATION', '1200.00'],
+        [TEXTES.ligne(`${dL} du 01-01-2026 au 31-12-2026`, '01-01-2026', '31-12-2026', '31-12-2025', TEXTES.plafond(g.numero, fr(b.jour))), 'ARTICLE', '450.00'],
+      ], 'plafond imputé sur la nature de l’avoir non désigné');
+      const ecritures = await ecrituresParCompte(r.avoir.id);
+      assert.deepEqual([ecritures['706000'], ecritures['707000']], ['1200.00', '450.00'], 'ventes par nature');
+      assert.deepEqual(await resteParTaux(f.id), { 20: [0n, 0n] }, 'reste nul');
+    });
+
+    // Dû d'une ligne qui commence en cours de période, avant la date d'effet (« la même ligne, dans la même période » de
+    // l'échéancier raccourci, cadrage § 3) : annuel 2025 sans remise, A (100,00 € par mois, 20 %) et D (60,00 € par mois, 20 %, du
+    // 01-03-2025). Facture 2025 : A 1 200,00 €, D 600,00 € (10 mois) ; 1 800,00 € HT, TVA 360,00 €. Effet le 30-06-2025 : A dû
+    // 600,00 €, crédit 600,00 € ; D dû 240,00 € (mars à juin), crédit 360,00 € ; avoir 960,00 € HT, TVA 360 − tva(840) = 192,00 €,
+    // TTC 1 152,00 €. Écarte : un dû cherché par le début de l'échéance (01-03-2025) et non par celui de la période (01-01-2025),
+    // qui ne trouve pas D dans l'échéancier raccourci (dû 0 : crédit 600,00 €, avoir 1 200,00 € et 240,00 €).
+    test('ligne commencée en cours de période, avant la date d’effet : dû 240,00 € de la période raccourcie, crédit 360,00 € ; avoir 960,00 € HT, TVA 192,00 €', async () => {
+      const duD = exact.abonnement({ prix: '60', debut: '2025-03-01', fin: '2025-06-30' }).ht;
+      const faD = exact.abonnement({ prix: '60', debut: '2025-03-01', fin: '2025-12-31' }).ht;
+      assert.deepEqual([duD, faD], [24000n, 60000n], 'témoin : D facturée 600,00 €, dû 240,00 €');
+      const t = temoin.avoir({ factureHt: 180000n, factureTva: 36000n, credit: 60000n + (faD - duD), taux: '20' });
+      assert.deepEqual([t.ht, t.tva], [96000n, 19200n], 'témoin : avoir 960,00 € et 192,00 €');
+      const dA = `TEST Prestation A en cours ${b.suffixe()}`; const dD = `TEST Option D en cours ${b.suffixe()}`;
+      const ct = await contrat({ periodiciteFacturationMois: 12, lignes: [b.ligne({ designation: dA, prixUnitaireHt: '100' }), b.ligne({ designation: dD, prixUnitaireHt: '60', dateDebut: '01-03-2025' })] });
+      const f = await factureEmise(ct.id, '2025-01-01');
+      assert.deepEqual([f.totalHt, f.totalTva], ['1800.00', '360.00']);
+      await resilie(ct.id, { dateDemande: '31-05-2025', dateEffet: '30-06-2025' });
+      const a = await apercuOk(f.id);
+      assert.deepEqual(a.echeances.map((x) => [x.designation, x.periodeDebut, x.debut, x.duHt, x.creditBrutHt]).sort(), [[dA, '2025-01-01', '2025-01-01', 600, 600], [dD, '2025-01-01', '2025-03-01', 240, 360]].sort(), 'dû de D dans la période raccourcie');
+      assert.deepEqual([a.totalHt, a.totalTva, a.totalTtc], [960, 192, 1152], 'aperçu');
+      const r = await credite(f.id, { totalTtcAttendu: 1152 });
+      assert.deepEqual([r.avoir.totalHt, r.avoir.totalTva, r.avoir.totalTtc], [960, 192, 1152], 'avoir émis');
+      assert.deepEqual(await resteParTaux(f.id), { 20: [84000n, 16800n] }, 'reste = facture du dû');
+    });
+
+    // Demi-centime de la TVA du reste, au chiffre pair (E3b le pose au chiffre impair, où l'arrondi au demi pair donne le même
+    // résultat) : annuel 2025 sans remise, 20,01 € par mois à 10 % ; facturé 240,12 € HT, TVA 24,01 € (24,012) ; effet le 31-05-2025 :
+    // dû 100,05 € (5 mois), TVA exacte 10,005 € → 10,01 € au demi supérieur ; crédit 140,07 € ; avoir 140,07 € HT, TVA 24,01 −
+    // 10,01 = 14,00 €, TTC 154,07 €. Écarte : l'arrondi au demi pair (10,00 € : TVA de l'avoir 14,01 €) ; la troncature (même
+    // effet) ; la TVA de la route générique, tva(140,07) = 14,01 €.
+    test('demi-centime de la TVA du reste au chiffre pair : dû 100,05 € (TVA 10,005 → 10,01 €), avoir 140,07 € HT, TVA 14,00 € (et non 14,01 €)', async () => {
+      const fa = exact.abonnement({ prix: '20.01', debut: '2025-01-01', fin: '2025-12-31' }).ht;
+      const du = exact.abonnement({ prix: '20.01', debut: '2025-01-01', fin: '2025-05-31' }).ht;
+      assert.deepEqual([fa, exact.tva(fa, '10'), du, exact.tva(du, '10'), exact.tva(du, '10', exact.tronque)], [24012n, 2401n, 10005n, 1001n, 1000n], 'témoin : demi-centime au chiffre pair');
+      const t = temoin.avoir({ factureHt: fa, factureTva: 2401n, credit: fa - du, taux: '10' });
+      assert.deepEqual([t.ht, t.tva], [14007n, 1400n], 'témoin : avoir 140,07 € et 14,00 €');
+      assert.equal(temoin.generique({ ht: t.ht, taux: '10' }), 1401n, 'lecture écartée : route générique 14,01 €');
+      const ct = await contrat({ periodiciteFacturationMois: 12, lignes: [ligne('Demi-centime pair', '20.01', { tauxTva: '10' })] });
+      const f = await factureEmise(ct.id, '2025-01-01');
+      assert.deepEqual([f.totalHt, f.totalTva], ['240.12', '24.01']);
+      await resilie(ct.id, { dateDemande: '30-04-2025', dateEffet: '31-05-2025' });
+      const a = await apercuOk(f.id);
+      assert.deepEqual([a.echeances[0].duHt, a.totalHt, a.totalTva, a.totalTtc], [100.05, 140.07, 14, 154.07], 'aperçu');
+      const r = await credite(f.id, { totalTtcAttendu: 154.07 });
+      assert.deepEqual([r.avoir.totalHt, r.avoir.totalTva, r.avoir.totalTtc], [140.07, 14, 154.07], 'avoir émis');
+      assert.deepEqual(await resteParTaux(f.id), { 10: [10005n, 1001n] }, 'reste = facture du dû (TVA 10,01 €)');
+    });
+
+    // Contrôle de la facture électronique activé (FE-2d-3b, réglage de la société) et code d'unité de « période » saisi à
+    // l'installation (FE-2b Q4 A : unité des lignes d'échéance) : la ligne de la facture porte l'unité et son code (BT-130) ;
+    // l'avoir de résiliation reprend l'unité de la ligne de la facture (QD 4 de l'avis sur le cadrage), son code se tire de la
+    // correspondance, et l'avoir est émis (201). Écarte : une ligne d'avoir sans unité, refusée par le contrôle pour un manque
+    // propre (« code d'unité de la ligne 1 (BT-130) »), alors que l'avoir partiel saisi est bloqué (impasse de R-1010-1).
+    // Réglage et correspondance remis à leur état d'avant à la fin.
+    test('contrôle de la facture électronique activé, unité « période » codée : avoir de résiliation émis, ligne d’avoir avec l’unité et le code de la ligne de la facture', async () => {
+      const corr = await b.ok(b.appeler('post', '/correspondances-unites', { unite: 'période', uniteCode: 'C62' }), 201);
+      try {
+        const designation = `TEST Contrôle FE ${b.suffixe()}`;
+        const ct = await contrat({ dateDebut: '01-01-2026', periodiciteFacturationMois: 12, lignes: [b.ligne({ designation, prixUnitaireHt: '100', dateDebut: '01-01-2026' })] });
+        const f = await factureEmise(ct.id, '2026-01-01');
+        assert.deepEqual((await b.sql.query('SELECT "unite", "uniteCode" FROM "FactureLigne" WHERE "factureId" = $1', [f.id])).rows, [{ unite: 'période', uniteCode: 'C62' }], 'ligne de la facture : unité et code');
+        await regler(f);
+        await b.ok(b.appeler('put', '/company', { controleFactureElectronique: true }));
+        try {
+          await resilie(ct.id, { dateDemande: '30-05-2026', dateEffet: '30-06-2026' });
+          const r = await credite(f.id, { totalTtcAttendu: 720 });
+          assert.deepEqual([r.avoir.totalHt, r.avoir.totalTva, r.avoir.totalTtc], [600, 120, 720], 'avoir émis');
+          assert.deepEqual((await b.sql.query('SELECT "unite", "uniteCode" FROM "FactureLigne" WHERE "factureId" = $1', [r.avoir.id])).rows, [{ unite: 'période', uniteCode: 'C62' }], 'ligne de l’avoir : unité et code repris');
+        } finally {
+          await b.ok(b.appeler('put', '/company', { controleFactureElectronique: false }));
+        }
+      } finally {
+        assert.equal((await b.appeler('delete', `/correspondances-unites/${corr.id}`)).status, 204, 'correspondance retirée');
+      }
+    });
+
+    // ==================================================================================================================
+    // Concurrence (verrous : la facture FOR UPDATE, puis le contrat FOR SHARE ; audit des droits de #1012, T2).
+    // ==================================================================================================================
+
+    // Écarte : un avoir calculé sur une résiliation que l'annulation efface pendant l'émission (contrat lu sans verrou : 500 au
+    // COMMIT, garde différée) ; deux émissions simultanées de la même facture qui créditent deux fois ou finissent en 500.
+    test('concurrence : émission pendant l’effacement de la résiliation (contrat tenu FOR UPDATE) → 409 « pas de résiliation notée », rien d’écrit ; deux émissions simultanées de la même facture → 201 et 409, un seul avoir', async () => {
+      const lancer = (requete) => requete.then((r) => r);
+      const { contrat: ct } = await contratE1();
+      const f = await factureEmise(ct.id, '2026-01-01');
+      await resilieE1(ct.id);
+      const tenue = await tenirVerrou(b.prisma, async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "ContratRecurrent" WHERE "id" = ${ct.id} FOR UPDATE`;
+        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL WHERE "id" = ${ct.id}`;
+      }, { contexte: 'effacement de la résiliation tenu par le test' });
+      let reponse;
+      try {
+        const demande = lancer(crediter(f.id, {}));
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 1 }), 'l’émission attend le verrou du contrat');
+        tenue.liberer();
+        await tenue.fin;
+        reponse = await demande;
+      } finally {
+        tenue.liberer();
+        await tenue.fin.catch(() => {});
+      }
+      assert.deepEqual([reponse.status, reponse.body.error], [409, TEXTES.sansResiliation], JSON.stringify(reponse.body));
+      assert.deepEqual([await creditsEnBase(f.id), await avoirsDe(f.id)], [[], []], 'aucun crédit ni avoir');
+      const { contrat: ct2 } = await contratE1();
+      const f2 = await factureEmise(ct2.id, '2026-01-01');
+      await resilieE1(ct2.id);
+      const tenue2 = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${f2.id} FOR UPDATE`, { contexte: 'verrou de la facture tenu par le test' });
+      let deux;
+      try {
+        const d1 = lancer(crediter(f2.id, { cleEnvoi: randomUUID() }));
+        assert.ok(await attendreArbre(b.sql, tenue2.pid, { auMoins: 1 }), 'la première émission attend le verrou de la facture');
+        const d2 = lancer(crediter(f2.id, { cleEnvoi: randomUUID() }));
+        assert.ok(await attendreArbre(b.sql, tenue2.pid, { auMoins: 2 }), 'la seconde aussi');
+        tenue2.liberer();
+        await tenue2.fin;
+        deux = await Promise.all([d1, d2]);
+      } finally {
+        tenue2.liberer();
+        await tenue2.fin.catch(() => {});
+      }
+      assert.deepEqual(deux.map((r) => r.status).sort(), [201, 409], JSON.stringify(deux.map((r) => r.body)));
+      assert.equal(deux.find((r) => r.status === 409).body.error, TEXTES.rienACrediter);
+      assert.deepEqual([(await avoirsDe(f2.id)).length, (await creditsEnBase(f2.id)).length], [1, 1], 'un seul avoir, une seule échéance créditée');
     });
   });
 }

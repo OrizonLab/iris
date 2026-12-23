@@ -1,5 +1,6 @@
 // Lot K-3a-2b : avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (« La lister jusqu'à son
-// avoir », réponse de Nelson du 22-12-2026 ; « Seulement ceux que je désigne », réponse de Nelson sur les avoirs déjà émis).
+// avoir », réponse de Nelson du 22-12-2026 ; avoirs déjà émis : option recommandée « Seulement ceux que je désigne », codée en
+// attendant la réponse de Nelson à la carte du 23-12-2026, choix par défaut, à confirmer).
 // Textes de client/src/lib/avoirResiliation.ts : l'écran n'additionne rien, le serveur calcule tout
 // (server/src/domaines/contratsRecurrents/avoirResiliationCalcul.ts) ; ces fonctions ne font que mettre en forme ce qu'il rend.
 // Textes : choix par défaut de Claude Code, à confirmer ; avertissement des avoirs déjà émis repris de l'avis de
@@ -55,7 +56,8 @@ test('reste dû après l’avoir : trop-perçu à rembourser s’il est négatif
   assert.equal(resteApresLisible(-0.01), 'Trop-perçu à rembourser au client après l’avoir : 0,01 €.');
 });
 
-// QA de l'avis de l'expert-comptable sur le cadrage, et réponse de Nelson « Seulement ceux que je désigne » : un avoir déjà émis
+// QA de l'avis de l'expert-comptable sur le cadrage, option recommandée « Seulement ceux que je désigne » (question à Nelson
+// sans réponse ; choix par défaut, à confirmer) : un avoir déjà émis
 // sur la facture n'est déduit que s'il est désigné ; l'écran le dit, au singulier ou au pluriel, avec les numéros dans l'ordre
 // rendu par le serveur ; rien sans avoir antérieur.
 test('avoirs déjà émis sur la facture : aucun avertissement sans avoir ; au singulier, « désignez-le » ; au pluriel, « désignez ceux qui » ; numéro absent écrit « — »', () => {
