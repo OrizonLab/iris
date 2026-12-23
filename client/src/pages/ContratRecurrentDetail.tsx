@@ -141,13 +141,15 @@ export default function ContratRecurrentDetail() {
     <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
       aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
     <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
-      contratId={contrat.id} peutFacturer={peutFacturer} onModifie={() => void charger()} />
+      contratId={contrat.id} peutFacturer={peutFacturer} contratActif={actif} onModifie={() => void charger()} />
     <InformationReconduction contratId={contrat.id} actif={actif} version={version} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
-      aide={dialogue === 'TERMINE' && resilie
+      aide={dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true
+        ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant doit être émise (sauf s’il n’y a rien à facturer jusqu’au terme), et aucune facture ne doit couvrir un jour après le terme de l’engagement. Ses lignes encore ouvertes prendront pour date de fin le terme (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
+        : dialogue === 'TERMINE' && resilie
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : dialogue === 'TERMINE'
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. Il ne doit plus rien rester à facturer : toutes ses lignes doivent avoir une date de fin, et son dernier jour facturé doit être atteint. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'

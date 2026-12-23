@@ -53,7 +53,8 @@ const T4 = 'Le client ne doit rien pour le service rendu avant sa rétractation 
 const T7 = (finFr: string) => `La date d’effet précède la fin de l’engagement (${finFr}) : la facturation s’arrête à la date d’effet et l’engagement restant n’est pas facturé.`;
 const T7_SOCIETE = 'Sauf faute du client ou clause du contrat, un contrat à durée déterminée s’exécute jusqu’à son terme.';
 const EFFET_PASSE = (effetFr: string) => `La date d’effet, le ${effetFr}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.`;
-const AIDE_ANNULATION = 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné.';
+// Depuis K-3a-3b (N10 du contrôle du cadrage) : troisième phrase sur la facture de l'engagement restant.
+const AIDE_ANNULATION = 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné. Une fois la facture de l’engagement restant créée, la résiliation ne s’annule plus.';
 const AVERTISSEMENT_R2122 = 'La société résilie sans préavis un contrat de consommateur ou de non-professionnel : la clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.';
 const AVERTISSEMENT_MAINTENANCE = (titre: string) => `Le contrat de maintenance « ${titre} » est rattaché : il n’est pas résilié. Résiliez-le ou détachez-le avant la clôture de ce contrat.`;
 // Actions de la fiche d'un contrat actif, toutes masquées tant qu'un formulaire est ouvert (cadrage, point 4 : un seul formulaire

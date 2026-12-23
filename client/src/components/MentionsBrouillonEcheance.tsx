@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { apiFetch } from '../api';
 import {
-  CHAMPS_MENTIONS, champsModifies, controleMentions, LIBELLES_MENTIONS, mentionsDeLaFacture, periodeDuAu, periodeEcheancierDeTrace,
-  joursFacturesDeTrace, periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE, type ChampMention, type EcheanceTracee, type SaisieMentions,
+  CHAMPS_DATES_FACTURE, CHAMPS_MENTIONS, champsModifies, controleDatesFacture, controleMentions, LIBELLE_PRESTATION_ENGAGEMENT_RESTANT, LIBELLES_MENTIONS,
+  mentionsDeLaFacture, periodeCouverteLisible, titreMentions, periodeDuAu, periodeEcheancierDeTrace, joursFacturesDeTrace, periodeSEcarte, RAPPEL_PERIODE_PLUS_COURTE,
+  type ChampMention, type EcheanceTracee, type SaisieMentions,
 } from '../lib/factureEcheance';
 import { avertissementEcheancePaiement, lireReglagesPaiement } from '../lib/echeancePaiement';
 
@@ -17,13 +18,18 @@ import { avertissementEcheancePaiement, lireReglagesPaiement } from '../lib/eche
 // réponse d'écran à RC-1). Les avertissements du serveur sont affichés tels quels après l'enregistrement. Depuis le lot
 // « paramètres de facturation » (QN-4), un avertissement non bloquant quand l'échéance de paiement saisie dépasse le seuil
 // réglé par la société (sans réglage lisible, rien ne s'affiche) ; l'échéance n'y est jamais recalculée.
+// Brouillon de la facture de l'engagement restant (K-3a-3b, B1 du contrôle du cadrage) : période couverte et date de la
+// prestation (date d'effet de la résiliation) en lecture ; seules la date de la facture et l'échéance de paiement se saisissent
+// et partent, contrôlées sur leur seul format ; pas de rappel de l'échéancier.
 // ---------------------------------------------------------------------------
-export type BrouillonEcheance = { id: string } & Partial<Record<ChampMention, string | null>>;
+export type BrouillonEcheance = { id: string; engagementRestant?: boolean } & Partial<Record<ChampMention, string | null>>;
 
 export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregistre }: {
   facture: BrouillonEcheance; onFermer: () => void; onEnregistre: () => void;
 }) {
   const id = useId();
+  const engagement = facture.engagementRestant === true;
+  const champs = engagement ? CHAMPS_DATES_FACTURE : CHAMPS_MENTIONS;
   const initiales = mentionsDeLaFacture(facture);
   const cleInitiales = CHAMPS_MENTIONS.map((champ) => initiales[champ]).join('|');
   const [saisie, setSaisie] = useState<SaisieMentions>(initiales);
@@ -45,6 +51,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
 
   // Période de l'échéancier : rappel seulement ; sans elle (lecture en échec), rien ne s'affiche.
   useEffect(() => {
+    if (engagement) return;
     let actif = true;
     (async () => {
       try {
@@ -57,7 +64,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
       }
     })();
     return () => { actif = false; };
-  }, [facture.id]);
+  }, [facture.id, engagement]);
 
   // Seuil d'avertissement de l'échéance de paiement : avertissement facultatif, rien en cas d'échec.
   useEffect(() => {
@@ -76,7 +83,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
   }, []);
   const avertissementEcheance = avertissementEcheancePaiement(saisie.dateEmission, saisie.dateEcheance, seuilEcheance);
 
-  const modifications = champsModifies(initiales, saisie);
+  const modifications = champsModifies(initiales, saisie, champs);
   const rienAEnvoyer = Object.keys(modifications).length === 0;
 
   const enregistrer = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -84,7 +91,7 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
     if (envoiEnCours.current || rienAEnvoyer) return;
     setErreur('');
     setEnregistre(null);
-    const refus = controleMentions(saisie, echeancier);
+    const refus = engagement ? controleDatesFacture(saisie) : controleMentions(saisie, echeancier);
     if (refus) return setErreur(refus);
     envoiEnCours.current = true;
     setEnvoi(true);
@@ -104,17 +111,22 @@ export default function MentionsBrouillonEcheance({ facture, onFermer, onEnregis
   };
 
   return (
-    <section id="mentions-echeance" role="region" aria-label="Mentions de l’échéance" className="rounded-xl border bg-white p-5 space-y-3 min-w-0">
+    <section id="mentions-echeance" role="region" aria-label={titreMentions(engagement)} className="rounded-xl border bg-white p-5 space-y-3 min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold m-0">Mentions de l’échéance</h2>
+        <h2 className="font-semibold m-0">{titreMentions(engagement)}</h2>
         <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer</button>
       </div>
+      {engagement && <div className="text-sm space-y-0.5">
+        {initiales.periodeDebut && initiales.periodeFin && <p className="m-0">{periodeCouverteLisible(facture.periodeDebut!, facture.periodeFin!)}</p>}
+        {initiales.datePrestation && <p className="m-0">{LIBELLE_PRESTATION_ENGAGEMENT_RESTANT} : {initiales.datePrestation}</p>}
+        <p className="m-0 text-gray-600">Elles suivent la résiliation et ne se modifient pas.</p>
+      </div>}
       {echeancier && <p className="text-sm m-0">Période de l’échéancier : {periodeDuAu(echeancier.debut, echeancier.fin)}</p>}
       {echeancier && periodeSEcarte(saisie, echeancier, joursFactures) && <p className="text-sm text-amber-800 m-0">{RAPPEL_PERIODE_PLUS_COURTE}</p>}
       {avertissementEcheance && <p role="status" aria-label="Avertissement sur l’échéance de paiement" className="text-sm text-amber-800 m-0">{avertissementEcheance}</p>}
       <form onSubmit={enregistrer} className="space-y-3" noValidate>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {CHAMPS_MENTIONS.map((champ) => (
+          {champs.map((champ) => (
             <div key={champ} className="space-y-1 min-w-0">
               <label htmlFor={`${id}-${champ}`} className="block text-sm font-medium">{LIBELLES_MENTIONS[champ]}</label>
               <input id={`${id}-${champ}`} inputMode="numeric" placeholder="JJ-MM-AAAA" className="form-input w-full" value={saisie[champ]}

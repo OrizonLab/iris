@@ -41,6 +41,8 @@ export type ContratRecurrent = {
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
   resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
+  // Facturation de l'engagement restant jusqu'au terme (lot K-3a-3a, #1016) : choix noté avec la résiliation et terme figé.
+  resiliationJusquAuTerme?: boolean; resiliationTermeLe?: string | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -61,8 +63,11 @@ export function lignesResiliation(c: ContratRecurrent): [string, string][] {
     ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de réception de la résiliation', jourDe(c.resiliationDemandeLe ?? '')],
     ['Initiative', c.resiliationInitiative ? LIBELLES_INITIATIVE_RESILIATION[c.resiliationInitiative] : '—'],
     ['Nature', c.resiliationNature ? LIBELLES_NATURE_RESILIATION[c.resiliationNature] : '—'], ['Motif', c.resiliationMotif ?? '—'],
+    ...(c.resiliationJusquAuTerme && c.resiliationTermeLe ? [[LIBELLE_JUSQU_AU_TERME, `Oui, par une facture unique jusqu’au ${jourDe(c.resiliationTermeLe)}`] as [string, string]] : []),
   ];
 }
+// Facturation de l'engagement restant jusqu'au terme (lot K-3a-3b) : ligne de la fiche, absente sans le choix.
+export const LIBELLE_JUSQU_AU_TERME = 'Facturation jusqu’au terme';
 
 // Échéancier de facturation prévisionnel rendu par le serveur (lot K-1a-4) : montants HT au centime, dates seules. Base et
 // remise de chaque ligne d'échéance depuis le correctif des montants (base = montant hors d'un abonnement remisable) ;
@@ -78,7 +83,8 @@ export type LigneEcheance = {
   // Depuis K-3a-2b : part après la date d'effet d'une résiliation créditée (avoir et numéro nuls hors du périmètre du lecteur).
   creditee?: LigneCreditee | null;
 };
-export type LigneCreditee = { avoirId: string | null; avoirNumero: string | null; avecAvoir: boolean; montantCrediteHt: number; effetLe: string };
+// Depuis K-3a-3a (#1016) : `borneLe`, borne des sommes dues (le terme avec la facturation jusqu'au terme, la date d'effet sinon).
+export type LigneCreditee = { avoirId: string | null; avoirNumero: string | null; avecAvoir: boolean; montantCrediteHt: number; effetLe: string; borneLe?: string };
 export type PeriodeEcheancier = {
   debut: string; fin: string; dateFacturationPrevue: string; lignes: LigneEcheance[]; totalHt: number;
   statutFacturation?: StatutFacturation; facture?: FactureDeLEcheance | null; factures?: FactureDeLaPeriode[]; montantsFiges?: boolean; montantsFigesEnPartie?: boolean;
@@ -91,7 +97,11 @@ export type Echeancier = {
   finResiliation?: string | null; periodesFactureesAuDelaResiliation?: PeriodeFactureeAuDelaResiliation[];
   // Depuis K-4b : augmentation annuelle d'un abonnement actif à taux non nul (null sinon).
   augmentation?: InfoAugmentation | null;
+  // Depuis K-3a-3a (#1016) : facturation de l'engagement restant jusqu'au terme (null sans le choix) ; facture vivante sans
+  // identifiant ni numéro hors du périmètre du lecteur, au statut réduit à BROUILLON ou EMISE.
+  engagementRestant?: EngagementRestantEcheancier | null;
 };
+export type EngagementRestantEcheancier = { terme: string; facture: { id: string | null; numero: string | null; statut: string } | null };
 // Depuis K-3a-2b, chaque facture émise ou réglée que le lecteur voit porte `avoirResiliation` : l'avoir de la part après la
 // date d'effet, possible à partir de cette date.
 export type FactureAuDelaResiliation = FactureDeLaPeriode & { avoirResiliation?: { aPartirDu: string; possible: boolean } | null };
@@ -537,7 +547,9 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     case 'RESILIATION': {
       const initiative = (LIBELLES_INITIATIVE_RESILIATION[apres?.resiliationInitiative as InitiativeResiliation] ?? '—').toLocaleLowerCase('fr-FR');
       const nature = LIBELLES_NATURE_RESILIATION[apres?.resiliationNature as NatureResiliation] ?? '—';
-      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`];
+      const terme = apres?.resiliationJusquAuTerme === true && typeof apres?.resiliationTermeLe === 'string'
+        ? [`Engagement restant facturé jusqu’au terme, le ${jourDe(texte(apres?.resiliationTermeLe))}, par une facture unique`] : [];
+      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`, ...terme];
     }
     case 'ANNULATION_RESILIATION': {
       const accord = objet(apres?.accordClient);

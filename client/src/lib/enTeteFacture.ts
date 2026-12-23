@@ -91,6 +91,8 @@ export function ligneCategorieListe(natures: readonly string[], choix: string | 
 export const REFUS_PERIODE_PAIRE = 'La période couverte se donne par ses deux bornes, début et fin, ou pas du tout.';
 export const AIDE_DATE_PRESTATION = 'Pour des travaux sur plusieurs jours, la date de la dernière intervention. Obligatoire pour émettre la facture d’un client particulier.';
 export const RENVOI_MENTIONS_ECHEANCE = 'La période couverte et la date de la prestation de cette facture d’échéance se modifient dans « Mentions de l’échéance ».';
+// Facture de l'engagement restant (K-3a-3b) : ces deux mentions suivent la résiliation (le serveur refuse de les changer).
+export const RENVOI_MENTIONS_ENGAGEMENT_RESTANT = 'La période couverte et la date de la prestation de cette facture suivent la résiliation et ne se modifient pas ; sa date et son échéance de paiement se modifient dans « Mentions de l’engagement restant ».';
 
 export const CHAMPS_DATES_EN_TETE = ['periodeDebut', 'periodeFin', 'datePrestation'] as const;
 export type ChampDateEnTete = typeof CHAMPS_DATES_EN_TETE[number];

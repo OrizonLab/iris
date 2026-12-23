@@ -518,8 +518,8 @@ export default function Factures() {
       </nav>
       {factureAbandon && <AbandonBrouillonEcheance key={factureAbandon.id} factureId={factureAbandon.id}
         periode={factureAbandon.periodeDebut && factureAbandon.periodeFin ? periodeDuAu(factureAbandon.periodeDebut, factureAbandon.periodeFin) : null}
-        onClose={() => setFactureAbandon(null)}
-        onAbandonne={() => { setFactureAbandon(null); setErreur(''); setSucces('Brouillon abandonné : son échéance redevient à facturer.'); void charger(); }} />}
+        engagementRestant={factureAbandon.engagementRestant === true} onClose={() => setFactureAbandon(null)}
+        onAbandonne={() => { setFactureAbandon(null); setErreur(''); setSucces(factureAbandon.engagementRestant ? 'Brouillon abandonné : l’engagement restant redevient à facturer.' : 'Brouillon abandonné : son échéance redevient à facturer.'); void charger(); }} />}
       {factureMentions && <MentionsBrouillonEcheance key={factureMentions.id} facture={factureMentions} onFermer={() => setFactureMentionsId(null)} onEnregistre={() => void charger()} />}
       {factureEnTete && <EnTeteFacture key={factureEnTete.id} piece={factureEnTete} titre={`En-tête de ${libellePiece(factureEnTete)}`}
         onFermer={() => setFactureEnTeteId(null)} onRelire={() => void charger()} />}

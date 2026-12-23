@@ -21,6 +21,7 @@ import {
   REFUS_DATES_MENTIONS, REFUS_PERIODE_INVERSEE, TITRE_ALERTES_CREATION, TITRE_ALERTES_EMISSION, TITRE_RAPPELS, apercuMentionRegularisation, champsModifies,
   colonnesLigneApercu, controleMentions, enTetePrixUnitaireApercu, groupesAlertes, libelleStatutFacturation, mentionsDeLaFacture, periodeCouverteLisible, periodeDuAu,
   joursFacturesDeTrace, periodeEcheancierDeTrace, periodeSEcarte, peutPreparer, refusPeriodeHorsEcheancier, refusPrestationHorsPeriode, type AlerteApercu, type SaisieMentions,
+  CHAMPS_DATES_FACTURE, LIBELLE_PRESTATION_ENGAGEMENT_RESTANT, controleDatesFacture, titreMentions,
 } from '../src/lib/factureEcheance.ts';
 
 const NNBSP = ' '; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
@@ -416,4 +417,74 @@ test('aperçu du texte de régularisation : « {prix annuel} » remplacé une fo
   assert.equal(apercuMentionRegularisation('Prix $& {prix annuel} $1'), `Prix $& 1${NNBSP}000,00 € $1`);
   // Le serveur remplace de même par une fonction (aucun motif « $ » interprété) : témoin du relevé.
   assert.ok(CALCUL.includes('texte.replace(REPERE_PRIX_ANNUEL, () => formatMontantFacture(prixAnnuelHt))'), 'mentionRegularisationImprimee relevée dans facturationCalcul.ts');
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Facture de l'engagement restant jusqu'au terme (lot K-3a-3b, écran de #1016)
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Groupes d'alertes paramétrés (N7 du contrôle du cadrage de K-3a-3b) : les codes de création sont ceux passés en paramètre, et
+// eux seuls ; sans paramètre, ceux de la facture d'échéance ; les rappels ne dépendent pas du paramètre. Écarte : une liste de
+// codes ignorée (CODES_ALERTE_CREATION toujours appliqués) ou ajoutée à celle de l'échéance au lieu de la remplacer (CONCORDANCE
+// resterait une alerte de création pour une pièce qui ne la connaît pas).
+test('groupes d’alertes : les codes de création passés en paramètre remplacent ceux de l’échéance ; rappels inchangés', () => {
+  const alertes: AlerteApercu[] = ['CONCORDANCE', 'RIEN_A_FACTURER', 'RAPPEL_MENTION_DEBITS', 'DEJA_FACTUREE', 'ESCOMPTE_ABSENT'].map((code) => ({ code, message: `Message ${code}.` }));
+  const parametres = groupesAlertes(alertes, ['RIEN_A_FACTURER', 'DEJA_FACTUREE']);
+  assert.deepEqual(parametres.creation.map((a) => a.code), ['RIEN_A_FACTURER', 'DEJA_FACTUREE']);
+  assert.deepEqual(parametres.emission.map((a) => a.code), ['CONCORDANCE', 'ESCOMPTE_ABSENT'], 'CONCORDANCE n’est plus une alerte de création');
+  assert.deepEqual(parametres.rappels.map((a) => a.code), ['RAPPEL_MENTION_DEBITS']);
+  const parDefaut = groupesAlertes(alertes);
+  assert.deepEqual(parDefaut.creation.map((a) => a.code), ['CONCORDANCE', 'DEJA_FACTUREE'], 'sans paramètre : codes de l’échéance');
+  assert.deepEqual(parDefaut.emission.map((a) => a.code), ['RIEN_A_FACTURER', 'ESCOMPTE_ABSENT']);
+  assert.deepEqual(groupesAlertes(alertes, []).creation, [], 'liste vide : aucune alerte de création');
+});
+
+// B1 du contrôle du cadrage de K-3a-3b : sur le brouillon de la facture de l'engagement restant, seules la date de la facture et
+// l'échéance de paiement se modifient et partent ; la période couverte et la date de la prestation suivent la résiliation (le
+// serveur les refuse : REFUS_PERIODE_ENGAGEMENT, engagementRestant.ts). Écarte : une période ou une date de la prestation
+// envoyées (refus 400 du serveur, alors que la saisie paraissait admise) ; une date changée non envoyée ; l'ordre des champs.
+test('engagement restant : champs modifiés limités à la date de la facture et à l’échéance de paiement ; la période et la date de la prestation ne partent jamais', () => {
+  assert.deepEqual([...CHAMPS_DATES_FACTURE], ['dateEmission', 'dateEcheance']);
+  const initiales = mentions({ periodeDebut: '01-01-2027', periodeFin: '31-10-2027', datePrestation: '31-12-2026', dateEmission: '23-12-2026', dateEcheance: '22-01-2027' });
+  const saisie = { ...initiales, periodeDebut: '02-01-2027', datePrestation: '01-01-2027', dateEmission: ' 31-12-2026 ' };
+  assert.deepEqual(champsModifies(initiales, saisie, CHAMPS_DATES_FACTURE), { dateEmission: '31-12-2026' }, 'seule la date de la facture part, sans ses espaces');
+  assert.deepEqual(champsModifies(initiales, { ...saisie, dateEcheance: '31-01-2027' }, CHAMPS_DATES_FACTURE), { dateEmission: '31-12-2026', dateEcheance: '31-01-2027' });
+  assert.deepEqual(champsModifies(initiales, { ...initiales, periodeFin: '30-11-2027' }, CHAMPS_DATES_FACTURE), {}, 'période seule changée : rien à envoyer');
+  // Témoin : les cinq champs sans le paramètre (brouillon d'une échéance).
+  assert.deepEqual(champsModifies(initiales, saisie), { periodeDebut: '02-01-2027', datePrestation: '01-01-2027', dateEmission: '31-12-2026' });
+});
+
+// B1 : contrôle avant l'envoi limité au format des deux dates de la facture (pas de controleMentions) ; message du serveur pour
+// des dates illisibles (REFUS_DATES de engagementRestant.ts, identique à celui de la route du brouillon). Sur cette facture, la
+// date de la prestation (la date d'effet) précède la période couverte (du lendemain de l'effet au terme) : controleMentions la
+// refuserait à tort. Écarte : controleMentions appliqué (refus « La date de la prestation doit tomber dans la période couverte »
+// sur un brouillon valide) ; une date illisible de la période, en lecture seule, qui bloquerait l'envoi ; un jour inexistant
+// admis (lecture par Date) ; l'ISO admis.
+test('engagement restant : contrôle limité au format JJ-MM-AAAA de la date de la facture et de l’échéance ; la date de la prestation hors de la période couverte n’est pas refusée', () => {
+  const brouillon = mentions({ periodeDebut: '01-01-2027', periodeFin: '31-10-2027', datePrestation: '31-12-2026', dateEmission: '23-12-2026', dateEcheance: '22-01-2027' });
+  assert.equal(controleDatesFacture(brouillon), null);
+  assert.equal(controleMentions(brouillon), refusPrestationHorsPeriode('01-01-2027', '31-10-2027'), 'témoin : controleMentions refuserait ce brouillon valide');
+  for (const champ of CHAMPS_DATES_FACTURE) {
+    for (const valeur of ['31-02-2027', '2027-01-22', '22/01/2027', '', '00-01-2027']) {
+      assert.equal(controleDatesFacture({ ...brouillon, [champ]: valeur }), REFUS_DATES_MENTIONS, `${champ} = « ${valeur} »`);
+    }
+  }
+  // Champs en lecture : illisibles ou inversés, ils ne bloquent pas (le serveur ne les reçoit pas).
+  assert.equal(controleDatesFacture({ ...brouillon, periodeDebut: '', periodeFin: '2027-10-31', datePrestation: 'xx' }), null);
+  assert.equal(controleDatesFacture({ ...brouillon, periodeDebut: '31-10-2027', periodeFin: '01-01-2027' }), null);
+  assert.equal(controleDatesFacture({ ...brouillon, dateEmission: ' 31-12-2026 ' }), null, 'espaces de bord tolérées');
+  assert.equal(controleDatesFacture({ ...brouillon, dateEmission: '29-02-2028' }), null, '29-02 d’une année bissextile');
+  const engagement = source('src/domaines/contratsRecurrents/engagementRestant.ts');
+  assert.equal(constanteDuServeur(engagement, 'REFUS_DATES'), REFUS_DATES_MENTIONS, 'même message que le serveur');
+});
+
+// Panneau des mentions de Factures (cadrage, périmètre 5 ; C4) : titre et bouton propres à la facture de l'engagement restant ;
+// la date de la prestation, en lecture, se dit date d'effet de la résiliation (B1). Écarte : « Mentions de l’échéance » sur une
+// pièce qui n'a pas d'échéance ; le titre de l'engagement restant servi à un brouillon d'échéance.
+test('panneau des mentions : « Mentions de l’engagement restant » pour cette facture, « Mentions de l’échéance » sinon ; date de la prestation dite date d’effet de la résiliation', () => {
+  assert.equal(titreMentions(true), 'Mentions de l’engagement restant');
+  for (const autre of [false, undefined]) assert.equal(titreMentions(autre), 'Mentions de l’échéance', String(autre));
+  assert.equal(LIBELLE_PRESTATION_ENGAGEMENT_RESTANT, 'Date de la prestation (date d’effet de la résiliation)');
+  assert.equal(LIBELLES_MENTIONS.dateEmission, 'Date de la facture');
+  assert.equal(LIBELLES_MENTIONS.dateEcheance, 'Échéance de paiement');
 });

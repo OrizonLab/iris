@@ -7,7 +7,7 @@ import { BoutonTransmissionsFacture } from './TransmissionsFacture';
 import { libelleOrigineFacture, libelleStatutPiece } from '../lib/libellesFacture';
 import { situationReglement } from '../lib/reglements';
 import { fmtEuroCentime } from '../lib/formats';
-import { periodeCouverteLisible, periodeDuAu } from '../lib/factureEcheance';
+import { periodeCouverteLisible, periodeDuAu, titreMentions } from '../lib/factureEcheance';
 import { formatDate, type Facture } from '../lib/ecranFactures';
 import { ligneCategorieListe, naturesDesLignes } from '../lib/enTeteFacture';
 
@@ -15,7 +15,8 @@ const avoirsPartiels = (facture: Facture) => (facture.avoirs || []).filter((avoi
 // Iris n'émet pas d'avoir à 0,00 € (réponse de Nelson du 10-11-2026) : une facture à 0,00 € ne reçoit ni avoir partiel ni annulation.
 const factureANulle = (facture: Facture) => facture.type === 'FACTURE' && Number(facture.totalTtc) === 0;
 // Facture d'échéance : un avoir partiel ne libère pas l'échéance, qui reste facturée (N7 de #822, RC-7 ; choix C11).
-const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' ? ' ; l’échéance reste facturée' : '');
+// Facture de l'engagement restant (K-3a-3b, B4) : rien n'est dit, elle n'a pas d'échéance.
+const suiteEcheance = (facture: Facture) => (facture.origine === 'CONTRAT_RECURRENT' && !facture.engagementRestant ? ' ; l’échéance reste facturée' : '');
 // Pièce numérotée : ni brouillon, ni brouillon abandonné (lot CR-S2 : sans numéro, ni PDF, ni règlement, ni envoi).
 const estNumerotee = (facture: Facture) => facture.statut !== 'BROUILLON' && facture.statut !== 'ABANDONNEE';
 
@@ -81,7 +82,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && (emissionImpossible(facture)
                     ? <span className="text-sm text-amber-700"><button className="btn btn-secondary" disabled><Send size={16} /> Émission impossible</button> Date antérieure à la dernière facture numérotée du {formatDate(derniereDateEmission!)}</span>
                     : <button className="btn btn-secondary" onClick={() => void emettre(facture)}><Send size={16} /> Émettre</button>)}
-                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-expanded={factureMentionsId === facture.id} aria-controls="mentions-echeance" onClick={() => setFactureMentionsId(factureMentionsId === facture.id ? null : facture.id)}>Mentions de l’échéance</button>}
+                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-expanded={factureMentionsId === facture.id} aria-controls="mentions-echeance" onClick={() => setFactureMentionsId(factureMentionsId === facture.id ? null : facture.id)}>{titreMentions(facture.engagementRestant)}</button>}
                   {abandonner && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-label={`Abandonner le brouillon${facture.periodeDebut && facture.periodeFin ? ` (période ${periodeDuAu(facture.periodeDebut, facture.periodeFin)})` : ''}`} onClick={() => abandonner(facture)}><Ban size={16} /> Abandonner le brouillon</button>}
                   {facture.type === 'FACTURE' && ['EMISE', 'REGLEE'].includes(facture.statut) && !factureANulle(facture) && <button className="btn btn-secondary" disabled={chargement} title={chargement ? 'Liste en cours de chargement' : undefined} onClick={() => ouvrirAvoirPartiel(facture)}><FilePlus2 size={16} /> Créer un avoir partiel</button>}
                   {facture.type === 'FACTURE' && facture.statut === 'EMISE' && <>

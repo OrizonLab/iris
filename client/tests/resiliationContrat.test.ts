@@ -19,14 +19,15 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import {
   LIBELLES_NATURE_RESILIATION, LIBELLES_STATUT, type ContratRecurrent, type EntreeJournalContrat, type NatureResiliation,
 } from '../src/lib/contratsRecurrents.ts';
 import {
-  AIDE_ANNULATION, AIDE_DEFAUT_INFORMATION, AIDE_MOTIF_LEGAL, AIDE_RETRACTATION, FILTRE_RESILIES_A_CLOTURER, ORDRE_NATURES_RESILIATION,
-  aideDelaiRetractation, aideNature, annulationProposee, avertissementEngagement, corpsAnnulation, corpsResiliation, effetPasse,
-  erreurSaisieAnnulation, erreurSaisieResiliation, ligneResiliationListe, naturesProposees, notationResiliation, resilieACloturer,
-  texteEffetPasse, type SaisieAnnulation, type SaisieResiliation,
+  AIDE_ANNULATION, AIDE_DEFAUT_INFORMATION, AIDE_JUSQU_AU_TERME, AIDE_MOTIF_LEGAL, AIDE_RETRACTATION, FILTRE_RESILIES_A_CLOTURER, LIBELLE_CASE_JUSQU_AU_TERME,
+  ORDRE_NATURES_RESILIATION, aideDelaiRetractation, aideNature, annulationProposee, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
+  corpsResiliation, effetPasse, erreurSaisieAnnulation, erreurSaisieResiliation, ligneResiliationListe, naturesProposees, notationResiliation,
+  resilieACloturer, texteEffetPasse, type SaisieAnnulation, type SaisieResiliation,
 } from '../src/lib/resiliationContrat.ts';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -220,10 +221,116 @@ test('saisie d’une résiliation : initiative, nature proposée, dates JJ-MM-AA
   }
 });
 
-// Le composant n'envoie pas non plus « jusqu'au terme » (T3 du contrôle du cadrage) : aucune mention dans sa source.
-test('formulaire de la résiliation : la source du composant ne mentionne jamais « jusqu’au terme »', () => {
+// --- Facturation de l'engagement restant jusqu'au terme (lot K-3a-3b) -------------------------------------------------------
+// Réponses de Nelson du 23-12-2026 : « Une facture unique à la date d'effet », « Aussi pendant une reconduction ». Cadrage
+// K-3a-3b, périmètre 1 : case « Facturer l'engagement restant jusqu'au terme (facture unique) », proposée seulement pour
+// l'initiative « Le client », la nature ordinaire et un régime consommateur qui n'est pas « Oui » (choix C1, à confirmer) ; N1 du
+// contrôle du cadrage : masquée sans durée d'engagement, montrée avec un régime non renseigné (le serveur refuse avec son texte).
+// Le serveur juge le type du client (particulier, entité publique), le régime vide et le terme. La garde de K-3b-1 qui
+// interdisait toute mention de « jusqu'au terme » dans le composant (T3 de son contrôle) est remplacée, sur instruction de Claude
+// Code, par la garde ci-dessous : la case existe, mais ne se montre et ne part que là où elle est proposée.
+// Écarte : la case proposée à la société, pour un motif légal, au régime « Oui » ou sans durée d'engagement ; la case masquée au
+// régime non renseigné (N1) ; un régime « Non » (faux) traité comme « Oui ».
+test('case « jusqu’au terme » proposée : le client, résiliation ordinaire, régime qui n’est pas « Oui », durée d’engagement renseignée ; jamais sinon', () => {
+  const contrat = (extra: Partial<Pick<ContratRecurrent, 'regimeConsommateur' | 'dureeEngagementMois'>> = {}) => ({ regimeConsommateur: false, dureeEngagementMois: 12, ...extra }) as Pick<ContratRecurrent, 'regimeConsommateur' | 'dureeEngagementMois'>;
+  assert.equal(caseJusquAuTermeProposee('CLIENT', 'ORDINAIRE', contrat()), true);
+  assert.equal(caseJusquAuTermeProposee('CLIENT', 'ORDINAIRE', contrat({ dureeEngagementMois: 36 })), true);
+  for (const regime of [null, undefined]) assert.equal(caseJusquAuTermeProposee('CLIENT', 'ORDINAIRE', contrat({ regimeConsommateur: regime })), true, `régime non renseigné (${String(regime)}) : montrée, le serveur refuse (N1)`);
+  assert.equal(caseJusquAuTermeProposee('CLIENT', 'ORDINAIRE', contrat({ regimeConsommateur: true })), false, 'régime « Oui »');
+  for (const duree of [null, undefined]) assert.equal(caseJusquAuTermeProposee('CLIENT', 'ORDINAIRE', contrat({ dureeEngagementMois: duree })), false, `sans durée d’engagement (${String(duree)})`);
+  assert.equal(caseJusquAuTermeProposee('SOCIETE', 'ORDINAIRE', contrat()), false, 'la société');
+  assert.equal(caseJusquAuTermeProposee('', 'ORDINAIRE', contrat()), false, 'initiative non choisie');
+  for (const nature of ['DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT', ''] as const) {
+    assert.equal(caseJusquAuTermeProposee('CLIENT', nature, contrat()), false, `le client, ${nature || 'sans nature'}`);
+  }
+  assert.equal(LIBELLE_CASE_JUSQU_AU_TERME, 'Facturer l’engagement restant jusqu’au terme (facture unique)');
+});
+
+// Cadrage, périmètre 1 : « Corps : `jusquAuTerme: true` seulement si cochée » ; décochée, aucune clé (le corps reste celui de
+// K-3b-1). Écarte : `jusquAuTerme: false` envoyé pour une case décochée ou non proposée ; une valeur autre qu'un booléen vrai ;
+// une clé en trop ; les dates converties.
+test('corps de la résiliation : « jusquAuTerme: true » seulement quand la case est cochée ; aucune clé sinon', () => {
+  const saisie: SaisieResiliation = { dateDemande: ' 30-11-2026 ', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026 ', motif: 'Départ du client' };
+  assert.deepEqual(corpsResiliation({ ...saisie, jusquAuTerme: true }, 'Départ du client'), {
+    dateDemande: '30-11-2026', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026', motif: 'Départ du client', jusquAuTerme: true,
+  });
+  for (const jusquAuTerme of [false, undefined]) {
+    const corps = corpsResiliation({ ...saisie, jusquAuTerme }, 'Départ du client');
+    assert.deepEqual(Object.keys(corps).sort(), ['dateDemande', 'dateEffet', 'initiative', 'motif', 'nature'], `case ${String(jusquAuTerme)} : aucune clé`);
+    assert.ok(!('jusquAuTerme' in corps));
+  }
+});
+
+// B2 du contrôle du cadrage : case cochée, la confirmation d'une date d'effet passée dit « les échéances s'arrêteront à cette
+// date ; l'engagement restant sera facturé jusqu'au terme par une facture unique » (et non « la facturation s'arrêtera à cette
+// date », devenu faux) ; jour de la société connu ou non. Écarte : l'ancien texte servi avec la case cochée ; le nouveau texte
+// servi sans elle ; une date ISO.
+test('date d’effet passée, case cochée : les échéances s’arrêtent à cette date, l’engagement restant est facturé jusqu’au terme par une facture unique ; texte d’avant sans la case', () => {
+  assert.equal(texteEffetPasse('2026-11-30', true, true), 'La date d’effet, le 30-11-2026, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
+  assert.equal(texteEffetPasse('2027-01-01', false, true), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2027, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
+  assert.equal(texteEffetPasse('2026-11-30', true, false), texteEffetPasse('2026-11-30'), 'sans la case : texte de K-3b-1');
+  assert.match(texteEffetPasse('2026-11-30', true, false), /la facturation s’arrêtera à cette date\.$/);
+});
+
+// Aide sous la case (cadrage, périmètre 1 ; N2 : sans la date du terme, que l'avertissement du serveur donne après
+// l'enregistrement) : sa seconde phrase est le texte RC-1 c de l'avis de l'expert-comptable, mot pour mot, tel que le serveur
+// l'écrit dans son avertissement (avertissementJusquAuTerme, engagementRestantCalcul.ts), sans la partie propre à une période
+// reconduite. Écarte : une seconde phrase réécrite, qui ne serait plus celle de l'avis ; le terme calculé par l'écran.
+test('aide de la case : une seule facture à partir de la date d’effet, terme affiché après l’enregistrement ; seconde phrase identique à l’avertissement RC-1 c du serveur', () => {
+  assert.equal(AIDE_JUSQU_AU_TERME, 'Iris facturera, par une seule facture à partir de la date d’effet, l’engagement restant jusqu’au terme de l’engagement ou de la période reconduite en cours ; le terme s’affiche après l’enregistrement. À n’utiliser que si le contrat signé prévoit, en cas de résiliation anticipée par le client, le paiement des sommes restant dues jusqu’au terme.');
+  const calcul = readFileSync(path.resolve(ICI, '..', '..', 'server', 'src', 'domaines', 'contratsRecurrents', 'engagementRestantCalcul.ts'), 'utf8');
+  const avertissement = calcul.match(/export function avertissementJusquAuTerme\([^)]*\): string \{\n\s*return `[^`]*?\. (À n’utiliser que si [^$`]*?)\$\{reconduite/);
+  assert.ok(avertissement, 'avertissementJusquAuTerme relevé dans engagementRestantCalcul.ts');
+  assert.ok(AIDE_JUSQU_AU_TERME.endsWith(` ${avertissement[1]}.`), `seconde phrase du serveur : « ${avertissement[1]} »`);
+  assert.doesNotMatch(AIDE_JUSQU_AU_TERME, /\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2}/, 'aucune date');
+});
+
+// Garde du composant (remplace celle de K-3b-1, voir plus haut) : la case ne se montre que sous caseJusquAuTermeProposee ; le
+// choix envoyé est la case cochée ET proposée (une case cochée puis masquée ne part pas) ; l'initiative ou la nature changée la
+// décoche ; cochée, l'aide RC-1 c remplace l'avertissement T7, qui n'est plus calculé (B2) ; la confirmation d'une date passée
+// reçoit le choix. Relevé par le parseur TypeScript. Écarte : une case affichée hors des conditions ; `saisie.jusquAuTerme`
+// envoyé tel quel ; T7 affiché avec la case cochée (il dirait que l'engagement restant n'est pas facturé) ; une case restée
+// cochée après un changement de nature ou d'initiative.
+test('formulaire de la résiliation : la case n’apparaît et ne part que sous caseJusquAuTermeProposee ; décochée par un changement d’initiative ou de nature ; cochée, T7 remplacé par l’aide', () => {
   assert.ok(existsSync(COMPOSANT), 'client/src/components/ResiliationContrat.tsx');
-  assert.doesNotMatch(readFileSync(COMPOSANT, 'utf8'), /jusquAuTerme|jusqu[’']au terme/i);
+  const texte = readFileSync(COMPOSANT, 'utf8');
+  const arbre = ts.createSourceFile('ResiliationContrat.tsx', texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const noeuds: ts.Node[] = [];
+  const visiter = (n: ts.Node) => { noeuds.push(n); ts.forEachChild(n, visiter); };
+  visiter(arbre);
+  const declaration = (nom: string) => {
+    const trouvees = noeuds.filter((n): n is ts.VariableDeclaration => ts.isVariableDeclaration(n) && n.name.getText(arbre) === nom);
+    assert.equal(trouvees.length, 1, `une déclaration « ${nom} »`);
+    return trouvees[0].initializer?.getText(arbre).replace(/\s+/g, ' ') ?? '';
+  };
+  assert.equal(declaration('caseProposee'), 'caseJusquAuTermeProposee(saisie.initiative, saisie.nature, contrat)');
+  assert.equal(declaration('jusquAuTerme'), 'caseProposee && saisie.jusquAuTerme === true');
+  assert.match(declaration('engagement'), /^jusquAuTerme \? null : avertissementEngagement\(/);
+  // Ancêtre `condition && …` d'un nœud, s'il existe.
+  const sousCondition = (noeud: ts.Node, condition: string) => {
+    for (let p: ts.Node | undefined = noeud.parent; p; p = p.parent) {
+      if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && p.left.getText(arbre) === condition) return true;
+    }
+    return false;
+  };
+  const cases = noeuds.filter((n) => (ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(arbre) === 'input'
+    && n.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText(arbre) === 'type' && a.initializer?.getText(arbre) === '"checkbox"'));
+  assert.equal(cases.length, 1, 'une seule case à cocher dans le composant');
+  assert.ok(sousCondition(cases[0], 'caseProposee'), 'case affichée sous « caseProposee && »');
+  const libelle = noeuds.filter((n) => ts.isIdentifier(n) && n.text === 'LIBELLE_CASE_JUSQU_AU_TERME' && ts.isJsxExpression(n.parent));
+  assert.equal(libelle.length, 1, 'libellé de la case affiché une fois');
+  assert.ok(sousCondition(libelle[0], 'caseProposee'), 'libellé sous « caseProposee && »');
+  const aide = noeuds.filter((n) => ts.isIdentifier(n) && n.text === 'AIDE_JUSQU_AU_TERME' && ts.isJsxExpression(n.parent));
+  assert.equal(aide.length, 1, 'aide affichée une fois');
+  assert.ok(sousCondition(aide[0], 'jusquAuTerme'), 'aide sous « jusquAuTerme && » (case cochée et proposée)');
+  const appels = (nom: string) => noeuds.filter((n): n is ts.CallExpression => ts.isCallExpression(n) && n.expression.getText(arbre) === nom);
+  assert.deepEqual(appels('corpsResiliation').map((c) => c.arguments[0].getText(arbre).replace(/\s+/g, ' ')), ['{ ...saisie, jusquAuTerme }'], 'corps : le choix cochée et proposée');
+  assert.deepEqual(appels('texteEffetPasse').map((c) => c.arguments[2]?.getText(arbre)), ['jusquAuTerme'], 'confirmation de la date passée avec le choix');
+  // Changement d'initiative (choisirInitiative) et de nature (liste) : la case se décoche.
+  assert.match(declaration('choisirInitiative'), /setSaisie\(\(s\) => \(\{ \.\.\.s, initiative, jusquAuTerme: false,/);
+  assert.match(texte, /onChange=\{\(e\) => setSaisie\(\{ \.\.\.saisie, nature: e\.target\.value as NatureResiliation \| '', jusquAuTerme: false \}\)\}/);
+  // Décochée par défaut.
+  assert.match(texte, /useState<SaisieResiliation>\(\{ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false \}\)/);
 });
 
 // Annulation (cadrage, périmètre 2) : Motif, Date de l’accord du client (JJ-MM-AAAA), Moyen de l’accord du client (3 à 100
@@ -239,7 +346,9 @@ test('saisie d’une annulation : date de l’accord JJ-MM-AAAA, moyen de 3 à 1
   // 100 emojis : 100 caractères, 200 unités UTF-16 ; admis, comme par le serveur (texteSansControle compte [...texte].length).
   for (const moyen of ['abc', ' abc ', 'x'.repeat(100), '😀😀😀', '😀'.repeat(100), 'é'.repeat(100)]) assert.equal(erreurSaisieAnnulation({ ...s, moyenAccordClient: moyen }), null, JSON.stringify(moyen).slice(0, 30));
   assert.deepEqual(corpsAnnulation(s, 'Le client reste'), { motif: 'Le client reste', dateAccordClient: '20-02-2027', moyenAccordClient: 'courriel du client' });
-  assert.equal(AIDE_ANNULATION, 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné.');
+  // Depuis K-3a-3b (N10 du contrôle du cadrage) : troisième phrase, la facture de l'engagement restant créée (brouillon compris,
+  // garde factureEngagementRestantExistante du serveur) empêche l'annulation de la résiliation.
+  assert.equal(AIDE_ANNULATION, 'La résiliation s’annule jusqu’au jour de sa date d’effet inclus, avec l’accord du client. Une facture d’échéance qui couvre la période raccourcie doit d’abord être annulée par un avoir total, ou son brouillon abandonné. Une fois la facture de l’engagement restant créée, la résiliation ne s’annule plus.');
 });
 
 // --- Annulation proposée (cadrage, périmètre 2 ; T5) ---------------------------------------------------------------------
