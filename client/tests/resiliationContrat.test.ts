@@ -178,6 +178,14 @@ test('date d’effet passée : confirmation si l’effet précède le jour de la
   }
   assert.equal(texteEffetPasse('2027-03-16'), 'La date d’effet, le 16-03-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.');
   assert.equal(texteEffetPasse('2027-01-01'), 'La date d’effet, le 01-01-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.');
+  // Audit des droits de #1002 (N1) : jour de référence le plus tardif du serveur (fiche chargée) et du navigateur (à l'envoi) ;
+  // un navigateur en retard ne fait pas oublier le jour du serveur ; jour inconnu : confirmation, sans affirmer la date passée.
+  assert.equal(effetPasse('2027-03-17', '2027-03-17', '2027-03-18'), true, 'fiche chargée la veille, envoi après minuit');
+  assert.equal(effetPasse('2027-03-18', '2027-03-17', '2027-03-18'), false, 'effet du jour du navigateur');
+  assert.equal(effetPasse('2027-03-16', '2027-03-17', '2027-03-10'), true, 'navigateur en retard : le jour du serveur compte');
+  assert.equal(effetPasse('2027-03-17', '2027-03-17', '2027-03-10'), false, 'navigateur en retard, effet du jour du serveur');
+  assert.equal(effetPasse('2099-01-01', undefined, '2027-03-17'), true, 'jour de la société inconnu');
+  assert.equal(texteEffetPasse('2099-01-01', false), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2099, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et la facturation s’arrêtera à cette date.');
 });
 
 // --- Contrôles de saisie et corps envoyé ---------------------------------------------------------------------------------

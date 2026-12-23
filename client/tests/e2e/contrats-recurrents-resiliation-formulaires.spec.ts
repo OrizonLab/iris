@@ -306,6 +306,9 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     expect(await resiliation(contrat.id)).toEqual([`${hier}T00:00:00.000Z`, 'SOCIETE', 'ORDINAIRE', `${hier}T00:00:00.000Z`, motif]);
     await expect(f).toHaveCount(0);
     await expect(avertissements(page)).toContainText(AVERTISSEMENT_R2122);
+    // Les avertissements s'affichent dès la réponse, avant la relecture de la fiche : attendre le bloc relu avant de le lire
+    // (`evaluateAll` n'attend pas) et avant de juger les boutons d'après la résiliation notée.
+    await expect(blocResiliation(page)).toBeVisible();
     expect(await definitions(blocResiliation(page))).toEqual([
       ['Date d’effet (dernier jour du service, inclus)', fr(hier)], ['Date de réception de la résiliation', fr(hier)], ['Initiative', 'La société'],
       ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
@@ -444,5 +447,53 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     expect(await libelles()).toEqual([effetAujourdhui.libelle, effetHier.libelle, effetDemain.libelle, sansResiliation.libelle].sort());
     await filtre.selectOption({ label: 'Terminé' });
     expect(await libelles()).toEqual([termine.libelle]);
+  });
+
+  // Audit des droits et de la sécurité de #1002 (T1) : les avertissements du serveur, affichés après une résiliation notée depuis
+  // la fiche, s'effacent quand cette résiliation est annulée depuis la fiche (choix par défaut 4 du corps de la PR, « effacés par
+  // une annulation »). Écarte : des avertissements laissés à l'écran après l'annulation, alors qu'ils parlent d'une résiliation
+  // qui n'existe plus (mutant survivant MC12 de l'audit : `setAvertissements([])` retiré de l'annulation).
+  test('annuler depuis la fiche une résiliation qui vient d’y être notée efface ses avertissements', async ({ connexion, request, session, creerClient }) => {
+    test.slow();
+    await horsDuPassageDeMinuit();
+    const { envoyer, abonnement, resiliation } = outils(request, session.token);
+    const aujourdhui = isoDe(dateDuJour());
+    const debut = premierDuMois(aujourdhui, -2);
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const client = await creerClient(`avertissements effacés ${suffixe}`);
+    const contrat = await abonnement(client.id, `Abonnement aux avertissements effacés ${suffixe}`, debut, { preavisMois: 0, regimeConsommateur: false });
+    const maintenance = await envoyer<{ id: string; titre: string }>('post', '/contrats-maintenance', { clientId: client.id, titre: `Visites K3B1 effacées ${suffixe}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-03-2099' }, 201);
+    await envoyer('post', `/contrats-recurrents/${contrat.id}/rattachement`, { contratMaintenanceId: maintenance.id, motif: 'Rattachement E2E K-3b-1' });
+    const assistante = await envoyer<{ id: string; name: string }>('post', '/users', { email: `k3b1.effaces.${suffixe}@iris.test`, name: `Assistante technique K3B1 effacés ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }, 201);
+
+    const page = await connexion(assistante);
+    await page.goto(`/contrats-recurrents/${contrat.id}`, { waitUntil: 'networkidle' });
+    await bouton(page, 'Noter une résiliation').click();
+    const f = formulaireNoter(page);
+    await f.getByRole('radio', { name: 'Le client', exact: true }).check();
+    await listeNature(f).selectOption({ label: NATURES[0] });
+    await champReception(f).fill(fr(aujourdhui));
+    await champEffet(f).fill(fr(aujourdhui));
+    await champMotif(f).fill(`Départ du client ${suffixe}`);
+    const note = page.waitForResponse((r) => r.url().endsWith(`/contrats-recurrents/${contrat.id}/resiliation`) && r.request().method() === 'POST');
+    await bouton(f, 'Noter la résiliation').click();
+    expect((await note).status()).toBe(200);
+    await expect(f).toHaveCount(0);
+    const zone = avertissements(page);
+    await expect(zone).toContainText(AVERTISSEMENT_MAINTENANCE(maintenance.titre));
+
+    // Annulation le jour même de la date d'effet, avec l'accord du client du jour : la zone disparaît avec la résiliation.
+    await bouton(page, 'Annuler la résiliation').click();
+    const a = formulaireAnnuler(page);
+    await champMotif(a).fill(`Le client reste ${suffixe}`);
+    await champ(a, 'Date de l’accord du client (JJ-MM-AAAA)').fill(fr(aujourdhui));
+    await champ(a, 'Moyen de l’accord du client').fill('Courriel du client');
+    const annulation = page.waitForResponse((r) => r.url().endsWith(`/contrats-recurrents/${contrat.id}/resiliation/annulation`));
+    await bouton(a, 'Confirmer l’annulation').click();
+    expect((await annulation).status()).toBe(200);
+    await expect(a).toHaveCount(0);
+    expect(await resiliation(contrat.id)).toEqual([null, null, null, null, null]);
+    await expect(blocResiliation(page)).toHaveCount(0);
+    await expect(zone).toHaveCount(0);
   });
 });
