@@ -40,28 +40,34 @@ export const REFUS_TERME_SANS_RECONDUCTION = 'La date d’effet suit la fin de l
 export const REFUS_TERME_DUREE_RECONDUCTION = 'La durée de reconduction du contrat n’est pas renseignée : le terme de la période reconduite ne se calcule pas. Renseignez-la avant de noter la résiliation.';
 export const REFUS_TERME_HORS_LIMITES = 'Le terme de la période reconduite qui contient la date d’effet tombe au-delà de l’année 9999.';
 export const refusTermeEgalEffet = (terme: string) => `La date d’effet est le terme de l’engagement (${jourFr(terme)}) : il ne reste rien à facturer jusqu’au terme. Notez la résiliation sans la facturation jusqu’au terme.`;
+// Correction de la date d'effet (lot K-3a-4, N4 du contrôle du cadrage) : les options du contrat et le choix jusqu'au terme ne
+// changent plus tant qu'une résiliation est notée ; les consignes de la saisie seraient impossibles.
+export const REFUS_TERME_DUREE_RECONDUCTION_CORRECTION = 'La date d’effet corrigée tombe dans une période reconduite dont la durée n’est pas renseignée : le terme ne se calcule pas, et les options du contrat ne changent plus tant qu’une résiliation est notée. La correction n’est pas enregistrée.';
+export const refusTermeEgalEffetCorrection = (terme: string) => `La date d’effet corrigée est le terme de l’engagement (${jourFr(terme)}) : il ne resterait rien à facturer jusqu’au terme, alors que la facturation jusqu’au terme est notée. La correction n’est pas enregistrée.`;
 
 // Terme de l'engagement restant pour une date d'effet : `reconduite` vrai si c'est la fin d'une période reconduite.
 export function termeEngagementRestant(
   contrat: { dateDebut: Date | string; dureeEngagementMois: number | null; reconductionTacite: boolean | null; dureeReconductionMois: number | null },
   effet: string,
+  moment: 'saisie' | 'correction' = 'saisie',
 ): { terme: string; reconduite: boolean } {
+  const egal = moment === 'correction' ? refusTermeEgalEffetCorrection : refusTermeEgalEffet;
   const debut = jour(contrat.dateDebut);
   const finEng = finEngagement(debut, contrat.dureeEngagementMois);
   if (!finEng || !contrat.dureeEngagementMois) return refuser(409, REFUS_TERME_SANS_ENGAGEMENT);
   if (effet <= finEng) {
-    if (effet === finEng) return refuser(400, refusTermeEgalEffet(finEng));
+    if (effet === finEng) return refuser(400, egal(finEng));
     return { terme: finEng, reconduite: false };
   }
   if (contrat.reconductionTacite !== true) return refuser(409, REFUS_TERME_SANS_RECONDUCTION);
-  if (!contrat.dureeReconductionMois) return refuser(409, REFUS_TERME_DUREE_RECONDUCTION);
+  if (!contrat.dureeReconductionMois) return refuser(409, moment === 'correction' ? REFUS_TERME_DUREE_RECONDUCTION_CORRECTION : REFUS_TERME_DUREE_RECONDUCTION);
   // Période reconduite k : du jour de la k-ième reconduction à la veille de la suivante.
   for (let k = 1; k <= 12_000; k += 1) {
     const suivante = dateReconduction(debut, contrat.dureeEngagementMois, contrat.dureeReconductionMois, k + 1);
     if (!suivante) return refuser(409, REFUS_TERME_HORS_LIMITES);
     const fin = ajouterJoursCivils(suivante, -1);
     if (fin >= effet) {
-      if (fin === effet) return refuser(400, refusTermeEgalEffet(fin));
+      if (fin === effet) return refuser(400, egal(fin));
       return { terme: fin, reconduite: true };
     }
   }

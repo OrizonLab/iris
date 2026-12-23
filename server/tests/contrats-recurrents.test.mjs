@@ -107,7 +107,10 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // `regimeConsommateur`), éprouvées par contrats-recurrents-cycle-de-vie.test.mjs.
 // Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 : « Oui, motifs légaux compris ») : les sept colonnes de la résiliation
 // notée (`resiliation*`), toutes null sans résiliation, éprouvées par contrats-recurrents-resiliation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction motivée ») : l'horodatage et l'auteur de la dernière correction de
+// la date d'effet (`resiliationCorrigeeLe`, `resiliationCorrigeeParId`), null sans correction, éprouvés par
+// contrats-recurrents-correction-resiliation.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -442,7 +445,9 @@ if (!TEST_DATABASE_URL) {
       ];
       // Lot K-3a-2a : un contrat créé n'est pas résilié ; les sept colonnes de la résiliation restent vides (et, depuis K-3a-3a, le
       // choix de la facturation jusqu'au terme est faux, sans terme).
-      const sansResiliation = { resiliationDemandeLe: null, resiliationEffetLe: null, resiliationInitiative: null, resiliationMotif: null, resiliationNature: null, resiliationNoteeLe: null, resiliationNoteeParId: null, resiliationJusquAuTerme: false, resiliationTermeLe: null };
+      const sansResiliation = { resiliationDemandeLe: null, resiliationEffetLe: null, resiliationInitiative: null, resiliationMotif: null, resiliationNature: null, resiliationNoteeLe: null, resiliationNoteeParId: null, resiliationJusquAuTerme: false, resiliationTermeLe: null,
+        // Lot K-3a-4 : ni correction de la date d'effet, ni son auteur.
+        resiliationCorrigeeLe: null, resiliationCorrigeeParId: null };
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
         const [compte, auth, auteur] = admis[i];

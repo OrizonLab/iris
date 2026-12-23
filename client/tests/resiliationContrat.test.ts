@@ -24,10 +24,11 @@ import {
   LIBELLES_NATURE_RESILIATION, LIBELLES_STATUT, type ContratRecurrent, type EntreeJournalContrat, type NatureResiliation,
 } from '../src/lib/contratsRecurrents.ts';
 import {
-  AIDE_ANNULATION, AIDE_DEFAUT_INFORMATION, AIDE_JUSQU_AU_TERME, AIDE_MOTIF_LEGAL, AIDE_RETRACTATION, FILTRE_RESILIES_A_CLOTURER, LIBELLE_CASE_JUSQU_AU_TERME,
-  ORDRE_NATURES_RESILIATION, aideDelaiRetractation, aideNature, annulationProposee, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
-  corpsResiliation, effetPasse, erreurSaisieAnnulation, erreurSaisieResiliation, ligneResiliationListe, naturesProposees, notationResiliation,
-  resilieACloturer, texteEffetPasse, type SaisieAnnulation, type SaisieResiliation,
+  AIDE_ANNULATION, AIDE_CORRECTION, AIDE_DEFAUT_INFORMATION, AIDE_JUSQU_AU_TERME, AIDE_MOTIF_LEGAL, AIDE_RETRACTATION, FILTRE_RESILIES_A_CLOTURER, LIBELLE_BOUTON_CORRECTION,
+  LIBELLE_CASE_JUSQU_AU_TERME, ORDRE_NATURES_RESILIATION, REFUS_MEME_DATE, aideDelaiRetractation, aideNature, annulationProposee, avertissementEngagement,
+  caseJusquAuTermeProposee, corpsAnnulation, corpsCorrection, corpsResiliation, correctionNotee, correctionProposee, effetPasse, erreurSaisieAnnulation,
+  erreurSaisieCorrection, erreurSaisieResiliation, ligneResiliationListe, naturesProposees, notationResiliation, resilieACloturer, texteEffetCorrigePasse,
+  texteEffetPasse, type SaisieAnnulation, type SaisieResiliation,
 } from '../src/lib/resiliationContrat.ts';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
@@ -168,7 +169,10 @@ test('T7 : averti pour une résiliation ordinaire dont l’effet précède la fi
 // résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date. ». Le serveur annule
 // jusqu'au jour de la date d'effet inclus (`aujourdhui > effet` refusé) : l'effet du jour même n'est pas passé. Écarte : `<=`
 // (confirmation demandée pour un effet du jour, encore annulable) ; une comparaison au lendemain ; un jour inconnu traité comme
-// « pas passée » (rien ne serait confirmé quand l'échéancier est illisible) ; une date ISO dans le texte.
+// « pas passée » (rien ne serait confirmé quand l'échéancier est illisible) ; une date ISO dans le texte. Depuis le lot K-3a-4
+// (réponse de Nelson du 23-12-2026, « Oui, correction motivée » ; N5 de #1003, N6 du contrôle du cadrage), le texte ne dit plus
+// « ni corrigée » : il dit que la date d'effet se corrige avec un motif, et ses limites (refus provisoire après un crédit ou la
+// facture de l'engagement restant, choix par défaut à confirmer). Écarte aussi : « ni corrigée », devenu faux.
 test('date d’effet passée : confirmation si l’effet précède le jour de la société ou si ce jour est inconnu ; ni le jour même ni après ; texte en JJ-MM-AAAA', () => {
   assert.equal(effetPasse('2027-03-16', '2027-03-17'), true, 'la veille');
   assert.equal(effetPasse('2026-12-31', '2027-01-01'), true, 'la veille, d’une année sur l’autre');
@@ -179,8 +183,9 @@ test('date d’effet passée : confirmation si l’effet précède le jour de la
   for (const inconnu of [undefined, '']) {
     for (const effet of ['2020-01-01', '2027-03-17', '2099-12-31']) assert.equal(effetPasse(effet, inconnu), true, `jour inconnu (${String(inconnu)}), effet ${effet}`);
   }
-  assert.equal(texteEffetPasse('2027-03-16'), 'La date d’effet, le 16-03-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.');
-  assert.equal(texteEffetPasse('2027-01-01'), 'La date d’effet, le 01-01-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et la facturation s’arrêtera à cette date.');
+  assert.equal(texteEffetPasse('2027-03-16'), 'La date d’effet, le 16-03-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée (sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé), et la facturation s’arrêtera à cette date.');
+  assert.equal(texteEffetPasse('2027-01-01'), 'La date d’effet, le 01-01-2027, est passée : une fois notée, la résiliation ne pourra plus être annulée (sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé), et la facturation s’arrêtera à cette date.');
+  assert.doesNotMatch(texteEffetPasse('2027-03-16'), /ni corrigée/, 'plus de « ni corrigée »');
   // Audit des droits de #1002 (N1) : jour de référence le plus tardif du serveur (fiche chargée) et du navigateur (à l'envoi) ;
   // un navigateur en retard ne fait pas oublier le jour du serveur ; jour inconnu : confirmation, sans affirmer la date passée.
   assert.equal(effetPasse('2027-03-17', '2027-03-17', '2027-03-18'), true, 'fiche chargée la veille, envoi après minuit');
@@ -188,7 +193,7 @@ test('date d’effet passée : confirmation si l’effet précède le jour de la
   assert.equal(effetPasse('2027-03-16', '2027-03-17', '2027-03-10'), true, 'navigateur en retard : le jour du serveur compte');
   assert.equal(effetPasse('2027-03-17', '2027-03-17', '2027-03-10'), false, 'navigateur en retard, effet du jour du serveur');
   assert.equal(effetPasse('2099-01-01', undefined, '2027-03-17'), true, 'jour de la société inconnu');
-  assert.equal(texteEffetPasse('2099-01-01', false), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2099, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et la facturation s’arrêtera à cette date.');
+  assert.equal(texteEffetPasse('2099-01-01', false), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2099, est passée, la résiliation ne pourra plus être annulée une fois notée (sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé), et la facturation s’arrêtera à cette date.');
 });
 
 // --- Contrôles de saisie et corps envoyé ---------------------------------------------------------------------------------
@@ -264,10 +269,10 @@ test('corps de la résiliation : « jusquAuTerme: true » seulement quand la cas
 // B2 du contrôle du cadrage : case cochée, la confirmation d'une date d'effet passée dit « les échéances s'arrêteront à cette
 // date ; l'engagement restant sera facturé jusqu'au terme par une facture unique » (et non « la facturation s'arrêtera à cette
 // date », devenu faux) ; jour de la société connu ou non. Écarte : l'ancien texte servi avec la case cochée ; le nouveau texte
-// servi sans elle ; une date ISO.
+// servi sans elle ; une date ISO. Texte de la correction motivée depuis le lot K-3a-4 (N6 du contrôle du cadrage), comme plus haut.
 test('date d’effet passée, case cochée : les échéances s’arrêtent à cette date, l’engagement restant est facturé jusqu’au terme par une facture unique ; texte d’avant sans la case', () => {
-  assert.equal(texteEffetPasse('2026-11-30', true, true), 'La date d’effet, le 30-11-2026, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
-  assert.equal(texteEffetPasse('2027-01-01', false, true), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2027, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
+  assert.equal(texteEffetPasse('2026-11-30', true, true), 'La date d’effet, le 30-11-2026, est passée : une fois notée, la résiliation ne pourra plus être annulée (sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé), et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
+  assert.equal(texteEffetPasse('2027-01-01', false, true), 'Le jour de la société n’a pas pu être lu : si la date d’effet, le 01-01-2027, est passée, la résiliation ne pourra plus être annulée une fois notée (sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé), et les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique.');
   assert.equal(texteEffetPasse('2026-11-30', true, false), texteEffetPasse('2026-11-30'), 'sans la case : texte de K-3b-1');
   assert.match(texteEffetPasse('2026-11-30', true, false), /la facturation s’arrêtera à cette date\.$/);
 });
@@ -429,4 +434,116 @@ test('notée le … par … : entrée RESILIATION la plus récente, « Notée le
   assert.equal(notationResiliation([entree('c', 'CREATION', '2027-01-15T08:00:00.000Z', 'Administration'), entree('a', 'ANNULATION_RESILIATION', '2027-02-10T09:00:00.000Z', 'Administration')], 'Europe/Paris'), null, 'aucune entrée RESILIATION');
   assert.equal(notationResiliation([], 'Europe/Paris'), null);
   assert.equal(notationResiliation([entree('r', 'RESILIATION', 'pas une date', 'Assistante E')], 'Europe/Paris'), null, 'date illisible');
+});
+
+// ===========================================================================================================================
+// Lot K-3a-4 : correction motivée de la date d'effet d'une résiliation passée (réponse de Nelson du 23-12-2026 à 06:48:42 UTC,
+// « Oui, correction motivée »). Règles d'affichage (client/src/lib/resiliationContrat.ts) ; le serveur (correctionResiliation.ts)
+// reste seul juge. Cadrage révisé après le contrôle de cohérence : B1 (bouton quand « Annuler » ne l'est plus : date notée
+// passée), N6 (texte propre à la date corrigée passée), N7 (« Date d’effet corrigée le … par … » seulement si le contrat porte une
+// correction, motif affiché) ; textes : choix par défaut, à confirmer.
+// ===========================================================================================================================
+
+// B1 : la correction est proposée le lendemain de la date notée, l'annulation jusqu'au jour même ; jour inconnu : proposée, le
+// serveur juge. Date d'effet rendue en date-heure par l'API (T00:00Z) : un 1er janvier lu au fuseau du processus (Gambier)
+// deviendrait le 31-12. Écarte : `>=` (correction proposée le jour même, que le serveur refuse : « pas encore passée ») ; une
+// correction proposée sur un contrat terminé ou annulé, ou sans résiliation ; deux boutons, ou aucun, pour un jour connu.
+test('correction proposée : à partir du lendemain de la date d’effet notée (ni la veille, ni le jour même), contrat actif avec une résiliation ; proposée si le jour est inconnu ; jamais en même temps que l’annulation pour un jour connu', () => {
+  const contrat = (extra: Partial<ContratRecurrent>) => ({ statut: 'ACTIF', resiliationEffetLe: '2027-03-17T00:00:00.000Z', ...extra }) as Pick<ContratRecurrent, 'statut' | 'resiliationEffetLe'>;
+  assert.equal(correctionProposee(contrat({}), '2027-03-16'), false, 'la veille');
+  assert.equal(correctionProposee(contrat({}), '2027-03-17'), false, 'le jour même');
+  assert.equal(correctionProposee(contrat({}), '2027-03-18'), true, 'le lendemain');
+  assert.equal(correctionProposee(contrat({}), '2027-03-18T00:00:00.000Z'), true, 'jour rendu en date-heure');
+  assert.equal(correctionProposee(contrat({ resiliationEffetLe: '2027-01-01T00:00:00.000Z' }), '2027-01-01'), false, '1er janvier, le jour même');
+  assert.equal(correctionProposee(contrat({ resiliationEffetLe: '2027-01-01T00:00:00.000Z' }), '2027-01-02'), true, '1er janvier, le lendemain');
+  assert.equal(correctionProposee(contrat({ resiliationEffetLe: '2026-12-31T00:00:00.000Z' }), '2027-01-01'), true, '31-12, le lendemain');
+  assert.equal(correctionProposee(contrat({}), undefined), true, 'jour inconnu : le serveur juge');
+  for (const statut of ['TERMINE', 'ANNULE'] as const) {
+    assert.equal(correctionProposee(contrat({ statut }), '2027-04-01'), false, statut);
+    assert.equal(correctionProposee(contrat({ statut }), undefined), false, `${statut}, jour inconnu`);
+  }
+  for (const effet of [null, undefined, '']) assert.equal(correctionProposee(contrat({ resiliationEffetLe: effet }), '2027-04-01'), false, `sans résiliation (${String(effet)})`);
+  for (const jour of ['2027-03-15', '2027-03-16', '2027-03-17', '2027-03-18', '2027-03-19', '2028-01-01']) {
+    assert.notEqual(correctionProposee(contrat({}), jour), annulationProposee(contrat({}), jour), `${jour} : un seul des deux boutons`);
+  }
+});
+
+// Textes de l'écran : libellé du bouton, aide, refus de la même date identique au message du serveur (relevé dans
+// correctionResiliation.ts). Écarte : un libellé qui ne serait pas celui que le parcours E2E cherche ; une aide qui omettrait
+// ses limites (crédit, engagement restant facturé, facture d'échéance qui ne concorderait plus) ; un refus de la même date
+// réécrit côté client, différent de celui du serveur.
+test('correction, textes : bouton « Corriger la date d’effet », aide (seule la date d’effet, motif, mêmes règles, refus), refus de la même date identique au serveur', () => {
+  assert.equal(LIBELLE_BOUTON_CORRECTION, 'Corriger la date d’effet');
+  assert.equal(AIDE_CORRECTION, 'Pour une date d’effet saisie par erreur. Seule la date d’effet (dernier jour du service, inclus) se corrige, avec un motif écrit au journal ; la réception, l’initiative et la nature notées restent, et la date corrigée suit les mêmes règles qu’à la saisie. La facturation suit la date corrigée. La correction est refusée si une part a été créditée après la date d’effet, si l’engagement restant est facturé, ou si une facture d’échéance ne concorderait plus (elle s’annule d’abord par un avoir total, ou son brouillon s’abandonne).');
+  const serveur = readFileSync(path.resolve(ICI, '..', '..', 'server', 'src', 'domaines', 'contratsRecurrents', 'correctionResiliation.ts'), 'utf8');
+  const refus = serveur.match(/export const REFUS_MEME_DATE = '([^']+)';/);
+  assert.ok(refus, 'REFUS_MEME_DATE relevé dans correctionResiliation.ts');
+  assert.equal(REFUS_MEME_DATE, refus[1], 'même texte que le serveur');
+  assert.equal(REFUS_MEME_DATE, 'La date d’effet corrigée est celle déjà notée : rien n’est corrigé.');
+  for (const texte of [LIBELLE_BOUTON_CORRECTION, AIDE_CORRECTION, REFUS_MEME_DATE]) assert.ok(!texte.includes("'"), `apostrophe typographique : « ${texte.slice(0, 40)} »`);
+});
+
+// Saisie de la correction : date JJ-MM-AAAA valide (le serveur lit aussi AAAA-MM-JJ, l'écran la refuse comme pour la saisie),
+// différente de la date notée ; corps aux valeurs saisies, date rognée. Écarte : une date convertie ou décalée au fuseau du
+// processus (le 01-01 lu le 31-12 à Gambier, qui ferait passer la même date) ; une date impossible admise ; une même date
+// envoyée ; une clé en trop dans le corps.
+test('saisie de la correction : date JJ-MM-AAAA valide et différente de la date notée ; corps { dateEffet, motif } à la date saisie, rognée', () => {
+  const note = '2027-03-17T00:00:00.000Z';
+  const invalide = 'Date d’effet corrigée invalide (JJ-MM-AAAA).';
+  assert.equal(erreurSaisieCorrection('20-03-2027', note), null);
+  assert.equal(erreurSaisieCorrection(' 20-03-2027 ', note), null, 'espaces rognés');
+  assert.equal(erreurSaisieCorrection('16-03-2027', note), null, 'date plus précoce');
+  for (const date of ['', '  ', '2027-03-20', '30-02-2027', '20/03/2027', '20-3-2027', '00-03-2027', '20-03-0000']) assert.equal(erreurSaisieCorrection(date, note), invalide, JSON.stringify(date));
+  assert.equal(erreurSaisieCorrection('17-03-2027', note), REFUS_MEME_DATE, 'même date');
+  assert.equal(erreurSaisieCorrection(' 17-03-2027 ', '2027-03-17'), REFUS_MEME_DATE, 'même date, notée en AAAA-MM-JJ');
+  assert.equal(erreurSaisieCorrection('01-01-2027', '2027-01-01T00:00:00.000Z'), REFUS_MEME_DATE, '1er janvier : même date, sans recul au fuseau du processus');
+  assert.equal(erreurSaisieCorrection('31-12-2026', '2027-01-01T00:00:00.000Z'), null, 'la veille du 1er janvier : autre date');
+  for (const effet of [null, undefined, '']) assert.equal(erreurSaisieCorrection('17-03-2027', effet), null, `sans date notée (${String(effet)})`);
+  assert.equal(erreurSaisieCorrection('99-99-2027', null), invalide, 'invalide, sans date notée');
+  const corps = corpsCorrection(' 20-03-2027 ', 'Date saisie par erreur');
+  assert.deepEqual(corps, { dateEffet: '20-03-2027', motif: 'Date saisie par erreur' });
+  assert.deepEqual(Object.keys(corps).sort(), ['dateEffet', 'motif'], 'aucune clé en trop');
+});
+
+// N6 : confirmation propre à une date corrigée passée (« une fois corrigée »), avec ou sans la facturation jusqu'au terme ; jour
+// de la société connu ou non. Écarte : le texte de la saisie (« une fois notée, la résiliation ne pourra plus être annulée »),
+// faux pour une correction ; le terme omis avec la facturation jusqu'au terme ; une date ISO ou décalée.
+test('date d’effet corrigée passée : « une fois corrigée, la facturation s’arrêtera à cette date » ; avec la facturation jusqu’au terme, le terme sera recalculé ; jour inconnu', () => {
+  assert.equal(texteEffetCorrigePasse('2027-03-16'), 'La date d’effet corrigée, le 16-03-2027, est passée : une fois corrigée, la facturation s’arrêtera à cette date.');
+  assert.equal(texteEffetCorrigePasse('2027-01-01'), 'La date d’effet corrigée, le 01-01-2027, est passée : une fois corrigée, la facturation s’arrêtera à cette date.');
+  assert.equal(texteEffetCorrigePasse('2027-03-16', false), 'Le jour de la société n’a pas pu être lu : si la date d’effet corrigée, le 16-03-2027, est passée, la facturation s’arrêtera à cette date une fois corrigée.');
+  assert.equal(texteEffetCorrigePasse('2027-03-16', true, true), 'La date d’effet corrigée, le 16-03-2027, est passée : une fois corrigée, les échéances s’arrêteront à cette date et le terme de l’engagement sera recalculé.');
+  assert.equal(texteEffetCorrigePasse('2027-03-16', false, true), 'Le jour de la société n’a pas pu être lu : si la date d’effet corrigée, le 16-03-2027, est passée, les échéances s’arrêteront à cette date et le terme de l’engagement sera recalculé une fois corrigée.');
+  assert.equal(texteEffetCorrigePasse('2027-03-16', true, false), texteEffetCorrigePasse('2027-03-16'), 'sans la facturation jusqu’au terme : texte par défaut');
+  for (const texte of [texteEffetCorrigePasse('2027-03-16'), texteEffetCorrigePasse('2027-03-16', false, true)]) {
+    assert.doesNotMatch(texte, /\d{4}-\d{2}-\d{2}/, 'aucune date ISO');
+    assert.doesNotMatch(texte, /une fois notée|ne pourra plus être annulée/, 'pas le texte de la saisie');
+  }
+});
+
+// N7 : « Date d’effet corrigée le JJ-MM-AAAA HH:MM par Nom (motif : …) », lu dans l'entrée CORRECTION_RESILIATION la plus récente
+// (l'historique arrive le plus récent d'abord), au fuseau de la société, seulement si le contrat porte une correction
+// (`resiliationCorrigeeLe`, vidée par l'annulation : une correction d'une résiliation annulée puis notée de nouveau ne
+// s'affiche pas). Écarte : la plus ancienne correction ; l'entrée RESILIATION ou ANNULATION_RESILIATION ; le fuseau du
+// processus (Gambier) ou UTC ; une ligne affichée sans correction en cours ; un motif « null » ou des parenthèses vides.
+test('correction notée : « Date d’effet corrigée le … par … (motif : …) », entrée CORRECTION_RESILIATION la plus récente, au fuseau de la société ; rien sans correction sur le contrat', () => {
+  const entree = (id: string, action: string, createdAt: string, auteurNom: string, motif: string | null = null): EntreeJournalContrat => ({ id, action, auteurNom, motif, avant: null, apres: null, createdAt });
+  const journal = [
+    entree('e6', 'ANNULATION_RESILIATION', '2027-04-03T10:00:00.000Z', 'Administration', 'Accord'),
+    entree('e5', 'CORRECTION_RESILIATION', '2027-04-02T07:15:00.000Z', 'Assistante B', 'Date saisie par erreur'),
+    entree('e4', 'CORRECTION_RESILIATION', '2027-03-25T08:00:00.000Z', 'Assistante A', 'Première correction'),
+    entree('e3', 'RESILIATION', '2027-02-10T08:00:00.000Z', 'Administration', 'Départ'),
+  ];
+  const corrige = { resiliationCorrigeeLe: '2027-04-02T07:15:00.000Z' };
+  assert.equal(correctionNotee(journal, 'Europe/Paris', corrige), 'Date d’effet corrigée le 02-04-2027 09:15 par Assistante B (motif : Date saisie par erreur)');
+  assert.equal(correctionNotee(journal, 'America/New_York', corrige), 'Date d’effet corrigée le 02-04-2027 03:15 par Assistante B (motif : Date saisie par erreur)', 'fuseau de la société, quel qu’il soit');
+  // Hiver : 23:30 UTC le 09-02 est 00:30 le 10-02 à Paris.
+  assert.equal(correctionNotee([entree('c', 'CORRECTION_RESILIATION', '2027-02-09T23:30:00.000Z', 'Assistante C', 'Erreur')], 'Europe/Paris', corrige), 'Date d’effet corrigée le 10-02-2027 00:30 par Assistante C (motif : Erreur)');
+  for (const motif of [null, '']) {
+    assert.equal(correctionNotee([entree('c', 'CORRECTION_RESILIATION', '2027-04-02T07:15:00.000Z', 'Assistante D', motif)], 'Europe/Paris', corrige), 'Date d’effet corrigée le 02-04-2027 09:15 par Assistante D', `sans motif (${String(motif)})`);
+  }
+  for (const sansCorrection of [null, undefined, '']) assert.equal(correctionNotee(journal, 'Europe/Paris', { resiliationCorrigeeLe: sansCorrection }), null, `contrat sans correction (${String(sansCorrection)})`);
+  assert.equal(correctionNotee(journal.filter((e) => e.action !== 'CORRECTION_RESILIATION'), 'Europe/Paris', corrige), null, 'aucune entrée CORRECTION_RESILIATION');
+  assert.equal(correctionNotee([], 'Europe/Paris', corrige), null);
+  assert.equal(correctionNotee([entree('c', 'CORRECTION_RESILIATION', 'pas une date', 'Assistante E')], 'Europe/Paris', corrige), null, 'date illisible');
 });

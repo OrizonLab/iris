@@ -125,7 +125,9 @@ const REFUS = {
   modificationNotee: 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.',
   ligneApresEffet: (effetFr) => `Une résiliation prend effet le ${effetFr} : aucune ligne ne commence après cette date.`,
   ligneApresEffetBase: (effetFr) => `Ligne de contrat récurrent : une résiliation prend effet le ${effetFr} ; aucune ligne ne commence après cette date.`,
-  baseModifiee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
+  // Message du déclencheur réécrit par le lot K-3a-4 (migration 20261223200000_correction_resiliation ; réponse de Nelson du
+  // 23-12-2026, « Oui, correction motivée ») : seule la date d'effet se corrige, par la route de correction, avec un motif.
+  baseModifiee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; seule sa date d\'effet se corrige, avec un motif.',
   baseOptions: 'Contrat récurrent : une résiliation est notée ; ses options ne changent plus (annulez d\'abord la résiliation).',
   emissionAuDela: (effetFr) => `Ce brouillon couvre des jours après la date d’effet de la résiliation (${effetFr}) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.`,
   // Texte reformulé par le lot K-3a-2b (la part après la date d'effet se crédite depuis la fiche du contrat ; contratsRecurrents/routes.ts).
@@ -153,10 +155,12 @@ const TEXTES = {
 };
 // Les sept colonnes de la résiliation ; clés exactes d'un contrat rendu par le registre (sans ses lignes) depuis le lot. Lot K-3a-3a :
 // le choix et le terme de la facturation jusqu'au terme (`resiliationJusquAuTerme`, faux, et `resiliationTermeLe`, null, sans ce
-// choix), éprouvés par contrats-recurrents-engagement-restant.test.mjs.
+// choix), éprouvés par contrats-recurrents-engagement-restant.test.mjs. Lot K-3a-4 : l'horodatage et l'auteur de la dernière correction
+// de la date d'effet (`resiliationCorrigeeLe`, `resiliationCorrigeeParId`, null sans correction et vidés par l'annulation), éprouvés
+// par contrats-recurrents-correction-resiliation.test.mjs.
 const RESIL = ['resiliationDemandeLe', 'resiliationInitiative', 'resiliationNature', 'resiliationEffetLe', 'resiliationMotif', 'resiliationNoteeParId', 'resiliationNoteeLe'];
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
-  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
+  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const NATURES_LEGALES = ['DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'];
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));
@@ -307,9 +311,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(migration.length, 1, 'migration du lot enregistrée');
       assert.ok(migration[0].finished_at && !migration[0].rolled_back_at, 'migration terminée, sans retour arrière');
       // Les deux colonnes du lot K-3a-3a (choix et terme de la facturation jusqu'au terme) sont éprouvées par
-      // contrats-recurrents-engagement-restant.test.mjs.
+      // contrats-recurrents-engagement-restant.test.mjs, les deux du lot K-3a-4 (correction de la date d'effet) par
+      // contrats-recurrents-correction-resiliation.test.mjs.
       const colonnes = (await b.sql.query(`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns
-        WHERE table_name = 'ContratRecurrent' AND column_name LIKE 'resiliation%' AND column_name NOT IN ('resiliationJusquAuTerme', 'resiliationTermeLe')
+        WHERE table_name = 'ContratRecurrent' AND column_name LIKE 'resiliation%' AND column_name NOT IN ('resiliationJusquAuTerme', 'resiliationTermeLe', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId')
         ORDER BY column_name`)).rows;
       const horodatage = 'timestamp without time zone';
       assert.deepEqual(colonnes, [

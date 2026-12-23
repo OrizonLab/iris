@@ -15,6 +15,7 @@ import {
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
 import { enDate, enregistrerRoutesResiliation } from './resiliation';
+import { enregistrerRoutesCorrectionResiliation } from './correctionResiliation';
 import { EcheancierHorsLimites, borneSommesDues, dernierJourFacture } from './echeancier';
 import {
   REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, contratAUneFactureEngagementRestantVivante,
@@ -460,6 +461,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   enregistrerRoutesFacturationEcheances(app);
   // Résiliation notée et son annulation (lot K-3a-2a, cf. resiliation.ts).
   enregistrerRoutesResiliation(app);
+  // Correction motivée de la date d'effet d'une résiliation notée (lot K-3a-4, cf. correctionResiliation.ts).
+  enregistrerRoutesCorrectionResiliation(app);
   // Facture de l'engagement restant d'une résiliation jusqu'au terme (lot K-3a-3a, cf. engagementRestant.ts).
   enregistrerRoutesEngagementRestant(app);
   // En-tête du brouillon d'une facture, de toute origine (FE-2c-1, factures/routesBrouillon.ts) : enregistrée ici, à la place

@@ -1188,6 +1188,7 @@ CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/reconduction/envois | inexis
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/resiliation/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/contrats-recurrents/:id/resiliation/correction | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-recurrents/facturation-automatique/passages | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/correspondances-unites | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/devis | — | défaut | 401 « Session expirée ou invalide »

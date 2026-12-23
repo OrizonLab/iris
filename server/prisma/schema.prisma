@@ -252,7 +252,7 @@ model JournalSaisieChantier {
   // DETACHEMENT_CONTRAT_RECURRENT une fois leur contrat de maintenance libre ; jamais pour toute autre cible ou action.
   cible          String   // ACHAT | HEURE | COUT_INTERVENTION_HEURE | COUT_INTERVENTION_ACHAT | INTERVENTION | INTERVENTION_RAPPORT | INTERVENTION_SIGNATURE | CONTRAT (contrat de maintenance) | CONTRAT_RECURRENT | CLIENT (désactivation et réactivation de la fiche, changement d’identité fiscale ou de pays de facturation, contrainte JournalSaisieChantier_client_check) | CHANTIER (changement de client, de titulaire, de commercial, de la case « Encaissé » ou du statut de l’affaire : clôture, réouverture et annulation par le devis) | DEVIS (changement de statut d’un devis, action CHANGEMENT_STATUT seule, contrainte JournalSaisieChantier_devis_check)
   cibleId        String
-  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | MODIFICATION_TAUX_AUGMENTATION | AUGMENTATION_LIGNE (contrat récurrent, K-4a et K-4b) | RESILIATION | ANNULATION_RESILIATION (contrat récurrent, K-3a-2a) | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | MODIFICATION_IDENTITE_FISCALE | CHANGEMENT_PAYS_FACTURATION | SITE_RENSEIGNE | SITE_CORRIGE | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
+  action         String   // CREATION | CORRECTION | ARCHIVAGE | RESTAURATION | CHANGEMENT_STATUT | CREATION_CONTRAT | SUSPENSION | REACTIVATION | CLOTURE | ANNULATION | MODIFICATION | MODIFICATION_COUVERTURE | AVANCEMENT_ECHEANCE | RATTACHEMENT_MAINTENANCE | DETACHEMENT_MAINTENANCE | AJOUT_LIGNE | CLOTURE_LIGNE | RATTACHEMENT_CONTRAT_RECURRENT | DETACHEMENT_CONTRAT_RECURRENT | MODIFICATION_TAUX_AUGMENTATION | AUGMENTATION_LIGNE (contrat récurrent, K-4a et K-4b) | RESILIATION | ANNULATION_RESILIATION (contrat récurrent, K-3a-2a) | CORRECTION_RESILIATION (contrat récurrent, K-3a-4) | CHANGEMENT_CLIENT | CHANGEMENT_TITULAIRE | CHANGEMENT_COMMERCIAL | CHANGEMENT_ENCAISSEMENT | DESACTIVATION | MODIFICATION_IDENTITE_FISCALE | CHANGEMENT_PAYS_FACTURATION | SITE_RENSEIGNE | SITE_CORRIGE | RETRAIT_PLANNING (projection d’une intervention d’une affaire annulée retirée du planning, réponse 4 de Nelson du 05-12-2026)
   // Toute nouvelle écriture a un compte auteur (contrainte CHECK en base, décision de Nelson du
   // 22-10-2026) : la génération automatique des visites écrit au nom du compte système, et seulement
   // la création de la visite d'un contrat ou l'avancement de son échéance ; depuis K-4b, la tâche
@@ -1618,9 +1618,15 @@ model ContratRecurrent {
   resiliationNoteeLe         DateTime?
   // Facturation jusqu'au terme (lot K-3a-3a ; réponses de Nelson du 23-12-2026, « Une facture unique à la date d'effet » et
   // « Aussi pendant une reconduction ») : choix posé avec la résiliation (ordinaire, du client, régime « Non ») et terme, fin
-  // de la période d'engagement ou reconduite qui contient la date d'effet ; figés avec elle (CHECK et déclencheurs en base).
+  // de la période d'engagement ou reconduite qui contient la date d'effet ; figés avec elle (CHECK et déclencheurs en base), le terme
+  // suivant seulement une correction de la date d'effet (lot K-3a-4).
   resiliationJusquAuTerme    Boolean   @default(false)
   resiliationTermeLe         DateTime?
+  // Correction motivée de la date d'effet (lot K-3a-4 ; réponse de Nelson du 23-12-2026, « Oui, correction motivée ») : horodatage
+  // et auteur de la dernière correction, réservés à la garde en base (le journal garde chaque correction et son motif) ; vides
+  // sans correction, vidés par une annulation.
+  resiliationCorrigeeLe      DateTime?
+  resiliationCorrigeeParId   String?
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt

@@ -5,13 +5,13 @@ import { planningDayToIso } from '../lib/contractPlanningDate';
 import { jourCivilEntrepriseIso } from '../lib/dateFormatting';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import {
-  LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, type ContratRecurrent, type Echeancier, type InitiativeResiliation,
+  jourDe, LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, type ContratRecurrent, type Echeancier, type InitiativeResiliation,
   type NatureResiliation,
 } from '../lib/contratsRecurrents';
 import {
-  AIDE_ANNULATION, AIDE_JUSQU_AU_TERME, aideDelaiRetractation, aideNature, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
-  corpsResiliation, effetPasse, LIBELLE_CASE_JUSQU_AU_TERME,
-  erreurSaisieAnnulation, erreurSaisieResiliation, MOYEN_ACCORD_MAX, MOYEN_ACCORD_MIN, naturesProposees, texteEffetPasse,
+  AIDE_ANNULATION, AIDE_CORRECTION, AIDE_JUSQU_AU_TERME, aideDelaiRetractation, aideNature, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
+  corpsCorrection, corpsResiliation, effetPasse, erreurSaisieCorrection, LIBELLE_BOUTON_CORRECTION, LIBELLE_CASE_JUSQU_AU_TERME,
+  erreurSaisieAnnulation, erreurSaisieResiliation, MOYEN_ACCORD_MAX, MOYEN_ACCORD_MIN, naturesProposees, texteEffetCorrigePasse, texteEffetPasse,
   type SaisieAnnulation, type SaisieResiliation,
 } from '../lib/resiliationContrat';
 
@@ -22,6 +22,8 @@ import {
 // et le contrat, et l'écran affiche son refus tel quel, saisie gardée. Les règles d'affichage (natures proposées, aides, T7,
 // confirmation d'une date d'effet passée) sont dans lib/resiliationContrat.ts. Depuis K-3a-3b : case « jusqu'au terme » (facture
 // unique de l'engagement restant, #1016) ; cochée, elle remplace l'avertissement T7 par son aide (B2 du contrôle du cadrage).
+// Depuis K-3a-4 : corriger la date d'effet passée, avec un motif (…/resiliation/correction ; réponse de Nelson du 23-12-2026,
+// « Oui, correction motivée ») ; même confirmation d'une date passée ; avertissements du serveur affichés tels quels.
 // ---------------------------------------------------------------------------
 const MESSAGE_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
 
@@ -177,12 +179,69 @@ export function AnnulerResiliation({ contrat, onFait, onFermer }: { contrat: Con
   );
 }
 
-// Avertissements rendus par le serveur après une résiliation notée, affichés sur la fiche jusqu'à leur fermeture.
-export function AvertissementsResiliation({ avertissements, onFermer }: { avertissements: string[]; onFermer: () => void }) {
+export function CorrigerDateEffet({ contrat, aujourdhui, onFait, onFermer }: {
+  contrat: ContratRecurrent; aujourdhui?: string; onFait: (avertissements: string[]) => void; onFermer: () => void;
+}) {
+  const id = useId();
+  const fuseau = useCompanyTimezone();
+  const [saisie, setSaisie] = useState({ dateEffet: jourDe(contrat.resiliationEffetLe), motif: '' });
+  const [confirmation, setConfirmation] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const effetIso = planningDayToIso(saisie.dateEffet.trim());
+
+  const enregistrer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const incomplet = erreurSaisieCorrection(saisie.dateEffet, contrat.resiliationEffetLe);
+    if (incomplet) { setErreur(incomplet); return; }
+    const motif = motifInterventionValide(saisie.motif);
+    if (!motif) { setErreur(MESSAGE_MOTIF); return; }
+    setErreur('');
+    // Date corrigée passée (ou jour de la société inconnu) : rien n'est envoyé sans la confirmation (même règle qu'à la saisie).
+    if (effetIso && effetPasse(effetIso, aujourdhui, jourCivilEntrepriseIso(fuseau)) && !confirmation) { setConfirmation(true); return; }
+    setEnvoi(true);
+    const resultat = await envoyer(`/contrats-recurrents/${encodeURIComponent(contrat.id)}/resiliation/correction`, corpsCorrection(saisie.dateEffet, motif), 'Correction de la date d’effet impossible.');
+    setEnvoi(false);
+    if (!resultat.ok) { setErreur(resultat.erreur); return; }
+    const avertissements = Array.isArray(resultat.data.avertissements) ? resultat.data.avertissements.filter((a): a is string => typeof a === 'string') : [];
+    onFait(avertissements);
+  };
+
+  return (
+    <form aria-label={LIBELLE_BOUTON_CORRECTION} onSubmit={enregistrer} noValidate className="rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-3 min-w-0">
+      <h2 className="font-semibold m-0">{LIBELLE_BOUTON_CORRECTION}</h2>
+      <p className="text-sm text-gray-700 m-0">{AIDE_CORRECTION}</p>
+      <p className="text-sm text-gray-700 m-0">
+        Résiliation reçue le {jourDe(contrat.resiliationDemandeLe)} ; initiative : {(LIBELLES_INITIATIVE_RESILIATION[contrat.resiliationInitiative as InitiativeResiliation] ?? '—').toLocaleLowerCase('fr-FR')} ;
+        {' '}nature : {LIBELLES_NATURE_RESILIATION[contrat.resiliationNature as NatureResiliation] ?? '—'} ; dernier jour du service noté : {jourDe(contrat.resiliationEffetLe)}.
+      </p>
+      <label htmlFor={`${id}-effet`} className="text-sm text-gray-700 block">Date d’effet corrigée, dernier jour du service inclus (JJ-MM-AAAA)
+        <input id={`${id}-effet`} inputMode="numeric" className="form-input mt-1" value={saisie.dateEffet}
+          onChange={(e) => { setSaisie({ ...saisie, dateEffet: e.target.value }); setConfirmation(false); }} />
+      </label>
+      <label htmlFor={`${id}-motif`} className="text-sm text-gray-700 block">Motif de la correction (obligatoire)
+        <input id={`${id}-motif`} className="form-input mt-1" value={saisie.motif} onChange={(e) => setSaisie({ ...saisie, motif: e.target.value })}
+          placeholder={`De ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères`} />
+      </label>
+      {confirmation && effetIso && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{texteEffetCorrigePasse(effetIso, Boolean(aujourdhui), contrat.resiliationJusquAuTerme === true)}</p>}
+      {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={envoi} className="btn btn-primary">
+          {envoi ? 'Enregistrement…' : confirmation ? 'Confirmer la date passée' : 'Corriger la date d’effet'}
+        </button>
+        <button type="button" disabled={envoi} className="btn btn-secondary" onClick={onFermer}>Fermer</button>
+      </div>
+    </form>
+  );
+}
+
+// Avertissements rendus par le serveur après une résiliation notée (ou une date d'effet corrigée, K-3a-4), affichés sur la fiche
+// jusqu'à leur fermeture.
+export function AvertissementsResiliation({ avertissements, onFermer, titre = 'Résiliation notée. Points à vérifier :' }: { avertissements: string[]; onFermer: () => void; titre?: string }) {
   if (avertissements.length === 0) return null;
   return (
     <section aria-label="Avertissements de la résiliation" className="rounded-xl border border-amber-300 bg-amber-50 p-5 space-y-2 min-w-0">
-      <p className="font-semibold text-amber-900 m-0">Résiliation notée. Points à vérifier :</p>
+      <p className="font-semibold text-amber-900 m-0">{titre}</p>
       <ul className="list-disc pl-5 m-0 space-y-1">{avertissements.map((a) => <li key={a} className="text-sm text-amber-900 break-words">{a}</li>)}</ul>
       <button type="button" className="btn btn-secondary" onClick={onFermer}>Fermer les avertissements</button>
     </section>
