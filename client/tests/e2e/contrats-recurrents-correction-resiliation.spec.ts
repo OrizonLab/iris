@@ -45,7 +45,7 @@ const REFUS_MEME_DATE = 'La date d’effet corrigée est celle déjà notée : r
 const MESSAGE_MOTIF = 'Le motif doit compter de 3 à 500 caractères, sans retour à la ligne ni caractère de contrôle.';
 const EFFET_CORRIGE_PASSE = (effetFr: string) => `La date d’effet corrigée, le ${effetFr}, est passée : une fois corrigée, la facturation s’arrêtera à cette date.`;
 const REFUS_AVANT_RECEPTION = (receptionFr: string) => `La date d’effet est au plus tôt le ${receptionFr} (le jour de la réception de la résiliation).`;
-const JOURS_DUS = (depuisFr: string, jusquaFr: string) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`;
+const JOURS_DUS = (depuisFr: string, jusquaFr: string) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance. Vérifiez qu’elle est créée : la facturation automatique, si elle est activée, ne la crée qu’à partir de sa date de facturation prévue, jamais pour une période qui a déjà porté une facture (même abandonnée ou annulée) ou prévue avant son activation, ni tant que le client est désactivé.`;
 const TITRE_AVERTISSEMENTS = 'Date d’effet corrigée. Points à vérifier :';
 const LIBELLE_HISTORIQUE = 'Correction de la date d’effet de la résiliation';
 // Actions de la fiche d'un contrat actif résilié, toutes masquées tant qu'un formulaire est ouvert (un seul formulaire à la fois).

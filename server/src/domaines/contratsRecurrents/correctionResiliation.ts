@@ -33,7 +33,9 @@ import {
 //   résiliation, qui la créditera) ;
 // - aucune facture ni aucun avoir n'est écrit ; avec une date plus tardive, les jours entre les deux dates relèvent des échéances du
 //   contrat, au prix gelé à la résiliation (« Non, prix gelé à la résiliation ») ; ceux qui ne sont pas encore facturés le sont par
-//   leur facture d'échéance, que la facturation automatique crée à son prochain passage si elle est activée (B4). L'avertissement ne
+//   leur facture d'échéance ; la facturation automatique ne la crée qu'à partir de sa date de facturation prévue, jamais pour une
+//   période qui a déjà porté une facture (brouillon abandonné compris) ou prévue avant son activation, ni pour un client désactivé
+//   (B4 ; C1 de la vérification des montants et R-1023-2 de l'avis de l'expert-comptable sur #1023). L'avertissement ne
 //   dit pas qu'ils « deviennent dus » : déjà facturés en entier, ou dus au titre de l'engagement restant avec la facturation
 //   jusqu'au terme, ils l'étaient déjà (audit des montants de #1023).
 // Mêmes droits que la saisie et l'annulation. Horodatage et auteur de la correction sur le contrat (garde en base) ; chaque
@@ -43,7 +45,7 @@ const REFUS_DATE_EFFET_CORRIGEE = 'La date d’effet corrigée (dernier jour du 
 export const REFUS_MEME_DATE = 'La date d’effet corrigée est celle déjà notée : rien n’est corrigé.';
 export const refusPasEncorePassee = (effet: string) => `La date d’effet notée, le ${jourFr(effet)}, n’est pas encore passée : pour la changer, annulez la résiliation avec l’accord du client, puis notez-la de nouveau.`;
 export const refusConcordanceCorrection = (designation: string, periodeDebut: string) => `Une facture d’échéance ne concorderait plus avec la date d’effet corrigée (ligne « ${designation} », période commençant le ${jourFr(periodeDebut)}) : annulez-la par un avoir total (la contrepassation d’un règlement reçu est réservée à l’administration), ou abandonnez son brouillon, avant de corriger la date d’effet.`;
-export const avertissementJoursDus = (depuis: string, jusqua: string) => `Les jours du ${jourFr(depuis)} au ${jourFr(jusqua)} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`;
+export const avertissementJoursDus = (depuis: string, jusqua: string) => `Les jours du ${jourFr(depuis)} au ${jourFr(jusqua)} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance. Vérifiez qu’elle est créée : la facturation automatique, si elle est activée, ne la crée qu’à partir de sa date de facturation prévue, jamais pour une période qui a déjà porté une facture (même abandonnée ou annulée) ou prévue avant son activation, ni tant que le client est désactivé.`;
 export const avertissementTermeDeplace = (avant: string, apres: string) => `Le terme de l’engagement passe du ${jourFr(avant)} au ${jourFr(apres)} : les sommes restant dues courent jusqu’à cette nouvelle date.`;
 export const avertissementLigneClose = (designation: string, fin: string) => `La ligne « ${designation} », close le ${jourFr(fin)}, n’est pas facturée au-delà de cette date, même avec la date d’effet corrigée.`;
 

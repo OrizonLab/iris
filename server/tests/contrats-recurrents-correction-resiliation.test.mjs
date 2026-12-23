@@ -91,7 +91,7 @@ const REFUS = {
 const TEXTES = {
   // B4 (texte corrigé après l'audit des montants de #1023 : « deviennent dus » et « les facturera » étaient faux pour des jours déjà
   // facturés en entier, ou déjà dus au titre de l'engagement restant ; choix par défaut, à confirmer).
-  joursDus: (depuisFr, jusquaFr) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance, que la facturation automatique, si elle est activée, créera à son prochain passage.`,
+  joursDus: (depuisFr, jusquaFr) => `Les jours du ${depuisFr} au ${jusquaFr} relèvent désormais des échéances du contrat, au prix gelé à la résiliation : ceux qui ne sont pas encore facturés le seront par leur facture d’échéance. Vérifiez qu’elle est créée : la facturation automatique, si elle est activée, ne la crée qu’à partir de sa date de facturation prévue, jamais pour une période qui a déjà porté une facture (même abandonnée ou annulée) ou prévue avant son activation, ni tant que le client est désactivé.`,
   // R-1023-1 de l'avis de l'expert-comptable sur #1023 : terme déplacé par la correction, dit avant les jours qui changent de pièce.
   termeDeplace: (avantFr, apresFr) => `Le terme de l’engagement passe du ${avantFr} au ${apresFr} : les sommes restant dues courent jusqu’à cette nouvelle date.`,
   ligneClose: (designation, finFr) => `La ligne « ${designation} », close le ${finFr}, n’est pas facturée au-delà de cette date, même avec la date d’effet corrigée.`,
