@@ -193,6 +193,12 @@ for (const route of ROUTES_COMME_AD_K3B2) ROUTES_COMME_AD.add(route);
 // (ROUTES_FACTURES_AT3) : périmètre du poste.
 const ROUTES_COMME_AD_K1B1 = ['GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture', 'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture'];
 for (const route of ROUTES_COMME_AD_K1B1) ROUTES_COMME_AD.add(route);
+// Lot K-3a-3a (gardes de la facture d'une échéance ; N8 du contrôle du cadrage, choix par défaut, à confirmer) : l'aperçu et la
+// création du brouillon de la facture de l'engagement restant jusqu'au terme, par AT comme par l'administration (un contrat
+// récurrent n'a pas de périmètre) ; la pièce créée suit le périmètre du poste, comme la facture d'une échéance (éprouvé par
+// contrats-recurrents-engagement-restant.test.mjs).
+const ROUTES_COMME_AD_K3A3A = ['GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture', 'POST /api/contrats-recurrents/:id/engagement-restant/facture'];
+for (const route of ROUTES_COMME_AD_K3A3A) ROUTES_COMME_AD.add(route);
 // Lot (k), K-2a (réponses de Nelson du 22-12-2026, issue #980 ; choix C6 de la conception, à confirmer) : l'état de la
 // facturation automatique et le passage lancé à la main, sous les gardes du registre et des factures, par AT comme par
 // l'administration ; le réglage (PUT /api/parametres) lui reste refusé (REFUS, plus bas).

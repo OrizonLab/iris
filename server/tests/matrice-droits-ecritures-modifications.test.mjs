@@ -87,6 +87,9 @@ const RESERVEES_5D = [
   // Sous-lot K-1b-1 (cadrage v4.1, § 3.2) : la création du brouillon de la facture d'une échéance d'un contrat récurrent est
   // une écriture de facture, rangée en 5d comme la facture au temps passé.
   'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture',
+  // Lot K-3a-3a : la création du brouillon de la facture de l'engagement restant jusqu'au terme est une écriture de facture, rangée
+  // en 5d comme la facture d'une échéance (matrice-droits-factures.test.mjs).
+  'POST /api/contrats-recurrents/:id/engagement-restant/facture',
 ];
 // Routes que tous les comptes reçoivent refusées avant la cible (410 ou garde) : aucun compte à rejouer.
 const SANS_COMPTE_ADMIS = ['DELETE /api/chantiers/:id', 'POST /api/chantiers', 'POST /api/chantiers/:id/analyze'];
@@ -783,9 +786,10 @@ if (!TEST_DATABASE_URL) {
     // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées) ; lot C-b : la pose d'un gel en cas de litige
     // (94, dont 82 jouées) ; lot K-4a : la modification motivée du taux d'augmentation annuelle d'un abonnement (95, dont 83
     // jouées) ; lot K-3a-2a : la résiliation notée d'un contrat récurrent et son annulation (97, dont 85 jouées) ; lot K-3b-2 :
-    // l'envoi noté de l'information avant reconduction et son annulation (99, dont 87 jouées).
-    testPrepare('périmètre : les 99 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 99, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // l'envoi noté de l'information avant reconduction et son annulation (99, dont 87 jouées) ; lot K-3a-3a : la création de la
+    // facture de l'engagement restant jusqu'au terme, réservée à 5d (100, dont 87 jouées).
+    testPrepare('périmètre : les 100 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 100, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
       assert.equal(ROUTES_E.length, 87, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);

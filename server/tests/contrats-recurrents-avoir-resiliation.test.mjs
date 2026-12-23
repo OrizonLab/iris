@@ -92,7 +92,8 @@ const BASE = {
   modifiee: 'Une échéance créditée ne se modifie pas.',
   supprimee: 'Une échéance créditée ne se supprime pas.',
   vidage: 'Vidage de « EcheanceCreditee » interdit (TRUNCATE) : ses lignes ne se suppriment pas.',
-  concorde: 'Une échéance créditée ne concorde pas avec son échéance facturée (non annulée, finie après la date d\'effet de la résiliation du contrat, crédit et dû dans son montant).',
+  // Texte modifié par le lot K-3a-3a (migration 20261223160000_facture_engagement_restant : borne des sommes dues `borneLe`).
+  concorde: 'Une échéance créditée ne concorde pas avec son échéance facturée (non annulée, finie après la borne des sommes dues de la résiliation du contrat, crédit et dû dans son montant).',
   rattachee: 'Une échéance créditée se rattache à une ligne d\'un avoir partiel émis de sa facture, au montant crédité.',
   resiliationCreditee: 'Contrat récurrent : une part facturée au-delà de la date d\'effet de sa résiliation est créditée ; la résiliation ne s\'annule plus et sa date d\'effet ne change plus.',
   resiliationNoteeFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
@@ -431,7 +432,8 @@ if (!process.env.TEST_DATABASE_URL) {
       e = await b.echeancier(ct.id);
       assert.deepEqual([e.periodesFactureesAuDelaResiliation, e.ecartConcordance], [[], null], 'période retirée de la liste, sans écart de concordance');
       const figee = e.periodes.flatMap((x) => x.lignes).find((l) => l.creditee);
-      assert.deepEqual(figee?.creditee, { avoirId: avoir.id, avoirNumero: avoir.numero, avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23' }, 'ligne figée : créditée par l’avoir');
+      // `borneLe` (lot K-3a-3a) : la borne des sommes dues, ici la date d'effet (résiliation sans la facturation jusqu'au terme).
+      assert.deepEqual(figee?.creditee, { avoirId: avoir.id, avoirNumero: avoir.numero, avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23', borneLe: '2026-06-23' }, 'ligne figée : créditée par l’avoir');
       const etat = await b.ok(b.appeler('get', '/contrats-recurrents/facturation-automatique'));
       assert.ok(!etat.periodesSansFacture.some((x) => x.contrat.id === ct.id && x.periodeDebut === '2026-01-01'), 'facturation automatique : 2026 n’est pas à refacturer');
       await b.refuse(() => b.creer(ct.id, '2026-01-01', { totalHtAttendu: 463.53 }), 409, REFUS.dejaFacturee, 'aucune seconde facture de 2026');
@@ -647,7 +649,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(rejeu, { avoir: null, sansAvoir: true, echeancesCreditees: 1, dejaEnregistre: true });
       const e = await b.echeancier(ct.id);
       assert.deepEqual([e.periodesFactureesAuDelaResiliation, e.periodes.flatMap((x) => x.lignes).find((l) => l.creditee)?.creditee],
-        [[], { avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2026-06-23' }], 'liste vidée, ligne notée créditée sans avoir');
+        [[], { avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2026-06-23', borneLe: '2026-06-23' }], 'liste vidée, ligne notée créditée sans avoir');
     });
 
     // QF, point 9 (cas résiduel HT > 0 et TVA < 0 ; RC-2), construit par un contrat (exemple de l'avis : facture 1,02 € HT et
@@ -758,7 +760,7 @@ if (!process.env.TEST_DATABASE_URL) {
       ], 'trace au journal : dû recalculé et cause');
       const e = await b.echeancier(ct.id);
       assert.deepEqual([e.periodesFactureesAuDelaResiliation, e.periodes.flatMap((x) => x.lignes).filter((l) => l.creditee).map((l) => l.creditee)],
-        [[], [{ avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2025-12-30' }]], 'liste vidée, ligne notée créditée sans avoir');
+        [[], [{ avoirId: null, avoirNumero: null, avecAvoir: false, montantCrediteHt: 0, effetLe: '2025-12-30', borneLe: '2025-12-30' }]], 'liste vidée, ligne notée créditée sans avoir');
       // L'impasse est levée : l'avoir partiel saisi redevient possible, puis la clôture est admise (lignes closes à la date d'effet).
       await b.ok(avoirGenerique(f.id, [['TEST geste après le crédit R-1012-1', 0.01, 20]]), 201);
       await b.ok(b.changerStatut(ct.id, 'TERMINE'));
@@ -1048,7 +1050,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // Échéancier du contrat E1 (facture et avoir de l'administration) lu par l'assistante : liste vidée, avoir sans identifiant ni
       // numéro (N4) ; lu par l'administration : tout.
       const ligneAt = (await b.echeancier(p.e1.contrat.id, b.par('AT'))).periodes.flatMap((x) => x.lignes).find((l) => l.creditee);
-      assert.deepEqual(ligneAt.creditee, { avoirId: null, avoirNumero: null, avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23' }, 'assistante : avoir hors de son poste non nommé');
+      assert.deepEqual(ligneAt.creditee, { avoirId: null, avoirNumero: null, avecAvoir: true, montantCrediteHt: 501.03, effetLe: '2026-06-23', borneLe: '2026-06-23' }, 'assistante : avoir hors de son poste non nommé');
     });
 
     // ==================================================================================================================
@@ -1073,8 +1075,10 @@ if (!process.env.TEST_DATABASE_URL) {
       // Insertion directe, à partir de l'échéance de la facture « avant l'effet » et de son geste de 10,00 € (même facture).
       const { echeance, geste, effet } = p.avant;
       const ligneGeste = (await b.lignesFacture(geste.id))[0];
+      // `borneLe` (lot K-3a-3a, colonne obligatoire) : la borne des sommes dues, égale à la date d'effet sans la facturation jusqu'au
+      // terme (sa garde propre est éprouvée par contrats-recurrents-engagement-restant.test.mjs).
       const inserer = (extra) => {
-        const ligneCredit = { id: randomUUID(), echeanceFactureeId: echeance.id, avoirId: geste.id, avoirLigneId: ligneGeste.id, effetLe: effet, montantDuHt: '0', montantCrediteHt: '10.00', createdById: b.secours.id, ...extra };
+        const ligneCredit = { id: randomUUID(), echeanceFactureeId: echeance.id, avoirId: geste.id, avoirLigneId: ligneGeste.id, effetLe: effet, borneLe: effet, montantDuHt: '0', montantCrediteHt: '10.00', createdById: b.secours.id, ...extra };
         const cles = Object.keys(ligneCredit);
         return [[`INSERT INTO "EcheanceCreditee" (${cles.map((k) => `"${k}"`).join(', ')}) VALUES (${cles.map((_, i) => `$${i + 1}`).join(', ')})`, Object.values(ligneCredit)]];
       };
@@ -1092,7 +1096,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([finieAvant.fin, finieAvant.annulee, annulee.fin, annulee.annulee], ['2025-01-31', false, '2025-07-31', true], 'échéances témoins');
       for (const [quoi, ech] of [['échéance finie avant l’effet', finieAvant], ['échéance annulée', annulee]]) {
         assert.ok(ech, `${quoi} : présente dans le jeu de données`);
-        assert.equal((await refus(inserer({ echeanceFactureeId: ech.id, effetLe: '2025-06-17', avoirId: null, avoirLigneId: null, montantCrediteHt: '0' }), quoi)).message, BASE.concorde);
+        assert.equal((await refus(inserer({ echeanceFactureeId: ech.id, effetLe: '2025-06-17', borneLe: '2025-06-17', avoirId: null, avoirLigneId: null, montantCrediteHt: '0' }), quoi)).message, BASE.concorde);
       }
       for (const [quoi, extra, contrainte] of [
         ['montant négatif', { avoirId: null, avoirLigneId: null, montantCrediteHt: '0', montantDuHt: '-1' }, 'EcheanceCreditee_montants'],

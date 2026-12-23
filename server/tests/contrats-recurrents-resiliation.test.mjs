@@ -97,7 +97,9 @@ const REFUS = {
   dateEffet: 'La date d’effet (dernier jour du service, inclus) doit être valide au format JJ-MM-AAAA.',
   initiative: 'Indiquez l’initiative de la résiliation : le client ou la société.',
   nature: 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat).',
-  jusquAuTerme: 'La facturation jusqu’au terme n’est pas encore disponible : notez la résiliation sans elle.',
+  // Depuis le lot K-3a-3a, `true` est admis (contrats-recurrents-engagement-restant.test.mjs) ; toute autre forme que l'absence, null,
+  // true ou false reste refusée, avec ce texte.
+  jusquAuTerme: 'Indiquez si l’engagement restant est facturé jusqu’au terme (oui ou non).',
   dejaNotee: 'Une résiliation est déjà notée sur ce contrat : annulez-la avant d’en noter une autre.',
   demandeFuture: 'La date de réception de la résiliation ne peut pas être future.',
   motifLegalSociete: 'Ces motifs (défaut d’information, rétractation, inexécution ou mauvaise exécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client. Pour une résiliation par la société, choisissez « ordinaire ».',
@@ -149,10 +151,12 @@ const TEXTES = {
   avertissementL2213: 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.',
   prixGele: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
 };
-// Les sept colonnes de la résiliation ; clés exactes d'un contrat rendu par le registre (sans ses lignes) depuis le lot.
+// Les sept colonnes de la résiliation ; clés exactes d'un contrat rendu par le registre (sans ses lignes) depuis le lot. Lot K-3a-3a :
+// le choix et le terme de la facturation jusqu'au terme (`resiliationJusquAuTerme`, faux, et `resiliationTermeLe`, null, sans ce
+// choix), éprouvés par contrats-recurrents-engagement-restant.test.mjs.
 const RESIL = ['resiliationDemandeLe', 'resiliationInitiative', 'resiliationNature', 'resiliationEffetLe', 'resiliationMotif', 'resiliationNoteeParId', 'resiliationNoteeLe'];
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
-  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
+  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const NATURES_LEGALES = ['DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'];
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));
@@ -302,8 +306,11 @@ if (!process.env.TEST_DATABASE_URL) {
       const { rows: migration } = await b.sql.query(`SELECT finished_at, rolled_back_at FROM _prisma_migrations WHERE migration_name = '20261222230000_resiliation_contrat_recurrent'`);
       assert.equal(migration.length, 1, 'migration du lot enregistrée');
       assert.ok(migration[0].finished_at && !migration[0].rolled_back_at, 'migration terminée, sans retour arrière');
+      // Les deux colonnes du lot K-3a-3a (choix et terme de la facturation jusqu'au terme) sont éprouvées par
+      // contrats-recurrents-engagement-restant.test.mjs.
       const colonnes = (await b.sql.query(`SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns
-        WHERE table_name = 'ContratRecurrent' AND column_name LIKE 'resiliation%' ORDER BY column_name`)).rows;
+        WHERE table_name = 'ContratRecurrent' AND column_name LIKE 'resiliation%' AND column_name NOT IN ('resiliationJusquAuTerme', 'resiliationTermeLe')
+        ORDER BY column_name`)).rows;
       const horodatage = 'timestamp without time zone';
       assert.deepEqual(colonnes, [
         ['resiliationDemandeLe', horodatage], ['resiliationEffetLe', horodatage], ['resiliationInitiative', 'text'], ['resiliationMotif', 'text'],
@@ -400,7 +407,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Ordre : date de réception (dateDemande), initiative, nature, date d'effet, « jusqu'au terme », motif, motif légal à l'initiative de la
     // société ; chaque cas rend aussi invalides les champs qui suivent, pour prouver l'ordre. Écarte : une date au format libre ou
     // impossible (31-02) acceptée ; une liste ouverte (minuscules, valeur inconnue) ; « jusqu'au terme » accepté sous une autre
-    // forme que l'absence, null ou false (B1 : hors du lot) ; un motif trop court, trop long, ou avec un caractère de contrôle ou
+    // forme que l'absence, null, true ou false (true admis depuis le lot K-3a-3a) ; un motif trop court, trop long, ou avec un caractère de contrôle ou
     // invisible ; un motif légal noté à l'initiative de la société ; un refus de saisie rendu après la recherche du contrat (404).
     test('noter, saisie : chaque refus 400 au message exact, dans l’ordre (réception, initiative, nature, effet, jusqu’au terme, motif, motif légal de la société), avant la recherche du contrat ; rien d’écrit', async () => {
       const c = await contrat();
@@ -414,7 +421,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const natureOk = { ...initiativeOk, nature: 'ORDINAIRE' };
       for (const valeur of [undefined, null, '', '32-03-2025', '2025-13-17', '17-03', 'fin du mois']) cas.push([`effet ${JSON.stringify(valeur)}`, { ...natureOk, dateEffet: valeur }, REFUS.dateEffet]);
       const effetOk = { ...natureOk, dateEffet: '17-03-2025' };
-      for (const valeur of [true, 'true', 'false', 'oui', 1, 0, '']) cas.push([`jusqu’au terme ${JSON.stringify(valeur)}`, { ...effetOk, jusquAuTerme: valeur }, REFUS.jusquAuTerme]);
+      for (const valeur of ['true', 'false', 'oui', 1, 0, '', [true], {}]) cas.push([`jusqu’au terme ${JSON.stringify(valeur)}`, { ...effetOk, jusquAuTerme: valeur }, REFUS.jusquAuTerme]);
       const termeOk = { ...effetOk, jusquAuTerme: false };
       for (const valeur of [undefined, null, '', 'ab', '  ab  ', 'x'.repeat(501), 'TEST\u0007motif', 'TEST\u200Bmotif', 42]) cas.push([`motif ${JSON.stringify(valeur)?.slice(0, 20)}`, { ...termeOk, motif: valeur }, REFUS.motif]);
       for (const nature of NATURES_LEGALES) cas.push([`société, ${nature}`, { ...termeOk, motif: MOTIF, initiative: 'SOCIETE', nature }, REFUS.motifLegalSociete]);

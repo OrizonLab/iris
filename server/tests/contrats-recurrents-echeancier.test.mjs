@@ -86,7 +86,9 @@ const INSTANT_31_DECEMBRE_2027 = Date.UTC(2027, 11, 30, 23, 30); // UTC 30-12-20
 // Lot K-3a-2a (réponse de Nelson du 22-12-2026, « Oui, la date d'effet arrête tout ») : `finResiliation` (date d'effet d'une
 // résiliation notée, null sans elle, comme ici) et `periodesFactureesAuDelaResiliation` (vide sans résiliation) ; leur contenu
 // est éprouvé par contrats-recurrents-resiliation.test.mjs.
-const CLES_ECHEANCIER = ['augmentation', 'aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'finEngagement', 'finFacturation', 'finResiliation', 'periodes', 'periodesFactureesAuDelaResiliation', 'sansFinConnue'];
+// Lot K-3a-3a : `engagementRestant` (terme et facture de l'engagement restant d'une résiliation notée jusqu'au terme ; null sans
+// elle, comme ici) ; son contenu est éprouvé par contrats-recurrents-engagement-restant.test.mjs.
+const CLES_ECHEANCIER = ['augmentation', 'aujourdhui', 'calculeJusquAu', 'ecartConcordance', 'engagementRestant', 'finEngagement', 'finFacturation', 'finResiliation', 'periodes', 'periodesFactureesAuDelaResiliation', 'sansFinConnue'];
 // Lot CR-S3 (K-1b Q3, réponse A de Nelson du 13-12-2026 ; B1 et B4 du contrôle de son cadrage) : `factures` (factures vivantes
 // de la période) et `montantsFigesEnPartie` par période, `montantFige` par ligne ; leur contenu est éprouvé par
 // contrats-recurrents-facture-complementaire.test.mjs.
@@ -403,7 +405,7 @@ if (!TEST_DATABASE_URL) {
       for (const [compte, auth] of ADMIS()) {
         const res = await sansEcriture(() => lireEcheancier(contrat.id, auth), 200, undefined, `${compte} : contrat annulé`);
         // Lot K-4b : un contrat annulé n'a pas d'augmentation annuelle (`augmentation` null).
-        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, finResiliation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [], ecartConcordance: null, augmentation: null, periodesFactureesAuDelaResiliation: [] }, compte);
+        assert.deepEqual(sansCle(res.body, 'aujourdhui'), { finEngagement: '2029-03-14', finFacturation: null, finResiliation: null, calculeJusquAu: null, sansFinConnue: false, periodes: [], ecartConcordance: null, augmentation: null, periodesFactureesAuDelaResiliation: [], engagementRestant: null }, compte);
       }
     });
 
