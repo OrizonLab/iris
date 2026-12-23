@@ -300,8 +300,11 @@ describe(TITRE, () => {
       due(333333333333n, 341666666666n, { prixPeriodeCentimes: 900000000000n, nouveauPrixPeriodeCentimes: 922500000000n }));
   });
 
-  test('messages des lignes exclues : exactement les cinq raisons, textes du serveur', () => {
+  // Lot K-3a-2a (réponse de Nelson du 22-12-2026, « Non, prix gelé à la résiliation ») : une sixième raison, RESILIATION (texte :
+  // choix par défaut, à confirmer) ; son effet est éprouvé par contrats-recurrents-resiliation-calcul.test.mjs.
+  test('messages des lignes exclues : exactement les six raisons, textes du serveur', () => {
     assert.deepEqual(MESSAGES_SANS_AUGMENTATION, {
+      RESILIATION: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
       DATE_DE_FIN: 'Ligne avec une date de fin : elle n’est pas augmentée.',
       FIN_ENGAGEMENT: 'Le contrat s’arrête à la fin de son engagement, sans reconduction tacite : aucune augmentation après cette date.',
       PERIODE_FACTUREE: 'Une période qui commence à la date d’effet ou après est déjà facturée à l’ancien prix (facture émise ou brouillon) : l’augmentation n’est pas posée cette année sur cette ligne, toutes ses périodes de l’année restent à l’ancien prix, et l’augmentation suivante partira de ce prix. Si le contrat prévoit l’augmentation et que vous souhaitez l’appliquer, facturez l’écart par une facture distincte qui renvoie à la facture initiale (numéro et date) ; aucune facture émise n’est modifiée.',

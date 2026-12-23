@@ -105,7 +105,9 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // contrats-recurrents-augmentation.test.mjs.
 // Lot K-3a-1 (réponses de Nelson du 22-12-2026, issue #995) : options du cycle de vie (`dureeReconductionMois`, `preavisMois`,
 // `regimeConsommateur`), éprouvées par contrats-recurrents-cycle-de-vie.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 : « Oui, motifs légaux compris ») : les sept colonnes de la résiliation
+// notée (`resiliation*`), toutes null sans résiliation, éprouvées par contrats-recurrents-resiliation.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -438,6 +440,8 @@ if (!TEST_DATABASE_URL) {
         { type: 'MAINTENANCE', dateDebut: '2026-12-31T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: true, tauxRemise: null, tauxAugmentation: null, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: true },
         { type: 'ABONNEMENT', dateDebut: '2028-02-29T00:00:00.000Z', dateSignature: null, periodiciteFacturationMois: 1, terme: 'ECHU', dureeEngagementMois: null, reconductionTacite: null, tauxRemise: null, tauxAugmentation: '0', dureeReconductionMois: null, preavisMois: 6, regimeConsommateur: false },
       ];
+      // Lot K-3a-2a : un contrat créé n'est pas résilié ; les sept colonnes de la résiliation restent vides.
+      const sansResiliation = { resiliationDemandeLe: null, resiliationEffetLe: null, resiliationInitiative: null, resiliationMotif: null, resiliationNature: null, resiliationNoteeLe: null, resiliationNoteeParId: null };
       const admis = ADMIS();
       for (let i = 0; i < admis.length; i += 1) {
         const [compte, auth, auteur] = admis[i];
@@ -451,7 +455,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(res.body.client, { id: client.id, raisonSociale: client.raisonSociale }, `${compte} : client de la réponse`);
         assert.equal(res.body.contratMaintenance, null, `${compte} : aucun contrat de maintenance rattaché`);
         const relu = json(await ligneContrat(res.body.id));
-        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...attendus[i] }, `${compte} : ligne relue en base`);
+        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, ...attendus[i] }, `${compte} : ligne relue en base`);
         assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, res.body, null), `${compte} : entrée de création`);

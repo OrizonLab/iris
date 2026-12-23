@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { fmtMontantDocument } from '../lib/formats';
 import { jourDe, periodeLisible, phrasesAugmentation, tvaLisible, type Echeancier } from '../lib/contratsRecurrents';
-import { libelleStatutFacturation, peutPreparer } from '../lib/factureEcheance';
+import { libelleStatutFacturation, peutPreparer, type FactureDeLaPeriode } from '../lib/factureEcheance';
 import PreparationFactureEcheance from './PreparationFactureEcheance';
 
 // ---------------------------------------------------------------------------
@@ -29,6 +29,13 @@ import PreparationFactureEcheance from './PreparationFactureEcheance';
 // Augmentation annuelle d'un abonnement (K-4b) : phrases sous l'en-tête (taux, prochaine date d'effet, augmentation due déjà
 // comprise) et alertes des lignes exclues cette année, telles que les rend le serveur ; lien vers la liste des augmentations.
 // ---------------------------------------------------------------------------
+// Pièces d'une période facturée au-delà de la date d'effet : numéro, ou « brouillon » pour un brouillon (sans numéro) ; une pièce
+// hors du périmètre du lecteur n'est pas nommée.
+const piecesLisibles = (factures: FactureDeLaPeriode[]) => {
+  const noms = factures.map((f) => f.numero ?? (f.id && f.statut === 'BROUILLON' ? 'brouillon' : null)).filter(Boolean);
+  return noms.length ? ` (${noms.join(', ')})` : '';
+};
+
 export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable = false, contratId, peutFacturer = false, onModifie }: {
   echeancier: Echeancier | null; erreur: string; contratAnnule: boolean; remisable?: boolean;
   // Facture d'une échéance : identifiant du contrat, droit du compte (gereLesFactures ; le serveur reste juge) et relecture
@@ -42,7 +49,7 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
     {erreur ? <p role="alert" className="text-red-700 m-0">{erreur}</p> : !echeancier ? null : <>
       <div className="text-sm text-gray-600 space-y-1">
         <p className="m-0">Montants hors taxes. Ceux d’une ligne sans facture sont calculés depuis les options et les lignes du contrat ; ceux d’une ligne qui a une facture non annulée, brouillon compris (sauf un brouillon abandonné), sont figés par elle.</p>
-        {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : fin de l’engagement, sans reconduction tacite.</p>}
+        {echeancier.finFacturation && <p className="m-0">Facturation jusqu’au {jourDe(echeancier.finFacturation)} inclus : {echeancier.finResiliation && echeancier.finResiliation === echeancier.finFacturation ? 'date d’effet de la résiliation notée' : 'fin de l’engagement, sans reconduction tacite'}.</p>}
         {echeancier.finEngagement && !echeancier.finFacturation && <p className="m-0">Engagement jusqu’au {jourDe(echeancier.finEngagement)} inclus, puis reconduction tacite.</p>}
         {echeancier.sansFinConnue && echeancier.calculeJusquAu && <p className="m-0">Une ligne court sans date de fin : l’échéancier est calculé jusqu’au {jourDe(echeancier.calculeJusquAu)}.</p>}
       </div>
@@ -51,6 +58,10 @@ export function EcheancierContrat({ echeancier, erreur, contratAnnule, remisable
         {echeancier.augmentation.alertes.map((a) => <p key={a.ligneId} className="m-0 rounded-lg border border-amber-300 bg-amber-50 p-2 text-amber-900">
           Ligne « {a.designation} », augmentation du {jourDe(a.dateEffet)} : {a.message}</p>)}
         <p className="m-0"><Link to="/contrats-recurrents/augmentations" className="underline">Voir les augmentations à venir</Link></p>
+      </div>}
+      {(echeancier.periodesFactureesAuDelaResiliation ?? []).length > 0 && <div role="alert" aria-label="Périodes facturées au-delà de la résiliation" className="m-0 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 space-y-1">
+        {echeancier.periodesFactureesAuDelaResiliation!.map((p) => <p key={p.periodeDebut} className="m-0">
+          Période {periodeLisible(p.periodeDebut, p.fin)}{piecesLisibles(p.factures)} {p.message}</p>)}
       </div>}
       {echeancier.ecartConcordance && <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{echeancier.ecartConcordance}</p>}
       {echeancier.periodes.length === 0

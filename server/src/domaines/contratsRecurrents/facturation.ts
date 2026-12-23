@@ -20,7 +20,8 @@ import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, 
 import {
   DESIGNATION_MAX, type EcheanceFigee, MENTION_REGULARISATION_PAR_DEFAUT, centimesDe, dateAuPlusTotComplement, dernierJourCouvert,
   dernierJourFactureDeLaLigne, designationLigneFacture, ecartConcordance, eurosDe, facturationDePeriode, jourFr, mentionRegularisationImprimee,
-  messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, sousLigneEcheance,
+  factureeAuDelaResiliation, messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, refusEmissionAuDelaResiliation,
+  sousLigneEcheance,
 } from './facturationCalcul';
 
 // Facture d'une échéance d'un contrat récurrent (lot (k), sous-lot K-1b-1 ; option pour les débits K-1b-2 fondue). Ordre
@@ -86,7 +87,7 @@ function echeancierOuRefus(contrat: ContratAvecLignes, aujourdhui: string): Eche
 }
 
 // Échéances facturées non annulées du contrat (montants figés à la création de leur facture), pour la concordance V-1.
-async function echeancesFigees(tx: Prisma.TransactionClient, contratId: string): Promise<EcheanceFigee[]> {
+export async function echeancesFigees(tx: Prisma.TransactionClient, contratId: string): Promise<EcheanceFigee[]> {
   const lues = await tx.echeanceFacturee.findMany({
     where: { contratRecurrentId: contratId, annulee: false },
     include: { contratRecurrentLigne: { select: { designation: true } } },
@@ -213,7 +214,18 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
     contratRecurrentLigneId: e.contratRecurrentLigneId, designation: lignesContrat.get(e.contratRecurrentLigneId)?.designation ?? '', periodeDebut: jour(e.periodeDebut),
     debut: jour(e.debut), fin: jour(e.fin), montantHt: e.montantHt, montantBaseHt: e.montantBaseHt, remiseHt: e.remiseHt, regularisation: e.regularisation,
   })));
-  const ecart = ecartConcordance(echeancier.periodes, figees);
+  const ecart = ecartConcordance(echeancier.periodes, figees, echeancier.finResiliation);
+  // Résiliation notée (lot K-3a-2a) : périodes dont une facture vivante (brouillon compris) couvre un jour après la date
+  // d'effet, avec ces factures ; elles restent listées jusqu'à l'avoir total ou l'abandon du brouillon (K-3a-2b : avoir partiel).
+  const finResiliation = echeancier.finResiliation;
+  const auDela = finResiliation === null ? [] : factures.filter((f) => f.statut !== 'ANNULEE' && f.echeancesFacturees.some((e) => jour(e.fin) > finResiliation));
+  const periodesAuDela = [...new Set(auDela.map((f) => jour(f.echeancesFacturees[0].periodeDebut)))].sort().map((debut) => {
+    const deLaPeriode = auDela.filter((f) => jour(f.echeancesFacturees[0].periodeDebut) === debut);
+    return {
+      periodeDebut: debut, fin: maxJour(deLaPeriode.flatMap((f) => f.echeancesFacturees.map((e) => jour(e.fin)))),
+      factures: facturesLisibles(deLaPeriode), message: factureeAuDelaResiliation(finResiliation as string),
+    };
+  });
   const periodes = echeancier.periodes.map((periode) => {
     const { vivantes, facturation } = etatDePeriode(periode, factures, aujourdhui);
     const statutFacturation = facturation.statut;
@@ -259,7 +271,7 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
       statutFacturation, facture, factures: listeFactures, montantsFiges: false, montantsFigesEnPartie: true,
     };
   });
-  return { ...echeancier, periodes, ecartConcordance: ecart ? messageEcartConcordance(ecart, 'lecture') : null };
+  return { ...echeancier, periodes, ecartConcordance: ecart ? messageEcartConcordance(ecart, 'lecture') : null, periodesFactureesAuDelaResiliation: periodesAuDela };
 }
 
 // --- Gardes du registre (§ 3.2.4), sous le verrou du contrat, pris par l'appelant ---
@@ -318,7 +330,12 @@ export async function controlerEtFigerEcheance(
   const contrat = await tx.contratRecurrent.findUnique({ where: { id: facture.contratRecurrentId }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
   if (!contrat) return refuser(404, REFUS_CONTRAT_INTROUVABLE);
   const echeancier = echeancierOuRefus(contrat, await aujourdhuiSociete(tx));
-  const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
+  // Brouillon qui couvre un jour après la date d'effet d'une résiliation notée depuis sa création (lot K-3a-2a) : non émis.
+  if (echeancier.finResiliation !== null) {
+    const auDela = await tx.echeanceFacturee.count({ where: { factureId: facture.id, annulee: false, fin: { gt: enDate(echeancier.finResiliation) } } });
+    if (auDela > 0) return refuser(409, refusEmissionAuDelaResiliation(echeancier.finResiliation));
+  }
+  const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id), echeancier.finResiliation);
   if (ecart) return refuser(409, messageEcartConcordance(ecart, 'emission'));
   if (!mentions.escompte?.trim()) return refuser(409, REFUS_ESCOMPTE);
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true } });
@@ -368,7 +385,7 @@ export async function creerFactureEcheance(
   const dateEcheance = 'dateEmission' in saisie ? saisie.dateEcheance : ajouterJours(jourSociete, parametres?.delaiPaiementJours ?? DELAI_PAIEMENT_PAR_DEFAUT);
   const totalHtAttendu = 'dateEmission' in saisie ? saisie.totalHtAttendu : null;
   // 4. Concordance V-1 : aucune écriture en cas d'écart.
-  const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
+  const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id), echeancier.finResiliation);
   if (ecart) return refuser(409, messageEcartConcordance(ecart, 'creation'));
   // Lignes de la période sans facture vivante (règle « une ligne et une période, une seule facture », K-1b Q3 A).
   const etat = etatDePeriode(periode, await facturesDuContrat(tx, contrat.id, auteurType, periode.debut), aujourdhui);
@@ -463,7 +480,7 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
         const etat = etatDePeriode(periode, factures, aujourdhui);
         const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
         const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
-        const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id));
+        const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id), echeancier.finResiliation);
         return {
           aujourdhui,
           contrat: { id: contrat.id, libelle: contrat.libelle, type: contrat.type, client: { id: contrat.client.id, raisonSociale: contrat.client.raisonSociale } },

@@ -14,6 +14,7 @@ import {
   verrouillerContratRecurrent,
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
+import { enDate, enregistrerRoutesResiliation } from './resiliation';
 import { EcheancierHorsLimites, dernierJourFacture } from './echeancier';
 import {
   REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, echeancierAvecFacturation,
@@ -48,6 +49,7 @@ const CHAMPS_MODIFIABLES = [
   'libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise',
   'preavisMois', 'dureeReconductionMois', 'regimeConsommateur',
 ];
+const REFUS_RESILIATION_NOTEE = 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.';
 const REFUS_TAUX_PAR_SA_ROUTE = 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.';
 const REFUS_PRIX_SAISI = 'Une ligne du contrat porte un prix de période saisi à la main : la périodicité et le terme ne changent plus. Pour les changer, annulez le contrat et créez-en un autre.';
 const REGLAGES_CREATION = {
@@ -201,6 +203,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        // Résiliation notée (lot K-3a-2a) : le contrat ne se modifie plus tant qu'elle l'est (choix par défaut, le plus simple,
+        // à confirmer ; même garde en base pour les options).
+        if (contrat.resiliationEffetLe) return refus(409, REFUS_RESILIATION_NOTEE);
         if (await contratAUneFactureEcheance(tx, contrat.id)) return refus(409, REFUS_CONTRAT_FACTURE);
         if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== contrat.updatedAt.toISOString()) {
           return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
@@ -257,6 +262,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.type !== 'ABONNEMENT') return refus(409, REFUS_TAUX_AUGMENTATION_MAINTENANCE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        // Résiliation notée : prix gelé, le taux ne se modifie plus non plus (comme les options ; choix par défaut, à confirmer).
+        if (contrat.resiliationEffetLe) return refus(409, REFUS_RESILIATION_NOTEE);
         if (contrat.tauxAugmentation !== null && Number(contrat.tauxAugmentation) === taux) return refus(409, REFUS_TAUX_AUGMENTATION_INCHANGE);
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { tauxAugmentation: taux }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, 'MODIFICATION_TAUX_AUGMENTATION', contrat.id, contrat, maj, motif);
@@ -290,7 +297,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         // fin (lot K-1a-2 ; confirmé par Nelson le 29-11-2026, « Contrat clos : oui » ; la base le vérifie aussi,
         // hors concurrence en SQL direct, cf. #713). Compté sous le verrou du contrat, que l'ajout d'une ligne
         // prend aussi. L'annulation reste admise.
-        if (statut === 'TERMINE' && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, dateFin: null } }) > 0) {
+        // Contrat résilié (lot K-3a-2a ; « À la main ») : ses lignes ouvertes se clôturent avec lui, plus bas ; sinon, elles
+        // doivent l'être d'abord.
+        if (statut === 'TERMINE' && !contrat.resiliationEffetLe && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, dateFin: null } }) > 0) {
           return refus(409, 'Clôturez d’abord les lignes du contrat.');
         }
         // « Clos » veut dire qu'il ne reste rien à facturer (réponse de Nelson du 29-11-2026 à la question 4, « C ») : la
@@ -299,9 +308,17 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         // ne connaît pas ce jour). Les lignes sont lues sous le verrou du contrat, que leur ajout et leur clôture prennent aussi.
         if (statut === 'TERMINE') {
           const lignes = await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { dateDebut: true, dateFin: true } });
+          // Contrat résilié : la date d'effet borne chaque ligne (finFacturationContrat), ouverte comprise ; la clôture est admise
+          // dès ce jour atteint, comme celle de tout contrat (4 « C »).
           const dernier = dernierJourFacture(contrat, lignes);
-          if (dernier && dernier > await aujourdhuiSociete(tx)) {
+          const aujourdhui = await aujourdhuiSociete(tx);
+          if (dernier && dernier > aujourdhui) {
             return refus(409, `Une ligne se facture encore jusqu’au ${dateFrancaise(new Date(`${dernier}T00:00:00.000Z`))} : le contrat se clôt à partir de cette date.`);
+          }
+          // Contrat résilié : clôture à partir de la date d'effet (B4 du contrôle du cadrage), même si ses lignes finissent
+          // avant ; jusque-là, la résiliation reste annulable.
+          if (contrat.resiliationEffetLe && contrat.resiliationEffetLe.toISOString().slice(0, 10) > aujourdhui) {
+            return refus(409, `La résiliation prend effet le ${dateFrancaise(contrat.resiliationEffetLe)} : le contrat se clôt à partir de cette date.`);
           }
         }
         // Un contrat de maintenance actif ou suspendu rattaché ne pourrait plus être détaché d'un contrat terminal,
@@ -318,6 +335,28 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           // L'« avant » du journal porte ce statut, relu sous le verrou, sur lequel la clôture est décidée, et non celui lu
           // avant ce verrou, qu'une clôture concurrente du contrat de maintenance a pu changer (audit des droits de #715, R1).
           contrat.contratMaintenance.statut = maintenance.statut;
+        }
+        if (statut === 'TERMINE' && contrat.resiliationEffetLe) {
+          // Une facture d'échéance (brouillon compris) qui couvre un jour après la date d'effet empêche la clôture : la ligne ne
+          // peut pas finir avant sa dernière échéance facturée (garde en base) ; son avoir total, ou l'abandon du brouillon,
+          // vient d'abord (K-3a-2b : avoir partiel).
+          const effet = contrat.resiliationEffetLe;
+          const auDela = await tx.echeanceFacturee.findFirst({
+            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet } }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
+          });
+          if (auDela) {
+            return refus(409, `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : annulez sa facture par un avoir total, ou abandonnez son brouillon, avant de clôturer le contrat.`);
+          }
+          // Les lignes ouvertes prennent pour date de fin la plus tardive de la date d'effet et de la veille de leur date de début
+          // (aucun jour couvert pour une ligne qui commencerait après), avant le passage à TERMINE (une ligne d'un contrat terminé
+          // ne s'écrit plus), chacune avec son entrée de journal, sous le motif de la clôture. Une ligne déjà clôturée garde sa date.
+          const ouvertes = await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id, dateFin: null }, orderBy: { ordre: 'asc' } });
+          for (const ligne of ouvertes) {
+            const veilleDebut = new Date(ligne.dateDebut.getTime() - 86_400_000);
+            const dateFin = veilleDebut.getTime() > effet.getTime() ? veilleDebut : enDate(effet.toISOString().slice(0, 10));
+            const close = await tx.contratRecurrentLigne.update({ where: { id: ligne.id }, data: { dateFin } });
+            await journaliserContratRecurrent(tx, req, 'CLOTURE_LIGNE', contrat.id, ligne, close, motif);
+          }
         }
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);
@@ -401,6 +440,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // Lignes de prix (lot K-1a-2, cf. lignes.ts).
   enregistrerRoutesLignesContratsRecurrents(app);
   enregistrerRoutesFacturationEcheances(app);
+  // Résiliation notée et son annulation (lot K-3a-2a, cf. resiliation.ts).
+  enregistrerRoutesResiliation(app);
   // En-tête du brouillon d'une facture, de toute origine (FE-2c-1, factures/routesBrouillon.ts) : enregistrée ici, à la place
   // qu'elle avait dans les routes de K-1b-1, dont elle garde les contrôles propres à l'échéance.
   enregistrerRouteBrouillonFacture(app);

@@ -7,7 +7,7 @@ import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateSeuleEnJourCivil, 
 import { decimalToNumber } from '../../commun/montants';
 import { COMPTE_SYSTEME_ID } from '../../droits/roles';
 import { journaliserContratRecurrent, verrouillerContratRecurrent } from './metier';
-import { finEngagement } from './echeancier';
+import { finFacturationContrat } from './echeancier';
 import { premierJourDernierePeriodeFacturee } from './facturationCalcul';
 import {
   type Augmentation, type ContratPourAugmentation, type LignePourAugmentation, type RaisonSansAugmentation, MESSAGES_SANS_AUGMENTATION,
@@ -59,7 +59,7 @@ async function lireContexte(tx: Prisma.TransactionClient, contrat: ContratLu, fu
   const contexte: ContratPourAugmentation = {
     type: contrat.type, statut: contrat.statut, tauxAugmentation: contrat.tauxAugmentation, periodiciteFacturationMois: contrat.periodiciteFacturationMois,
     jourTauxDepuis: jourCivilEntreprise(changement && changement.createdAt > contrat.createdAt ? changement.createdAt : contrat.createdAt, fuseau),
-    finFacturation: contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null,
+    finFacturation: finFacturationContrat(contrat), resiliationNotee: contrat.resiliationEffetLe !== null,
     premierJourDernierePeriodeFacturee: premierJourDernierePeriodeFacturee([...new Set(echeances.map((e) => jour(e.periodeDebut)))]),
   };
   const lignes: LignePourAugmentation[] = contrat.lignes.map((l) => ({
