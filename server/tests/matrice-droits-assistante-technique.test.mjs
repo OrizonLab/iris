@@ -179,6 +179,14 @@ for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
 // du 28-11-2026) : noter une résiliation d'un contrat récurrent et l'annuler, par AT comme par l'administration.
 const ROUTES_COMME_AD_K3A2A = ['POST /api/contrats-recurrents/:id/resiliation', 'POST /api/contrats-recurrents/:id/resiliation/annulation'];
 for (const route of ROUTES_COMME_AD_K3A2A) ROUTES_COMME_AD.add(route);
+// Lot K-3b-2 (réponse de Nelson du 22-12-2026, « Oui, liste et envoi noté », issue #995 ; mêmes droits que le registre, réponse
+// « 10.A » du 28-11-2026) : la liste des reconductions à informer, le calendrier d'un contrat, l'envoi noté de l'information et son
+// annulation, par AT comme par l'administration.
+const ROUTES_COMME_AD_K3B2 = [
+  'GET /api/contrats-recurrents/reconductions', 'GET /api/contrats-recurrents/:id/reconduction',
+  'POST /api/contrats-recurrents/:id/reconduction/envois', 'POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation',
+];
+for (const route of ROUTES_COMME_AD_K3B2) ROUTES_COMME_AD.add(route);
 // Lot (k), K-1b-1 (cadrage v4.1, § 3.2.4, « Droits », choix par défaut 1, à confirmer) : l'aperçu et la création du brouillon de
 // la facture d'une échéance, sous les gardes du registre et des factures, par AT comme par l'administration (un contrat récurrent
 // n'a pas de périmètre). Les mentions du brouillon (PATCH /api/factures/:id/brouillon) suivent les routes des pièces

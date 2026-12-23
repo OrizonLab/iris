@@ -34,6 +34,7 @@ CPT | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers 
 CPT | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
 CPT | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 CPT | route /contrats-recurrents/augmentations | — | défaut | hors menu ; redirigée vers /
+CPT | route /contrats-recurrents/reconductions | — | défaut | hors menu ; redirigée vers /
 CPT | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 CPT | route /factures | — | défaut | hors menu ; redirigée vers /
 CPT | route /heures | — | défaut | hors menu ; redirigée vers /

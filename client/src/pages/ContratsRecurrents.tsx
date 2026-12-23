@@ -21,7 +21,8 @@ import {
 // annuelles à venir des abonnements. Depuis K-2b, la section « Facturation automatique » (réglage, passages, factures à
 // transmettre, périodes dues sans facture) suit la liste, pour les comptes qui gèrent aussi les factures. Depuis K-3b-1 : la date
 // d'effet d'une résiliation notée s'affiche sous le contrat, et le filtre propose « Résiliés à clôturer » (contrat actif, date
-// d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »).
+// d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »). Depuis K-3b-2 : un lien
+// mène aux reconductions à informer (L215-1).
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -59,6 +60,7 @@ export default function ContratsRecurrents() {
         <p className="text-gray-600">Abonnements et maintenances au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché.</p></div>
       <div className="flex flex-wrap gap-2">
         <Link to="/contrats-recurrents/augmentations" className="btn btn-secondary">Augmentations à venir</Link>
+        <Link to="/contrats-recurrents/reconductions" className="btn btn-secondary">Reconductions à informer</Link>
         <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
       </div>
     </div>

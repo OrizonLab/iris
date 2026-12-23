@@ -37,6 +37,7 @@ SA | route /contrats-maintenance | — | défaut | menu « Interventions › Con
 SA | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
 SA | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; accessible
 SA | route /contrats-recurrents/augmentations | — | défaut | hors menu ; accessible
+SA | route /contrats-recurrents/reconductions | — | défaut | hors menu ; accessible
 SA | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 SA | route /factures | — | défaut | menu « Facturation › Factures » ; accessible
 SA | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

@@ -34,6 +34,7 @@ RESP | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers
 RESP | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
 RESP | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 RESP | route /contrats-recurrents/augmentations | — | défaut | hors menu ; redirigée vers /
+RESP | route /contrats-recurrents/reconductions | — | défaut | hors menu ; redirigée vers /
 RESP | route /devis | — | défaut | hors menu ; redirigée vers /
 RESP | route /factures | — | défaut | hors menu ; redirigée vers /
 RESP | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

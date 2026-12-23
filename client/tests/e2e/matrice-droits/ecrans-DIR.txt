@@ -37,6 +37,7 @@ DIR | route /contrats-maintenance | — | défaut | menu « Interventions › Co
 DIR | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
 DIR | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; accessible
 DIR | route /contrats-recurrents/augmentations | — | défaut | hors menu ; accessible
+DIR | route /contrats-recurrents/reconductions | — | défaut | hors menu ; accessible
 DIR | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 DIR | route /factures | — | défaut | menu « Facturation › Factures » ; accessible
 DIR | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible

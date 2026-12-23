@@ -420,6 +420,10 @@ AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-actif | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 409 « L’information avant reconduction (code de la consommation, art. L215-1) ne vaut que pour un contrat actif à reconduction tacite d’un client consommateur ou non-professionnel. » inchangé
+AD | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-informable | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 201 écrit (InformationReconduction)
+AD | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Envoi introuvable. » inchangé
+AD | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | envoi-information | défaut, corps motif | 200 écrit (InformationReconduction)
 AD | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -773,6 +777,10 @@ AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-actif | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 409 « L’information avant reconduction (code de la consommation, art. L215-1) ne vaut que pour un contrat actif à reconduction tacite d’un client consommateur ou non-professionnel. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-informable | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 201 écrit (InformationReconduction)
+AD-COM | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Envoi introuvable. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | envoi-information | défaut, corps motif | 200 écrit (InformationReconduction)
 AD-COM | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -1083,6 +1091,10 @@ AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-actif | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 409 « L’information avant reconduction (code de la consommation, art. L215-1) ne vaut que pour un contrat actif à reconduction tacite d’un client consommateur ou non-professionnel. » inchangé
+AT | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-informable | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 201 écrit (InformationReconduction)
+AT | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Envoi introuvable. » inchangé
+AT | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | envoi-information | défaut, corps motif | 200 écrit (InformationReconduction)
 AT | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -2608,6 +2620,10 @@ DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-co
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-actif | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 409 « L’information avant reconduction (code de la consommation, art. L215-1) ne vaut que pour un contrat actif à reconduction tacite d’un client consommateur ou non-professionnel. » inchangé
+DIR | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-informable | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 201 écrit (InformationReconduction)
+DIR | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Envoi introuvable. » inchangé
+DIR | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | envoi-information | défaut, corps motif | 200 écrit (InformationReconduction)
 DIR | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -3446,6 +3462,10 @@ SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-autre-con
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-close | défaut, corps date de fin et motif | 409 « Cette ligne est déjà clôturée. » inchangé
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | ligne-contrat-recurrent-ouverte | défaut, corps date de fin et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/rattachement | contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-actif | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 409 « L’information avant reconduction (code de la consommation, art. L215-1) ne vaut que pour un contrat actif à reconduction tacite d’un client consommateur ou non-professionnel. » inchangé
+SA | POST /api/contrats-recurrents/:id/reconduction/envois | contrat-recurrent-informable | défaut, corps reconduction suivie, envoi du jour, lettre nominative | 201 écrit (InformationReconduction)
+SA | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Envoi introuvable. » inchangé
+SA | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation | envoi-information | défaut, corps motif | 200 écrit (InformationReconduction)
 SA | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)

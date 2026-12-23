@@ -29,6 +29,7 @@ import ContratsMaintenance from './pages/ContratsMaintenance';
 import ContratsRecurrents from './pages/ContratsRecurrents';
 import ContratRecurrentDetail from './pages/ContratRecurrentDetail';
 import AugmentationsAbonnements from './pages/AugmentationsAbonnements';
+import ReconductionsAInformer from './pages/ReconductionsAInformer';
 import Factures from './pages/Factures';
 import Reglements from './pages/Reglements';
 import Comptabilite from './pages/Comptabilite';
@@ -179,6 +180,12 @@ function App() {
         <Route path="/contrats-recurrents/augmentations" element={
           <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
             <AugmentationsAbonnements />
+          </PrivateRoute>
+        } />
+        {/* Reconductions à informer (K-3b-2, L215-1) : mêmes comptes que le registre. */}
+        <Route path="/contrats-recurrents/reconductions" element={
+          <PrivateRoute requiredRoles={ROLES_CONTRATS_RECURRENTS}>
+            <ReconductionsAInformer />
           </PrivateRoute>
         } />
         <Route path="/contrats-recurrents/:id" element={

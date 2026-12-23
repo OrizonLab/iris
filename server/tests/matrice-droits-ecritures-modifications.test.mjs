@@ -123,6 +123,17 @@ const CIBLE_DU_CORPS = {
 // champ ignoré, ou les montants écrits (budgets par poste et heures vendues d'un chantier, taux horaire d'une fiche),
 // en texte sans chiffre. `d` : identifiants et dates (rempli avant la matrice).
 const motif = (quoi) => `TEST ${quoi} par la matrice des modifications`;
+// Même quantième n mois plus tard (n négatif : plus tôt), plafonné au dernier jour du mois ; dates JJ-MM-AAAA (information avant
+// reconduction, lot K-3b-2 : début et première reconduction de la cible propre contrat-recurrent-informable).
+const moisPlus = (jourFr, n) => {
+  const [j, m, a] = jourFr.split('-').map(Number);
+  const total = a * 12 + (m - 1) + n;
+  const annee = Math.floor(total / 12);
+  const mois = total % 12;
+  const jour = Math.min(j, new Date(Date.UTC(annee, mois + 1, 0)).getUTCDate());
+  const deux = (x) => String(x).padStart(2, '0');
+  return `${deux(jour)}-${deux(mois + 1)}-${annee}`;
+};
 const LIGNE_DEVIS = (designation, quantite = 1) => ({ designation, nature: 'MAIN_OEUVRE', quantite, prixUnitaireHt: 150, tauxTva: 20 });
 // Budgets par poste et heures vendues du corps valide d'un chantier (#387). Le nom changeant aussi, « écrit (Chantier) »
 // ne prouverait pas que ces montants sont écrits : le constat les relit en base (C1 de l'audit des montants de #440),
@@ -273,6 +284,13 @@ const CORPS = {
   // sur contrat-recurrent-actif, sans résiliation : 409 ; sur la cible propre contrat-recurrent-resilie : écrit.
   'POST /api/contrats-recurrents/:id/resiliation': (_cible, d) => [{ nom: 'demande et effet du jour, client, faute du prestataire, motif', corps: () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }) }],
   'POST /api/contrats-recurrents/:id/resiliation/annulation': (_cible, d) => [{ nom: 'motif, accord du client du jour et son moyen', corps: () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }) }],
+  // Information avant reconduction (lot K-3b-2 ; réponse de Nelson du 22-12-2026, « Oui, liste et envoi noté ») : envoi du jour,
+  // par lettre nominative, pour la première reconduction de la cible propre contrat-recurrent-informable (régime « Oui »,
+  // reconduction tacite, fenêtre d'information ouverte ce jour : écrit) ; sur contrat-recurrent-actif, sans reconduction tacite :
+  // 409. Annulation motivée d'un envoi : sur la cible propre envoi-information (écrit) ; sur contrat-recurrent-actif (envoiId des
+  // valeurs fixes) : 404.
+  'POST /api/contrats-recurrents/:id/reconduction/envois': (_cible, d) => [{ nom: 'reconduction suivie, envoi du jour, lettre nominative', corps: () => ({ dateReconduction: d.reconductionInformation, dateEnvoi: d.aujourdhui, canal: 'LETTRE_NOMINATIVE' }) }],
+  'POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation': () => [{ nom: 'motif', corps: () => ({ motif: motif('annulation de l’envoi de l’information') }) }],
   // --- Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui », réponses 5 bis « A » et 10 « A ») : ajout
   // d'une ligne libre, motivé, sans valeur par défaut (chaque champ obligatoire écrit), sur contrat-recurrent-actif ;
   // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
@@ -666,6 +684,15 @@ if (!TEST_DATABASE_URL) {
       const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
       await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice' });
       CIBLES_PROPRES['POST /api/contrats-recurrents/:id/resiliation/annulation'] = [{ nom: 'contrat-recurrent-resilie', ids: { id: recurrentResilie.id }, relations: {} }];
+      // Information avant reconduction (lot K-3b-2) : un contrat du client actif au régime « Oui », à reconduction tacite, commencé
+      // neuf mois avant ce jour (première reconduction dans trois mois environ, fenêtre d'information ouverte ce jour), et un envoi
+      // noté de ce contrat, dont l'annulation écrit.
+      const debutInformation = moisPlus(d.aujourdhui, -9);
+      d.reconductionInformation = moisPlus(debutInformation, 12);
+      const informable = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent à informer de la matrice', dateDebut: debutInformation, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, regimeConsommateur: true }, 201);
+      CIBLES_PROPRES['POST /api/contrats-recurrents/:id/reconduction/envois'] = [{ nom: 'contrat-recurrent-informable', ids: { id: informable.id }, relations: {} }];
+      const envoiNote = await api(SA, 'POST', `/api/contrats-recurrents/${informable.id}/reconduction/envois`, { dateReconduction: d.reconductionInformation, dateEnvoi: d.aujourdhui, canal: 'COURRIEL_DEDIE' }, 201);
+      CIBLES_PROPRES['POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation'] = [{ nom: 'envoi-information', chemin: `/api/contrats-recurrents/${informable.id}/reconduction/envois/${envoiNote.id}/annulation`, ids: { id: informable.id }, relations: {} }];
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice' }, 201);
       await api(SA, 'PUT', `/api/interventions/${aSuivre.id}/planning`, { dateDebut: d.hier, creneau: 'JOURNEE', intervenantIds: [d.ficheTech] }, [200, 201]);
       await api(SA, 'PATCH', `/api/interventions/${aSuivre.id}/statut`, { statut: 'EN_COURS' });
@@ -755,11 +782,12 @@ if (!TEST_DATABASE_URL) {
     // durées de conservation, lot B (cadrage v2, point 6) : la durée des entrées sans lien comptable (92, dont 80 jouées) ; lot
     // C-a : la durée supplémentaire des comptes rendus signés (93, dont 81 jouées) ; lot C-b : la pose d'un gel en cas de litige
     // (94, dont 82 jouées) ; lot K-4a : la modification motivée du taux d'augmentation annuelle d'un abonnement (95, dont 83
-    // jouées) ; lot K-3a-2a : la résiliation notée d'un contrat récurrent et son annulation (97, dont 85 jouées).
-    testPrepare('périmètre : les 97 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 97, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // jouées) ; lot K-3a-2a : la résiliation notée d'un contrat récurrent et son annulation (97, dont 85 jouées) ; lot K-3b-2 :
+    // l'envoi noté de l'information avant reconduction et son annulation (99, dont 87 jouées).
+    testPrepare('périmètre : les 99 routes (a) non marquées, moins les 9 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 99, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 85, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 87, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];
@@ -1026,7 +1054,11 @@ if (!TEST_DATABASE_URL) {
       // Seule cible admise avec un chiffre : la valeur fixe du taux de TVA (paramètre :taux, VALEURS_FIXES de donnees.mjs),
       // nommée comme dans entrees.txt ; ce n'est pas un montant écrit, mais le taux dont la règle est remappée ou retirée.
       const ciblesAdmises = [cibleSansFamille('/api/comptabilite/tva/:taux')];
-      assert.deepEqual(lignesAvecMontant(lignes, { comptes: COMPTES_JOUES, constat: true, ciblesAdmises }), [], 'lignes qui portent un montant, ou un nombre hors du code de la réponse et des comptes d’objets d’un refus');
+      // Seul nombre admis dans un message : la référence « art. L215-1 » (code de la consommation) du refus d'un contrat non
+      // concerné par l'information avant reconduction (lot K-3b-2, contrat-recurrent-actif, sans reconduction tacite) ; c'est le
+      // numéro d'un article, et non un montant. La garde lit ces lignes sans lui, et seulement lui.
+      const sansArticleL2151 = (ligne) => ligne.split('(code de la consommation, art. L215-1)').join('(code de la consommation, article cité)');
+      assert.deepEqual(lignesAvecMontant(lignes.map(sansArticleL2151), { comptes: COMPTES_JOUES, constat: true, ciblesAdmises }), [], 'lignes qui portent un montant, ou un nombre hors du code de la réponse et des comptes d’objets d’un refus');
       for (const texte of diagnostics) t.diagnostic(texte);
       t.diagnostic(`routes : ${ROUTES_E.length} (a) non marquées, ${ROUTES_TOUS_COMPTES.length} sur cibles propres (correction d’un coût SAV, note N4, conversion du devis à l’acompte attendu) ; comptes : ${COMPTES_JOUES.length}`);
       t.diagnostic(`cas : ${lignes.length} (en parallèle ${chiffres.casParalleles}, un à un ${chiffres.casUnAUn}) ; écrits : ${chiffres.casEcrits} ; remises : ${remise.remises} ; comptes refusés avant la cible non rejoués : ${chiffres.refusesNonRejoues} ; lots rejoués : ${chiffres.lotsRejoues.length ? chiffres.lotsRejoues.join(' ; ') : 'aucun'}`);

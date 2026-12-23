@@ -6,7 +6,7 @@ import { MOTIF_ENTIER_POSITIF, MOTIF_TAUX_REMISE, TITRE_ENTIER_POSITIF, TITRE_TA
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { valeurSaisie } from '../lib/mainOeuvre';
 import {
-  AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME,
+  AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, preavisNulConsommateur, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME,
   MOTIF_PREAVIS, reconductionLongueConsommateur, regimePropose, TITRE_PREAVIS,
   contratRemisable, corpsCreation, corpsModification, LIBELLE_AUGMENTATION, LIBELLE_REMISE, RAPPEL_CLAUSE_AUGMENTATION, TITRE_TAUX_AUGMENTATION, LIBELLES_PERIODICITE, LIBELLES_TERME, LIBELLES_TYPE, ligneVide, optionsDe,
   optionsVides, tauxRemiseSociete, type ContexteLigne, type ContratRecurrent, type LigneSaisie, type OptionsSaisies, type RemisesSociete,
@@ -239,6 +239,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
         <label className="text-sm text-gray-700">{LIBELLE_PREAVIS} (mois)
           <input required inputMode="numeric" pattern={MOTIF_PREAVIS} title={TITRE_PREAVIS} className="form-input mt-1" value={options.preavisMois} onChange={(e) => option('preavisMois', e.target.value)} />
           <span className="block text-xs text-gray-500 mt-1">Un seul préavis pour le client et la société ; 0 : aucun préavis.</span>
+          {preavisNulConsommateur(options) && <span className="block text-xs text-amber-800 mt-1">{AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR}</span>}
         </label>
         <label className="text-sm text-gray-700">{LIBELLE_REGIME}
           <select required disabled={typeClient === 'PARTICULIER' && options.regimeConsommateur === 'OUI'} className="form-input mt-1" value={options.regimeConsommateur}

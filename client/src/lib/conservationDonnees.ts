@@ -144,6 +144,18 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
+      // Lot K-3b-2 : envois de l'information avant reconduction notés (code de la consommation, art. L215-1). Durée : décision de
+      // Nelson du 23-12-2026 à 06:49:02 UTC, carte « Combien de temps garder la trace des courriers d'information avant
+      // reconduction ? », réponse « Fin du contrat plus 5 ans » (section A4 de l'avis de l'expert-comptable sur K-3b-2, option (b)).
+      // Aucune purge n'est encore écrite : suppression refusée en base.
+      donnee: 'Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)',
+      duree: `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`,
+      depart: 'Fin du contrat ; date de l’envoi ou de son annulation',
+      nature: 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client) ; durée décidée le 23-12-2026',
+      source: 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
+      application: APPLICATION_A_VENIR,
+    },
+    {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
       duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',

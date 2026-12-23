@@ -202,6 +202,17 @@ export const ROUTES_SESSION = {
   // après la garde. Réponses éprouvées par contrats-recurrents-resiliation.test.mjs.
   'POST /api/contrats-recurrents/:id/resiliation': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/resiliation/annulation': A('contrat-recurrent'),
+  // Information avant reconduction (lot K-3b-2 ; code de la consommation, art. L215-1 ; réponse de Nelson du 22-12-2026 au
+  // choix 8, « Oui, liste et envoi noté » ; mêmes droits que le registre, choix par défaut, à confirmer) : même garde, en session
+  // seulement. La liste des reconductions à informer est une lecture sans paramètre, déclarée avant /:id ; le calendrier d'un
+  // contrat, une lecture de la famille contrat-recurrent. Écritures (a) : un corps vide est refusé (400 du canal ; du motif pour
+  // l'annulation) avant toute lecture, même sur un contrat inexistant ; non marquées validation-avant-droit : le gestionnaire ne
+  // fait aucun contrôle de droit ni de périmètre après la garde. Le paramètre :envoiId de l'annulation prend sa valeur fixe
+  // (VALEURS_FIXES, identifiant absent). Réponses éprouvées par contrats-recurrents-reconduction.test.mjs.
+  'GET /api/contrats-recurrents/reconductions': L(),
+  'GET /api/contrats-recurrents/:id/reconduction': L('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/reconduction/envois': A('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation': A('contrat-recurrent'),
   // Lignes de prix (lot (k), K-1a-2 ; « Lignes d'un contrat actif : oui » et réponse 10 « A » du 28-11-2026) : même garde.
   // Écritures (a) : un corps vide est refusé (400 du motif) avant toute lecture, même sur un contrat ou une ligne
   // inexistants. La clôture d'une ligne prend le couple contrat récurrent et ligne (famille ligne-contrat-recurrent de

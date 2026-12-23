@@ -1615,6 +1615,8 @@ model ContratRecurrent {
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
+  // Envois notés de l'information avant reconduction (lot K-3b-2, L215-1), en ajout seul.
+  informationsReconduction InformationReconduction[]
 }
 
 // Ligne de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
@@ -2199,4 +2201,32 @@ model PrimeMensuelleCommercial {
   updatedAt DateTime @updatedAt
 
   @@unique([commercialId, periode])
+}
+
+// Information avant reconduction d'un contrat récurrent (lot K-3b-2 ; code de la consommation, art. L215-1 ; réponse de Nelson du
+// 22-12-2026, « Oui, liste et envoi noté »). Envoi fait par la société, noté en ajout seul : reconduction visée, date limite et
+// fenêtre affichées à la saisie, date d'envoi, canal, référence, avertissement confirmé ; annulation motivée dans la ligne.
+// Gardes en base (migration 20261223060000) : horodatage imposé, date d'envoi au plus tard aujourd'hui, seule l'annulation
+// modifie une ligne, suppression et vidage refusés (durée de conservation non décidée).
+model InformationReconduction {
+  id                 String           @id @default(uuid())
+  contratRecurrentId String
+  contratRecurrent   ContratRecurrent @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  dateReconduction   DateTime         @db.Date
+  dateLimite         DateTime         @db.Date
+  fenetreDebut       DateTime         @db.Date
+  fenetreFin         DateTime         @db.Date
+  dateEnvoi          DateTime         @db.Date
+  canal              String // LETTRE_NOMINATIVE | COURRIEL_DEDIE (CHECK en base)
+  reference          String?
+  avertissement      String?
+  auteurId           String
+  auteurNom          String
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  motifAnnulation    String?
+  annuleeLe          DateTime?        @db.Timestamptz(3)
+  annuleeParId       String?
+  annuleeParNom      String?
+
+  @@index([contratRecurrentId, dateReconduction])
 }
