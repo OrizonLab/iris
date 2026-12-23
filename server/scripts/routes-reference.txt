@@ -114,7 +114,7 @@ PATCH /api/contrats-recurrents/:id/taux-augmentation requireAuth#a7a161b93d66 > 
 PATCH /api/contrats-recurrents/:id/statut requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#2e6faec6fd78
 POST /api/contrats-recurrents/:id/rattachement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#06b2250e1a51
 POST /api/contrats-recurrents/:id/detachement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#746160291cd1
-POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#6bd0bf93ca12
+POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#70da7ce83c45
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#c8ec78239b79
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#37889e451d74
 POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5e2609bd2ca2

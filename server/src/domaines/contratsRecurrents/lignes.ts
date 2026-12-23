@@ -186,8 +186,7 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         await verrouillerContratRecurrent(tx, paramId(req));
         const contrat = await tx.contratRecurrent.findUnique({
           where: { id: paramId(req) }, select: {
-            id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true, tauxRemise: true,
-            reconductionTacite: true, dureeEngagementMois: true, resiliationEffetLe: true,
+            id: true, statut: true, dateDebut: true, type: true, terme: true, periodiciteFacturationMois: true, resiliationEffetLe: true,
           },
         });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');

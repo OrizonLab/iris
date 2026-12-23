@@ -851,7 +851,7 @@ if (!process.env.TEST_DATABASE_URL) {
     //    applique pas), société, effet le 19-06-2025 : HT 2 × 650 × 169/30 / 12 = 610,277… → 610,28 €, base 661,47 €, remise
     //    51,19 €, TVA 122,06 €, TTC 732,34 € ;
     //  - AT, trimestriel sans taux, 2 × 99,99 € HT par mois au prix de période saisi de 285,71 €, client, effet le 17-05-2025 : T1
-    //    entier 571,42 €, T2 du 01-04 au 17-05, F = 1 + 17/31 ; HT 2 × 285,71 × 48/31 / 3 = 294,929… → 294,93 €, base 309,65 €,
+    //    entier 571,42 €, T2 du 01-04 au 17-05, F = 1 + 17/31 ; HT 2 × 285,71 × 48/31 / 3 = 294,926… → 294,93 €, base 309,65 €,
     //    remise 14,72 €, TVA 58,99 €, TTC 353,92 € ;
     //  - AT2, annuel à 49,99 € HT par mois, remise de 10 %, engagement de 14 mois sans reconduction (fin le 28-02-2026), société,
     //    réception le 10-01-2026, effet le 27-02-2026 : 2025 entière 539,89 €, 2026 du 01-01 au 27-02, F = 1 + 27/28 ; HT 88,38 €,
@@ -1045,7 +1045,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // K-3a-2b, est hors du lot ; l'avoir total existe). Annuel à 87,37 € HT par mois, remise de 8 % : 2026 facturée et émise
     // 964,56 € HT (87,37 × 12 × 0,92 = 964,5648), TVA 192,91 €, TTC 1 157,47 € ; résiliation par la société reçue le 23-05-2026,
     // effet le 23-06-2026 (au plus tôt le 22-06) : 2026 coupée du 01-01 au 23-06, F = 5 + 23/30 = 173/30 ; HT 87,37 × 0,92 ×
-    // 173/30 = 463,525… → 463,53 €, base 503,83 €, remise 40,30 €, TVA 92,71 €, TTC 556,24 € ; remboursement net 1 157,47 −
+    // 173/30 = 463,526… → 463,53 €, base 503,83 €, remise 40,30 €, TVA 92,71 €, TTC 556,24 € ; remboursement net 1 157,47 −
     // 556,24 = 601,23 € TTC. Écarte : un refus (409) ; la période facturée au-delà oubliée de la liste, comptée comme un écart de
     // concordance ou gardée après l'avoir ; une clôture ou une seconde facture admises avant l'avoir ; la refacturation « sans
     // remise » (503,83 €), aux jours de l'année (174/365 de 964,56 € : 459,82 €), tronquée (463,52 €), à la date d'effet exclue
@@ -1254,7 +1254,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // de la période coupée vaut le prix saisi au prorata, au même rapport (Q7 et Q9, option A). Trimestriel à taux nul (remisable
     // sans remise), une ligne mensuelle de 100,00 € HT, résiliation ordinaire à effet du 17-05-2025 ; lignes ajoutées : 2 × 99,99 €
     // HT par mois au prix de période saisi de 285,71 € : T1 entier 571,42 € ; T2 du 01-04 au 17-05, F = 1 + 17/31 = 48/31, HT
-    // 2 × 285,71 × 48/31 / 3 = 294,929… → 294,93 €, base 309,65 €, remise 14,72 €. Écarte : le refus retiré pour une partie des
+    // 2 × 285,71 × 48/31 / 3 = 294,926… → 294,93 €, base 309,65 €, remise 14,72 €. Écarte : le refus retiré pour une partie des
     // comptes seulement ; le prix saisi ignoré (309,65 €) ; la quantité oubliée (147,46 €) ; T2 entier (571,42 €) ; les jours du
     // trimestre (47/91 de 571,42 € : 295,13 €) ; une troncature (294,92 €) ; la date d'effet exclue (288,78 €) ; la remise
     // affichée du prix saisi (4,75 %) appliquée à la base (294,94 €) ; un motif légal facturé autrement qu'une résiliation
