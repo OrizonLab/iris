@@ -1,7 +1,8 @@
 // Lot (k), sous-lot K-3a-2a : résiliation d'un contrat récurrent, notée sur le contrat et annulable avant son effet (issue de
 // cadrage #995 ; spécification telle qu'implémentée au commit 66bb9e8b de la branche feat/k3a2a-resiliation, qui prime sur le
 // cadrage d'avant le contrôle de cohérence : B1 « jusqu'au terme » hors du lot, B2 périodes facturées au-delà listées à part, B3
-// borne unique, B4 clôture d'un contrat résilié, B5 contrat de maintenance « actif ou suspendu »).
+// borne unique, B4 clôture d'un contrat résilié, B5 contrat de maintenance « actif ou suspendu » ; corrections du commit
+// ce7a1410, après les audits de 3987bd72 et l'avis de l'expert-comptable du 23-12-2026, qui priment sur ce qui précède).
 //
 // Décisions appliquées, mot pour mot (réponses de Nelson du 22-12-2026 aux cartes de K-3, consignées dans l'issue #995) :
 //  - « Noter la résiliation sur le contrat, avec les motifs légaux d'un particulier ? » : « Oui, motifs légaux compris » ;
@@ -12,30 +13,40 @@
 //  - « Que faire quand la date d'effet tombe dans une période déjà facturée ? » : « La lister jusqu'à son avoir » ;
 //  - « Clôturer un contrat résilié à la main ou automatiquement ? » : « À la main » ;
 //  - « Peut-on annuler une résiliation déjà notée sur un contrat ? » : « Avant l'effet, accord noté ».
+// Message de Nelson du 05-12-2026 : « Ne code pas le cas d'une résiliation en cours de période payée d'avance avec remise :
+// pose-moi la question au cadrage de la résiliation. » (d'où le refus 409 d'une date d'effet qui coupe une telle période).
 // Avis de l'expert-comptable du 22-12-2026 avant le code (R-K3-3 : motif légal à la date demandée, sans préavis ; R-K3-5 : un
 // seul préavis, et R212-2, 4° pour une résiliation par la société d'un contrat de consommateur ; R-K3-6 : annulation avant
-// l'effet avec l'accord du client noté ; exemple E2 : demande le 10-03-2027, préavis de 1 mois, dernier jour le 09-04-2027,
-// transposé ici en 2025, la date de la demande ne pouvant pas être future).
+// l'effet avec l'accord du client noté) et du 23-12-2026 sur la PR (R-1000-1 : rétractation admise pour tout client, avec un
+// avertissement L221-3 pour un professionnel ; R-1000-2 : date d'effet d'une rétractation entre la veille du début, rien n'étant
+// dû, et le jour de sa réception ; R-1000-3 : préavis de date à date, exemple E2 : réception le 10-03-2027, préavis de 1 mois,
+// dernier jour le 10-04-2027, transposé ici en 2025, la date de réception ne pouvant pas être future ; R-1000-4 : la « date de
+// la demande » est la date de réception de la résiliation par l'autre partie ; R-1000-7 : R212-2, 4°, et R212-5).
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier, chaque refus sans
 // aucune écriture (empreinte de toute la base) :
 //  - modèle : sept colonnes facultatives, sans valeur par défaut, vides sur un contrat neuf, rendues null ;
 //  - noter (POST …/:id/resiliation) : chaque compte du registre, journal RESILIATION (avant, après, motif) ; chaque refus de la
-//    spécification, son statut, son message et son ordre ; préavis au jour près (E2, mois plafonnés, sans préavis, motif légal) ;
-//    bornes de la date d'effet (veille du début, fin d'engagement sans reconduction) ; motifs du consommateur ; défaut
-//    d'information (L215-1) ; avertissements (contrat de maintenance actif ou suspendu, périodes déjà facturées au-delà, R212-2) ;
+//    spécification, son statut, son message et son ordre ; préavis de date à date (E2, dernier jour du mois, année bissextile,
+//    sans préavis, motif légal) ; bornes de la date d'effet (veille du début, fin d'engagement sans reconduction) ; rétractation
+//    (tout client, avertissement L221-3, effet entre la veille du début et la réception) ; défaut d'information (L215-1,
+//    consommateur seul) ; avertissements (contrat de maintenance actif ou suspendu, périodes déjà facturées au-delà, L221-3,
+//    R212-2) ; date d'effet qui coupe une période d'un abonnement payé d'avance avec remise (409) ; clés en trop ignorées ;
 //  - annuler (POST …/:id/resiliation/annulation) : chaque compte, journal ANNULATION_RESILIATION (accord du client), chaque refus,
 //    jusqu'au jour d'effet inclus (horloge figée), refus qui casserait la concordance, échéancier hors limites (422) ;
 //  - droits : 403 aux sept autres types de compte, 401 sans session et par une clé d'intégration, aucune route /api/v1 ;
+//    périmètre de l'assistante technique dans la liste des périodes facturées au-delà ;
 //  - borne de la facturation : dernière période raccourcie au jour près, au prorata existant (montants au centime), échéancier
-//    (`finFacturation`, `finResiliation`), aperçu, facture, facturation automatique (K-2) ; périodes facturées au-delà listées
-//    sans écart de concordance, brouillon au-delà non émis, jusqu'à l'avoir total ou l'abandon ;
+//    (`finFacturation`, `finResiliation`), aperçu, facture, facturation automatique (K-2 : état et passage) ; périodes facturées
+//    au-delà listées sans écart de concordance (lecture, aperçu, création), brouillon au-delà non émis, jusqu'à l'avoir total
+//    ou l'abandon ;
 //  - prix gelé (K-4b) : aucune augmentation posée ni prévue, raison RESILIATION, dans l'échéancier, la liste des augmentations et
-//    la tâche ; les augmentations déjà posées restent ; annulation : de nouveau due ;
+//    la tâche ; les augmentations déjà posées restent ; annulation : de nouveau due ; taux d'augmentation non modifiable (409) ;
 //  - options figées (PATCH 409), ajout d'une ligne après l'effet (409), clôture d'un contrat résilié (lignes ouvertes closes à
-//    max(effet, veille de leur début), CLOTURE_LIGNE par ligne ; refus avant l'effet, avec une échéance au-delà, avec un contrat
-//    de maintenance actif) ;
-//  - base : les CHECK de la migration 20261222230000_resiliation_contrat_recurrent et ses deux déclencheurs, en SQL direct.
+//    max(effet, veille de leur début), CLOTURE_LIGNE par ligne ; refus avant l'effet, même lignes finies, avec une échéance
+//    au-delà, la plus ancienne citée, avec un contrat de maintenance actif) ;
+//  - base : les CHECK de la migration 20261222230000_resiliation_contrat_recurrent (rétractation comprise) et ses deux
+//    déclencheurs, en SQL direct.
 //
 // Montants : chaque attendu est écrit en dur, recalculé à part en fractions exactes (témoin `exact` d'aides/facture-echeance.mjs,
 // vérifié aussi dans le test), et choisi pour qu'une autre lecture plausible de la règle donne un autre résultat ; le commentaire
@@ -51,8 +62,8 @@ import { tablesChangees } from './matrice-droits/outils.mjs';
 
 const TITRE = 'Lot K-3a-2a : résiliation d’un contrat récurrent — noter, annuler, borne de la facturation, prix gelé, clôture (réponses de Nelson du 22-12-2026)';
 
-// Messages exacts (apostrophe typographique), relevés dans le code du lot (contratsRecurrents/resiliation.ts, routes.ts,
-// lignes.ts, facturationCalcul.ts, augmentation.ts et la migration, apostrophe droite du SQL).
+// Messages exacts (apostrophe typographique), relevés dans le code du lot au commit ce7a1410 (contratsRecurrents/resiliation.ts,
+// routes.ts, lignes.ts, facturationCalcul.ts, augmentation.ts et la migration, apostrophe droite du SQL).
 const REFUS = {
   garde: REFUS_BANC.garde,
   authentification: REFUS_BANC.authentification,
@@ -60,47 +71,52 @@ const REFUS = {
   motif: 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.',
   introuvable: 'Contrat récurrent introuvable.',
   terminal: 'Un contrat récurrent terminé ou annulé ne se modifie plus.',
-  dateDemande: 'La date de la demande doit être valide au format JJ-MM-AAAA.',
+  dateDemande: 'La date de réception de la résiliation doit être valide au format JJ-MM-AAAA.',
   dateEffet: 'La date d’effet (dernier jour du service, inclus) doit être valide au format JJ-MM-AAAA.',
   initiative: 'Indiquez l’initiative de la résiliation : le client ou la société.',
-  nature: 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, faute du prestataire, motif prévu au contrat).',
+  nature: 'Indiquez la nature de la résiliation : ordinaire, avec le préavis du contrat, ou un motif légal (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat).',
   jusquAuTerme: 'La facturation jusqu’au terme n’est pas encore disponible : notez la résiliation sans elle.',
   dejaNotee: 'Une résiliation est déjà notée sur ce contrat : annulez-la avant d’en noter une autre.',
-  demandeFuture: 'La date de la demande ne peut pas être future.',
-  motifLegalSociete: 'Un motif légal de résiliation est à l’initiative du client.',
-  motifConsommateur: 'Ce motif (défaut d’information ou rétractation) ne vaut que pour un client consommateur ou non-professionnel.',
+  demandeFuture: 'La date de réception de la résiliation ne peut pas être future.',
+  motifLegalSociete: 'Ces motifs (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat) se notent à l’initiative du client. Pour une résiliation par la société, choisissez « ordinaire ».',
+  motifConsommateur: 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un client consommateur ou non-professionnel.',
   preavisNonRenseigne: 'Le préavis du contrat n’est pas renseigné : renseignez-le avant de noter une résiliation ordinaire.',
   defautInformationSansReconduction: 'Le défaut d’information avant reconduction (L215-1) ne vaut que pour un contrat à reconduction tacite.',
   defautInformationAvant: (finFr) => `Le défaut d’information avant reconduction (L215-1) ne vaut qu’à compter de la reconduction tacite du contrat, après le ${finFr}.`,
-  effetAvantPreavis: (jourFr, mois) => `La date d’effet est au plus tôt le ${jourFr} (la demande plus le préavis de ${mois} mois).`,
-  effetAvantDemande: (jourFr) => `La date d’effet est au plus tôt le ${jourFr} (le jour de la demande).`,
+  effetAvantPreavis: (jourFr, mois) => `La date d’effet est au plus tôt le ${jourFr} (réception de la résiliation plus le préavis de ${mois} mois).`,
+  effetAvantDemande: (jourFr) => `La date d’effet est au plus tôt le ${jourFr} (le jour de la réception de la résiliation).`,
+  retractationApresReception: (receptionFr) => `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${receptionFr} (la veille du début du contrat si rien n’est dû).`,
+  remiseCoupee: (finFr) => `Une date d’effet en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le dernier jour de la période, le ${finFr}, ou la veille du début du contrat.`,
   effetAvantDebut: (jourFr) => `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr}.`,
   effetApresEngagement: (finFr) => `Le contrat s’arrête déjà le ${finFr}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`,
   aucuneResiliation: 'Aucune résiliation n’est notée sur ce contrat.',
   dateAccord: 'La date de l’accord du client doit être valide au format JJ-MM-AAAA.',
   moyenAccord: 'Indiquez le moyen de l’accord du client (de 3 à 100 caractères, sans caractère de contrôle), par exemple « courriel du client ».',
   effetPasse: (effetFr) => `La date d’effet de la résiliation, le ${effetFr}, est passée : elle ne s’annule plus.`,
-  accordHorsBornes: (demandeFr) => `La date de l’accord du client est comprise entre la date de la demande, le ${demandeFr}, et aujourd’hui.`,
+  accordHorsBornes: (demandeFr) => `La date de l’accord du client est comprise entre la date de réception de la résiliation, le ${demandeFr}, et aujourd’hui.`,
   annulationFacturee: (designation, debutFr) => `Une facture d’échéance couvre la période raccourcie par la résiliation (ligne « ${designation} », période commençant le ${debutFr}) : annulez-la par un avoir total, ou abandonnez son brouillon, avant d’annuler la résiliation.`,
   tropLong: 'Échéancier trop long : plus de 1 200 périodes à calculer.',
   modificationNotee: 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.',
-  ligneApresEffet: (effetFr) => `Une résiliation est notée au ${effetFr} : aucune ligne ne commence après cette date.`,
-  ligneApresEffetBase: (effetFr) => `Ligne de contrat récurrent : une résiliation est notée au ${effetFr} ; aucune ligne ne commence après cette date.`,
+  ligneApresEffet: (effetFr) => `Une résiliation prend effet le ${effetFr} : aucune ligne ne commence après cette date.`,
+  ligneApresEffetBase: (effetFr) => `Ligne de contrat récurrent : une résiliation prend effet le ${effetFr} ; aucune ligne ne commence après cette date.`,
   baseModifiee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; annulez-la, puis notez-en une autre.',
   baseOptions: 'Contrat récurrent : une résiliation est notée ; ses options ne changent plus (annulez d\'abord la résiliation).',
   emissionAuDela: (effetFr) => `Ce brouillon couvre des jours après la date d’effet de la résiliation (${effetFr}) : la facture n’est pas émise. Abandonnez ce brouillon, puis créez la facture de la période raccourcie.`,
   clotureAuDela: (debutFr, effetFr) => `La période commençant le ${debutFr} est facturée au-delà de la date d’effet de la résiliation (${effetFr}) : annulez sa facture par un avoir total, ou abandonnez son brouillon, avant de clôturer le contrat.`,
   encoreFacturee: (finFr) => `Une ligne se facture encore jusqu’au ${finFr} : le contrat se clôt à partir de cette date.`,
+  clotureAvantEffet: (effetFr) => `La résiliation prend effet le ${effetFr} : le contrat se clôt à partir de cette date.`,
+  tauxMaintenance: 'Le taux d’augmentation annuelle ne s’applique qu’à un abonnement, pas à un contrat de maintenance.',
   maintenanceVivante: 'Un contrat de maintenance actif ou suspendu est rattaché : détachez-le ou clôturez-le d’abord.',
   lignesOuvertes: 'Clôturez d’abord les lignes du contrat.',
   echeanceIntrouvable: REFUS_BANC.echeanceIntrouvable,
 };
 const TEXTES = {
-  factureeAuDela: (effetFr) => `Facturée au-delà de la date d’effet de la résiliation (${effetFr}) : annulez la facture par un avoir total, ou abandonnez son brouillon, puis créez la facture de la période raccourcie.`,
+  factureeAuDela: (effetFr) => `facturée au-delà de la date d’effet de la résiliation (${effetFr}). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.`,
   avertissementMaintenance: (titre) => `Le contrat de maintenance « ${titre} » est rattaché : il n’est pas résilié. Résiliez-le ou détachez-le avant la clôture de ce contrat.`,
-  avertissementUnePeriode: 'Une période est déjà facturée au-delà de la date d’effet : annulez leur facture par un avoir total, ou abandonnez leur brouillon, puis créez la facture de la période raccourcie.',
-  avertissementPeriodes: (n) => `${n} périodes sont déjà facturées au-delà de la date d’effet : annulez leur facture par un avoir total, ou abandonnez leur brouillon, puis créez la facture de la période raccourcie.`,
-  avertissementR2122: 'Résiliation par la société d’un contrat de consommateur ou de non-professionnel sans préavis : le code de la consommation exige un préavis raisonnable (R212-2, 4°). Vérifiez-le avec votre conseil.',
+  avertissementUnePeriode: 'Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.',
+  avertissementPeriodes: (n) => `${n} périodes sont déjà facturées au-delà de la date d’effet : émettez un avoir total de leurs factures, ou abandonnez leurs brouillons, puis facturez la période raccourcie, s’il y a lieu.`,
+  avertissementR2122: 'La société résilie sans préavis un contrat de consommateur ou de non-professionnel : la clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.',
+  avertissementL2213: 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.',
   prixGele: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
 };
 // Les sept colonnes de la résiliation ; clés exactes d'un contrat rendu par le registre (sans ses lignes) depuis le lot.
@@ -130,7 +146,8 @@ if (!process.env.TEST_DATABASE_URL) {
     // Contrat de départ : abonnement mensuel à échoir du 01-01-2025, sans engagement, une ligne de 100,00 € HT par mois ouverte,
     // préavis de 1 mois et régime « non » (valeurs de banc, aides/options-cycle-de-vie.mjs), client B2B France du banc.
     const contrat = ({ lignes, ...extra } = {}) => b.creerContrat({ lignes: lignes ?? [b.ligne({ designation: `TEST Ligne K-3a-2a ${b.suffixe()}` })], ...extra });
-    // Corps de résiliation valide sur ce contrat : demande du 10-02-2025, au plus tôt le 09-03-2025 avec 1 mois de préavis.
+    // Corps de résiliation valide sur ce contrat : réception le 10-02-2025, au plus tôt le 10-03-2025 avec 1 mois de préavis (de date
+    // à date, R-1000-3).
     const corpsResiliation = (extra = {}) => ({ dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif: MOTIF, ...extra });
     const resilier = (id, corps = corpsResiliation(), auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${id}/resiliation`, corps, auth);
     const resilie = (id, extra = {}, auth = b.par('SA')) => b.ok(resilier(id, corpsResiliation(extra), auth));
@@ -234,12 +251,13 @@ if (!process.env.TEST_DATABASE_URL) {
     test('noter : chaque compte admis (SA, AD, AD-COM, DIR, AT, AT2) — 200, réponse = le contrat avec ses sept colonnes et ses avertissements (aucun), colonnes en base, une seule entrée RESILIATION (auteur, motif rogné, avant sans résiliation, après avec, rien d’autre ne change) ; seuls le contrat et le journal sont écrits', async () => {
       const cas = {
         SA: [{}, {}, ['2025-02-10', 'CLIENT', 'ORDINAIRE', '2025-03-17', MOTIF]],
-        // Au plus tôt exact (préavis de 1 mois), à l'initiative de la société.
-        AD: [{}, { initiative: 'SOCIETE', dateEffet: '09-03-2025' }, ['2025-02-10', 'SOCIETE', 'ORDINAIRE', '2025-03-09', MOTIF]],
-        // Motifs légaux : au plus tôt le jour de la demande, sans préavis.
+        // Au plus tôt exact (préavis de 1 mois, de date à date : le 10-03-2025), à l'initiative de la société.
+        AD: [{}, { initiative: 'SOCIETE', dateEffet: '10-03-2025' }, ['2025-02-10', 'SOCIETE', 'ORDINAIRE', '2025-03-10', MOTIF]],
+        // Motifs légaux : au plus tôt le jour de la réception, sans préavis.
         'AD-COM': [{}, { nature: 'FAUTE_PRESTATAIRE', dateEffet: '10-02-2025' }, ['2025-02-10', 'CLIENT', 'FAUTE_PRESTATAIRE', '2025-02-10', MOTIF]],
         DIR: [{}, { nature: 'MOTIF_CONTRAT', dateDemande: '01-07-2025', dateEffet: '15-08-2025' }, ['2025-07-01', 'CLIENT', 'MOTIF_CONTRAT', '2025-08-15', MOTIF]],
-        AT: [{ regimeConsommateur: true }, { nature: 'RETRACTATION', dateDemande: '05-01-2025', dateEffet: '05-01-2025' }, ['2025-01-05', 'CLIENT', 'RETRACTATION', '2025-01-05', MOTIF]],
+        // Rétractation d'un consommateur : date d'effet avant sa réception (R-1000-2), sans avertissement.
+        AT: [{ regimeConsommateur: true }, { nature: 'RETRACTATION', dateDemande: '05-01-2025', dateEffet: '03-01-2025' }, ['2025-01-05', 'CLIENT', 'RETRACTATION', '2025-01-03', MOTIF]],
         // Dates en AAAA-MM-JJ, « jusqu'au terme » à false, motif entouré d'espaces.
         AT2: [{}, { dateDemande: '2025-02-10', dateEffet: '2025-03-31', jusquAuTerme: false, motif: '  TEST motif entouré d’espaces  ' }, ['2025-02-10', 'CLIENT', 'ORDINAIRE', '2025-03-31', 'TEST motif entouré d’espaces']],
       };
@@ -298,12 +316,12 @@ if (!process.env.TEST_DATABASE_URL) {
     // Noter : refus de saisie (400, avant toute lecture du contrat) et leur ordre.
     // ==================================================================================================================
 
-    // Ordre : date de la demande, initiative, nature, date d'effet, « jusqu'au terme », motif, motif légal à l'initiative de la
+    // Ordre : date de réception (dateDemande), initiative, nature, date d'effet, « jusqu'au terme », motif, motif légal à l'initiative de la
     // société ; chaque cas rend aussi invalides les champs qui suivent, pour prouver l'ordre. Écarte : une date au format libre ou
     // impossible (31-02) acceptée ; une liste ouverte (minuscules, valeur inconnue) ; « jusqu'au terme » accepté sous une autre
     // forme que l'absence, null ou false (B1 : hors du lot) ; un motif trop court, trop long, ou avec un caractère de contrôle ou
     // invisible ; un motif légal noté à l'initiative de la société ; un refus de saisie rendu après la recherche du contrat (404).
-    test('noter, saisie : chaque refus 400 au message exact, dans l’ordre (demande, initiative, nature, effet, jusqu’au terme, motif, motif légal de la société), avant la recherche du contrat ; rien d’écrit', async () => {
+    test('noter, saisie : chaque refus 400 au message exact, dans l’ordre (réception, initiative, nature, effet, jusqu’au terme, motif, motif légal de la société), avant la recherche du contrat ; rien d’écrit', async () => {
       const c = await contrat();
       const tout = { dateDemande: 'hier', initiative: 'client', nature: 'ordinaire', dateEffet: 'fin du mois', jusquAuTerme: true, motif: 'ab' };
       const cas = [];
@@ -353,7 +371,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Écarte : une résiliation notée sur un contrat terminé ou annulé ; une seconde résiliation qui remplacerait la première ; une
     // demande datée de demain (jour de la société) acceptée ; une demande du jour refusée comme « future » (comparaison d'une date
     // avec heure au jour) ; un 404 qui écrirait.
-    test('noter, contrat : 404 inexistant ; 409 terminé ou annulé ; 409 résiliation déjà notée (la première reste) ; 400 demande de demain ; demande et effet du jour admis', async () => {
+    test('noter, contrat : 404 inexistant ; 409 terminé ou annulé ; 409 résiliation déjà notée (la première reste) ; 400 réception de demain ; réception et effet du jour admis', async () => {
       const termine = await contrat();
       await b.ok(b.cloturerLigne(termine.id, termine.lignes[0].id, '31-01-2025'));
       await b.ok(b.changerStatut(termine.id, 'TERMINE'));
@@ -368,36 +386,111 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(choisir(await enBase(deja.id), ['effet', 'motif']), { effet: '2025-03-17', motif: MOTIF }, 'la première résiliation reste');
       const sansPreavis = await contrat({ preavisMois: 0 });
       const demain = fr(plusJours(b.jour, 1));
-      await b.refuse(() => resilier(sansPreavis.id, corpsResiliation({ dateDemande: demain, dateEffet: demain })), 400, REFUS.demandeFuture, 'demande de demain');
+      await b.refuse(() => resilier(sansPreavis.id, corpsResiliation({ dateDemande: demain, dateEffet: demain })), 400, REFUS.demandeFuture, 'réception de demain');
       await b.refuse(() => resilier(sansPreavis.id, corpsResiliation({ dateDemande: fr(plusJours(b.jour, 400)), dateEffet: fr(plusJours(b.jour, 400)) })), 400, REFUS.demandeFuture, 'demande dans plus d’un an');
       await resilie(sansPreavis.id, { dateDemande: fr(b.jour), dateEffet: fr(b.jour) });
       assert.deepEqual(choisir(await enBase(sansPreavis.id), ['demande', 'effet']), { demande: b.jour, effet: b.jour }, 'demande et effet du jour');
     });
 
-    // « Oui, motifs légaux compris » ; lecture retenue (choix par défaut, à confirmer) : le défaut d'information et la rétractation
-    // ne valent que pour un client consommateur ou non-professionnel, régime « Oui » du contrat ou client actuellement particulier.
-    // Écarte : ces motifs admis pour une entreprise ou une association au régime « Non » ; un régime lu sur le seul contrat (un
-    // client devenu particulier refusé) ; la faute du prestataire ou le motif prévu au contrat réservés au consommateur.
-    test('motifs du consommateur : défaut d’information et rétractation refusés (400) pour une entreprise ou une association au régime « Non » ; rétractation admise au régime « Oui » et pour un client devenu particulier ; faute du prestataire et motif prévu au contrat admis pour une entreprise ; rien d’écrit à chaque refus', async () => {
-      const entreprise = await contrat({ dureeEngagementMois: 12, reconductionTacite: true });
-      const association = await contrat({ client: await nouveauClient('ASSOCIATION', 'association'), regimeConsommateur: false });
+    // « Oui, motifs légaux compris » ; lecture retenue (choix par défaut, à confirmer) : le défaut d'information (L215-1) ne vaut
+    // que pour un client consommateur ou non-professionnel, régime « Oui » du contrat ou client actuellement particulier ; depuis
+    // ce7a1410 (R-1000-1), la rétractation n'est plus réservée au consommateur (test suivant). Écarte : le défaut d'information
+    // admis pour une entreprise ou une association au régime « Non » ; un régime lu sur le seul contrat (un client devenu
+    // particulier refusé) ; la faute du prestataire ou le motif prévu au contrat réservés au consommateur, ou avertis.
+    test('défaut d’information réservé au consommateur : refusé (400) pour une entreprise ou une association au régime « Non », admis au régime « Oui » et pour un client devenu particulier ; inexécution par le prestataire et motif prévu au contrat admis pour une entreprise, sans avertissement ; rien d’écrit à chaque refus', async () => {
+      const options = { dureeEngagementMois: 12, reconductionTacite: true };
+      const corps = { nature: 'DEFAUT_INFORMATION', dateDemande: '10-01-2026', dateEffet: '10-01-2026' };
+      const entreprise = await contrat(options);
+      const association = await contrat({ client: await nouveauClient('ASSOCIATION', 'association'), regimeConsommateur: false, ...options });
       for (const [quoi, c] of [['entreprise', entreprise], ['association, régime non', association]]) {
-        for (const nature of ['DEFAUT_INFORMATION', 'RETRACTATION']) {
-          await b.refuse(() => resilier(c.id, corpsResiliation({ nature, dateDemande: '10-01-2026', dateEffet: '10-01-2026' })), 400, REFUS.motifConsommateur, `${quoi}, ${nature}`);
-        }
+        await b.refuse(() => resilier(c.id, corpsResiliation(corps)), 400, REFUS.motifConsommateur, quoi);
       }
-      const regimeOui = await contrat({ regimeConsommateur: true });
-      await resilie(regimeOui.id, { nature: 'RETRACTATION', dateEffet: '10-02-2025' });
+      const regimeOui = await contrat({ regimeConsommateur: true, ...options });
+      assert.deepEqual((await resilie(regimeOui.id, corps)).avertissements, [], 'régime oui : admis, sans avertissement');
       const client = await nouveauClient('B2B_FRANCE', 'devenu particulier');
-      const devenuParticulier = await contrat({ client, regimeConsommateur: false });
+      const devenuParticulier = await contrat({ client, regimeConsommateur: false, ...options });
       assert.equal((await b.ok(b.appeler('put', `/clients/${client.id}`, { typeClient: 'PARTICULIER' }))).typeClient, 'PARTICULIER');
-      await resilie(devenuParticulier.id, { nature: 'RETRACTATION', dateEffet: '10-02-2025' });
-      assert.deepEqual(choisir(await enBase(devenuParticulier.id), ['nature', 'effet']), { nature: 'RETRACTATION', effet: '2025-02-10' });
+      assert.deepEqual((await resilie(devenuParticulier.id, corps)).avertissements, [], 'devenu particulier : admis, sans avertissement');
+      assert.deepEqual(choisir(await enBase(devenuParticulier.id), ['nature', 'effet']), { nature: 'DEFAUT_INFORMATION', effet: '2026-01-10' });
       for (const nature of ['FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT']) {
         const c = await contrat({ preavisMois: 2 });
-        await resilie(c.id, { nature, dateEffet: '10-02-2025' });
+        assert.deepEqual((await resilie(c.id, { nature, dateEffet: '10-02-2025' })).avertissements, [], `${nature} : aucun avertissement`);
         assert.deepEqual(choisir(await enBase(c.id), ['nature', 'effet']), { nature, effet: '2025-02-10' }, `${nature} : entreprise au régime « Non », sans préavis`);
       }
+    });
+
+    // Rétractation (avis de l'expert-comptable du 23-12-2026 : R-1000-1, admise pour tout client, un professionnel ne se rétractant
+    // que dans les conditions de L221-3, que l'API ne voit pas, d'où un avertissement seul ; R-1000-2, sans demande expresse
+    // d'exécution anticipée, rien n'est dû : date d'effet entre la veille du début et le jour de la réception, inclus). Contrat du
+    // 01-01-2025, préavis de 1 mois (ignoré). Écarte : la rétractation refusée à une entreprise ou à une association au régime
+    // « Non » (règle d'avant ce7a1410) ; l'avertissement L221-3 absent pour un professionnel, ou servi à un consommateur ; une date
+    // d'effet après la réception admise (borne large), ou la réception elle-même refusée (borne stricte) ; un préavis appliqué à
+    // la rétractation ; une date d'effet avant la veille du début admise ; l'ordre des deux refus de date inversé.
+    test('rétractation : admise pour tout client, avertissement L221-3 pour un professionnel (entreprise, association au régime « Non ») et pas pour un consommateur ; date d’effet entre la veille du début et le jour de la réception inclus ; au-delà de la réception, 400 au message exact ; avant la veille du début, 400 ; rien d’écrit à chaque refus', async () => {
+      const retractation = (extra) => ({ nature: 'RETRACTATION', dateDemande: '10-01-2025', ...extra });
+      const entreprise = await contrat();
+      for (const effet of ['11-01-2025', '10-02-2025']) {
+        await b.refuse(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: effet }))), 400, REFUS.retractationApresReception('10-01-2025'), `entreprise, effet le ${effet}`);
+      }
+      await b.refuse(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: '30-12-2024' }))), 400, REFUS.effetAvantDebut('31-12-2024'), 'effet avant la veille du début');
+      // Ordre : un contrat qui commence après la réception, effet au lendemain de la réception, avant la veille du début.
+      const tardif = await contrat({ dateDebut: '01-06-2025', lignes: [b.ligne({ dateDebut: '01-06-2025' })] });
+      await b.refuse(() => resilier(tardif.id, corpsResiliation(retractation({ dateEffet: '11-01-2025' }))), 400, REFUS.retractationApresReception('10-01-2025'), 'deux bornes dépassées : la réception d’abord');
+      // Le jour de la réception, malgré le préavis de 1 mois : admis, avec l'avertissement L221-3.
+      const { res, tables } = await ecriture(() => resilier(entreprise.id, corpsResiliation(retractation({ dateEffet: '10-01-2025' }))), 200, 'entreprise, effet le jour de la réception');
+      assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier']);
+      assert.deepEqual(res.body.avertissements, [TEXTES.avertissementL2213], 'entreprise : avertissement L221-3');
+      assert.deepEqual(choisir(await enBase(entreprise.id), ['demande', 'initiative', 'nature', 'effet']), { demande: '2025-01-10', initiative: 'CLIENT', nature: 'RETRACTATION', effet: '2025-01-10' });
+      const particulier = await nouveauClient('PARTICULIER', 'particulier rétractation');
+      for (const [quoi, extraContrat, effet, attendu] of [
+        ['association, régime non, effet entre les deux', { client: await nouveauClient('ASSOCIATION', 'association rétractation'), regimeConsommateur: false }, '05-01-2025', [TEXTES.avertissementL2213]],
+        ['association, régime oui, veille du début', { client: await nouveauClient('ASSOCIATION', 'association oui'), regimeConsommateur: true }, '31-12-2024', []],
+        ['entreprise, régime oui, jour de la réception', { regimeConsommateur: true }, '10-01-2025', []],
+        ['particulier, veille du début', { client: particulier }, '31-12-2024', []],
+      ]) {
+        const c = await contrat(extraContrat);
+        assert.deepEqual((await resilie(c.id, retractation({ dateEffet: effet }))).avertissements, attendu, quoi);
+        assert.equal(fr((await enBase(c.id)).effet), effet, `${quoi} : date d’effet`);
+      }
+    });
+
+    // R-1000-2 : sans demande expresse d'exécution anticipée, rien n'est dû, la date d'effet est la veille du début ; « La lister
+    // jusqu'à son avoir » (B2) vaut aussi pour une période facturée avant la rétractation. Abonnement mensuel du 01-01-2025 à
+    // 100,00 € HT par mois. Écarte : une période d'un jour ou d'un mois facturée après une rétractation à la veille du début (le
+    // 01-01, 3,23 € ; janvier, 100,00 €) ; une période due dans la facturation automatique ; une facture de janvier encore
+    // créable ; janvier, déjà facturé et émis, oublié de la liste, compté comme un écart de concordance, ou rendu à facturer après
+    // son avoir total ; une clôture admise avant l'avoir ; une ligne close après la veille de son début.
+    test('rétractation à effet la veille du début : aucune période ni rien à facturer (0 €, rien dû à la facturation automatique, facture de janvier introuvable) ; janvier déjà facturé et émis reste listé au-delà de l’effet, sans écart de concordance, jusqu’à son avoir total, sans nouvelle facture à créer ; clôture ensuite, ligne close la veille de son début', async () => {
+      const corps = { nature: 'RETRACTATION', dateDemande: '10-01-2025', dateEffet: '31-12-2024' };
+      const vide = await contrat({ regimeConsommateur: true });
+      assert.deepEqual((await resilie(vide.id, corps)).avertissements, [], 'consommateur, rien de facturé : aucun avertissement');
+      const e = await b.echeancier(vide.id);
+      assert.deepEqual([e.finFacturation, e.finResiliation, e.calculeJusquAu, e.sansFinConnue, e.periodes, e.ecartConcordance, e.periodesFactureesAuDelaResiliation],
+        ['2024-12-31', '2024-12-31', null, false, [], null, []], 'aucune période');
+      await b.refuse(() => b.apercu(vide.id, '2025-01-01'), 404, REFUS.echeanceIntrouvable, 'aperçu de janvier');
+      await b.refuse(() => b.creer(vide.id, '2025-01-01', { totalHtAttendu: 100 }), 404, REFUS.echeanceIntrouvable, 'facture de janvier');
+      const automatique = async () => (await b.ok(b.appeler('get', '/contrats-recurrents/facturation-automatique'))).periodesSansFacture.map((p) => p.contrat.id);
+      assert.ok(!(await automatique()).includes(vide.id), 'facturation automatique : rien de dû');
+      // Janvier facturé et émis avant la rétractation d'une entreprise : avertissements dans l'ordre (période, L221-3).
+      const facture = await contrat();
+      const janvier = await b.facturer(facture.id, '2025-01-01');
+      await b.emise(janvier.id);
+      const numero = (await b.facture(janvier.id)).numero;
+      assert.ok(numero, 'janvier numérotée');
+      assert.deepEqual((await resilie(facture.id, corps)).avertissements, [TEXTES.avertissementUnePeriode, TEXTES.avertissementL2213], 'période au-delà, puis L221-3');
+      let ef = await b.echeancier(facture.id);
+      assert.deepEqual([ef.periodes, ef.ecartConcordance, ef.periodesFactureesAuDelaResiliation], [[], null, [
+        { periodeDebut: '2025-01-01', fin: '2025-01-31', factures: [{ id: janvier.id, numero, statut: 'EMISE' }], message: TEXTES.factureeAuDela('31-12-2024') },
+      ]], 'janvier listée au-delà, aucune période à facturer');
+      await b.refuse(() => b.changerStatut(facture.id, 'TERMINE'), 409, REFUS.clotureAuDela('01-01-2025', '31-12-2024'), 'clôture avant l’avoir');
+      await b.ok(b.avoirTotal(janvier.id));
+      ef = await b.echeancier(facture.id);
+      assert.deepEqual([ef.periodes, ef.periodesFactureesAuDelaResiliation, ef.ecartConcordance], [[], [], null], 'après l’avoir total : rien de listé, rien à facturer');
+      await b.refuse(() => b.creer(facture.id, '2025-01-01', { totalHtAttendu: 100 }), 404, REFUS.echeanceIntrouvable, 'aucune nouvelle facture de janvier');
+      assert.ok(!(await automatique()).includes(facture.id), 'facturation automatique : rien de dû après l’avoir');
+      const { tables } = await ecriture(() => b.changerStatut(facture.id, 'TERMINE'), 200, 'clôture');
+      assert.deepEqual(tables, ['ContratRecurrent', 'ContratRecurrentLigne', 'JournalSaisieChantier']);
+      assert.deepEqual((await lignesEnBase(facture.id)).map((l) => [l.dateDebut, l.dateFin]), [['2025-01-01', '2024-12-31']], 'ligne close la veille de son début');
     });
 
     // L215-1 (avis de l'expert-comptable, R-K3-3) : la résiliation à tout moment pour défaut d'information ne vaut qu'à compter de
@@ -417,36 +510,43 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(choisir(await enBase(tacite.id), ['demande', 'nature', 'effet']), { demande: '2026-01-01', nature: 'DEFAUT_INFORMATION', effet: '2026-01-01' });
     });
 
-    // « Au jour près » ; date d'effet au plus tôt la veille du même jour, préavis mois plus tard, mois plafonnés (lecture retenue,
-    // choix par défaut, à confirmer ; exemple E2 de l'avis de l'expert-comptable). Chaque attendu écarte :
-    //  - E2 (10-03-2025, 1 mois) → 09-04-2025 : le même jour un mois plus tard (10-04), le dernier jour du mois (30-04) ;
-    //  - 31-01-2025, 1 mois → 27-02-2025 : 30 jours plus tard (02-03), le débordement de Date.UTC (03-03, veille 02-03), le dernier
-    //    jour du mois suivant sans la veille (28-02) ; 26-02 refusé, 27-02 admis ;
-    //  - 31-12-2024, 2 mois → 27-02-2025 (anniversaire plafonné au 28-02) : 28-02 ou 01-03 par débordement ;
-    //  - préavis 0 et motif légal (préavis de 2 mois ignoré) : le jour de la demande, la veille refusée ;
+    // « Au jour près » ; préavis de date à date (avis de l'expert-comptable du 23-12-2026, R-1000-3, question posée à Nelson ;
+    // correction de ce7a1410) : date d'effet au plus tôt le même quantième, préavis mois après la réception, ou le dernier jour du
+    // mois s'il n'existe pas. Chaque attendu écarte :
+    //  - E2 (10-03-2025, 1 mois) → 10-04-2025 : la veille du même jour (09-04, lecture d'avant ce7a1410), 30 jours (09-04), le
+    //    dernier jour du mois (30-04) ;
+    //  - 15-01-2025, 2 mois → 15-03-2025 : la veille (14-03), 60 jours (16-03), le dernier jour du mois (31-03) ;
+    //  - 31-01-2025, 1 mois → 28-02-2025 (dernier jour du mois) : la veille du jour plafonné (27-02), 30 jours (02-03), le
+    //    débordement de Date.UTC (03-03) ;
+    //  - 31-01-2024, 1 mois → 29-02-2024 (année bissextile) : un février de 28 jours (28-02), 30 jours (01-03), la veille (28-02) ;
+    //  - 31-12-2024, 2 mois → 28-02-2025 : le débordement (03-03), la veille (27-02) ;
+    //  - préavis 0 et motif légal (préavis de 2 mois ignoré) : le jour de la réception, la veille refusée ;
     //  - préavis non renseigné (contrat d'avant K-3a-1) : 409 pour une résiliation ordinaire, un motif légal admis ;
     //  - comparaison inversée (un effet plus tardif refusé).
-    test('préavis au jour près : au plus tôt la veille du même jour, préavis mois plus tard, mois plafonnés (E2 : 09-04-2025 ; 31-01 → 27-02 ; 31-12, 2 mois → 27-02) ; préavis 0 ou motif légal : le jour de la demande ; préavis non renseigné : 409 pour une résiliation ordinaire ; refus 400 au message exact, admis à la borne et au-delà', async () => {
+    test('préavis de date à date : au plus tôt le même quantième, préavis mois après la réception, ou le dernier jour du mois (E2 : 10-04-2025 ; 15-01, 2 mois → 15-03 ; 31-01 → 28-02 ; 31-01-2024 → 29-02-2024 ; 31-12, 2 mois → 28-02) ; préavis 0 ou motif légal : le jour de la réception ; préavis non renseigné : 409 pour une résiliation ordinaire ; refus 400 au message exact, admis à la borne et au-delà', async () => {
       for (const [preavis, demande, borne, veilleBorne, plusTard] of [
-        [1, '10-03-2025', '09-04-2025', '08-04-2025', '10-04-2025'],
-        [1, '31-01-2025', '27-02-2025', '26-02-2025', '28-02-2025'],
-        [2, '31-12-2024', '27-02-2025', '26-02-2025', '01-03-2025'],
+        [1, '10-03-2025', '10-04-2025', '09-04-2025', '11-04-2025'],
+        [2, '15-01-2025', '15-03-2025', '14-03-2025', '16-03-2025'],
+        [1, '31-01-2025', '28-02-2025', '27-02-2025', '01-03-2025'],
+        [1, '31-01-2024', '29-02-2024', '28-02-2024', '01-03-2024'],
+        [2, '31-12-2024', '28-02-2025', '27-02-2025', '01-03-2025'],
       ]) {
-        const c = await contrat({ preavisMois: preavis });
-        await b.refuse(() => resilier(c.id, corpsResiliation({ dateDemande: demande, dateEffet: veilleBorne })), 400, REFUS.effetAvantPreavis(borne, preavis), `préavis ${preavis}, demande ${demande}, effet ${veilleBorne}`);
-        await b.refuse(() => resilier(c.id, corpsResiliation({ dateDemande: demande, dateEffet: demande })), 400, REFUS.effetAvantPreavis(borne, preavis), `préavis ${preavis}, effet le jour de la demande`);
+        const extra = { preavisMois: preavis, dateDebut: '01-01-2024', lignes: [b.ligne({ dateDebut: '01-01-2024' })] };
+        const c = await contrat(extra);
+        await b.refuse(() => resilier(c.id, corpsResiliation({ dateDemande: demande, dateEffet: veilleBorne })), 400, REFUS.effetAvantPreavis(borne, preavis), `préavis ${preavis}, réception ${demande}, effet ${veilleBorne}`);
+        await b.refuse(() => resilier(c.id, corpsResiliation({ dateDemande: demande, dateEffet: demande })), 400, REFUS.effetAvantPreavis(borne, preavis), `préavis ${preavis}, effet le jour de la réception`);
         await resilie(c.id, { dateDemande: demande, dateEffet: borne });
-        assert.equal(fr((await enBase(c.id)).effet), borne, `préavis ${preavis}, demande ${demande} : borne admise`);
-        const tard = await contrat({ preavisMois: preavis });
+        assert.equal(fr((await enBase(c.id)).effet), borne, `préavis ${preavis}, réception ${demande} : borne admise`);
+        const tard = await contrat(extra);
         await resilie(tard.id, { dateDemande: demande, dateEffet: plusTard });
-        assert.equal(fr((await enBase(tard.id)).effet), plusTard, `préavis ${preavis}, demande ${demande} : effet plus tardif admis`);
+        assert.equal(fr((await enBase(tard.id)).effet), plusTard, `préavis ${preavis}, réception ${demande} : effet plus tardif admis`);
       }
       const sansPreavis = await contrat({ preavisMois: 0 });
-      await b.refuse(() => resilier(sansPreavis.id, corpsResiliation({ dateEffet: '09-02-2025' })), 400, REFUS.effetAvantDemande('10-02-2025'), 'préavis 0, effet la veille de la demande');
+      await b.refuse(() => resilier(sansPreavis.id, corpsResiliation({ dateEffet: '09-02-2025' })), 400, REFUS.effetAvantDemande('10-02-2025'), 'préavis 0, effet la veille de la réception');
       await resilie(sansPreavis.id, { dateEffet: '10-02-2025' });
       for (const nature of ['FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT']) {
         const c = await contrat({ preavisMois: 2 });
-        await b.refuse(() => resilier(c.id, corpsResiliation({ nature, dateEffet: '09-02-2025' })), 400, REFUS.effetAvantDemande('10-02-2025'), `${nature}, effet la veille de la demande`);
+        await b.refuse(() => resilier(c.id, corpsResiliation({ nature, dateEffet: '09-02-2025' })), 400, REFUS.effetAvantDemande('10-02-2025'), `${nature}, effet la veille de la réception`);
         await resilie(c.id, { nature, dateEffet: '10-02-2025' });
       }
       // Contrat d'avant K-3a-1 : préavis vide en base (aucune facture : l'écriture directe est admise).
@@ -522,36 +622,36 @@ if (!process.env.TEST_DATABASE_URL) {
     // ==================================================================================================================
 
     // « Oui, la date d'effet arrête tout » ; « Au jour près » ; prorata existant (« Une période incomplète […] est au prorata des
-    // jours de cette période », F mois par mois, Q4 A ; remise au prorata, Q7 A ; arrondi une seule fois). Abonnement trimestriel
-    // à échoir remisé de 10 %, 100,00 € HT par mois, effet le 17-05-2025 : T2 du 01-04 au 17-05, F = 1 + 17/31 = 48/31 mois ;
-    // HT = 270 × 48/93 = 139,354… → 139,35 € ; base 100 × 48/31 = 154,838… → 154,84 € ; remise 15,49 €. Contrat de maintenance
-    // trimestriel échu au même prix : 154,84 €, facturé le 17-05-2025. Chaque attendu écarte :
-    //  - la période non bornée : 270,00 € (300,00 € pour la maintenance), et des périodes après l'effet ;
-    //  - la date d'effet exclue (dernier jour le 16-05) : F = 47/31, 136,45 € (151,61 €) ;
-    //  - un prorata sur les jours de la période (47 j sur 91) : 139,45 € (154,95 €) ;
-    //  - une borne à la fin du mois de l'effet (31-05) : 180,00 € (200,00 €) ;
-    //  - la remise appliquée au montant de base déjà arrondi (154,84 × 0,9 = 139,356) : 139,36 € ; la remise arrondie à part
-    //    (15,4838… → 15,48 €, HT = 154,84 − 15,48 = 139,36 €) ;
-    //  - une troncature au lieu de l'arrondi : base 154,83 € ;
+    // jours de cette période », F mois par mois, Q4 A ; arrondi une seule fois). Abonnement trimestriel à échoir remisable sans
+    // remise (taux 0 : une date d'effet en cours de période est admise, test suivant pour un taux non nul), 100,00 € HT par mois,
+    // effet le 17-05-2025 : T2 du 01-04 au 17-05, F = 1 + 17/31 = 48/31 mois ; HT = base = 100 × 48/31 = 154,838… → 154,84 €.
+    // Contrat de maintenance trimestriel échu au même prix : 154,84 €, facturé le 17-05-2025. Chaque attendu écarte :
+    //  - la période non bornée : 300,00 €, et des périodes après l'effet ;
+    //  - la date d'effet exclue (dernier jour le 16-05) : F = 47/31, 151,61 € ;
+    //  - un prorata sur les jours de la période (47 j sur 91) : 154,95 € ;
+    //  - une borne à la fin du mois de l'effet (31-05) : 200,00 € ;
+    //  - une troncature au lieu de l'arrondi : 154,83 € ;
+    //  - un taux nul compté comme une remise (refus 409 de la date d'effet) ;
     //  - pour le contrat échu, une facturation prévue à la fin du trimestre (30-06) au lieu du dernier jour facturé ;
-    //  - TVA de l'aperçu calculée sur la période entière (54,00 €) : 27,87 € attendus, TTC 167,22 €.
-    test('échéancier borné au jour près : dernière période raccourcie à la date d’effet incluse, au prorata (abonnement trimestriel remisé : 139,35 €, base 154,84 €, remise 15,49 € ; maintenance trimestrielle échue : 154,84 € facturés le 17-05-2025) ; finFacturation et finResiliation ; aperçu et facture de la période raccourcie ; période après l’effet introuvable ; facturation automatique bornée', async () => {
-      const abonnement = await contrat({ periodiciteFacturationMois: 3, tauxRemise: '10', lignes: [b.ligne({ designation: 'TEST Abonnement trimestriel K-3a-2a' })] });
+    //  - TVA de l'aperçu calculée sur la période entière (60,00 €) : 30,97 € attendus, TTC 185,81 €.
+    test('échéancier borné au jour près : dernière période raccourcie à la date d’effet incluse, au prorata (abonnement trimestriel à taux de remise nul : 154,84 € ; maintenance trimestrielle échue : 154,84 € facturés le 17-05-2025) ; finFacturation et finResiliation ; aperçu et facture de la période raccourcie ; période après l’effet introuvable ; facturation automatique bornée', async () => {
+      const abonnement = await contrat({ periodiciteFacturationMois: 3, tauxRemise: '0', lignes: [b.ligne({ designation: 'TEST Abonnement trimestriel K-3a-2a' })] });
       const maintenance = await contrat({ type: 'MAINTENANCE', periodiciteFacturationMois: 3, terme: 'ECHU', lignes: [b.ligne({ designation: 'TEST Maintenance trimestrielle K-3a-2a' })] });
       const avant = await b.echeancier(abonnement.id);
-      assert.deepEqual([avant.finFacturation, avant.finResiliation, avant.sansFinConnue, avant.periodes[1].totalHt], [null, null, true, 270], 'avant la résiliation : T2 entier, sans fin connue');
+      assert.deepEqual([avant.finFacturation, avant.finResiliation, avant.sansFinConnue, avant.periodes[1].totalHt], [null, null, true, 300], 'avant la résiliation : T2 entier, sans fin connue');
       for (const c of [abonnement, maintenance]) await resilie(c.id, { dateDemande: '10-03-2025', dateEffet: '17-05-2025' });
       // Témoin exact, hors du code de l'application.
-      const t2 = exact.abonnement({ prix: '100', taux: '10', debut: '2025-04-01', fin: '2025-05-17' });
-      assert.deepEqual([t2.ht, t2.base], [13935n, 15484n], 'témoin : 139,35 € et 154,84 €');
+      const t2 = exact.abonnement({ prix: '100', taux: '0', debut: '2025-04-01', fin: '2025-05-17' });
+      assert.deepEqual([t2.ht, t2.base], [15484n, 15484n], 'témoin : 154,84 €');
       assert.equal(exact.abonnement({ prix: '100', debut: '2025-04-01', fin: '2025-05-17' }, exact.tronque).base, 15483n, 'témoin : la troncature donnerait 154,83 €');
+      assert.equal(exact.abonnement({ prix: '100', debut: '2025-04-01', fin: '2025-05-16' }).ht, 15161n, 'témoin : la date d’effet exclue donnerait 151,61 €');
       const ligneDe = (e) => e.periodes.map((p) => [p.debut, p.fin, p.dateFacturationPrevue, p.totalHt, p.lignes.map((l) => [l.debut, l.fin, l.montantHt, l.montantBaseHt, l.remiseHt])]);
       const ea = await b.echeancier(abonnement.id);
       assert.deepEqual([ea.finEngagement, ea.finFacturation, ea.finResiliation, ea.calculeJusquAu, ea.sansFinConnue, ea.ecartConcordance, ea.periodesFactureesAuDelaResiliation],
         [null, '2025-05-17', '2025-05-17', '2025-05-17', false, null, []], 'abonnement : bornes de l’échéancier');
       assert.deepEqual(ligneDe(ea), [
-        ['2025-01-01', '2025-03-31', '2025-01-01', 270, [['2025-01-01', '2025-03-31', 270, 300, 30]]],
-        ['2025-04-01', '2025-05-17', '2025-04-01', 139.35, [['2025-04-01', '2025-05-17', 139.35, 154.84, 15.49]]],
+        ['2025-01-01', '2025-03-31', '2025-01-01', 300, [['2025-01-01', '2025-03-31', 300, 300, 0]]],
+        ['2025-04-01', '2025-05-17', '2025-04-01', 154.84, [['2025-04-01', '2025-05-17', 154.84, 154.84, 0]]],
       ], 'abonnement : périodes');
       const em = await b.echeancier(maintenance.id);
       assert.deepEqual([em.finFacturation, em.finResiliation, em.calculeJusquAu], ['2025-05-17', '2025-05-17', '2025-05-17'], 'maintenance : bornes');
@@ -562,22 +662,84 @@ if (!process.env.TEST_DATABASE_URL) {
       // Facturation automatique (K-2) : mêmes périodes sans facture, bornées.
       const automatique = await b.ok(b.appeler('get', '/contrats-recurrents/facturation-automatique'));
       const sansFacture = (id) => automatique.periodesSansFacture.filter((p) => p.contrat.id === id).map((p) => [p.periodeDebut, p.periodeFin, p.totalHt]);
-      assert.deepEqual(sansFacture(abonnement.id), [['2025-01-01', '2025-03-31', 270], ['2025-04-01', '2025-05-17', 139.35]], 'facturation automatique : abonnement');
+      assert.deepEqual(sansFacture(abonnement.id), [['2025-01-01', '2025-03-31', 300], ['2025-04-01', '2025-05-17', 154.84]], 'facturation automatique : abonnement');
       assert.deepEqual(sansFacture(maintenance.id), [['2025-01-01', '2025-03-31', 300], ['2025-04-01', '2025-05-17', 154.84]], 'facturation automatique : maintenance');
-      // Aperçu et facture de la période raccourcie (TVA à 20 % sur 139,35 € : 27,87 €).
+      // Aperçu et facture de la période raccourcie (TVA à 20 % sur 154,84 € : 30,968 → 30,97 €).
       const apercu = await b.ok(b.apercu(abonnement.id, '2025-04-01'));
-      assert.deepEqual([apercu.periode.debut, apercu.periode.fin, apercu.totalHt, apercu.totalTva, apercu.totalTtc], ['2025-04-01', '2025-05-17', 139.35, 27.87, 167.22], 'aperçu');
+      assert.deepEqual([apercu.periode.debut, apercu.periode.fin, apercu.totalHt, apercu.totalTva, apercu.totalTtc], ['2025-04-01', '2025-05-17', 154.84, 30.97, 185.81], 'aperçu');
+      assert.equal(exact.tva(15484n, '20'), 3097n, 'témoin : TVA 30,97 €');
       const facture = await b.facturer(abonnement.id, '2025-04-01');
       const [echeance] = await b.echeancesDeFacture(facture.id);
       assert.deepEqual([echeance.periodeDebut, echeance.debut, echeance.fin, echeance.montantHt, echeance.montantBaseHt, echeance.remiseHt],
-        ['2025-04-01', '2025-04-01', '2025-05-17', '139.35', '154.84', '15.49'], 'échéance figée');
+        ['2025-04-01', '2025-04-01', '2025-05-17', '154.84', '154.84', '0.00'], 'échéance figée');
       const enBaseFacture = await b.facture(facture.id);
       assert.deepEqual([enBaseFacture.totalHt, enBaseFacture.totalTva, enBaseFacture.totalTtc, enBaseFacture.periodeDebut, enBaseFacture.periodeFin],
-        ['139.35', '27.87', '167.22', '2025-04-01', '2025-05-17'], 'facture en base');
+        ['154.84', '30.97', '185.81', '2025-04-01', '2025-05-17'], 'facture en base');
       assert.equal(centimes(apercu.totalHt), t2.ht, 'aperçu égal au témoin');
       await b.emise(facture.id);
       assert.equal((await b.facture(facture.id)).statut, 'EMISE', 'la facture de la période raccourcie s’émet');
-      for (const debut of ['2025-05-18', '2025-07-01']) await b.refuse(() => b.creer(abonnement.id, debut, { totalHtAttendu: 270 }), 404, REFUS.echeanceIntrouvable, `période du ${debut}`);
+      for (const debut of ['2025-05-18', '2025-07-01']) await b.refuse(() => b.creer(abonnement.id, debut, { totalHtAttendu: 300 }), 404, REFUS.echeanceIntrouvable, `période du ${debut}`);
+    });
+
+    // Message de Nelson du 05-12-2026 : « Ne code pas le cas d'une résiliation en cours de période payée d'avance avec remise :
+    // pose-moi la question au cadrage de la résiliation. » Correction de ce7a1410 : une date d'effet qui coupe une période (bloc
+    // civil de la périodicité) d'un abonnement à échoir trimestriel, semestriel ou annuel qui porte une remise (taux non nul, ou
+    // prix de période saisi sur une ligne) est refusée (409) ; le dernier jour de la période et la veille du début restent admis.
+    // Montants des cas admis (100,00 € HT par mois, remise de 10 %), recalculés par le témoin exact :
+    //  - contrat du 10-02-2025, effet le 31-03-2025, fin de sa première période (du 10-02 au 31-03, F = 19/28 + 1 = 47/28) : base
+    //    100 × 47/28 = 167,857… → 167,86 € ; HT 90 × 47/28 = 151,071… → 151,07 € ; remise 16,79 € ; TVA 30,21 €, TTC 181,28 €.
+    //    Écarte : une période comptée en trois mois depuis la date de début (du 10-02 au 09-05 : le 31-03 la couperait, refus
+    //    409) ; la date d'effet exclue (F = 19/28 + 30/31 : 148,17 €) ; la période suivante facturée (270,00 €) ; une remise
+    //    ignorée (167,86 €). Les lectures de l'arrondi de la remise (sur la base arrondie, ou remise arrondie à part) donnent
+    //    aussi 151,07 € : elles sont écartées par contrats-recurrents-remises.test.mjs, hors de l'objet de ce test ;
+    //  - prix de période saisi (250,00 € le trimestre, sans taux), effet le 30-06-2025 : T2 entier, 250,00 €. Écarte : la date
+    //    d'effet exclue (250 × (2 + 29/30) / 3 = 247,22 €) ; un T3 facturé ;
+    //  - veille du début (contrat du 01-04-2025, effet le 31-03-2025) : aucune période, 0 €. Écarte : un jour facturé (3,00 €).
+    // Refus : la garde retirée ; un taux nul compté comme une remise (test précédent) ; le prix saisi ignoré ; la date de début
+    // comptée comme « avant le début » (le premier jour coupe la première période) ; une autre période que le bloc civil (annuel :
+    // fin le 31-12) ; ce refus servi avant les refus 400 de la date d'effet.
+    test('abonnement payé d’avance avec remise : une date d’effet qui coupe une période est refusée (409, au message qui cite la fin de la période), taux non nul ou prix de période saisi, quelle que soit la nature ; admise au dernier jour de la période (151,07 € au centime ; 250,00 €) et à la veille du début (0 €) ; rien d’écrit à chaque refus', async () => {
+      const remise = (extra = {}) => contrat({ periodiciteFacturationMois: 3, tauxRemise: '10', ...extra });
+      // Taux de 10 %, contrat du 10-02-2025 : première période du 10-02 au 31-03, puis T2.
+      const debutFevrier = await remise({ dateDebut: '10-02-2025', lignes: [b.ligne({ designation: 'TEST Abonnement remisé K-3a-2a', dateDebut: '10-02-2025' })] });
+      for (const [effet, fin] of [['17-03-2025', '31-03-2025'], ['01-04-2025', '30-06-2025'], ['17-05-2025', '30-06-2025']]) {
+        await b.refuse(() => resilier(debutFevrier.id, corpsResiliation({ dateEffet: effet })), 409, REFUS.remiseCoupee(fin), `taux de 10 %, effet le ${effet}`);
+      }
+      await b.refuse(() => resilier(debutFevrier.id, corpsResiliation({ dateEffet: '05-03-2025' })), 400, REFUS.effetAvantPreavis('10-03-2025', 1), 'effet avant le préavis : 400 d’abord');
+      await b.refuse(() => resilier(debutFevrier.id, corpsResiliation({ nature: 'FAUTE_PRESTATAIRE', dateEffet: '10-02-2025' })), 409, REFUS.remiseCoupee('31-03-2025'), 'motif légal, effet le premier jour');
+      await b.refuse(() => resilier(debutFevrier.id, corpsResiliation({ nature: 'RETRACTATION', dateEffet: '10-02-2025' })), 409, REFUS.remiseCoupee('31-03-2025'), 'rétractation, effet le jour de la réception');
+      const res = await resilie(debutFevrier.id, { dateEffet: '31-03-2025' });
+      assert.deepEqual([res.avertissements, fr(res.resiliationEffetLe.slice(0, 10))], [[], '31-03-2025'], 'fin de la première période : admise');
+      const premiere = exact.abonnement({ prix: '100', taux: '10', debut: '2025-02-10', fin: '2025-03-31' });
+      assert.deepEqual([premiere.ht, premiere.base], [15107n, 16786n], 'témoin : 151,07 € et 167,86 €');
+      assert.equal(exact.abonnement({ prix: '100', taux: '10', debut: '2025-02-10', fin: '2025-03-30' }).ht, 14817n, 'témoin : la date d’effet exclue donnerait 148,17 €');
+      const e = await b.echeancier(debutFevrier.id);
+      assert.deepEqual([e.finFacturation, e.finResiliation, e.periodes.map((p) => [p.debut, p.fin, p.totalHt, p.lignes.map((l) => [l.montantHt, l.montantBaseHt, l.remiseHt])])],
+        ['2025-03-31', '2025-03-31', [['2025-02-10', '2025-03-31', 151.07, [[151.07, 167.86, 16.79]]]]], 'une seule période, au centime');
+      const apercu = await b.ok(b.apercu(debutFevrier.id, '2025-02-10'));
+      assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [151.07, 30.21, 181.28], 'aperçu');
+      assert.equal(exact.tva(15107n, '20'), 3021n, 'témoin : TVA 30,21 €');
+      const facture = await b.facturer(debutFevrier.id, '2025-02-10');
+      assert.deepEqual(choisir(await b.facture(facture.id), ['totalHt', 'totalTva', 'totalTtc', 'periodeDebut', 'periodeFin']),
+        { totalHt: '151.07', totalTva: '30.21', totalTtc: '181.28', periodeDebut: '2025-02-10', periodeFin: '2025-03-31' }, 'facture en base');
+      await b.refuse(() => b.creer(debutFevrier.id, '2025-04-01', { totalHtAttendu: 270 }), 404, REFUS.echeanceIntrouvable, 'T2 introuvable');
+      // Prix de période saisi, sans taux : même refus ; fin de T2 admise, T2 entier à 250,00 €.
+      const saisi = await contrat({ periodiciteFacturationMois: 3, tauxRemise: null, lignes: [b.ligne({ designation: 'TEST Prix saisi K-3a-2a', prixPeriodeHt: '250' })] });
+      await b.refuse(() => resilier(saisi.id, corpsResiliation({ dateEffet: '17-05-2025' })), 409, REFUS.remiseCoupee('30-06-2025'), 'prix de période saisi, effet le 17-05');
+      await resilie(saisi.id, { dateEffet: '30-06-2025' });
+      assert.deepEqual((await b.echeancier(saisi.id)).periodes.map((p) => [p.debut, p.fin, p.totalHt]), [['2025-01-01', '2025-03-31', 250], ['2025-04-01', '2025-06-30', 250]], 'prix saisi : T2 entier');
+      // Annuel remisé : la période est l'année civile.
+      const annuel = await contrat({ periodiciteFacturationMois: 12, tauxRemise: '5' });
+      await b.refuse(() => resilier(annuel.id, corpsResiliation({ dateEffet: '30-06-2025' })), 409, REFUS.remiseCoupee('31-12-2025'), 'annuel, effet le 30-06');
+      // Veille du début (contrat du 01-04-2025, sans préavis) : admise, aucune période ; le premier jour coupe la première.
+      const futur = await remise({ preavisMois: 0, dateDebut: '01-04-2025', lignes: [b.ligne({ dateDebut: '01-04-2025' })] });
+      await b.refuse(() => resilier(futur.id, corpsResiliation({ dateEffet: '01-04-2025' })), 409, REFUS.remiseCoupee('30-06-2025'), 'effet le premier jour du contrat');
+      await resilie(futur.id, { dateEffet: '31-03-2025' });
+      const ef = await b.echeancier(futur.id);
+      assert.deepEqual([ef.finFacturation, ef.periodes], ['2025-03-31', []], 'veille du début : aucune période');
+      await b.refuse(() => b.apercu(futur.id, '2025-04-01'), 404, REFUS.echeanceIntrouvable, 'veille du début : rien à facturer');
+      const automatique = await b.ok(b.appeler('get', '/contrats-recurrents/facturation-automatique'));
+      assert.deepEqual(automatique.periodesSansFacture.filter((p) => p.contrat.id === futur.id), [], 'facturation automatique : rien de dû');
     });
 
     // Lignes d'un contrat résilié : chacune bornée par sa propre fin ou par l'effet ; une ligne qui commence après l'effet
@@ -600,19 +762,21 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // « La lister jusqu'à son avoir » (B2) : une échéance non annulée (brouillon compris) qui couvre un jour après l'effet n'est pas
     // un écart de concordance ; elle est listée à part, son brouillon n'est pas émis, la clôture attend son avoir total ou
-    // l'abandon du brouillon. Mensuel, 100,00 € HT par mois : février émise, mars en brouillon, avril émise, puis effet le
-    // 17-03-2025. Écarte : un écart de concordance (mars figé à 100,00 € face aux 54,84 € calculés) qui bloquerait la lecture,
+    // l'abandon du brouillon. Mensuel, 100,00 € HT par mois : février émise, avril émise, puis mars en brouillon (créée après
+    // avril), puis effet le 17-03-2025. Écarte : un écart de concordance (mars figé à 100,00 € face aux 54,84 € calculés) qui
+    // bloquerait la lecture,
     // la création et l'émission d'autres factures ; une liste qui oublierait le brouillon, ou garderait une facture annulée par
     // avoir ou un brouillon abandonné ; l'émission du brouillon de mars ; une clôture ou une annulation qui passerait outre ; la
-    // facture de la période raccourcie à un autre montant que 54,84 € (17/31 de 100 €).
+    // facture de la période raccourcie à un autre montant que 54,84 € (17/31 de 100 €) ; un refus de clôture qui citerait la
+    // dernière période, ou la première échéance trouvée (avril, créée avant mars), au lieu de la plus ancienne.
     test('périodes facturées au-delà de l’effet : listées (brouillon et facture émise, numéros), sans écart de concordance ; création et émission des autres admises ; brouillon au-delà non émis (409) ; clôture refusée (409) ; listées jusqu’à l’avoir total ou l’abandon ; puis facture de la période raccourcie (54,84 €) et clôture', async () => {
       const designation = `TEST Ligne au-delà ${b.suffixe()}`;
       const c = await contrat({ lignes: [b.ligne({ designation })] });
       const fevrier = await b.facturer(c.id, '2025-02-01');
       await b.emise(fevrier.id);
-      const mars = await b.facturer(c.id, '2025-03-01');
       const avril = await b.facturer(c.id, '2025-04-01');
       await b.emise(avril.id);
+      const mars = await b.facturer(c.id, '2025-03-01');
       const numeroAvril = (await b.facture(avril.id)).numero;
       assert.ok(numeroAvril, 'avril numérotée');
       const res = await resilie(c.id);
@@ -629,6 +793,8 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => b.emettre(mars.id), 409, REFUS.emissionAuDela('17-03-2025'), 'émission du brouillon de mars');
       const janvier = await b.facturer(c.id, '2025-01-01');
       await b.emise(janvier.id);
+      // Deux périodes au-delà : le refus de la clôture cite la plus ancienne (mars), et non la première créée (avril).
+      await b.refuse(() => b.changerStatut(c.id, 'TERMINE'), 409, REFUS.clotureAuDela('01-03-2025', '17-03-2025'), 'clôture avec mars et avril au-delà');
       // Avoir total d'avril : la période sort de la liste.
       await b.ok(b.avoirTotal(avril.id));
       e = await b.echeancier(c.id);
@@ -754,6 +920,30 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([modifie.libelle, modifie.preavisMois], ['TEST Libellé après annulation', 2], 'modifiable après l’annulation');
     });
 
+    // « Non, prix gelé à la résiliation » ; correction de ce7a1410 (choix par défaut, à confirmer) : le taux d'augmentation annuelle
+    // d'un abonnement résilié ne se modifie plus (PATCH …/:id/taux-augmentation, 409 au message des options), avant le refus d'un
+    // taux inchangé, après celui d'un contrat de maintenance ; l'annulation de la résiliation lève le refus. Écarte : un taux qui
+    // changerait sous une résiliation notée (et jouerait après son annulation, depuis un autre jour) ; le refus « inchangé » servi
+    // à sa place ; un refus qui survivrait à l'annulation.
+    test('taux d’augmentation annuelle d’un abonnement résilié : PATCH …/taux-augmentation refusé 409 « Une résiliation est notée… » par l’administration et l’assistante, même taux compris ; contrat de maintenance : son propre refus d’abord ; après l’annulation, admis et journalisé ; rien d’écrit à chaque refus', async () => {
+      const modifierTaux = (id, tauxAugmentation, auth = b.par('SA')) => b.appeler('patch', `/contrats-recurrents/${id}/taux-augmentation`, { tauxAugmentation, motif: 'TEST taux sous résiliation' }, auth);
+      const c = await contrat({ preavisMois: 0, tauxAugmentation: '2,5' });
+      await resilieDepuisAujourdhui(c.id, 30);
+      for (const code of ['SA', 'AD', 'AT', 'AT2']) {
+        await b.refuse(() => modifierTaux(c.id, '3,5', b.par(code)), 409, REFUS.modificationNotee, `taux changé par ${code}`);
+      }
+      await b.refuse(() => modifierTaux(c.id, '2,5'), 409, REFUS.modificationNotee, 'même taux : la résiliation d’abord');
+      await b.refuse(() => modifierTaux(c.id, 'abc'), 400, undefined, 'taux invalide : 400 d’abord');
+      const maintenance = await contrat({ type: 'MAINTENANCE', preavisMois: 0 });
+      await resilieDepuisAujourdhui(maintenance.id, 30);
+      await b.refuse(() => modifierTaux(maintenance.id, '3'), 409, REFUS.tauxMaintenance, 'contrat de maintenance résilié');
+      assert.equal((await enBase(c.id)).effet, plusJours(b.jour, 30), 'résiliation toujours notée');
+      await b.ok(annuler(c.id));
+      const { res, nouvelles } = await ecriture(() => modifierTaux(c.id, '3,5', b.par('AT')), 200, 'taux après l’annulation');
+      assert.equal(res.body.tauxAugmentation, 3.5, 'taux modifié après l’annulation');
+      assert.deepEqual(nouvelles.map((e) => [e.action, e.auteurId]), [['MODIFICATION_TAUX_AUGMENTATION', b.comptes.AT.id]], 'journalisé');
+    });
+
     // « Oui, la date d'effet arrête tout » : aucune ligne nouvelle ne commence après la date d'effet (API et base). La ligne du jour
     // d'effet est admise et facturée ce seul jour : 1/31 de 100,00 € = 3,23 € (mars : 54,84 + 3,23 = 58,07 €). Écarte : une ligne
     // du lendemain admise ; la ligne du jour d'effet refusée (borne exclusive) ou facturée jusqu'à la fin du mois (48,39 €).
@@ -811,6 +1001,59 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.refuse(() => b.changerStatut(nonResilie.id, 'TERMINE'), 409, REFUS.lignesOuvertes, 'contrat non résilié, ligne ouverte');
     });
 
+    // Audit des droits de #1000, T1 (mutant M28) : périmètre de l'assistante technique dans la liste des périodes facturées
+    // au-delà de l'effet (règle « Factures de l'assistante technique », CR-S3 C7). Une pièce créée par l'administration y figure
+    // sans identifiant ni numéro, au statut réduit ; une pièce de son poste, avec les siens, pour toute assistante technique.
+    // Écarte : un identifiant ou un numéro de pièce hors de son périmètre rendu par cette liste.
+    test('périodes facturées au-delà, périmètre de l’assistante technique : pièce de l’administration sans identifiant ni numéro, statut réduit ; pièce de son poste lisible ; administration : tout', async () => {
+      const c = await contrat();
+      const mars = await b.facturer(c.id, '2025-03-01');
+      await b.emise(mars.id);
+      const numeroMars = (await b.facture(mars.id)).numero;
+      assert.ok(numeroMars, 'mars numérotée');
+      const avril = await b.facturer(c.id, '2025-04-01', { auth: b.par('AT') });
+      await resilie(c.id);
+      const message = TEXTES.factureeAuDela('17-03-2025');
+      assert.deepEqual((await b.echeancier(c.id)).periodesFactureesAuDelaResiliation, [
+        { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: mars.id, numero: numeroMars, statut: 'EMISE' }], message },
+        { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON' }], message },
+      ], 'administration : toutes les pièces');
+      for (const code of ASSISTANTES) {
+        assert.deepEqual((await b.echeancier(c.id, b.par(code))).periodesFactureesAuDelaResiliation, [
+          { periodeDebut: '2025-03-01', fin: '2025-03-31', factures: [{ id: null, numero: null, statut: 'EMISE' }], message },
+          { periodeDebut: '2025-04-01', fin: '2025-04-30', factures: [{ id: avril.id, numero: null, statut: 'BROUILLON' }], message },
+        ], `${code} : pièces de son poste seulement`);
+      }
+    });
+
+    // Audit des droits de #1000, T2 (mutant M18b) : un contrat résilié se clôt à partir de la date d'effet, même si ses lignes
+    // finissent avant (B4 ; jusque-là, la résiliation reste annulable). Écarte : une clôture admise avant l'effet parce que le
+    // dernier jour facturé est déjà atteint.
+    test('clôture d’un contrat résilié dont les lignes finissent avant l’effet : refusée (409, à la date d’effet), rien d’écrit ; la résiliation reste annulable', async () => {
+      const c = await contrat({ preavisMois: 0 });
+      await b.ok(b.cloturerLigne(c.id, c.lignes[0].id, fr(b.jour)));
+      await resilieDepuisAujourdhui(c.id, 10);
+      const effetFr = fr(plusJours(b.jour, 10));
+      for (const code of ['SA', 'AT']) {
+        await b.refuse(() => b.changerStatut(c.id, 'TERMINE', b.par(code)), 409, REFUS.clotureAvantEffet(effetFr), `clôture par ${code}, lignes finies, effet à venir`);
+      }
+      assert.equal((await enBase(c.id)).statut, 'ACTIF', 'contrat toujours actif');
+      await b.ok(annuler(c.id));
+    });
+
+    // Audit des droits de #1000, T3 (mutant M16) : l'auteur et l'instant de la notation viennent de la session et de l'horloge du
+    // serveur ; les clés en trop du corps sont ignorées. Écarte : un auteur, un horodatage ou un statut pris dans le corps.
+    test('noter : clés en trop du corps (auteur, horodatage, statut) ignorées ; auteur de la session', async () => {
+      const c = await contrat();
+      const res = await b.ok(resilier(c.id, corpsResiliation({
+        resiliationNoteeParId: b.comptes.AD.id, auteurId: b.comptes.AD.id, resiliationNoteeLe: '2000-01-01T00:00:00.000Z', statut: 'TERMINE',
+      }), b.par('AT')));
+      assert.deepEqual([res.resiliationNoteeParId, res.statut], [b.comptes.AT.id, 'ACTIF'], 'auteur de la session, statut inchangé');
+      assert.notEqual(res.resiliationNoteeLe, '2000-01-01T00:00:00.000Z', 'horodatage du serveur');
+      const [e] = (await journal(c.id)).filter((x) => x.action === 'RESILIATION');
+      assert.equal(e.auteurId, b.comptes.AT.id, 'journal : auteur de la session');
+    });
+
     // ==================================================================================================================
     // Annuler une résiliation : « Avant l'effet, accord noté ».
     // ==================================================================================================================
@@ -847,7 +1090,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // résiliation, 409 effet passé, 400 accord hors bornes. Écarte : un accord non daté ou daté avant la demande ou après
     // aujourd'hui accepté ; l'accord du jour refusé (comparaison d'une date avec heure au jour) ; une annulation après l'effet ;
     // une annulation le jour même de l'effet refusée ; une résiliation d'un contrat terminé ou annulé effacée.
-    test('annuler, refus : saisie (motif, date de l’accord, moyen : 400 dans cet ordre, avant le 404) ; 404 ; 409 contrat terminé ou annulé ; 409 aucune résiliation ; 409 effet passé ; 400 accord avant la demande ou après aujourd’hui ; accord le jour de la demande ou aujourd’hui admis ; annulation le jour même de l’effet admise ; rien d’écrit à chaque refus', async () => {
+    test('annuler, refus : saisie (motif, date de l’accord, moyen : 400 dans cet ordre, avant le 404) ; 404 ; 409 contrat terminé ou annulé ; 409 aucune résiliation ; 409 effet passé ; 400 accord avant la réception ou après aujourd’hui ; accord le jour de la réception ou aujourd’hui admis ; annulation le jour même de l’effet admise ; rien d’écrit à chaque refus', async () => {
       const c = await contrat({ preavisMois: 0 });
       await resilie(c.id, { dateDemande: fr(plusJours(b.jour, -5)), dateEffet: fr(plusJours(b.jour, 5)) });
       const tout = { motif: 'ab', dateAccordClient: 'hier', moyenAccordClient: 'ab' };
@@ -900,7 +1143,7 @@ if (!process.env.TEST_DATABASE_URL) {
         const brouillon = await b.facturer(c.id, '2026-06-01', { auth: AD, dateEmission: '10-06-2026', dateEcheance: '10-06-2026' });
         assert.equal((await b.facture(brouillon.id)).totalHt, '66.67');
         await b.refuse(() => annuler(c.id, corpsAnnulation({ dateAccordClient: '10-06-2026' }), AD), 409, REFUS.annulationFacturee(designation, '01-06-2026'), 'facture de la période raccourcie');
-        await b.refuse(() => annuler(c.id, corpsAnnulation({ dateAccordClient: '09-06-2026' }), AD), 400, REFUS.accordHorsBornes('10-06-2026'), 'accord la veille de la demande');
+        await b.refuse(() => annuler(c.id, corpsAnnulation({ dateAccordClient: '09-06-2026' }), AD), 400, REFUS.accordHorsBornes('10-06-2026'), 'accord la veille de la réception');
         await b.refuse(() => annuler(c.id, corpsAnnulation({ dateAccordClient: '11-06-2026' }), AD), 400, REFUS.accordHorsBornes('10-06-2026'), 'accord le lendemain');
         await abandonner(brouillon.id, AD);
         await b.ok(annuler(c.id, corpsAnnulation({ dateAccordClient: '10-06-2026' }), AD));
@@ -921,11 +1164,14 @@ if (!process.env.TEST_DATABASE_URL) {
     // ==================================================================================================================
 
     // Écriture directe, dans une transaction annulée, sur un contrat sans résiliation (abonnement du 01-01-2025, sans engagement).
-    // Écarte : une résiliation partielle admise ; une liste ouverte ; un motif légal à l'initiative de la société ; une date d'effet
-    // avant la demande ou avant la veille du début ; un défaut d'information sans reconduction tacite ; un motif rogné trop court ou
-    // trop long ; une contrainte trop stricte qui refuserait les cas admis (effet le jour de la demande ou la veille du début,
-    // société et nature ordinaire, motif de 3 ou de 500 caractères).
-    test('base : CHECK de la résiliation (complète ou vide, initiative, nature et motif légal du client, dates, défaut d’information, motif rogné de 3 à 500) refusent leurs cas sous leur nom et admettent les autres', async () => {
+    // CHECK des dates modifié par ce7a1410 (R-1000-2) : effet au plus tôt la veille du début, et, pour une rétractation, au plus
+    // tard le jour de sa réception ; pour toute autre nature, au plus tôt le jour de la réception. Écarte : une résiliation
+    // partielle admise ; une liste ouverte ; un motif légal à l'initiative de la société ; une date d'effet avant la réception
+    // (ordinaire, inexécution par le prestataire) ou avant la veille du début (rétractation comprise) ; une rétractation à effet
+    // après sa réception (CHECK d'avant ce7a1410, qui l'admettait) ; un défaut d'information sans reconduction tacite ; un motif
+    // rogné trop court ou trop long ; une contrainte trop stricte qui refuserait les cas admis (effet le jour de la réception ou la
+    // veille du début, rétractation à effet avant sa réception, société et nature ordinaire, motif de 3 ou de 500 caractères).
+    test('base : CHECK de la résiliation (complète ou vide, initiative, nature et motif légal du client, dates selon la nature, rétractation comprise, défaut d’information, motif rogné de 3 à 500) refusent leurs cas sous leur nom et admettent les autres', async () => {
       const c = await contrat();
       const tacite = await contrat({ dureeEngagementMois: 12, reconductionTacite: true, regimeConsommateur: true });
       const complet = (extra = {}) => ({ resiliationDemandeLe: '2025-02-10', resiliationInitiative: 'CLIENT', resiliationNature: 'ORDINAIRE', resiliationEffetLe: '2025-03-17',
@@ -942,9 +1188,14 @@ if (!process.env.TEST_DATABASE_URL) {
         ['ContratRecurrent_resiliation_nature_check', c.id, complet({ resiliationNature: 'AUTRE' })],
         ['ContratRecurrent_resiliation_nature_check', c.id, complet({ resiliationNature: 'FAUTE_PRESTATAIRE', resiliationInitiative: 'SOCIETE' })],
         ['ContratRecurrent_resiliation_nature_check', c.id, complet({ resiliationNature: 'MOTIF_CONTRAT', resiliationInitiative: 'SOCIETE' })],
-        ['ContratRecurrent_resiliation_nature_check', tacite.id, complet({ resiliationNature: 'RETRACTATION', resiliationInitiative: 'SOCIETE' })],
+        ['ContratRecurrent_resiliation_nature_check', tacite.id, complet({ resiliationNature: 'RETRACTATION', resiliationInitiative: 'SOCIETE', resiliationEffetLe: '2025-02-10' })],
         ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationEffetLe: '2025-02-09' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'FAUTE_PRESTATAIRE', resiliationEffetLe: '2025-02-09' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'MOTIF_CONTRAT', resiliationEffetLe: '2024-12-31' })],
         ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2024-12-30' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-02-11' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-03-17' })],
+        ['ContratRecurrent_resiliation_dates_check', c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2024-12-30' })],
         ['ContratRecurrent_resiliation_defaut_information_check', c.id, complet({ resiliationNature: 'DEFAUT_INFORMATION' })],
         ['ContratRecurrent_resiliation_motif_check', c.id, complet({ resiliationMotif: '  ab  ' })],
         ['ContratRecurrent_resiliation_motif_check', c.id, complet({ resiliationMotif: 'x'.repeat(501) })],
@@ -956,7 +1207,11 @@ if (!process.env.TEST_DATABASE_URL) {
         [c.id, complet()], [c.id, complet({ resiliationEffetLe: '2025-02-10' })], [c.id, complet({ resiliationInitiative: 'SOCIETE' })],
         [c.id, complet({ resiliationDemandeLe: '2024-12-01', resiliationEffetLe: '2024-12-31' })], [c.id, complet({ resiliationMotif: '  abc  ' })],
         [c.id, complet({ resiliationMotif: 'x'.repeat(500) })], [c.id, complet({ resiliationNature: 'FAUTE_PRESTATAIRE' })],
-        [tacite.id, complet({ resiliationNature: 'DEFAUT_INFORMATION' })], [tacite.id, complet({ resiliationNature: 'RETRACTATION' })],
+        [tacite.id, complet({ resiliationNature: 'DEFAUT_INFORMATION' })],
+        // Rétractation (le régime du client n'est pas vu par la base) : effet le jour de la réception, entre les deux, la veille du
+        // début.
+        [c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-02-10' })], [c.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2025-01-15' })],
+        [tacite.id, complet({ resiliationNature: 'RETRACTATION', resiliationEffetLe: '2024-12-31' })],
       ]) assert.equal(await essai(id, valeurs), null, `${JSON.stringify(valeurs).slice(0, 160)} admis`);
     });
 
@@ -984,6 +1239,63 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await essai(RESIL.map((k) => `"${k}" = NULL`).join(', ')), null, 'colonnes vidées ensemble : admis');
       assert.equal(await essai(RESIL.map((k) => `"${k}" = "${k}"`).join(', ') + ', "preavisMois" = "preavisMois"'), null, 'mêmes valeurs réécrites : admis');
       assert.equal(await essai(`"libelle" = 'TEST Libellé changé en base'`), null, 'libellé : la base ne le garde pas (l’API le refuse)');
+    });
+
+    // ==================================================================================================================
+    // Ajouts de l'audit des montants de #1000 : deux lecteurs de la borne non séparés par un test (mutants M14 et M27).
+    // ==================================================================================================================
+
+    // « La lister jusqu'à son avoir » (B2) : l'aperçu d'une autre période applique la même exemption de la concordance que la
+    // lecture, la création et l'émission. Mensuel, 100,00 € HT par mois : mars en brouillon, entier (100,00 €), puis effet le
+    // 17-03-2025. L'aperçu de février ne porte aucune alerte CONCORDANCE (que l'écran range sous « La création sera refusée »,
+    // client/src/lib/factureEcheance.ts) et la création de février est admise à 100,00 € ; l'aperçu de mars dit seulement que la
+    // période est déjà facturée. Écarte (mutant M14) : un aperçu qui comparerait mars figé (100,00 €) à mars raccourci (54,84 €) et
+    // annoncerait un refus que la création n'oppose pas.
+    test('aperçu d’une autre période d’un contrat résilié : aucune alerte de concordance pour une échéance facturée au-delà de l’effet (février : 100,00 €, créée) ; mars : déjà facturée, sans écart', async () => {
+      const c = await contrat();
+      const mars = await b.facturer(c.id, '2025-03-01');
+      await resilie(c.id);
+      const fevrier = await b.ok(b.apercu(c.id, '2025-02-01'));
+      assert.deepEqual([fevrier.totalHt, fevrier.alertes.filter((a) => a.code === 'CONCORDANCE')], [100, []], 'février : aucune alerte de concordance');
+      const apercuMars = await b.ok(b.apercu(c.id, '2025-03-01'));
+      assert.deepEqual(apercuMars.alertes.filter((a) => ['CONCORDANCE', 'DEJA_FACTUREE'].includes(a.code)).map((a) => a.code), ['DEJA_FACTUREE'], 'mars : déjà facturée, sans écart');
+      const creee = await b.facturer(c.id, '2025-02-01');
+      assert.equal((await b.facture(creee.id)).totalHt, '100.00', 'février créée');
+      assert.deepEqual((await b.echeancier(c.id)).periodesFactureesAuDelaResiliation.map((p) => [p.periodeDebut, p.factures.map((f) => f.id)]), [['2025-03-01', [mars.id]]], 'mars reste listée');
+    });
+
+    // « Oui, la date d'effet arrête tout » : le passage de la facturation automatique (K-2) choisit ses périodes dans l'échéancier
+    // borné. Horloge figée au 17 du mois qui suit le mois d'aujourd'hui (milieu de mois : la date d'effet n'est jamais la fin du
+    // mois ; jour postérieur à toute facture émise par ce fichier). Abonnement échu mensuel du 1er de ce mois, 100,00 € HT par mois,
+    // préavis nul, résilié à effet du 17 : la période raccourcie est due le 17 (date prévue d'un contrat échu : son dernier jour
+    // facturé) ; le passage la facture et l'émet ce jour-là, au prorata (17 jours sur ceux du mois, témoin exact), au nom d'Iris.
+    // Écarte (mutant M27) : des candidats tirés d'un échéancier sans la borne (période due à la fin du mois : rien de facturé le
+    // 17, puis une facture datée de la fin du mois) ; une période entière (100,00 €). Facture électronique de la société et du
+    // client complétée comme dans contrats-recurrents-facturation-automatique.test.mjs, sans quoi le brouillon porterait un signal.
+    test('facturation automatique d’un contrat échu résilié : la période raccourcie est facturée et émise par Iris le jour de l’effet, au prorata (témoin exact), seule', async () => {
+      const [a, m] = b.jour.split('-').map(Number);
+      const mois = new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 7);
+      const premier = `${mois}-01`;
+      const effet = `${mois}-17`;
+      const SIREN = '732829320';
+      await b.ok(b.appeler('put', '/company', { siren: SIREN, tvaIntra: `FR44${SIREN}`, adresseReceptionStatuts: `${SIREN}_STATUTS` }));
+      await b.ok(b.appeler('put', `/clients/${b.client.id}`, { adresseFacturationElectronique: b.client.siren }));
+      await b.ok(b.appeler('post', '/correspondances-unites', { unite: 'période', uniteCode: 'C62' }), 201);
+      await b.sql.query(`UPDATE "Parametres" SET "joursOuvres" = '{1,2,3,4,5,6,7}'::int[], "joursFeries" = '{}'::text[], "facturationAutomatiqueDepuis" = $1::date WHERE "id" = 'singleton'`, [premier]);
+      const AD = b.par('AD');
+      const temoin = exact.abonnement({ prix: '100', debut: premier, fin: effet }).ht;
+      assert.ok(temoin < 10000n, 'témoin : moins qu’un mois entier');
+      await sousHorloge(Date.parse(`${effet}T10:00:00.000Z`), async () => {
+        const c = await contrat({ auth: AD, terme: 'ECHU', preavisMois: 0, dateDebut: fr(premier), lignes: [b.ligne({ designation: `TEST Ligne K-2 résiliée ${b.suffixe()}`, dateDebut: fr(premier) })] });
+        await resilie(c.id, { dateDemande: fr(effet), dateEffet: fr(effet) }, AD);
+        const execution = await b.ok(b.appeler('post', '/contrats-recurrents/facturation-automatique/passages', {}, AD), 201);
+        const passage = execution.execution ?? execution;
+        assert.deepEqual(passage.periodesRefusees.filter((p) => p.contratId === c.id), [], 'aucune période refusée pour ce contrat');
+        const { rows } = await b.sql.query(`SELECT "statut", "creeParType", to_char("echeanceDebut", 'YYYY-MM-DD') AS "echeance", to_char("periodeFin", 'YYYY-MM-DD') AS "fin",
+          to_char("dateEmission", 'YYYY-MM-DD') AS "emission", "totalHt"::text AS "ht" FROM "Facture" WHERE "contratRecurrentId" = $1 AND "type" = 'FACTURE'`, [c.id]);
+        const texte = `${temoin / 100n}.${String(temoin % 100n).padStart(2, '0')}`;
+        assert.deepEqual(rows, [{ statut: 'EMISE', creeParType: 'SYSTEME', echeance: premier, fin: effet, emission: effet, ht: texte }], 'une seule facture, émise le jour de l’effet, au prorata');
+      });
     });
   });
 }

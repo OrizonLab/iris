@@ -580,21 +580,27 @@ test('historique : un résumé français pour chacune des douze actions, champs 
     [entreeAugmentation(), [`Ligne « Télésurveillance » augmentée de 2,5 % au 01-01-2027 : prix unitaire HT 49,80${NBSP}€ → 51,05${NBSP}€ par mois`]],
     // Lot K-3a-2a : la résiliation notée (avant : le contrat sans résiliation ; après : le contrat avec ses sept colonnes) et son
     // annulation (avant : le contrat résilié ; après : le contrat vidé, avec l'accord du client), comme le serveur les écrit.
+    // Textes de la correction ce7a1410 (avis de l'expert-comptable du 23-12-2026, R-1000-4 : la « demande » est la date de
+    // réception de la résiliation ; la date d'effet est le dernier jour du service).
     [entree('RESILIATION', enBase(), enBase(RESILIE)), [
-      'Résiliation demandée le 10-02-2027, à effet du 17-03-2027 inclus', 'Initiative : Le client ; nature : Ordinaire, avec le préavis du contrat',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : Le client ; nature : Ordinaire, avec le préavis du contrat',
     ]],
     [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationInitiative: 'CLIENT', resiliationNature: 'DEFAUT_INFORMATION' })), [
-      'Résiliation demandée le 10-02-2027, à effet du 17-03-2027 inclus', 'Initiative : Le client ; nature : Défaut d’information avant reconduction (L215-1)',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : Le client ; nature : Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
+    ]],
+    // Rétractation à effet avant sa réception (R-1000-2) : les deux dates telles qu'écrites, sans contrôle de leur ordre.
+    [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationNature: 'RETRACTATION', resiliationEffetLe: '2026-12-31T00:00:00.000Z' })), [
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 31-12-2026', 'Initiative : Le client ; nature : Rétractation',
     ]],
     [entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationInitiative: 'SOCIETE' })), [
-      'Résiliation demandée le 10-02-2027, à effet du 17-03-2027 inclus', 'Initiative : La société ; nature : Ordinaire, avec le préavis du contrat',
+      'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : La société ; nature : Ordinaire, avec le préavis du contrat',
     ]],
     [entree('ANNULATION_RESILIATION', enBase(RESILIE), { ...enBase(), accordClient: { date: '2027-02-20', moyen: 'Courriel du client' } }), [
-      'Résiliation à effet du 17-03-2027 annulée', 'Accord du client du 20-02-2027 : Courriel du client',
+      'Résiliation annulée (dernier jour du service prévu : 17-03-2027)', 'Accord du client du 20-02-2027 : Courriel du client',
     ]],
     // Date de l'accord écrite avec son heure (forme d'une date-seule rendue par l'API) : même jour, sans heure.
     [entree('ANNULATION_RESILIATION', enBase(RESILIE), { ...enBase(), accordClient: { date: '2027-02-20T00:00:00.000Z', moyen: 'Appel téléphonique' } }), [
-      'Résiliation à effet du 17-03-2027 annulée', 'Accord du client du 20-02-2027 : Appel téléphonique',
+      'Résiliation annulée (dernier jour du service prévu : 17-03-2027)', 'Accord du client du 20-02-2027 : Appel téléphonique',
     ]],
   ];
   for (const [e, attendu] of resumes) {
@@ -613,17 +619,20 @@ test('historique : un résumé français pour chacune des douze actions, champs 
 });
 
 // Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 : « Oui, motifs légaux compris ») : libellés de l'initiative et de la
-// nature d'une résiliation (choix d'affichage par défaut, à confirmer), relevés contre les listes du serveur
-// (contratsRecurrents/resiliation.ts), avec les mêmes mots que ses refus. Écarte : un code affiché (SOCIETE, FAUTE_PRESTATAIRE) ;
-// une liste qui oublierait ou ajouterait une valeur ; des mots qui ne seraient pas ceux du refus du serveur.
-test('résiliation, libellés : initiative et nature, exactement les valeurs du serveur, en français, mêmes mots que ses refus', () => {
+// nature d'une résiliation (choix d'affichage par défaut, à confirmer ; textes de la correction ce7a1410, avis de
+// l'expert-comptable du 23-12-2026), relevés contre les listes du serveur (contratsRecurrents/resiliation.ts), avec les mots de
+// ses refus. Le refus de la nature dit « inexécution par le prestataire », l'écran « Inexécution ou mauvaise exécution par le
+// prestataire » (spécification de ce7a1410) : le test exige le mot commun, « inexécution », et la même fin, « par le
+// prestataire ». Écarte : un code affiché (SOCIETE, FAUTE_PRESTATAIRE) ; une liste qui oublierait ou ajouterait une valeur ; la
+// « faute du prestataire » d'avant ce7a1410 ; des mots qui ne seraient pas ceux du refus du serveur.
+test('résiliation, libellés : initiative et nature, exactement les valeurs du serveur, en français, avec les mots de ses refus', () => {
   assert.deepEqual(cles(LIBELLES_INITIATIVE_RESILIATION), triees(listeDuServeur(RESILIATION, 'INITIATIVES_RESILIATION')));
   assert.deepEqual(cles(LIBELLES_NATURE_RESILIATION), triees(listeDuServeur(RESILIATION, 'NATURES_RESILIATION')));
   assert.deepEqual(listeDuServeur(RESILIATION, 'NATURES_RESILIATION'), ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'], 'témoin du relevé');
   assert.deepEqual(LIBELLES_INITIATIVE_RESILIATION, { CLIENT: 'Le client', SOCIETE: 'La société' });
   assert.deepEqual(LIBELLES_NATURE_RESILIATION, {
-    ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (L215-1)',
-    RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Faute du prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
+    ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
+    RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Inexécution ou mauvaise exécution par le prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
   });
   for (const libelles of [LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION]) {
     for (const [code, libelle] of Object.entries(libelles)) assert.ok(!/_|^[A-Z]{3,}$/.test(libelle) && libelle !== code, `${code} : « ${libelle} »`);
@@ -631,7 +640,10 @@ test('résiliation, libellés : initiative et nature, exactement les valeurs du 
   const minuscule = (texte: string) => texte.charAt(0).toLocaleLowerCase('fr-FR') + texte.slice(1);
   assert.ok(RESILIATION.includes(`: ${minuscule(LIBELLES_INITIATIVE_RESILIATION.CLIENT)} ou ${minuscule(LIBELLES_INITIATIVE_RESILIATION.SOCIETE)}.`), 'refus de l’initiative');
   assert.ok(RESILIATION.includes(`: ${minuscule(LIBELLES_NATURE_RESILIATION.ORDINAIRE)}, ou un motif légal (`), 'refus de la nature : ordinaire');
-  for (const code of ['RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const) assert.ok(RESILIATION.includes(minuscule(LIBELLES_NATURE_RESILIATION[code])), `refus de la nature : ${code}`);
+  for (const code of ['RETRACTATION', 'MOTIF_CONTRAT'] as const) assert.ok(RESILIATION.includes(minuscule(LIBELLES_NATURE_RESILIATION[code])), `refus de la nature : ${code}`);
+  assert.match(LIBELLES_NATURE_RESILIATION.FAUTE_PRESTATAIRE, /^Inexécution .*par le prestataire$/, 'nature : inexécution par le prestataire');
+  assert.ok(RESILIATION.includes('ou un motif légal (défaut d’information, rétractation, inexécution par le prestataire, motif prévu au contrat).'), 'refus de la nature : mêmes notions');
+  assert.ok(!/faute du prestataire/i.test(RESILIATION), 'plus de « faute du prestataire » dans les refus');
   assert.ok(RESILIATION.includes(`Le ${minuscule(LIBELLES_NATURE_RESILIATION.DEFAUT_INFORMATION)} ne vaut`), 'refus du défaut d’information');
 });
 
@@ -639,7 +651,7 @@ test('résiliation, libellés : initiative et nature, exactement les valeurs du 
 // JJ-MM-AAAA telles qu'écrites par l'API (la suite tourne au fuseau de Pacific/Gambier, UTC−9 : une relecture au fuseau du
 // processus afficherait la veille, et le 31-12 pour un 1er janvier). Écarte : une date ISO ou décalée d'un jour ; un code
 // affiché ; un JSON ; des lignes montrées sans résiliation ; une résiliation reconnue sur une autre colonne que la date d'effet.
-test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesResiliation (date d’effet, demande, initiative, nature, motif) en JJ-MM-AAAA et en français, vide sans résiliation', () => {
+test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesResiliation (date d’effet, date de réception, initiative, nature, motif) en JJ-MM-AAAA et en français, vide sans résiliation', () => {
   const contrat = (extra: Record<string, unknown> = {}) => ({ ...enBase(), lignes: [], ...extra }) as unknown as ContratRecurrent;
   assert.equal(resiliationNotee(contrat(RESILIE)), true);
   for (const effet of [null, undefined, '']) assert.equal(resiliationNotee(contrat({ resiliationEffetLe: effet })), false, String(effet));
@@ -647,11 +659,11 @@ test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesRes
   assert.deepEqual(lignesResiliation(contrat()), []);
   assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationEffetLe: null })), []);
   assert.deepEqual(lignesResiliation(contrat(RESILIE)), [
-    ['Date d’effet (dernier jour du service, inclus)', '17-03-2027'], ['Date de la demande', '10-02-2027'], ['Initiative', 'Le client'],
+    ['Date d’effet (dernier jour du service, inclus)', '17-03-2027'], ['Date de réception de la résiliation', '10-02-2027'], ['Initiative', 'Le client'],
     ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', 'Déménagement du client'],
   ]);
   assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationDemandeLe: '2027-01-01T00:00:00.000Z', resiliationEffetLe: '2027-01-01T00:00:00.000Z', resiliationInitiative: 'SOCIETE' })).slice(0, 3), [
-    ['Date d’effet (dernier jour du service, inclus)', '01-01-2027'], ['Date de la demande', '01-01-2027'], ['Initiative', 'La société'],
+    ['Date d’effet (dernier jour du service, inclus)', '01-01-2027'], ['Date de réception de la résiliation', '01-01-2027'], ['Initiative', 'La société'],
   ], 'premier janvier, sans recul au 31-12');
   for (const nature of Object.keys(LIBELLES_NATURE_RESILIATION)) {
     const lignes = lignesResiliation(contrat({ ...RESILIE, resiliationNature: nature }));
@@ -661,6 +673,22 @@ test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesRes
       assert.ok(!/\b(?:CLIENT|SOCIETE|ORDINAIRE|DEFAUT_INFORMATION|RETRACTATION|FAUTE_PRESTATAIRE|MOTIF_CONTRAT|null|undefined)\b/.test(valeur), `${terme} : pas de code (« ${valeur} »)`);
     }
   }
+});
+
+// Lot K-3a-2a, « À la main » (B4 du contrôle du cadrage) et correction de ce7a1410 : l'aide de la clôture d'un contrat résilié
+// (ContratRecurrentDetail.tsx) dit ce que fait le serveur (routes.ts, PATCH …/statut) : date d'effet atteinte, aucune facture
+// au-delà, lignes ouvertes closes à la date d'effet, ou à la veille de leur début pour une ligne qui commence après, ligne déjà
+// clôturée inchangée, contrat de maintenance actif ou suspendu détaché ou clôturé d'abord. Écarte : l'aide d'avant ce7a1410, qui
+// taisait la veille du début et la ligne déjà clôturée (N4 des deux audits de 3987bd72) ; l'aide d'un contrat non résilié
+// (« Clôturez d'abord les lignes ») servie à un contrat résilié ; un sigle ou un code dans le texte.
+test('aide de la clôture d’un contrat résilié : date d’effet atteinte, aucune facture au-delà, lignes ouvertes closes à la date d’effet ou à la veille de leur début, ligne déjà clôturée inchangée, contrat de maintenance d’abord ; en français, sans sigle', () => {
+  const textes = textesDEcran('pages/ContratRecurrentDetail.tsx');
+  const aides = textes.filter((t) => t.startsWith('Le contrat passera « Terminé »'));
+  assert.equal(aides.length, 2, `deux aides de clôture (contrat résilié ou non) : ${aides.join(' | ')}`);
+  const [resilie] = aides.filter((t) => t.includes('date d’effet de la résiliation'));
+  assert.equal(resilie, 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
+  assert.ok(!resilie.includes('Clôturez d’abord') && !resilie.includes('toutes ses lignes doivent avoir une date de fin'), 'pas l’aide d’un contrat non résilié');
+  assert.doesNotMatch(resilie, /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, 'aucun sigle');
 });
 
 // Cadrage v2, « Journaux » (C8) : la remise du contrat dans l'historique, « Remise pour paiement d’avance : 10 % → 5 % », vide

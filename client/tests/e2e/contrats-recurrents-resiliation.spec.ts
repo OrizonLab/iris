@@ -6,20 +6,25 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Lot (k), sous-lot K-3a-2a : résiliation d'un contrat récurrent, notée par l'API (ses formulaires viennent avec K-3b) et lue sur
 // la fiche. Réponses de Nelson du 22-12-2026 aux cartes de K-3 (issue #995), mot pour mot : « Oui, motifs légaux compris » ;
-// « Au jour près » ; « Oui, la date d'effet arrête tout » ; « La lister jusqu'à son avoir ». Choix d'affichage par défaut, à
-// confirmer (corps de la PR) : bloc « Résiliation notée » en lecture sous les options, bouton « Modifier » masqué tant qu'elle
-// l'est (le serveur refuse toute modification du contrat), phrase de l'échéancier « Facturation jusqu’au … inclus : date d’effet
-// de la résiliation notée. », alerte « Périodes facturées au-delà de la résiliation ».
+// « Au jour près » ; « Oui, la date d'effet arrête tout » ; « La lister jusqu'à son avoir » ; « Non, prix gelé à la résiliation ».
+// Choix d'affichage par défaut, à confirmer (corps de la PR) : bloc « Résiliation notée » en lecture sous les options, boutons
+// « Modifier » et « Modifier l’augmentation annuelle » masqués tant qu'elle l'est (le serveur refuse ces modifications),
+// phrase de l'échéancier « Facturation jusqu’au … inclus : date d’effet de la résiliation notée. », alerte « Périodes facturées
+// au-delà de la résiliation ». Textes de la correction ce7a1410 (avis de l'expert-comptable du 23-12-2026, R-1000-4 : la
+// « demande » est la date de réception de la résiliation) : « Date de réception de la résiliation », historique « Résiliation
+// reçue le … ; dernier jour du service : … », pièces de la période nommées dans le périmètre du lecteur (numéro, ou
+// « brouillon »).
 //
 // Parcours critique (montants : la date d'effet borne la facturation ; documents : une facture au-delà reste listée), dans
 // Chromium, par l'assistante technique (mêmes droits que le registre) :
-//  1. un abonnement mensuel à 100,00 € HT par mois du 01-01-2025 est résilié par l'API (demande le 10-02-2025, effet le
+//  1. un abonnement mensuel à 100,00 € HT par mois du 01-01-2025 est résilié par l'API (réception le 10-02-2025, effet le
 //     17-03-2025, préavis de 1 mois, à l'initiative du client, ordinaire) ; la fiche montre le bloc « Résiliation notée » en
-//     JJ-MM-AAAA et en français, sans bouton « Modifier » ; l'échéancier s'arrête au 17-03-2025, mars raccourci à 54,84 €
-//     (17/31 de 100 € ; écarte 100,00 € non borné et 51,61 € date d'effet exclue), avec la phrase de la date d'effet ;
-//     l'historique dit « Résiliation notée » avec son résumé et son motif ;
-//  2. un second abonnement dont mars est en brouillon avant la résiliation : l'échéancier liste la période au-delà de la date
-//     d'effet, avec le texte du serveur, sans écart de concordance.
+//     JJ-MM-AAAA et en français, sans bouton « Modifier » ni « Modifier l’augmentation annuelle » ; l'échéancier s'arrête au
+//     17-03-2025, mars raccourci à 54,84 € (17/31 de 100 € ; écarte 100,00 € non borné et 51,61 € date d'effet exclue), avec la
+//     phrase de la date d'effet ; l'historique dit « Résiliation notée » avec son résumé et son motif ;
+//  2. un second abonnement dont mars est en brouillon (créé par l'administration) avant la résiliation : l'échéancier liste la
+//     période au-delà de la date d'effet, avec le texte du serveur, sans écart de concordance ; l'assistante technique, hors du
+//     périmètre de ce brouillon, ne le voit pas nommé ; l'administration le voit nommé « brouillon ».
 // Données propres au fichier (client, comptes et contrats créés ici) : aucun autre parcours n'en dépend.
 
 const TITRE_ECHEANCIER = 'Échéancier de facturation (prévisionnel)';
@@ -35,7 +40,7 @@ const definitions = (portee: Locator) => portee.locator('dl > div').evaluateAll(
 
 type Contrat = { id: string; libelle: string; lignes: { id: string; designation: string }[] };
 
-test('résiliation notée : la fiche de l’assistante technique la montre en lecture (JJ-MM-AAAA, en français), sans « Modifier » ; l’échéancier s’arrête à la date d’effet (mars : 54,84 €) et le dit ; l’historique dit « Résiliation notée » ; une période déjà facturée au-delà est listée', async ({ connexion, request, session, creerClient }) => {
+test('résiliation notée : la fiche de l’assistante technique la montre en lecture (JJ-MM-AAAA, en français), sans « Modifier » ni « Modifier l’augmentation annuelle » ; l’échéancier s’arrête à la date d’effet (mars : 54,84 €) et le dit ; l’historique dit « Résiliation reçue le … » ; une période déjà facturée au-delà est listée, son brouillon nommé dans le périmètre du lecteur', async ({ connexion, request, session, creerClient }) => {
   test.slow();
   const headers = { Authorization: `Bearer ${session.token}` };
   const envoyer = async <T>(methode: 'post' | 'patch', path: string, data?: object, statut = 200): Promise<T> => {
@@ -73,12 +78,14 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   const bloc = page.locator('div[aria-labelledby="titre-resiliation"]');
   await expect(page.getByRole('heading', { level: 2, name: 'Résiliation notée', exact: true })).toBeVisible();
   expect(await definitions(bloc)).toEqual([
-    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de la demande', '10-02-2025'], ['Initiative', 'Le client'],
+    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de réception de la résiliation', '10-02-2025'], ['Initiative', 'Le client'],
     ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
   ]);
   await expect(bloc).not.toContainText(/\d{4}-\d{2}-\d{2}|CLIENT|ORDINAIRE|null/);
-  // Le contrat ne se modifie plus tant que la résiliation est notée : bouton « Modifier » masqué ; la clôture reste proposée.
+  // Le contrat ne se modifie plus tant que la résiliation est notée : boutons « Modifier » et « Modifier l’augmentation
+  // annuelle » masqués (prix gelé, le serveur refuse aussi le taux) ; la clôture reste proposée.
   await expect(page.getByRole('button', { name: 'Modifier', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Modifier l’augmentation annuelle', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Clôturer le contrat', exact: true })).toBeVisible();
 
   // Échéancier : borné à la date d'effet, phrase de la résiliation, mars raccourci au prorata (17/31 de 100 €).
@@ -98,7 +105,7 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   const entrees = historique(page).locator('li');
   await expect(entrees).toHaveCount(2);
   expect(await entrees.evaluateAll((items) => items.map((li) => li.querySelector('span')?.textContent ?? ''))).toEqual(['Résiliation notée', 'Création']);
-  await expect(entrees.nth(0)).toContainText('Résiliation demandée le 10-02-2025, à effet du 17-03-2025 inclus');
+  await expect(entrees.nth(0)).toContainText('Résiliation reçue le 10-02-2025 ; dernier jour du service : 17-03-2025');
   await expect(entrees.nth(0)).toContainText('Initiative : Le client ; nature : Ordinaire, avec le préavis du contrat');
   await expect(entrees.nth(0)).toContainText(`Motif : ${motif}`);
   await expect(entrees.nth(0)).toContainText(/ · \d{2}-\d{2}-\d{4} \d{2}:\d{2} · /);
@@ -111,12 +118,19 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   expect(apercu.totalHt).toBe(100);
   await envoyer('post', `/contrats-recurrents/${facture.id}/echeances/2025-03-01/facture`, { dateEmission: dateDuJour(), dateEcheance: dateDuJour(), totalHtAttendu: apercu.totalHt }, 201);
   const noteFacturee = await envoyer<{ avertissements: string[] }>('post', `/contrats-recurrents/${facture.id}/resiliation`, { ...resiliation, motif: `Résiliation après facture ${suffixe}` });
-  expect(noteFacturee.avertissements).toEqual(['Une période est déjà facturée au-delà de la date d’effet : annulez leur facture par un avoir total, ou abandonnez leur brouillon, puis créez la facture de la période raccourcie.']);
+  expect(noteFacturee.avertissements).toEqual(['Une période est déjà facturée au-delà de la date d’effet : émettez un avoir total de sa facture, ou abandonnez son brouillon, puis facturez la période raccourcie, s’il y a lieu.']);
   await page.goto(`/contrats-recurrents/${facture.id}`, { waitUntil: 'networkidle' });
   const alerte = sectionEcheancier(page).getByRole('alert', { name: 'Périodes facturées au-delà de la résiliation' });
-  await expect(alerte).toHaveText('Période du 01-03-2025 au 31-03-2025 : Facturée au-delà de la date d’effet de la résiliation (17-03-2025) : annulez la facture par un avoir total, ou abandonnez son brouillon, puis créez la facture de la période raccourcie.');
+  const texteAuDela = 'facturée au-delà de la date d’effet de la résiliation (17-03-2025). Émettez un avoir total de la facture, ou abandonnez son brouillon, puis facturez la période raccourcie.';
+  // L'assistante technique : brouillon de l'administration, hors de son périmètre, non nommé.
+  await expect(alerte).toHaveText(`Période du 01-03-2025 au 31-03-2025 ${texteAuDela}`);
   // Aucun écart de concordance : la seule alerte de la section est celle des périodes au-delà.
   await expect(sectionEcheancier(page).getByRole('alert')).toHaveCount(1);
   await expect(sectionEcheancier(page)).not.toContainText('ne concordent plus');
   await expect(sectionEcheancier(page)).toContainText('Facturation jusqu’au 17-03-2025 inclus : date d’effet de la résiliation notée.');
+  // L'administration : le même brouillon, nommé « brouillon » (il n'a pas de numéro).
+  const pageAdministration = await connexion('SA');
+  await pageAdministration.goto(`/contrats-recurrents/${facture.id}`, { waitUntil: 'networkidle' });
+  await expect(sectionEcheancier(pageAdministration).getByRole('alert', { name: 'Périodes facturées au-delà de la résiliation' }))
+    .toHaveText(`Période du 01-03-2025 au 31-03-2025 (brouillon) ${texteAuDela}`);
 });
