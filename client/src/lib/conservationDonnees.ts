@@ -144,6 +144,17 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
+      // Lot K-3b-2 : envois de l'information avant reconduction notés (code de la consommation, art. L215-1). Durée non décidée :
+      // carte posée à Nelson le 23-12-2026 (« Fin du contrat plus 5 ans », recommandée, ou « Dix ans après l'envoi ») ; d'ici sa
+      // réponse, aucune suppression (refusée en base). Section A4 de l'avis de l'expert-comptable du 23-12-2026 sur K-3b-2.
+      donnee: 'Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)',
+      duree: 'Non décidée (question posée le 23-12-2026) ; d’ici là, aucune suppression',
+      depart: 'À fixer avec la durée : fin du contrat ou date de l’envoi',
+      nature: 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client)',
+      source: 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
+      application: APPLICATION_A_VENIR,
+    },
+    {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
       duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',

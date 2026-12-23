@@ -11,6 +11,8 @@ import { EcheancierHorsLimites, blocCivil, calculerEcheancier, finEngagement } f
 import { contratRemisable } from './remise';
 import { ecartConcordance, jourFr } from './facturationCalcul';
 import { echeancesFigees } from './facturation';
+import { dateEffetAuPlusTot } from './preavis';
+import { avertissementResiliationInformation, envoisPourStatut } from './reconduction';
 
 // Résiliation d'un contrat récurrent (lot K-3a-2a ; issue #995). Réponses de Nelson du 22-12-2026 (cartes de K-3) : « Oui,
 // motifs légaux compris », « Au jour près », « Oui, la date d'effet arrête tout », « Avant l'effet, accord noté », « À la
@@ -60,14 +62,8 @@ const jour = (valeur: Date | string) => dateSeuleEnJourCivil(valeur);
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
 
-// Date d'effet au plus tôt : ordinaire, de date à date, le même quantième préavis mois après la réception, ou le dernier jour du
-// mois s'il n'existe pas (lendemain de la fin d'engagement calculée depuis la réception ; R-1000-3), ou le jour de la réception
-// sans préavis ; autre motif légal, le jour de la réception, sans préavis (R-K3-3). La rétractation a sa propre règle (R-1000-2,
-// dans la route) : effet entre la veille du début et le jour de la réception.
-export function dateEffetAuPlusTot(dateDemande: string, nature: string, preavisMois: number): string {
-  if (nature !== 'ORDINAIRE' || preavisMois === 0) return dateDemande;
-  return ajouterJoursCivils(finEngagement(dateDemande, preavisMois) as string, 1);
-}
+// Date d'effet au plus tôt : preavis.ts (commune à la résiliation et à la date limite de non-reconduction, K-3b-2).
+export { dateEffetAuPlusTot };
 
 // Période d'un abonnement payé d'avance avec remise (contrat remisable, taux non nul ou prix de période saisi) que la date
 // d'effet d'une résiliation ordinaire couperait : refusée tant que Nelson n'a pas répondu (« Ne code pas le cas d'une
@@ -188,6 +184,9 @@ export function enregistrerRoutesResiliation(app: Express): void {
           avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : émettez un avoir total de leurs factures, ou abandonnez leurs brouillons, puis facturez la période raccourcie, s’il y a lieu.`);
         }
         if (nature === 'RETRACTATION' && !consommateur) avertissements.push(AVERTISSEMENT_RETRACTATION_PROFESSIONNEL);
+        // Information avant reconduction (lot K-3b-2 ; N-K3b2-1 de l'avis de l'expert-comptable du 23-12-2026, texte T-N1).
+        const information = avertissementResiliationInformation({ ...contrat, client: { typeClient } }, nature, dateDemande, await envoisPourStatut(tx, contrat.id));
+        if (information) avertissements.push(information);
         // R212-2, 4°, et R212-5 (avis de l'expert-comptable, R-K3-5 et R-1000-7, sources lues) : avertissement seul, choix par
         // défaut, à confirmer.
         if (initiative === 'SOCIETE' && consommateur && (contrat.preavisMois ?? 0) === 0) {

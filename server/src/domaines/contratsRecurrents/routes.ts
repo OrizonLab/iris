@@ -25,6 +25,7 @@ import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
 import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnnuelleNegative } from './remise';
 import { avecAugmentationsDues, enregistrerRouteAugmentations } from './augmentationsPose';
 import { enregistrerRoutesFacturationAutomatique } from './facturationAutomatique';
+import { enregistrerRoutesReconduction } from './reconduction';
 import {
   REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
 } from './augmentation';
@@ -94,6 +95,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   enregistrerRouteAugmentations(app);
   // Facturation automatique (lot K-2a) : état et passage lancé à la main, avant /:id.
   enregistrerRoutesFacturationAutomatique(app);
+  // Information avant reconduction (lot K-3b-2 ; reconduction.ts), avant /:id.
+  enregistrerRoutesReconduction(app);
 
   // Fiche : pour chaque ligne d'abonnement « par mois », le prix mensuel de base, le prix d'une période entière,
   // l'équivalent par mois et la remise affichée, calculés par le serveur (remise.ts, `prixAffichesLigne`).

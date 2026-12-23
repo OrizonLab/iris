@@ -11,6 +11,7 @@ import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
 import { AnnulerResiliation, AvertissementsResiliation, NoterResiliation } from '../components/ResiliationContrat';
+import { InformationReconduction } from '../components/InformationReconduction';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { annulationProposee, notationResiliation } from '../lib/resiliationContrat';
 import {
@@ -33,6 +34,7 @@ import {
 // actions masquées. Depuis K-3b-1 : « Noter une résiliation » sur un contrat actif sans résiliation, « Annuler la résiliation »
 // jusqu'au jour de sa date d'effet (jour de la société rendu par l'échéancier ; inconnu : proposé, le serveur juge), avertissements
 // du serveur affichés jusqu'à leur fermeture, et « Notée le … par … » lu dans l'historique. Un seul formulaire ouvert à la fois.
+// Information avant reconduction (K-3b-2, L215-1) : section propre, relue avec la fiche (InformationReconduction).
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -49,6 +51,8 @@ export default function ContratRecurrentDetail() {
   const [editionAugmentation, setEditionAugmentation] = useState(false);
   const [formulaireResiliation, setFormulaireResiliation] = useState<'NOTER' | 'ANNULER' | null>(null);
   const [avertissements, setAvertissements] = useState<string[]>([]);
+  // Relecture de l'information avant reconduction (K-3b-2) à chaque relecture de la fiche.
+  const [version, setVersion] = useState(0);
   const fuseau = useCompanyTimezone();
   const [dialogue, setDialogue] = useState<'TERMINE' | 'ANNULE' | null>(null);
 
@@ -69,6 +73,7 @@ export default function ContratRecurrentDetail() {
       setEcheancier(reponseEcheancier.ok ? calcul as Echeancier : null);
       setErreurEcheancier(reponseEcheancier.ok ? '' : (calcul?.error || 'Calcul de l’échéancier impossible.'));
       setAujourdhui(typeof calcul?.aujourdhui === 'string' ? calcul.aujourdhui : undefined);
+      setVersion((v) => v + 1);
       setErreur('');
     } catch (e) {
       setErreur(e instanceof Error ? e.message : 'Lecture du contrat récurrent impossible.');
@@ -137,6 +142,7 @@ export default function ContratRecurrentDetail() {
       aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
     <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
       contratId={contrat.id} peutFacturer={peutFacturer} onModifie={() => void charger()} />
+    <InformationReconduction contratId={contrat.id} actif={actif} version={version} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif

@@ -164,6 +164,13 @@ export const regimePropose = (typeClient: string | null): 'OUI' | '' => (typeCli
 export const reconductionLongueConsommateur = (o: Pick<OptionsSaisies, 'regimeConsommateur' | 'dureeReconductionMois'>) =>
   o.regimeConsommateur === 'OUI' && /^\d+$/.test(o.dureeReconductionMois.trim()) && Number(o.dureeReconductionMois.trim()) > 12;
 
+// Avertissement affiché sous le préavis (lot K-3b-2 ; N-1000-5 de l'avis de l'expert-comptable sur #1000, texte T-A6 de son avis
+// du 23-12-2026) : régime « Oui » et préavis nul.
+export const AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR =
+  'Préavis nul pour un client consommateur ou non-professionnel : il vaut aussi pour la société, qui pourra résilier le contrat sans préavis. La clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.';
+export const preavisNulConsommateur = (o: Pick<OptionsSaisies, 'regimeConsommateur' | 'preavisMois'>) =>
+  o.regimeConsommateur === 'OUI' && /^\d+$/.test(o.preavisMois.trim()) && Number(o.preavisMois.trim()) === 0;
+
 // Prix unitaire HT tel que saisi : « 1 234,56 € par an ». Jamais multiplié par la quantité ni converti.
 export const prixUnitaireLisible = (l: Pick<LigneContratRecurrent, 'prixUnitaireHt' | 'periodePrix'>) =>
   `${fmtEuroCentime(l.prixUnitaireHt)} ${LIBELLES_PERIODE_PRIX[l.periodePrix]}`;
