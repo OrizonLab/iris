@@ -36,7 +36,7 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const isoDe = (jourFr: string) => jourFr.split('-').reverse().join('-');
 const fr = (iso: string) => iso.split('-').reverse().join('-');
 const decalerJours = (iso: string, jours: number) => new Date(Date.parse(`${iso}T00:00:00.000Z`) + jours * 86_400_000).toISOString().slice(0, 10);
-// Même quantième, n mois plus tard, ou le dernier jour du mois s'il n'existe pas (préavis « de date à date », R1 de #1000).
+// Même quantième, n mois plus tard, ou le dernier jour du mois s'il n'existe pas.
 const decalerMois = (iso: string, mois: number) => {
   const [annee, m, jour] = iso.split('-').map(Number);
   const cible = new Date(Date.UTC(annee, m - 1 + mois, 1));
@@ -121,7 +121,10 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     const aujourdhui = isoDe(dateDuJour());
     const debut = premierDuMois(aujourdhui, 0);
     const finEngagement = decalerJours(decalerMois(debut, 12), -1);
-    const auPlusTot = decalerMois(aujourdhui, 1);
+    // Préavis de 1 mois compté « la veille du même jour » (réponse de Nelson du 23-12-2026, lot K-3 « préavis veille ») : le jour
+    // ramené au dernier jour du mois, puis la veille. Écarte « de date à date » (règle d'avant, un jour plus tard : refusée par le
+    // serveur sous la nouvelle règle, l'écran afficherait l'autre date).
+    const auPlusTot = decalerJours(decalerMois(aujourdhui, 1), -1);
     const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
     const client = await creerClient(`résiliation formulaire ${suffixe}`);
     const contrat = await abonnement(client.id, `Abonnement à résilier ${suffixe}`, debut, { preavisMois: 1, regimeConsommateur: false });
@@ -169,7 +172,7 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     // Le client : les cinq natures (reconduction tacite prévue : le défaut d'information est proposé).
     expect(await optionsDe(listeNature(f))).toEqual([CHOISIR, ...NATURES]);
     await listeNature(f).selectOption({ label: NATURES[0] });
-    await expect(f).toContainText('Préavis du contrat : 1 mois. Date d’effet au plus tôt le même quantième, 1 mois après la réception (le dernier jour du mois s’il n’existe pas).');
+    await expect(f).toContainText('Préavis du contrat : 1 mois. Date d’effet au plus tôt la veille du même jour, 1 mois après la réception (le jour ramené au dernier jour du mois s’il n’existe pas).');
 
     // Date d'effet le jour de la réception : T7 s'affiche (effet avant la fin de l'engagement), sans refus de l'écran ; le
     // serveur refuse (préavis d'un mois), le formulaire reste ouvert et rempli, rien n'est écrit.
@@ -182,7 +185,7 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     const refus = page.waitForResponse((r) => r.url().endsWith(`/contrats-recurrents/${contrat.id}/resiliation`) && r.request().method() === 'POST');
     await bouton(f, 'Noter la résiliation').click();
     expect((await refus).status()).toBe(400);
-    await expect(f.getByRole('alert')).toHaveText(`La date d’effet est au plus tôt le ${fr(auPlusTot)} (réception de la résiliation plus le préavis de 1 mois).`);
+    await expect(f.getByRole('alert')).toHaveText(`La date d’effet est au plus tôt le ${fr(auPlusTot)} (veille du même jour, 1 mois après la réception de la résiliation).`);
     await expect(f).toBeVisible();
     await expect(f.getByRole('radio', { name: 'Le client', exact: true })).toBeChecked();
     await expect(listeNature(f)).toHaveValue('ORDINAIRE');

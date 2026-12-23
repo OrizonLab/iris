@@ -118,7 +118,7 @@ POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGesti
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#c8ec78239b79
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#37889e451d74
 POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5e2609bd2ca2
-POST /api/contrats-recurrents/:id/resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#19d0d098b580
+POST /api/contrats-recurrents/:id/resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#21021e52c6a6
 POST /api/contrats-recurrents/:id/resiliation/annulation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#8b5f573ed5b9
 PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#66a253cda499
 POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ca614c90ae38

@@ -15,12 +15,12 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Parcours critique (document de preuve de l'information du client, droits), dans Chromium, par l'assistante technique :
 //  1. fiche d'un abonnement d'un client « Particulier » à reconduction tacite, commencé le 15 du mois, neuf mois avant ce mois-ci
 //     (engagement et reconduction de 12 mois, préavis de 1 mois) : reconduction le 15 du troisième mois à venir, date limite le
-//     14 du deuxième, fenêtre du 14 du mois dernier au 14 du mois prochain (ouverte ce jour, quel qu'il soit), en JJ-MM-AAAA ;
+//     15 du deuxième, fenêtre du 15 du mois dernier au 15 du mois prochain (ouverte ce jour, quel qu'il soit), en JJ-MM-AAAA ;
 //     noter un envoi daté du 1er du mois dernier : l'avertissement « prématuré » s'affiche, au texte de l'avis ; le confirmer ;
 //     l'envoi apparaît (« Lettre nominative dédiée », date limite annoncée, avertissement gardé), le statut reste « à informer »,
 //     à renouveler ; noter un envoi du jour par courrier électronique : « Informé le … » ; l'annuler avec un motif : il reste
 //     listé, marqué annulé avec son motif, et le contrat redevient « à informer » ; le préavis passé de 1 à 3 mois (par l'API) :
-//     date limite le 14 de ce mois, fenêtre du 14 du troisième mois passé au 14 du mois dernier, close ; chaque envoi garde la
+//     date limite le 15 de ce mois, fenêtre du 15 du troisième mois passé au 15 du mois dernier, close ; chaque envoi garde la
 //     date limite qu'il annonçait, et l'envoi du 1er du mois dernier, daté dans la nouvelle fenêtre, n'informe pas : « aucune
 //     information conforme », avec la mention de la date annoncée, et l'alerte (R-1006-1 de l'avis de l'expert-comptable sur la
 //     PR #1006, option (a)) ;
@@ -30,20 +30,22 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     et la route lui répond 403.
 // Données propres au fichier (clients, comptes et contrats créés ici) : aucun autre parcours n'en dépend.
 
-// --- Dates du parcours, relatives au jour de la société (fixtures.dateDuJour, Europe/Paris), au 15 et au 14 de chaque mois ---
+// --- Dates du parcours, relatives au jour de la société (fixtures.dateDuJour, Europe/Paris), au 1er et au 15 de chaque mois ---
 const [, moisCourant, anneeCourante] = dateDuJour().split('-').map(Number);
-// Le 1er ou le 14/15 du mois courant décalé de n mois, en JJ-MM-AAAA (jamais de fin de mois : aucun plafonnement).
+// Le 1er ou le 15 du mois courant décalé de n mois, en JJ-MM-AAAA (jamais de fin de mois : aucun plafonnement).
 const leDuMois = (jour: number, n: number) => {
   const total = anneeCourante * 12 + (moisCourant - 1) + n;
   return `${String(jour).padStart(2, '0')}-${String((total % 12) + 1).padStart(2, '0')}-${Math.floor(total / 12)}`;
 };
 const DEBUT = leDuMois(15, -9);
 const RECONDUCTION = leDuMois(15, 3);
-// Préavis de 1 mois, « de date à date » : une demande reçue le 14 du deuxième mois prend effet le 14 du troisième, veille de la
-// reconduction ; reçue le 15, le jour même. Fenêtre : trois mois à un mois avant la date limite.
-const DATE_LIMITE = leDuMois(14, 2);
-const FENETRE_DEBUT = leDuMois(14, -1);
-const FENETRE_FIN = leDuMois(14, 1);
+// Préavis de 1 mois compté « la veille du même jour » (réponse de Nelson du 23-12-2026, lot K-3 « préavis veille » ; « Date limite
+// comme la fiche officielle (reconduction le 15-03, préavis 1 mois : le 15-02) ») : une demande reçue le 15 du deuxième mois
+// prend effet le 14 du troisième, veille de la reconduction ; reçue le 16, le jour même. Fenêtre : trois mois à un mois avant la
+// date limite. Écarte « de date à date » (date limite et bornes de la fenêtre le 14, un jour plus tôt).
+const DATE_LIMITE = leDuMois(15, 2);
+const FENETRE_DEBUT = leDuMois(15, -1);
+const FENETRE_FIN = leDuMois(15, 1);
 const ENVOI_PREMATURE = leDuMois(1, -1);
 
 const TEXTES = {
@@ -158,19 +160,19 @@ test.describe('information avant reconduction d’un contrat récurrent (K-3b-2,
     await expect(bloc.locator('dd').filter({ hasText: 'À informer' })).toHaveText(TEXTES.aRenouveler);
 
     // R-1006-1 : le préavis passe de 1 à 3 mois (options modifiables tant qu'aucune facture n'existe). Date limite en vigueur : le
-    // 14 de ce mois ; fenêtre du 14 du troisième mois passé au 14 du mois dernier, close. L'envoi du 1er du mois dernier, daté dans
-    // cette fenêtre, annonçait le 14 du deuxième mois à venir : il n'informe pas (« aucune information conforme », mention de la
+    // 15 de ce mois ; fenêtre du 15 du troisième mois passé au 15 du mois dernier, close. L'envoi du 1er du mois dernier, daté dans
+    // cette fenêtre, annonçait le 15 du deuxième mois à venir : il n'informe pas (« aucune information conforme », mention de la
     // date annoncée, alerte). Chaque envoi garde, dans le tableau, la date limite qu'il annonçait. Écarte : l'envoi compté sur sa
     // seule date (« Informé le … ») ; la date annoncée remplacée par la date en vigueur dans le tableau.
     const modification = await request.patch(`${api}/contrats-recurrents/${contrat.id}`, { headers, data: { preavisMois: 3, motif: `Préavis corrigé ${suffixe}` } });
     expect(modification.status(), await modification.text()).toBe(200);
     await page.reload({ waitUntil: 'networkidle' });
     await expect(page.getByRole('heading', { level: 1, name: contrat.libelle })).toBeVisible();
-    const dateLimite3 = leDuMois(14, 0);
-    const finFenetre3 = leDuMois(14, -1);
+    const dateLimite3 = leDuMois(15, 0);
+    const finFenetre3 = leDuMois(15, -1);
     expect(await definitions(bloc)).toEqual([
       ['Reconduction le', RECONDUCTION], ['Date limite de non-reconduction', dateLimite3],
-      ['Fenêtre d’information', `du ${leDuMois(14, -3)} au ${finFenetre3}`],
+      ['Fenêtre d’information', `du ${leDuMois(15, -3)} au ${finFenetre3}`],
       ['Statut', `Aucune information conforme notée (délai passé le ${finFenetre3}) (envoi du ${ENVOI_PREMATURE} : date limite annoncée le ${DATE_LIMITE}, différente de la date limite en vigueur : à renouveler)`],
     ]);
     await expect(bloc.getByRole('alert')).toHaveText(`Aucune information conforme n’est notée pour la reconduction du ${RECONDUCTION} : le client peut mettre fin gratuitement au contrat, à tout moment à compter de cette date (code de la consommation, art. L215-1, al. 2).`);
