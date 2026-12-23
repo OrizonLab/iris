@@ -152,6 +152,8 @@ AC | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 AC | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -572,6 +574,8 @@ AC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 AC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1058,6 +1062,8 @@ AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 AD | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 200
 AD | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 409 « Aucune résiliation n’est notée sur ce contrat avec la facturation de l’engagement restant jusqu’au terme. »
+AD | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 200
@@ -1478,6 +1484,8 @@ AD | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 AD | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
 AD | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 400
 AD | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 400
+AD | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 400
+AD | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 400
 AD | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
 AD | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
 AD | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
@@ -1964,6 +1972,8 @@ AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture
 AD-COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 200
 AD-COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AD-COM | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 409 « Aucune résiliation n’est notée sur ce contrat avec la facturation de l’engagement restant jusqu’au terme. »
+AD-COM | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AD-COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AD-COM | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 200
@@ -2384,6 +2394,8 @@ AD-COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif
 AD-COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 400
+AD-COM | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
 AD-COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
@@ -2772,6 +2784,7 @@ ANONYME | GET /api/contrats-recurrents | — | défaut | 401 « Authentification
 ANONYME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/:id/reconduction | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/contrats-recurrents/augmentations | — | défaut | 401 « Authentification requise »
@@ -2887,6 +2900,7 @@ ANONYME | POST /api/contrats-maintenance/generation-visites | — | défaut | 40
 ANONYME | POST /api/contrats-recurrents | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Authentification requise »
@@ -3121,6 +3135,8 @@ AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 AT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 200
 AT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+AT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 409 « Aucune résiliation n’est notée sur ce contrat avec la facturation de l’engagement restant jusqu’au terme. »
+AT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 AT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 AT | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 200
@@ -3541,6 +3557,8 @@ AT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 AT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
 AT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 400
 AT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 400
+AT | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 400
+AT | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 400
 AT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
 AT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
 AT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
@@ -4027,6 +4045,8 @@ COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | 
 COM | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4447,6 +4467,8 @@ COM | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | 
 COM | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -4933,6 +4955,8 @@ CPT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | 
 CPT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5353,6 +5377,8 @@ CPT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | 
 CPT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5839,6 +5865,8 @@ CPT-FINANCE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-fa
 CPT-FINANCE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6259,6 +6287,8 @@ CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-
 CPT-FINANCE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6745,6 +6775,8 @@ CT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 CT | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7165,6 +7197,8 @@ CT | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 CT | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7651,6 +7685,8 @@ CT-N1 | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture 
 CT-N1 | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8071,6 +8107,8 @@ CT-N1 | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif 
 CT-N1 | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8557,6 +8595,8 @@ DC | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 DC | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8977,6 +9017,8 @@ DC | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 DC | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9365,6 +9407,7 @@ DESACTIVE | GET /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE 
 DESACTIVE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/:id/reconduction | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/contrats-recurrents/augmentations | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9480,6 +9523,7 @@ DESACTIVE | POST /api/contrats-maintenance/generation-visites | — | défaut | 
 DESACTIVE | POST /api/contrats-recurrents | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9714,6 +9758,8 @@ DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | 
 DIR | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 200
 DIR | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+DIR | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 409 « Aucune résiliation n’est notée sur ce contrat avec la facturation de l’engagement restant jusqu’au terme. »
+DIR | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 DIR | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 DIR | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 200
@@ -10134,6 +10180,8 @@ DIR | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | 
 DIR | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 400
+DIR | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
 DIR | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
@@ -10522,6 +10570,7 @@ JETON-INVALIDE | GET /api/contrats-recurrents | — | défaut | 401 « Session e
 JETON-INVALIDE | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/:id/reconduction | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/contrats-recurrents/augmentations | — | défaut | 401 « Session expirée ou invalide »
@@ -10637,6 +10686,7 @@ JETON-INVALIDE | POST /api/contrats-maintenance/generation-visites | — | défa
 JETON-INVALIDE | POST /api/contrats-recurrents | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10875,6 +10925,8 @@ RESP | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture |
 RESP | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11295,6 +11347,8 @@ RESP | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif |
 RESP | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11781,6 +11835,8 @@ RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/ape
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12201,6 +12257,8 @@ RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | contrat-recu
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12687,6 +12745,8 @@ SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | c
 SA | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 200
 SA | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 404 « Contrat récurrent introuvable. »
+SA | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 409 « Aucune résiliation n’est notée sur ce contrat avec la facturation de l’engagement restant jusqu’au terme. »
+SA | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 200
 SA | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 404 « Contrat récurrent introuvable. »
 SA | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 200
@@ -13107,6 +13167,8 @@ SA | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif | d
 SA | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 400
 SA | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 400
 SA | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 400
+SA | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 400
+SA | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 400
 SA | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 400
 SA | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 400
 SA | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 400
@@ -13495,6 +13557,7 @@ SUPPRIME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuva
 SUPPRIME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/:id/reconduction | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/contrats-recurrents/augmentations | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13610,6 +13673,7 @@ SUPPRIME | POST /api/contrats-maintenance/generation-visites | — | défaut | 4
 SUPPRIME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13746,6 +13810,7 @@ SYSTEME | GET /api/contrats-recurrents | — | défaut | 401 « Compte introuvab
 SYSTEME | GET /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/:id/reconduction | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/contrats-recurrents/augmentations | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13861,6 +13926,7 @@ SYSTEME | POST /api/contrats-maintenance/generation-visites | — | défaut | 40
 SYSTEME | POST /api/contrats-recurrents | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-recurrents/:id/rattachement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14095,6 +14161,8 @@ TECH | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture |
 TECH | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14515,6 +14583,8 @@ TECH | POST /api/contrats-recurrents/:id/detachement | contrat-recurrent-actif |
 TECH | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -15001,6 +15071,8 @@ TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/aperc
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeancier | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/echeancier | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/journal-saisies | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/contrats-recurrents/:id/reconduction | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -15421,6 +15493,8 @@ TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | contrat-recurr
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/detachement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/engagement-restant/facture | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/engagement-restant/facture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

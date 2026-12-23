@@ -13,6 +13,7 @@ import { motifContratValide } from '../contrats/metier';
 import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
 import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCentimes, regularisationAnnuelleNegative } from './remise';
 import { refusAjoutLigneFacturee, refusClotureLigneFacturee } from './facturation';
+import { factureEngagementRestantExistante } from './engagementRestant';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
@@ -199,6 +200,9 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         }
         const facturee = await refusAjoutLigneFacturee(tx, contrat, ligne.dateDebut);
         if (facturee) return refus(409, facturee);
+        // Engagement restant facturé (lot K-3a-3a ; brouillon et facture annulée compris ; même garde en base) : une ligne
+        // ajoutée changerait les sommes dues jusqu'au terme.
+        if (await factureEngagementRestantExistante(tx, contrat.id)) return refus(409, 'L’engagement restant de ce contrat est facturé : aucune ligne ne s’ajoute.');
         const [creee] = await creerLignes(tx, contrat, [ligne], req.user!.id);
         await journaliserContratRecurrent(tx, req, 'AJOUT_LIGNE', contrat.id, null, creee, motif);
         return { ligne: creee };
@@ -224,7 +228,7 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
       if (!dateFin) return res.status(400).json({ error: 'La date de fin de la ligne doit être valide au format JJ-MM-AAAA.' });
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
-        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true } });
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true, resiliationJusquAuTerme: true, resiliationTermeLe: true } });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
         const ligne = await tx.contratRecurrentLigne.findFirst({ where: { id: String(req.params.ligneId), contratRecurrentId: contrat.id } });
         if (!ligne) return refus(404, 'Ligne du contrat récurrent introuvable.');
@@ -232,6 +236,12 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         if (ligne.dateFin) return refus(409, 'Cette ligne est déjà clôturée.');
         if (new Date(dateFin).getTime() < ligne.dateDebut.getTime() - UN_JOUR_MS) {
           return refus(400, 'La date de fin d’une ligne est au plus tôt la veille de sa date de début (ligne retirée sans aucun jour couvert).');
+        }
+        // Facturation jusqu'au terme (lot K-3a-3a ; B4 du contrôle du cadrage ; même garde en base) : une ligne close avant le
+        // terme changerait l'engagement restant ; la clôture du contrat clôt les lignes ouvertes au terme.
+        if (contrat.resiliationJusquAuTerme && contrat.resiliationTermeLe && new Date(dateFin).getTime() < contrat.resiliationTermeLe.getTime()) {
+          const terme = contrat.resiliationTermeLe.toISOString().slice(0, 10).split('-').reverse().join('-');
+          return refus(409, `La résiliation est notée avec la facturation jusqu’au terme, le ${terme} : une ligne ne se clôt pas avant ce jour.`);
         }
         const facturee = await refusClotureLigneFacturee(tx, ligne.id, dateFin);
         if (facturee) return refus(409, facturee);

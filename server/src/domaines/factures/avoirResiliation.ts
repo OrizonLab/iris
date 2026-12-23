@@ -11,7 +11,7 @@ import { ImputationIncompletError } from '../comptabilite/metier';
 import { IdentiteEmetteurIncompleteError } from '../documents/identite';
 import { soldesFactures } from '../reglements/metier';
 import { aujourdhuiSociete } from '../contratsRecurrents/metier';
-import { type ContratPourEcheancier, type LignePourEcheancier, EcheancierHorsLimites, calculerEcheancier } from '../contratsRecurrents/echeancier';
+import { type ContratPourEcheancier, type LignePourEcheancier, EcheancierHorsLimites, borneSommesDues, calculerEcheancier } from '../contratsRecurrents/echeancier';
 import { ecartConcordance, jourFr } from '../contratsRecurrents/facturationCalcul';
 import {
   type AvoirAnterieur, AvoirResiliationIncalculable, calculerAvoirResiliation, traceAvoirResiliation,
@@ -51,6 +51,8 @@ export const REFUS_ANNULEE_AVOIR_RESILIATION = 'Cette facture est annulée par s
 export const REFUS_STATUT_AVOIR_RESILIATION = 'Seule une facture émise ou réglée reçoit l’avoir de la part après la date d’effet.';
 export const REFUS_SANS_RESILIATION = 'Le contrat de cette facture n’a pas de résiliation notée.';
 export const REFUS_RIEN_A_CREDITER = 'Aucune période de cette facture n’est facturée au-delà de la date d’effet de la résiliation, ou sa part est déjà créditée.';
+// Facturation jusqu'au terme (lot K-3a-3a) : seule la part après le terme de l'engagement se crédite.
+export const REFUS_RIEN_A_CREDITER_TERME = 'Aucune période de cette facture n’est facturée au-delà du terme de l’engagement, facturé jusqu’au terme, ou sa part est déjà créditée.';
 export const REFUS_CONTRAT_NON_ACTIF = 'Le contrat de cette facture n’est plus actif.';
 export const REFUS_CLE_AVOIR_RESILIATION = 'Cette clé d’envoi a déjà servi pour une autre demande d’avoir : rouvrez le formulaire.';
 export const REFUS_DESIGNES = 'Un avoir désigné n’est pas un avoir partiel émis de cette facture.';
@@ -74,9 +76,10 @@ const INCLUDE_FACTURE = {
 } satisfies Prisma.FactureInclude;
 type FactureLue = Prisma.FactureGetPayload<{ include: typeof INCLUDE_FACTURE }>;
 
-// Échéances d'une facture d'échéance encore à créditer après la date d'effet : non annulées, non créditées, finies après elle.
-const echeancesACrediter = (facture: Pick<FactureLue, 'echeancesFacturees'>, effet: string) =>
-  facture.echeancesFacturees.filter((e) => !e.annulee && !e.creditee && jour(e.fin) > effet);
+// Échéances d'une facture d'échéance encore à créditer : non annulées, non créditées, finies après la borne des sommes dues
+// (la date d'effet ; le terme de l'engagement avec la facturation jusqu'au terme, lot K-3a-3a, B5 du contrôle du cadrage).
+const echeancesACrediter = (facture: Pick<FactureLue, 'echeancesFacturees'>, borne: string) =>
+  facture.echeancesFacturees.filter((e) => !e.annulee && !e.creditee && jour(e.fin) > borne);
 
 // Échéances concernées concordantes avec l'échéancier recalculé sans la résiliation : null si elles concordent, sinon l'écart.
 function ecartDesEcheances(contrat: ContratPourEcheancier & { lignes: LignePourEcheancier[] }, concernees: FactureLue['echeancesFacturees'], aujourdhui: string) {
@@ -97,7 +100,7 @@ export async function partApresEffetACrediter(tx: Prisma.TransactionClient, fact
   const contrat = await tx.contratRecurrent.findUnique({ where: { id: facture.contratRecurrentId }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
   if (!contrat?.resiliationEffetLe) return null;
   const effet = jour(contrat.resiliationEffetLe);
-  const concernees = echeancesACrediter(facture, effet);
+  const concernees = echeancesACrediter(facture, borneSommesDues(contrat) as string);
   if (!concernees.length) return null;
   try {
     if (ecartDesEcheances(contrat, concernees, await aujourdhuiSociete(tx))) return null;
@@ -121,8 +124,11 @@ async function preparer(tx: Prisma.TransactionClient, factureId: string, role: s
   const contrat = await tx.contratRecurrent.findUniqueOrThrow({ where: { id: facture.contratRecurrentId }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
   if (!contrat.resiliationEffetLe) return refuser(409, REFUS_SANS_RESILIATION);
   const effet = jour(contrat.resiliationEffetLe);
-  const concernees = echeancesACrediter(facture, effet);
-  if (!concernees.length) return refuser(409, REFUS_RIEN_A_CREDITER);
+  const borne = borneSommesDues(contrat) as string;
+  // Terme de l'engagement, quand il est la borne (facturation jusqu'au terme) : il nomme la part créditée.
+  const terme = borne !== effet ? borne : null;
+  const concernees = echeancesACrediter(facture, borne);
+  if (!concernees.length) return refuser(409, terme ? REFUS_RIEN_A_CREDITER_TERME : REFUS_RIEN_A_CREDITER);
   if (contrat.statut !== 'ACTIF') return refuser(409, REFUS_CONTRAT_NON_ACTIF);
   const aujourdhui = await aujourdhuiSociete(tx);
   if (aujourdhui < effet) return refuser(409, refusAvantEffet(effet));
@@ -134,7 +140,8 @@ async function preparer(tx: Prisma.TransactionClient, factureId: string, role: s
   try {
     const ecart = ecartDesEcheances(contrat, concernees, aujourdhui);
     if (ecart) return refuser(409, refusConcordanceAvoirResiliation(ecart.designation, ecart.periodeDebut));
-    periodesAvecResiliation = calculerEcheancier(contrat, contrat.lignes, aujourdhui).periodes;
+    // Dû jusqu'à la borne (§ 2.6 de l'avis sur le cadrage de K-3a-3 : seul le dû recalculé change).
+    periodesAvecResiliation = calculerEcheancier({ ...contrat, resiliationEffetLe: borne }, contrat.lignes, aujourdhui).periodes;
   } catch (error) {
     if (error instanceof EcheancierHorsLimites) return refuser(422, error.message);
     throw error;
@@ -147,13 +154,14 @@ async function preparer(tx: Prisma.TransactionClient, factureId: string, role: s
   }));
   const resultat = calculerAvoirResiliation({
     effet,
+    terme,
     lignesFacture: facture.lignes.map((l) => ({ id: l.id, ordre: l.ordre, designation: l.designation, nature: l.nature, tauxTva: l.tauxTva, unite: l.unite })),
     ventilationFacture: ventilationFacture(facture),
     echeances: concernees.map((e) => ({ echeanceId: e.id, factureLigneId: e.factureLigneId, debut: jour(e.debut), fin: jour(e.fin), montantHt: e.montantHt, duHt: duDe(e) })),
     avoirsAnterieurs,
     designes: designes as string[],
   });
-  return { facture, contrat, effet, concernees, avoirsAnterieurs, designes: designes as string[], resultat };
+  return { facture, contrat, effet, borne, terme, concernees, avoirsAnterieurs, designes: designes as string[], resultat };
 }
 type Preparation = Awaited<ReturnType<typeof preparer>>;
 
@@ -163,7 +171,7 @@ async function corpsApercu(tx: Prisma.TransactionClient, p: Preparation) {
   const solde = (await soldesFactures(tx, [p.facture])).get(p.facture.id);
   const resteDuAvant = solde ? new Prisma.Decimal(solde.resteDu) : new Prisma.Decimal(0);
   return {
-    factureId: p.facture.id, numeroFacture: p.facture.numero, statutFacture: p.facture.statut, effetLe: p.effet,
+    factureId: p.facture.id, numeroFacture: p.facture.numero, statutFacture: p.facture.statut, effetLe: p.effet, borneLe: p.borne, termeLe: p.terme,
     echeances: p.concernees.map((e) => {
       const credit = p.resultat.credits.find((c) => c.echeanceId === e.id)!;
       return {
@@ -235,19 +243,19 @@ export function enregistrerRoutesAvoirResiliation(app: Express): void {
           const lignes = p.resultat.lignes.map(({ echeanceId: _e, ...l }) => ({ ...l, totalTtc: centimesTtcLigne(l.totalHt, l.tauxTva) }));
           avoir = await emettreAvoirPartielChiffre(tx, {
             facture: p.facture, lignes, ventilationTva: p.resultat.ventilationTva, totalHt: p.resultat.totalHt, totalTva: p.resultat.totalTva, totalTtc: p.resultat.totalTtc,
-            auteur, cleEnvoi, detailJournal: `Avoir de résiliation de la facture ${p.facture.numero} (part après le ${jourFr(p.effet)})`,
+            auteur, cleEnvoi, detailJournal: `Avoir de résiliation de la facture ${p.facture.numero} (part après le ${jourFr(p.borne)}${p.terme ? ', terme de l’engagement' : ''})`,
           });
         }
         for (const credit of p.resultat.credits) {
           const ligneAvoir = credit.ligneAvoir === null || !avoir ? null : avoir.lignes[credit.ligneAvoir];
           await tx.echeanceCreditee.create({ data: {
-            echeanceFactureeId: credit.echeanceId, avoirId: ligneAvoir ? avoir!.id : null, avoirLigneId: ligneAvoir?.id ?? null, effetLe: new Date(`${p.effet}T00:00:00.000Z`),
+            echeanceFactureeId: credit.echeanceId, avoirId: ligneAvoir ? avoir!.id : null, avoirLigneId: ligneAvoir?.id ?? null, effetLe: new Date(`${p.effet}T00:00:00.000Z`), borneLe: new Date(`${p.borne}T00:00:00.000Z`),
             montantDuHt: credit.duHt, montantCrediteHt: ligneAvoir ? credit.crediteHt : 0, cleEnvoi, createdById: auteur.id,
           } });
         }
         await tx.journalFacture.create({ data: {
           factureId: p.facture.id, acteurId: auteur.id, action: 'CREDIT_RESILIATION',
-          detail: traceAvoirResiliation({ numeroFacture: p.facture.numero, periodes, effet: p.effet, numeroAvoir: avoir?.numero ?? null, designes }, p.resultat),
+          detail: traceAvoirResiliation({ numeroFacture: p.facture.numero, periodes, effet: p.effet, terme: p.terme, numeroAvoir: avoir?.numero ?? null, designes }, p.resultat),
         } });
         return { corps: { avoir, sansAvoir: avoir === null, echeancesCreditees: p.resultat.credits.length }, cree: true };
       });

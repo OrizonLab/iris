@@ -7,6 +7,7 @@ import { dateIsoStricte, dateSeuleEnJourCivil } from '../../commun/dates';
 import { decimalToNumber } from '../../commun/montants';
 import { jourFr } from '../contratsRecurrents/facturationCalcul';
 import { type DatesBrouillonEcheance, REFUS_PERIODE_INVERSEE, controlerDatesBrouillonEcheance, refusDateHorsPeriode } from '../contratsRecurrents/facturation';
+import { controlerDatesBrouillonEngagementRestant } from '../contratsRecurrents/engagementRestant';
 import { FactureRattachementRefuse, factureInclude } from './metier';
 import { pieceVisible } from './droits';
 import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
@@ -24,6 +25,8 @@ import {
 //   FE-2c-1b, qui remplace Q9 A et MC-2 sur ce point). `null` efface la référence et la catégorie ; hors échéance, il efface aussi une date. Les dates se jugent sur l'état obtenu.
 // - Brouillon d'échéance : date de la facture et échéance de paiement en plus, toutes les dates obligatoires, contrôles,
 //   avertissements et action du journal de K-1b inchangés (MODIFICATION_BROUILLON_ECHEANCE).
+// - Facture de l'engagement restant (lot K-3a-3a) : date de la facture et échéance de paiement (obligatoires ; au plus tôt la
+//   date d'effet, jamais future), référence et catégorie ; la période et la date de la prestation ne s'y modifient pas (400).
 // - Autre origine : date de la facture et échéance refusées (400 ; #352 reste ouverte), bornes de la période par paire, date
 //   de la prestation seule ou dans la période (Facture_periode_check, Facture_date_prestation_periode_check), action
 //   MODIFICATION_BROUILLON au journal de la facture.
@@ -91,9 +94,12 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
         if (!facture) return refuser(404, 'Facture introuvable.');
         if (facture.statut === STATUT_ABANDONNEE) return refuser(409, REFUS_PIECE_ABANDONNEE);
         if (facture.statut !== 'BROUILLON') return refuser(409, 'Seul un brouillon se modifie.');
-        const echeance = facture.origine === 'CONTRAT_RECURRENT';
+        // Facture de l'engagement restant (lot K-3a-3a) : date de la facture, échéance de paiement, référence et catégorie
+        // seulement ; la période et la date de la prestation suivent la résiliation (controlerDatesBrouillonEngagementRestant).
+        const engagement = facture.origine === 'CONTRAT_RECURRENT' && facture.type === 'FACTURE' && facture.engagementRestant;
+        const echeance = facture.origine === 'CONTRAT_RECURRENT' && !engagement;
         if (echeance && (facture.type !== 'FACTURE' || !facture.echeancesFacturees.length)) return refuser(409, 'Ce brouillon d’échéance n’a pas d’échéance facturée : il ne se modifie pas ici.');
-        if (!echeance && CHAMPS_DATES_ECHEANCE.some((champ) => champ in demande)) return refuser(400, REFUS_DATES_HORS_ECHEANCE);
+        if (!echeance && !engagement && CHAMPS_DATES_ECHEANCE.some((champ) => champ in demande)) return refuser(400, REFUS_DATES_HORS_ECHEANCE);
         if (echeance && [...CHAMPS_DATES, ...CHAMPS_DATES_ECHEANCE].some((champ) => champ in demande && demande[champ] === null)) return refuser(400, REFUS_DATE_OBLIGATOIRE_ECHEANCE);
         const avant: Record<Champ, string | null> = {
           periodeDebut: jourOuNul(facture.periodeDebut), periodeFin: jourOuNul(facture.periodeFin), datePrestation: jourOuNul(facture.datePrestation),
@@ -104,6 +110,8 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
         let avertissements: { code: string; message: string }[] = [];
         if (echeance) {
           avertissements = await controlerDatesBrouillonEcheance(tx, facture.echeancesFacturees, apres as DatesBrouillonEcheance);
+        } else if (engagement) {
+          await controlerDatesBrouillonEngagementRestant(tx, facture, Object.keys(demande), apres);
         } else {
           if ((apres.periodeDebut === null) !== (apres.periodeFin === null)) return refuser(400, REFUS_PERIODE_PAIRE);
           if (apres.periodeDebut !== null && apres.periodeFin !== null) {
@@ -126,7 +134,7 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
           ...changes.map((champ) => `${LIBELLES[champ]} : ${valeurLisible(champ, avant[champ])} → ${valeurLisible(champ, apres[champ])}`),
           ...avertissements.map((a) => `Avertissement : ${a.message}`),
         ].join(' ; ');
-        await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: echeance ? 'MODIFICATION_BROUILLON_ECHEANCE' : 'MODIFICATION_BROUILLON', detail } });
+        await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: echeance || engagement ? 'MODIFICATION_BROUILLON_ECHEANCE' : 'MODIFICATION_BROUILLON', detail } });
         return { facture: await tx.facture.findUniqueOrThrow({ where: { id: facture.id }, include: factureInclude }), avertissements };
       });
       return res.json(decimalToNumber({ ...resultat.facture, avertissements: resultat.avertissements }));

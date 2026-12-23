@@ -34,6 +34,8 @@ export type AvoirAnterieur = {
 };
 export type EntreeAvoirResiliation = {
   effet: string;
+  // Terme de l'engagement facturé jusqu'au terme (lot K-3a-3a) : la part créditée est celle qui le suit ; null sinon.
+  terme?: string | null;
   lignesFacture: LigneFactureACrediter[];
   ventilationFacture: { tauxTva: unknown; totalHt: unknown; totalTva: unknown }[];
   echeances: EcheanceACrediter[];
@@ -125,10 +127,14 @@ const ventilationAuTaux = (ventilation: { tauxTva: unknown; totalHt: unknown; to
   return { ht: v ? centimesDe(v.totalHt) : 0n, tva: v ? centimesDe(v.totalTva) : 0n };
 };
 
-// Désignation de la ligne d'avoir, tronquée sur la seule désignation recopiée.
-export function designationLigneAvoirResiliation(designation: string, debut: string, fin: string, effet: string, suffixe: string): string {
-  const credite = debut > effet ? debut : lendemain(effet);
-  const suite = ` : part du ${jourFr(credite)} au ${jourFr(fin)}, après la date d’effet de la résiliation (${jourFr(effet)})${suffixe}`;
+// Désignation de la ligne d'avoir, tronquée sur la seule désignation recopiée. Avec la facturation jusqu'au terme (lot
+// K-3a-3a ; § 7 de l'avis sur le cadrage) : « <ligne> : part du JJ-MM-AAAA au JJ-MM-AAAA, après le terme de l'engagement
+// (JJ-MM-AAAA) ».
+export function designationLigneAvoirResiliation(designation: string, debut: string, fin: string, effet: string, suffixe: string, terme: string | null = null): string {
+  const borne = terme ?? effet;
+  const credite = debut > borne ? debut : lendemain(borne);
+  const apres = terme ? `après le terme de l’engagement (${jourFr(terme)})` : `après la date d’effet de la résiliation (${jourFr(effet)})`;
+  const suite = ` : part du ${jourFr(credite)} au ${jourFr(fin)}, ${apres}${suffixe}`;
   const place = DESIGNATION_MAX - suite.length;
   if (place < 2) throw new AvoirResiliationIncalculable('La désignation de la ligne d’avoir dépasserait 500 caractères.');
   const tete = designation.length > place ? `${designation.slice(0, place - 1)}…` : designation;
@@ -201,7 +207,7 @@ export function calculerAvoirResiliation(entree: EntreeAvoirResiliation): Result
       const suffixe = `${e.reduitD > 0n && designesAuTaux.length ? `, déduction faite ${avoirsNommes(designesAuTaux, 'de')}` : ''}${e.reduitP > 0n && nonDesignesAuTaux.length ? `, dans la limite du montant restant à créditer sur la facture (${avoirsNommes(nonDesignesAuTaux, 'sans')} déjà émis)` : ''}`;
       ligneAvoir = lignes.length;
       lignes.push({
-        ordre: ligneAvoir, designation: designationLigneAvoirResiliation(e.ligne.designation, e.debut, e.fin, entree.effet, suffixe), nature: e.ligne.nature,
+        ordre: ligneAvoir, designation: designationLigneAvoirResiliation(e.ligne.designation, e.debut, e.fin, entree.effet, suffixe, entree.terme ?? null), nature: e.ligne.nature,
         quantite: 1, prixUnitaireHt: eurosDe(credite), tauxTva: e.taux, totalHt: eurosDe(credite), unite: e.ligne.unite, echeanceId: e.echeanceId,
       });
     }
@@ -217,12 +223,16 @@ export function calculerAvoirResiliation(entree: EntreeAvoirResiliation): Result
 
 // Trace au journal de la facture d'origine (RC-5 ; QB) : période et date d'effet, par taux le dû et le crédit brut, la cause
 // d'un crédit sans avoir, la TVA ramenée à 0,00 € ou le reliquat d'un taux hors de l'avoir, et les avoirs désignés.
-export function traceAvoirResiliation(entree: { numeroFacture: string | null; periodes: { debut: string; fin: string }[]; effet: string; numeroAvoir: string | null; designes: AvoirAnterieur[] }, resultat: ResultatAvoirResiliation): string {
+export function traceAvoirResiliation(entree: { numeroFacture: string | null; periodes: { debut: string; fin: string }[]; effet: string; terme?: string | null; numeroAvoir: string | null; designes: AvoirAnterieur[] }, resultat: ResultatAvoirResiliation): string {
   const euros = (v: number) => `${v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
   const periodes = [...new Set(entree.periodes.map((p) => `du ${jourFr(p.debut)} au ${jourFr(p.fin)}`))].join(', ');
+  // Avec la facturation jusqu'au terme (lot K-3a-3a ; § 2.6 de l'avis sur le cadrage) : la trace cite le terme et la date d'effet.
+  const terme = entree.terme ?? null;
   const tete = entree.numeroAvoir
-    ? `Avoir de résiliation ${entree.numeroAvoir} de la facture ${entree.numeroFacture ?? ''} (part après le ${jourFr(entree.effet)})`
-    : `Part après la date d’effet de la résiliation (${jourFr(entree.effet)}) de la facture ${entree.numeroFacture ?? ''} notée créditée sans avoir`;
+    ? `Avoir de résiliation ${entree.numeroAvoir} de la facture ${entree.numeroFacture ?? ''} (part après le ${jourFr(terme ?? entree.effet)}${terme ? `, terme de l’engagement ; résiliation au ${jourFr(entree.effet)}` : ''})`
+    : terme
+      ? `Part après le terme de l’engagement (${jourFr(terme)} ; résiliation au ${jourFr(entree.effet)}) de la facture ${entree.numeroFacture ?? ''} notée créditée sans avoir`
+      : `Part après la date d’effet de la résiliation (${jourFr(entree.effet)}) de la facture ${entree.numeroFacture ?? ''} notée créditée sans avoir`;
   const parTaux = resultat.taux.map((t) => {
     const suite = t.horsAvoir ? ` ; rien à créditer${t.reliquatTva !== 0 ? `, écart de TVA restant ${euros(t.reliquatTva)}` : ''}` : t.tvaRameneeAZero ? ' ; TVA ramenée à 0,00 €' : '';
     return `TVA ${String(t.tauxTva).replace('.', ',')} % : dû ${euros(t.duHt)}, crédit brut ${euros(t.creditBrutHt)}, crédité ${euros(t.totalHt)} HT et ${euros(t.totalTva)} de TVA${suite}`;

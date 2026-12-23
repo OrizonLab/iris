@@ -18,7 +18,7 @@ import { totauxApresReduction } from './apresReduction';
 export async function lireFacturePdf(tx: Prisma.TransactionClient, id: string, visibles: Prisma.FactureWhereInput = {}) {
   // Pour l'avoir, la facture d'origine porte aussi sa date d'émission, imprimée à côté de son numéro (correctif NC-A) ;
   // elle est figée comme le reste de la pièce émise. Les réponses de l'API (factureInclude) ne changent pas.
-  const facture = await tx.facture.findFirst({ where: { AND: [{ id }, visibles] }, include: { ...factureInclude, factureOrigine: { select: { id: true, numero: true, dateEmission: true } }, lignes: { orderBy: { ordre: 'asc' }, include: { echeanceFacturee: true } }, identiteEmetteur: { include: { logo: { select: { contenu: true } } } } } });
+  const facture = await tx.facture.findFirst({ where: { AND: [{ id }, visibles] }, include: { ...factureInclude, factureOrigine: { select: { id: true, numero: true, dateEmission: true } }, lignes: { orderBy: { ordre: 'asc' }, include: { echeanceFacturee: true, engagementRestant: true } }, identiteEmetteur: { include: { logo: { select: { contenu: true } } } } } });
   if (!facture) return refusPdf(404, 'Facture introuvable.');
   const refus = refusDocumentFacture(facture);
   if (refus) return refusPdf(409, refus);

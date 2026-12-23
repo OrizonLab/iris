@@ -99,6 +99,7 @@ const SELECTION_BROUILLON = {
     select: {
       ordre: true, designation: true, nature: true, quantite: true, prixUnitaireHt: true, totalHt: true, tauxTva: true, unite: true, casTvaZeroId: true,
       echeanceFacturee: { select: { montantBaseHt: true, remiseHt: true, montantHt: true, debut: true, fin: true } },
+      engagementRestant: { select: { montantBaseHt: true, remiseHt: true, montantHt: true, debut: true, fin: true } },
     },
   },
   ventilationTva: { select: { tauxTva: true, totalHt: true, totalTva: true } },

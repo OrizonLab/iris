@@ -56,6 +56,9 @@ export type ContratPourEcheancier = {
   reconductionTacite: boolean | null;
   // Date d'effet d'une résiliation notée (lot K-3a-2a) : dernier jour du service, inclus ; absente ou vide sans résiliation.
   resiliationEffetLe: Date | string | null;
+  // Facturation jusqu'au terme (lot K-3a-3a) : le choix et le terme, notés avec la résiliation ; absents sans elle.
+  resiliationJusquAuTerme?: boolean | null;
+  resiliationTermeLe?: Date | string | null;
 };
 
 export type LignePourEcheancier = {
@@ -154,6 +157,16 @@ export function finFacturationContrat(contrat: Pick<ContratPourEcheancier, 'date
   const engagement = contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null;
   const resiliation = contrat.resiliationEffetLe ? jour(contrat.resiliationEffetLe) : null;
   return engagement && resiliation ? min(engagement, resiliation) : (engagement ?? resiliation);
+}
+
+// Borne des sommes dues d'une résiliation notée (lot K-3a-3a ; B5 du contrôle du cadrage, N19) : le terme de l'engagement
+// quand la résiliation est notée avec la facturation jusqu'au terme, sinon sa date d'effet ; null sans résiliation. La date
+// d'effet arrête toujours l'échéancier (finFacturationContrat) ; la borne décide de ce qui reste dû : facture de l'engagement
+// restant entre les deux, part à créditer au-delà (avoir de résiliation, liste des périodes facturées au-delà, clôture).
+export function borneSommesDues(contrat: Pick<ContratPourEcheancier, 'resiliationEffetLe' | 'resiliationJusquAuTerme' | 'resiliationTermeLe'>): string | null {
+  if (!contrat.resiliationEffetLe) return null;
+  if (contrat.resiliationJusquAuTerme && contrat.resiliationTermeLe) return jour(contrat.resiliationTermeLe);
+  return jour(contrat.resiliationEffetLe);
 }
 
 // Dernier jour facturé d'une ligne : sa date de fin, bornée par la fin de la facturation du contrat (finFacturationContrat).

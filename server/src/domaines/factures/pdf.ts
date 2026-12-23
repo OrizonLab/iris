@@ -117,7 +117,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     const [premiere, ...suite] = replierTexte(String(item.designation), 31);
     ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), tauxImprime(item.tauxTva), formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
-    for (const texte of textesSousLigne(item.echeanceFacturee, facture.mentionRegularisation)) {
+    for (const texte of textesSousLigne(item.echeanceFacturee ?? copieEngagementRestant(item.engagementRestant), facture.mentionRegularisation)) {
       for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
     }
     const mention = mentionTvaZero.parLigne[rang];
@@ -150,7 +150,8 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   // (Q12 A, toute pièce depuis FE-2c-1), pour des travaux chez un particulier, lieu des travaux (QC2 A, NC-3) et, sur une pièce
   // de biens (catégorie B ou M) dont le lieu copié diffère de l'adresse de facturation, adresse de livraison (lot RI-3, choix
   // d'affichage C2 : juste après le lieu des travaux ; ./enTete.ts).
-  const mentionsEcheance = [...categorieImprimee(facture), ...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...lieuDesTravauxImprime(facture), ...adresseLivraisonImprimee(facture)];
+  // Facture de l'engagement restant (lot K-3a-3a) : sa mention de la résiliation (§ 7 de l'avis), après la période.
+  const mentionsEcheance = [...categorieImprimee(facture), ...referenceAchatImprimee(facture), ...mentionsPeriode(facture), ...(facture.mentionEngagementRestant ? [facture.mentionEngagementRestant] : []), ...lieuDesTravauxImprime(facture), ...adresseLivraisonImprimee(facture)];
   if (mentionsEcheance.length) {
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();
@@ -172,8 +173,10 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
 // #829, commentaire 7650232533) : « PU HT net » quand une ligne de la pièce porte une copie d'échéance remisée, dont la colonne
 // porte le prix après remise ; sinon « PU HT ». Seule une ligne d'échéance porte une remise. En-tête conditionnel : choix
 // d'affichage par défaut, à confirmer.
-export function enTetePrixUnitaire(lignes: { echeanceFacturee?: { remiseHt: unknown } | null }[]): string {
-  return lignes.some((ligne) => ligne.echeanceFacturee && Number(ligne.echeanceFacturee.remiseHt) > 0) ? 'PU HT net' : 'PU HT';
+// Une ligne de la facture de l'engagement restant (lot K-3a-3a) remisée compte de même.
+export function enTetePrixUnitaire(lignes: { echeanceFacturee?: { remiseHt: unknown } | null; engagementRestant?: { remiseHt: unknown } | null }[]): string {
+  const remisee = (copie: { remiseHt: unknown } | null | undefined) => !!copie && Number(copie.remiseHt) > 0;
+  return lignes.some((ligne) => remisee(ligne.echeanceFacturee) || remisee(ligne.engagementRestant)) ? 'PU HT net' : 'PU HT';
 }
 
 // Bloc des totaux dus après la réduction d'un avoir (AVO-1, RC-11 ; ./apresReduction.ts). Titre : mots du § 260 du
@@ -195,6 +198,10 @@ type EcheanceImprimee = {
   quantite: unknown; prixUnitaireHt: unknown; periodePrix: string; montantBaseHt: unknown; remiseHt: unknown; montantHt: unknown;
   regularisation: boolean; prixAnnuelHt: unknown;
 } | null | undefined;
+// Ligne du registre de l'engagement restant (lot K-3a-3a), imprimée comme une copie d'échéance, sans régularisation (RC-3).
+export function copieEngagementRestant(copie: { quantite: unknown; prixUnitaireHt: unknown; periodePrix: string; montantBaseHt: unknown; remiseHt: unknown; montantHt: unknown } | null | undefined): EcheanceImprimee {
+  return copie ? { ...copie, regularisation: false, prixAnnuelHt: null } : null;
+}
 export function textesSousLigne(echeance: EcheanceImprimee, mentionRegularisation: string | null | undefined): string[] {
   if (!echeance) return [];
   const textes: string[] = [];
