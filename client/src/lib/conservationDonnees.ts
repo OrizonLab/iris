@@ -144,13 +144,14 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_APPLIQUEE,
     },
     {
-      // Lot K-3b-2 : envois de l'information avant reconduction notés (code de la consommation, art. L215-1). Durée non décidée :
-      // carte posée à Nelson le 23-12-2026 (« Fin du contrat plus 5 ans », recommandée, ou « Dix ans après l'envoi ») ; d'ici sa
-      // réponse, aucune suppression (refusée en base). Section A4 de l'avis de l'expert-comptable du 23-12-2026 sur K-3b-2.
+      // Lot K-3b-2 : envois de l'information avant reconduction notés (code de la consommation, art. L215-1). Durée : décision de
+      // Nelson du 23-12-2026 à 06:49:02 UTC, carte « Combien de temps garder la trace des courriers d'information avant
+      // reconduction ? », réponse « Fin du contrat plus 5 ans » (section A4 de l'avis de l'expert-comptable sur K-3b-2, option (b)).
+      // Aucune purge n'est encore écrite : suppression refusée en base.
       donnee: 'Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)',
-      duree: 'Non décidée (question posée le 23-12-2026) ; d’ici là, aucune suppression',
-      depart: 'À fixer avec la durée : fin du contrat ou date de l’envoi',
-      nature: 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client)',
+      duree: `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`,
+      depart: 'Fin du contrat ; date de l’envoi ou de son annulation',
+      nature: 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client) ; durée décidée le 23-12-2026',
       source: 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
       application: APPLICATION_A_VENIR,
     },

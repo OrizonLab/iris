@@ -17,9 +17,13 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     (engagement et reconduction de 12 mois, préavis de 1 mois) : reconduction le 15 du troisième mois à venir, date limite le
 //     14 du deuxième, fenêtre du 14 du mois dernier au 14 du mois prochain (ouverte ce jour, quel qu'il soit), en JJ-MM-AAAA ;
 //     noter un envoi daté du 1er du mois dernier : l'avertissement « prématuré » s'affiche, au texte de l'avis ; le confirmer ;
-//     l'envoi apparaît (« Lettre nominative dédiée », avertissement gardé), le statut reste « à informer », à renouveler ; noter
-//     un envoi du jour par courrier électronique : « Informé le … » ; l'annuler avec un motif : il reste listé, barré par son
-//     motif, et le contrat redevient « à informer » ;
+//     l'envoi apparaît (« Lettre nominative dédiée », date limite annoncée, avertissement gardé), le statut reste « à informer »,
+//     à renouveler ; noter un envoi du jour par courrier électronique : « Informé le … » ; l'annuler avec un motif : il reste
+//     listé, marqué annulé avec son motif, et le contrat redevient « à informer » ; le préavis passé de 1 à 3 mois (par l'API) :
+//     date limite le 14 de ce mois, fenêtre du 14 du troisième mois passé au 14 du mois dernier, close ; chaque envoi garde la
+//     date limite qu'il annonçait, et l'envoi du 1er du mois dernier, daté dans la nouvelle fenêtre, n'informe pas : « aucune
+//     information conforme », avec la mention de la date annoncée, et l'alerte (R-1006-1 de l'avis de l'expert-comptable sur la
+//     PR #1006, option (a)) ;
 //  2. la page « Reconductions à informer », ouverte par le lien du registre, liste le contrat (client, libellé, dates), et son lien
 //     mène à la fiche ;
 //  3. un technicien n'a ni le lien (le registre ne lui est pas ouvert) ni la page (retour à l'accueil, aucune réponse de la liste),
@@ -53,15 +57,17 @@ const TEXTES = {
 const section = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { level: 2, name: 'Information avant reconduction', exact: true }) });
 // Termes et valeurs des listes de définitions de la section, tels qu'affichés.
 const definitions = (portee: Locator) => portee.locator('dl > div').evaluateAll((blocs) => blocs.map((b) => [b.querySelector('dt')?.textContent ?? '', b.querySelector('dd')?.textContent ?? '']));
-// Rangées du tableau des envois : [reconduction, date d'envoi, canal, référence, noté, état], textes tels qu'affichés (innerText :
-// l'avertissement confirmé, sur sa propre ligne, est séparé du nom de l'auteur).
+// Rangées du tableau des envois : [reconduction, date limite annoncée, date d'envoi, canal, référence, noté, état], textes tels
+// qu'affichés (innerText : l'avertissement confirmé, sur sa propre ligne, est séparé du nom de l'auteur). La date limite annoncée
+// est celle que l'envoi a copiée à sa saisie (R-1006-1 de l'avis sur la PR #1006 : « afficher la date limite annoncée dans le
+// tableau des envois de la fiche »).
 const envois = (page: Page) => section(page).getByRole('table', { name: 'Envois de l’information notés' }).locator('tbody tr')
   .evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => (td as HTMLElement).innerText.replace(/\s+/g, ' ').trim())));
 
 type Contrat = { id: string; libelle: string };
 
 test.describe('information avant reconduction d’un contrat récurrent (K-3b-2, L215-1)', () => {
-  test('fiche : reconduction, date limite et fenêtre en JJ-MM-AAAA ; un envoi prématuré se note après confirmation de l’avertissement de l’avis et reste « à renouveler » ; un envoi du jour donne « Informé le … » ; son annulation motivée le laisse listé, barré, et le contrat redevient « à informer »', async ({ connexion, request, session }) => {
+  test('fiche : reconduction, date limite et fenêtre en JJ-MM-AAAA ; un envoi prématuré se note après confirmation de l’avertissement de l’avis et reste « à renouveler » ; un envoi du jour donne « Informé le … » ; son annulation motivée le laisse listé, marqué annulé, et le contrat redevient « à informer » ; après un changement du préavis, chaque envoi montre la date limite qu’il annonçait, et un envoi qui en annonçait une autre est « à renouveler »', async ({ connexion, request, session }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const headers = { Authorization: `Bearer ${session.token}` };
@@ -98,6 +104,8 @@ test.describe('information avant reconduction d’un contrat récurrent (K-3b-2,
     await expect(formulaire.getByLabel('Reconduction visée').locator('option')).toHaveText([RECONDUCTION]);
     await formulaire.getByLabel('Date de l’envoi (JJ-MM-AAAA)').fill(ENVOI_PREMATURE);
     await formulaire.getByRole('radio', { name: 'Lettre nominative dédiée', exact: true }).check();
+    // Indication de la référence : la remise en main propre contre signature y est nommée (N-1006-2 de l'avis sur la PR #1006).
+    await expect(formulaire.getByLabel('Référence (facultative)')).toHaveAttribute('placeholder', 'Numéro de la lettre recommandée, remise en main propre contre signature, objet du courriel… (de 3 à 100 caractères)');
     await formulaire.getByLabel('Référence (facultative)').fill(`1A 000 ${suffixe}`);
     const refus = page.waitForResponse((r) => r.url().endsWith(`/contrats-recurrents/${contrat.id}/reconduction/envois`) && r.request().method() === 'POST');
     await formulaire.getByRole('button', { name: 'Noter l’envoi', exact: true }).click();
@@ -109,11 +117,13 @@ test.describe('information avant reconduction d’un contrat récurrent (K-3b-2,
     expect((await confirmation).status()).toBe(201);
     await expect(formulaire).toHaveCount(0);
     await expect.poll(() => envois(page)).toHaveLength(1);
+    expect(await section(page).getByRole('table', { name: 'Envois de l’information notés' }).locator('thead th').allTextContents())
+      .toEqual(['Reconduction', 'Date limite annoncée', 'Date d’envoi', 'Canal', 'Référence', 'Noté', 'État']);
     const [premier] = await envois(page);
-    expect([premier[0], premier[1], premier[2], premier[3]]).toEqual([RECONDUCTION, ENVOI_PREMATURE, 'Lettre nominative dédiée', `1A 000 ${suffixe}`]);
-    expect(premier[4]).toMatch(new RegExp(`^${aujourdhui} \\d{2}:\\d{2} par ${assistante.name} Avertissement confirmé : `));
-    expect(premier[4]).toContain(TEXTES.prematuree);
-    expect(premier[5]).toBe('Annuler l’envoi');
+    expect([premier[0], premier[1], premier[2], premier[3], premier[4]]).toEqual([RECONDUCTION, DATE_LIMITE, ENVOI_PREMATURE, 'Lettre nominative dédiée', `1A 000 ${suffixe}`]);
+    expect(premier[5]).toMatch(new RegExp(`^${aujourdhui} \\d{2}:\\d{2} par ${assistante.name} Avertissement confirmé : `));
+    expect(premier[5]).toContain(TEXTES.prematuree);
+    expect(premier[6]).toBe('Annuler l’envoi');
     await expect(bloc.locator('dd').filter({ hasText: 'À informer' })).toHaveText(TEXTES.aRenouveler);
 
     // Envoi conforme, daté du jour, par courrier électronique, sans référence : aucun avertissement, « Informé le … ».
@@ -124,27 +134,47 @@ test.describe('information avant reconduction d’un contrat récurrent (K-3b-2,
     await expect(formulaire).toHaveCount(0);
     await expect.poll(() => envois(page)).toHaveLength(2);
     const [conforme] = await envois(page);
-    expect([conforme[0], conforme[1], conforme[2], conforme[3]]).toEqual([RECONDUCTION, aujourdhui, 'Courrier électronique dédié', '—']);
-    expect(conforme[4]).toMatch(new RegExp(`^${aujourdhui} \\d{2}:\\d{2} par ${assistante.name}$`));
+    expect([conforme[0], conforme[1], conforme[2], conforme[3], conforme[4]]).toEqual([RECONDUCTION, DATE_LIMITE, aujourdhui, 'Courrier électronique dédié', '—']);
+    expect(conforme[5]).toMatch(new RegExp(`^${aujourdhui} \\d{2}:\\d{2} par ${assistante.name}$`));
     expect(await definitions(bloc)).toEqual([
       ['Reconduction le', RECONDUCTION], ['Date limite de non-reconduction', DATE_LIMITE],
       ['Fenêtre d’information', `du ${FENETRE_DEBUT} au ${FENETRE_FIN}`], ['Statut', TEXTES.informe(aujourdhui)],
     ]);
 
-    // Annulation motivée de l'envoi conforme : il reste listé, barré par son motif ; le contrat redevient « à informer ».
+    // Annulation motivée de l'envoi conforme : il reste listé, marqué annulé avec son motif ; le contrat redevient « à informer ».
     const motif = `Courriel envoyé à une mauvaise adresse ${suffixe}`;
     await bloc.getByRole('row').filter({ hasText: 'Courrier électronique dédié' }).getByRole('button', { name: 'Annuler l’envoi', exact: true }).click();
     const dialogue = page.getByRole('dialog', { name: 'Annuler l’envoi noté' });
     await expect(dialogue).toBeVisible();
+    await expect(dialogue.getByText('L’envoi reste dans la liste, marqué annulé, avec le motif de son annulation ; il ne compte plus comme information.', { exact: true })).toBeVisible();
     await dialogue.getByLabel('Motif (obligatoire)').fill(motif);
     const annulation = page.waitForResponse((r) => r.url().includes(`/contrats-recurrents/${contrat.id}/reconduction/envois/`) && r.url().endsWith('/annulation'));
     await dialogue.getByRole('button', { name: 'Annuler l’envoi', exact: true }).click();
     expect((await annulation).status()).toBe(200);
     await expect(dialogue).toHaveCount(0);
-    await expect.poll(async () => (await envois(page))[0]?.[5]).toMatch(new RegExp(`^Annulé le ${aujourdhui} \\d{2}:\\d{2} par ${assistante.name} : ${motif}$`));
+    await expect.poll(async () => (await envois(page))[0]?.[6]).toMatch(new RegExp(`^Annulé le ${aujourdhui} \\d{2}:\\d{2} par ${assistante.name} : ${motif}$`));
     expect(await envois(page)).toHaveLength(2);
-    expect((await envois(page))[1][5]).toBe('Annuler l’envoi');
+    expect((await envois(page))[1][6]).toBe('Annuler l’envoi');
     await expect(bloc.locator('dd').filter({ hasText: 'À informer' })).toHaveText(TEXTES.aRenouveler);
+
+    // R-1006-1 : le préavis passe de 1 à 3 mois (options modifiables tant qu'aucune facture n'existe). Date limite en vigueur : le
+    // 14 de ce mois ; fenêtre du 14 du troisième mois passé au 14 du mois dernier, close. L'envoi du 1er du mois dernier, daté dans
+    // cette fenêtre, annonçait le 14 du deuxième mois à venir : il n'informe pas (« aucune information conforme », mention de la
+    // date annoncée, alerte). Chaque envoi garde, dans le tableau, la date limite qu'il annonçait. Écarte : l'envoi compté sur sa
+    // seule date (« Informé le … ») ; la date annoncée remplacée par la date en vigueur dans le tableau.
+    const modification = await request.patch(`${api}/contrats-recurrents/${contrat.id}`, { headers, data: { preavisMois: 3, motif: `Préavis corrigé ${suffixe}` } });
+    expect(modification.status(), await modification.text()).toBe(200);
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1, name: contrat.libelle })).toBeVisible();
+    const dateLimite3 = leDuMois(14, 0);
+    const finFenetre3 = leDuMois(14, -1);
+    expect(await definitions(bloc)).toEqual([
+      ['Reconduction le', RECONDUCTION], ['Date limite de non-reconduction', dateLimite3],
+      ['Fenêtre d’information', `du ${leDuMois(14, -3)} au ${finFenetre3}`],
+      ['Statut', `Aucune information conforme notée (délai passé le ${finFenetre3}) (envoi du ${ENVOI_PREMATURE} : date limite annoncée le ${DATE_LIMITE}, différente de la date limite en vigueur : à renouveler)`],
+    ]);
+    await expect(bloc.getByRole('alert')).toHaveText(`Aucune information conforme n’est notée pour la reconduction du ${RECONDUCTION} : le client peut mettre fin gratuitement au contrat, à tout moment à compter de cette date (code de la consommation, art. L215-1, al. 2).`);
+    expect((await envois(page)).map((e) => [e[1], e[2]])).toEqual([[DATE_LIMITE, aujourdhui], [DATE_LIMITE, ENVOI_PREMATURE]]);
     // Ni code, ni date AAAA-MM-JJ, ni valeur brute dans la section (texte rendu, cellules séparées ; les suffixes chiffrés des
     // noms ne se collent pas aux dates).
     expect(await bloc.innerText()).not.toMatch(/(?<![\d-])\d{4}-\d{2}-\d{2}(?!\d)|LETTRE_NOMINATIVE|COURRIEL_DEDIE|A_INFORMER|INFORME\b|null|undefined/);

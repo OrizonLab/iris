@@ -29,7 +29,8 @@
 //  - calendrier : exemples de l'avis au jour près (E1a à E1d, F33991, L1 à L5, bornes prudentes de R-K3b2-2), préavis long
 //    (N-K3b2-3), reconductions suivies, résiliation qui arrête le calendrier, contrats concernés ou non, options incomplètes ;
 //  - statuts S1 à S4, alerte et liste des reconductions à informer (R-K3b2-3 : seuls les envois non annulés datés dans la
-//    fenêtre valent information) ;
+//    fenêtre valent information ; R-1006-1 de l'avis de l'expert-comptable sur la PR #1006, option (a) : et seulement s'ils
+//    annonçaient la date limite en vigueur, sinon mention « date limite annoncée … : à renouveler ») ;
 //  - saisie : chaque refus et son ordre, avertissements T-A2 à confirmer, copie figée de la date limite et de la fenêtre ;
 //    annulation motivée ; aucune entrée au journal ;
 //  - résiliation : avertissement T-N1 (N-K3b2-1) et son inverse pour le défaut d'information ;
@@ -108,6 +109,9 @@ const BASE = {
 const CLES_ENVOI = ['annulation', 'auteurNom', 'avertissement', 'canal', 'createdAt', 'dateEnvoi', 'dateLimite', 'dateReconduction', 'fenetreDebut', 'fenetreFin', 'id', 'reference'];
 const CLES_RECONDUCTION = ['alerte', 'code', 'dateLimite', 'dateReconduction', 'fenetreDebut', 'fenetreFin', 'fenetreOuverte', 'libelle'];
 const CLES_CALENDRIER = ['alerteOptions', 'aujourdhui', 'concerne', 'envois', 'reconductions'];
+// Audit des droits de #1006, T1 : clés exactes d'une ligne « à informer » de la liste (la matrice des données n'y voit aucun
+// élément) ; aucune autre donnée du contrat, du client ni des envois.
+const CLES_LIGNE_A_INFORMER = ['alerte', 'client', 'code', 'contratId', 'dateLimite', 'dateReconduction', 'fenetreDebut', 'fenetreFin', 'fenetreOuverte', 'libelle', 'statut'];
 
 // --- Témoin indépendant du code : règles de l'avis (section 4), recherchées jour par jour ---
 const ajouterJours = (jourIso, n) => new Date(Date.parse(`${jourIso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -677,6 +681,8 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(lu.aujourdhui, '2025-10-15');
         const [ligne, ...autres] = duContrat(lu, c.id).aInformer;
         assert.deepEqual(autres, [], 'une ligne par reconduction');
+        assert.deepEqual(Object.keys(ligne).sort(), CLES_LIGNE_A_INFORMER, 'clés exactes de la ligne à informer');
+        assert.deepEqual(Object.keys(ligne.client).sort(), ['id', 'raisonSociale'], 'client de la ligne : identifiant et raison sociale seulement');
         assert.deepEqual({ contratId: ligne.contratId, client: ligne.client, ...Object.fromEntries(Object.keys(datesF).map((k) => [k, ligne[k]])) },
           { contratId: c.id, client: { id: client.id, raisonSociale: client.raisonSociale }, ...datesF }, 'ligne à informer : le contrat, son client et ses dates');
         assert.deepEqual(duContrat(lu, c.id).alertes, []);
@@ -873,8 +879,10 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // N-K3b2-2 : la date limite et la fenêtre affichées à la saisie sont gardées avec l'envoi (date de l'encadré du courrier). Écarte :
     // un envoi relu avec la date limite recalculée après le changement du préavis ; un nom d'auteur relu sur le compte renommé ; un
-    // statut figé sur l'ancienne fenêtre.
-    test('copie figée (N-K3b2-2) : après le passage du préavis de 3 à 1 mois et le changement du nom de l’auteur, l’envoi garde sa date limite, sa fenêtre et le nom copiés ; le calendrier, lui, est recalculé', async () => {
+    // statut figé sur l'ancienne fenêtre ou sur la date limite copiée (« Informé le 10-10-2025 ») : choix 9, complété par R-1006-1
+    // de l'avis de l'expert-comptable sur la PR #1006 (un envoi ne vaut information que daté dans la fenêtre recalculée et pour la
+    // date limite en vigueur).
+    test('copie figée (N-K3b2-2) : après le passage du préavis de 3 à 1 mois et le changement du nom de l’auteur, l’envoi garde sa date limite, sa fenêtre et le nom copiés ; le calendrier, lui, est recalculé, et l’envoi, hors de la nouvelle fenêtre, n’informe plus (« à informer », prématuré : à renouveler)', async () => {
       const c = await contratF();
       const compte = await b.prisma.user.create({ data: { email: `k3b2.figee.${b.suffixe()}@iris.test`, name: `TEST Auteur figé ${b.suffixe()}`, role: 'ADMIN' } });
       const parCompte = b.entete(b.jwt.sign({ id: compte.id }, process.env.JWT_SECRET));
@@ -887,12 +895,109 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(r1, { dateReconduction: F.reconduction, dateLimite: '2026-02-28', fenetreDebut: '2025-11-28', fenetreFin: '2026-01-28' });
       await sousHorloge('2025-12-01', async () => {
         const cal = await calendrier(c.id);
-        // Le statut de cette reconduction, lu sur la fenêtre recalculée ou sur la fenêtre copiée, n'est pas décidé : seules les
-        // dates sont vérifiées (point ambigu remonté à Claude Code).
-        assert.deepEqual(cal.reconductions.map(({ dateReconduction, dateLimite, fenetreDebut, fenetreFin }) => ({ dateReconduction, dateLimite, fenetreDebut, fenetreFin })), [r1], 'calendrier recalculé');
+        // Statut lu sur la fenêtre et la date limite recalculées (choix 9 ; R-1006-1, option (a)) : l'envoi du 10-10-2025 précède la
+        // nouvelle fenêtre (28-11-2025) ; il est prématuré, et seule cette mention s'écrit (la mention de la date limite annoncée ne
+        // vaut que pour un envoi daté dans la fenêtre, avis sur #1006, section 4). Le 01-12-2025, la fenêtre est ouverte.
+        assert.deepEqual(cal.reconductions, [suivie(r1, 'A_INFORMER', TEXTES.aInformer('28-11-2025', '28-01-2026', '10-10-2025'), true)], 'calendrier recalculé, envoi prématuré à renouveler');
         const [lu] = cal.envois;
         assert.deepEqual([lu.id, lu.dateLimite, lu.fenetreDebut, lu.fenetreFin, lu.auteurNom], [envoi.id, F.dateLimite, F.fenetreDebut, F.fenetreFin, envoi.auteurNom], 'envoi copié');
       });
+    });
+
+    // R-1006-1 de l'avis de l'expert-comptable sur la PR #1006 (option (a), retenue par le code) : l'information « mentionne, dans
+    // un encadré apparent, la date limite de non-reconduction » (L215-1, al. 1) ; un envoi ne vaut information que si la date
+    // limite qu'il annonçait (copiée à la saisie, N-K3b2-2) est la date limite en vigueur. Sinon, S1 ou S4, avec la mention
+    // « (envoi du JJ-MM-AAAA : date limite annoncée le JJ-MM-AAAA, différente de la date limite en vigueur : à renouveler) » ;
+    // la liste, l'alerte et T-N1 suivent ce statut. Scénario de l'avis, section 3 : contrat de la fiche F33991 (début le
+    // 31-03-2025, R1 le 31-03-2026), préavis passé de 1 à 3 mois après un envoi du 29-11-2025, et l'inverse. Préavis de 1 mois :
+    // date limite le 28-02-2026, fenêtre du 28-11-2025 au 28-01-2026 ; de 3 mois : le 30-12-2025, du 30-09-2025 au 30-11-2025 ;
+    // le 29-11-2025 est dans les deux fenêtres.
+    // Écarte : l'envoi jugé sur sa seule date d'envoi (« Informé le 29-11-2025 », lecture d'avant la correction) ; la mention
+    // absente, ou ses deux dates inversées (date annoncée lue sur le calendrier) ; un envoi annulé encore cité ; le premier envoi
+    // de la fenêtre retenu malgré sa date limite (« Informé le 29-11-2025 » après le nouvel envoi du 30-11-2025) ; le contrat sorti
+    // de la liste à informer ou de l'alerte ; T-N1 tu, ou le signal inverse du défaut d'information servi, après la reconduction.
+    test('R-1006-1 : préavis passé de 1 à 3 mois après un envoi du 29-11-2025 (contrat de F33991) — l’envoi, qui annonçait le 28-02-2026, n’informe plus : « à informer » puis « aucune information conforme », avec la mention de la date annoncée, dans la fiche, la liste et l’alerte ; un nouvel envoi conforme rend « Informé » ; T-N1 à une résiliation ordinaire après la reconduction ; de même de 3 à 1 mois', async () => {
+      const mention = (envoi, annoncee) => ` (envoi du ${envoi} : date limite annoncée le ${annoncee}, différente de la date limite en vigueur : à renouveler)`;
+      const preavis1 = { dateReconduction: F.reconduction, dateLimite: '2026-02-28', fenetreDebut: '2025-11-28', fenetreFin: '2026-01-28' };
+      assert.deepEqual(temoin(F.reconduction, 1), preavis1, 'témoin, préavis de 1 mois');
+      assert.deepEqual(temoin(F.reconduction, 3), datesF, 'témoin, préavis de 3 mois');
+      const client = await nouveauClient('PARTICULIER', 'R-1006-1');
+      // Contrat au préavis `avant`, envoi du 29-11-2025 conforme (sans avertissement), puis préavis `apres`.
+      const prepare = async (avant, apres, libelle = `TEST Contrat R-1006-1 ${b.suffixe()}`) => {
+        const c = await contratF({ client, preavis: avant, libelle });
+        const envoi = await sousHorloge('2025-11-29', async () => {
+          const e = await note(c.id, { dateEnvoi: '29-11-2025' });
+          assert.equal(e.avertissement, null, 'envoi conforme, sans avertissement');
+          assert.equal(reconductionDe(await calendrier(c.id), F.reconduction).libelle, TEXTES.informe('29-11-2025'), 'témoin : informé avant le changement du préavis');
+          return e;
+        });
+        await b.ok(b.modifierContrat(c.id, { preavisMois: apres }));
+        return { c, envoi, libelle };
+      };
+
+      // 1 → 3 mois : l'envoi annonçait le 28-02-2026 ; la date limite en vigueur est le 30-12-2025.
+      const { c, envoi, libelle } = await prepare(1, 3);
+      assert.deepEqual([envoi.dateLimite, envoi.fenetreDebut, envoi.fenetreFin], [preavis1.dateLimite, preavis1.fenetreDebut, preavis1.fenetreFin], 'date limite annoncée copiée');
+      const s1 = TEXTES.aInformer('30-09-2025', '30-11-2025') + mention('29-11-2025', '28-02-2026');
+      const s4 = TEXTES.nonInforme('30-11-2025') + mention('29-11-2025', '28-02-2026');
+      const resume = { contratId: c.id, libelle, client: { id: client.id, raisonSociale: client.raisonSociale } };
+      await sousHorloge('2025-11-30', async () => {
+        // S1 : dernier jour de la fenêtre en vigueur, toujours à informer, et listé avec ce statut.
+        const cal = await calendrier(c.id);
+        assert.deepEqual(cal.reconductions, [suivie(datesF, 'A_INFORMER', s1, true)], 'S1 avec la mention');
+        assert.deepEqual(cal.envois.map((e) => [e.id, e.dateLimite]), [[envoi.id, preavis1.dateLimite]], 'l’envoi garde la date annoncée');
+        const lu = duContrat(await liste(), c.id);
+        assert.deepEqual(lu.alertes, []);
+        assert.deepEqual(lu.aInformer.map((l) => [l.code, l.statut, l.libelle, l.dateLimite]), [['A_INFORMER', s1, libelle, F.dateLimite]], 'listé à informer');
+      });
+      for (const jour of ['2025-12-01', '2026-01-15']) {
+        // S4 : lendemain de la fin de la fenêtre en vigueur, et jour de la demande de résiliation de l'avis (15-01-2026, avant la
+        // date annoncée au client) : pas « Informé », alerte au texte exact.
+        await sousHorloge(jour, async () => {
+          assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'NON_INFORME', s4, false, TEXTES.alerte('31-03-2026'))], `S4 avec la mention, le ${jour}`);
+          assert.deepEqual(duContrat(await liste(), c.id), { aInformer: [], alertes: [{ ...resume, dateReconduction: F.reconduction, message: TEXTES.alerte('31-03-2026'), statut: s4 }] }, `alerte, le ${jour}`);
+        });
+      }
+      // Envoi annulé : il n'est plus cité ; le statut redevient celui d'une reconduction sans envoi.
+      await sousHorloge('2026-01-15', () => b.ok(annuler(c.id, envoi.id)));
+      await sousHorloge('2025-11-30', async () => {
+        assert.deepEqual((await calendrier(c.id)).reconductions, [suivie(datesF, 'A_INFORMER', TEXTES.aInformer('30-09-2025', '30-11-2025'), true)], 'envoi annulé : sans mention');
+      });
+
+      // Nouvel envoi conforme, le 30-11-2025, qui annonce la date en vigueur : « Informé le 30-11-2025 », et non le 29-11-2025.
+      const renouvele = await prepare(1, 3);
+      await sousHorloge('2025-11-30', async () => {
+        const e = await note(renouvele.c.id, { dateEnvoi: '30-11-2025', canal: 'COURRIEL_DEDIE' });
+        assert.deepEqual([e.dateLimite, e.avertissement], [F.dateLimite, null]);
+        assert.deepEqual((await calendrier(renouvele.c.id)).reconductions, [suivie(datesF, 'INFORME', TEXTES.informe('30-11-2025'), true)], 'renouvelé');
+        assert.deepEqual(duContrat(await liste(), renouvele.c.id), { aInformer: [], alertes: [] }, 'renouvelé : sorti de la liste');
+      });
+
+      // Inverse, 3 → 1 mois : l'envoi annonçait le 30-12-2025, deux mois trop tôt ; la date limite en vigueur est le 28-02-2026.
+      const inverse = await prepare(3, 1);
+      assert.equal(inverse.envoi.dateLimite, F.dateLimite);
+      await sousHorloge('2025-12-01', async () => {
+        assert.deepEqual((await calendrier(inverse.c.id)).reconductions,
+          [suivie(preavis1, 'A_INFORMER', TEXTES.aInformer('28-11-2025', '28-01-2026') + mention('29-11-2025', '30-12-2025'), true)], 'inverse : S1 avec la mention');
+      });
+      await sousHorloge('2026-01-29', async () => {
+        assert.deepEqual((await calendrier(inverse.c.id)).reconductions,
+          [suivie(preavis1, 'NON_INFORME', TEXTES.nonInforme('28-01-2026') + mention('29-11-2025', '30-12-2025'), false, TEXTES.alerte('31-03-2026'))], 'inverse : S4 avec la mention');
+      });
+
+      // T-N1 suit ce statut (N-K3b2-1 : résiliation notée après la reconduction du 31-03-2026). Demande reçue le 01-04-2026 :
+      // ordinaire, effet au plus tôt le 01-07-2026 (préavis de 3 mois) ; défaut d'information, effet le jour même. Témoin : le même
+      // envoi du 29-11-2025 noté sous le préavis de 3 mois, inchangé, informe ; ni T-N1 ni signal inverse ne changent pour lui.
+      const resilier = (id, corps) => sousHorloge('2026-04-01', () => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation R-1006-1', dateDemande: '01-04-2026', ...corps }, parSA())));
+      const ordinaire = { nature: 'ORDINAIRE', dateEffet: '01-07-2026' };
+      const defaut = { nature: 'DEFAUT_INFORMATION', dateEffet: '01-04-2026' };
+      assert.deepEqual((await resilier((await prepare(1, 3)).c.id, ordinaire)).avertissements, [TEXTES.tN1('31-03-2026')], 'T-N1 : l’envoi annonçait une autre date limite');
+      assert.deepEqual((await resilier((await prepare(1, 3)).c.id, defaut)).avertissements, [], 'défaut d’information : aucun signal inverse');
+      for (const [corps, attendus] of [[ordinaire, []], [defaut, [TEXTES.defautInformationInforme('31-03-2026')]]]) {
+        const temoinInforme = await contratF({ client });
+        await sousHorloge('2025-11-29', () => note(temoinInforme.id, { dateEnvoi: '29-11-2025' }));
+        assert.deepEqual((await resilier(temoinInforme.id, corps)).avertissements, attendus, `témoin informé, ${corps.nature}`);
+      }
     });
 
     // Comme une transmission (K-2d) : un compte sans nom est nommé par son adresse. Écarte : un nom vide refusé par la base (500) ;
@@ -946,7 +1051,7 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Écarte : un motif non rogné ; un instant d'annulation pris à l'horloge figée du serveur (15-10-2025) au lieu de la base ; une
     // autre colonne changée par l'annulation ; un envoi annulé disparu de la lecture.
-    test('annulation : motif rogné, instant posé par la base, auteur copié, rien d’autre ne change ; l’envoi annulé reste lisible, barré par son annulation', async () => {
+    test('annulation : motif rogné, instant posé par la base, auteur copié, rien d’autre ne change ; l’envoi annulé reste lisible, marqué annulé avec son motif', async () => {
       const c = await contratF();
       await sousHorloge('2025-10-15', async () => {
         const e = await note(c.id, { reference: 'TEST LR annulée' });
@@ -962,6 +1067,40 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(res, { ...e, annulation: { motif: 'TEST motif entouré d’espaces', le: apres.annuleeLe.toISOString(), parNom: b.comptes.AT.name } }, 'réponse : l’envoi et son annulation');
         assert.deepEqual((await calendrier(c.id)).envois, [res], 'lecture : l’envoi annulé reste');
       });
+    });
+
+    // Audit des droits de #1006, T2 (précédent : T1 de l'audit des droits de #989) : une connexion du test tient le verrou de la
+    // ligne de l'envoi ; les deux annulations l'attendent (deux attentes de verrou vues dans pg_stat_activity), puis il est rendu.
+    // Avec les verrous de la route (contrat, puis envoi FOR UPDATE avant la relecture), la seconde relit un envoi annulé : 409. Sans
+    // eux, les deux relisent un envoi non annulé et la base refuse la seconde mise à jour : 500.
+    test('annulation : deux annulations retenues sur le verrou de l’envoi puis libérées ensemble : une seule réussit, l’autre reçoit 409 « déjà annulé »', async () => {
+      const c = await contratF();
+      const e = await sousHorloge('2025-10-15', () => note(c.id));
+      const cx = await b.pool.connect();
+      let reponses;
+      try {
+        await cx.query('BEGIN');
+        await cx.query(`SELECT 1 FROM "${TABLE}" WHERE "id" = $1 FOR UPDATE`, [e.id]);
+        const attentes = async () => (await b.sql.query(`SELECT count(*)::int AS n FROM pg_stat_activity
+          WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> $1`, [cx.processID])).rows[0].n;
+        const enCours = [
+          annuler(c.id, e.id, { motif: 'TEST première annulation retenue' }).then((r) => r),
+          annuler(c.id, e.id, { motif: 'TEST seconde annulation retenue' }, b.par('AD')).then((r) => r),
+        ];
+        const limite = Date.now() + 15_000;
+        while (await attentes() < 2) {
+          assert.ok(Date.now() < limite, 'les deux annulations attendent un verrou');
+          await new Promise((fin) => setTimeout(fin, 20));
+        }
+        await cx.query('COMMIT');
+        reponses = await Promise.all(enCours);
+      } finally {
+        await cx.query('ROLLBACK').catch(() => {});
+        cx.release();
+      }
+      assert.deepEqual(reponses.map((r) => r.status).sort(), [200, 409], JSON.stringify(reponses.map((r) => r.body)));
+      assert.equal(reponses.find((r) => r.status === 409).body.error, REFUS.dejaAnnule);
+      assert.equal((await envoisEnBase(c.id))[0].motifAnnulation, reponses.find((r) => r.status === 200).body.annulation.motif);
     });
 
     // Écarte : les envois d'un autre contrat ; un ordre par date d'envoi déclarée plutôt que par saisie ; un identifiant d'auteur

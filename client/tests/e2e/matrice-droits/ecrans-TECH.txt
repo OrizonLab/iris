@@ -32,6 +32,7 @@ TECH | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers
 TECH | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /
 TECH | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; redirigée vers /
 TECH | route /contrats-recurrents/augmentations | — | défaut | hors menu ; redirigée vers /
+TECH | route /contrats-recurrents/reconductions | — | défaut | hors menu ; redirigée vers /
 TECH | route /devis | — | défaut | hors menu ; redirigée vers /
 TECH | route /factures | — | défaut | hors menu ; redirigée vers /
 TECH | route /heures | — | défaut | hors menu ; redirigée vers /

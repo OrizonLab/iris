@@ -13,7 +13,8 @@ import {
 // réponse de Nelson du 22-12-2026, « Oui, liste et envoi noté »). Affichée pour un contrat concerné (reconduction tacite, client
 // consommateur ou non-professionnel) ou dont les options sont incomplètes : reconductions suivies (date, date limite de
 // non-reconduction, fenêtre légale, statut et alerte, calculés par le serveur), envois notés, « Noter un envoi » (avertissement
-// d'un envoi hors de la fenêtre à confirmer, comme une transmission de facture) et annulation motivée d'un envoi. Mêmes droits
+// d'un envoi hors de la fenêtre à confirmer, comme une transmission de facture) et annulation motivée d'un envoi. Le tableau des
+// envois montre la date limite que chacun annonçait (R-1006-1 de l'avis de l'expert-comptable sur la PR #1006). Mêmes droits
 // que le registre ; le serveur juge tout et l'écran affiche son refus.
 // ---------------------------------------------------------------------------
 export function InformationReconduction({ contratId, actif, version }: { contratId: string; actif: boolean; version: number }) {
@@ -100,12 +101,13 @@ export function InformationReconduction({ contratId, actif, version }: { contrat
     {calendrier.envois.length > 0 && <div className="overflow-x-auto">
       <table className="w-full text-sm" aria-label="Envois de l’information notés">
         <thead><tr className="text-left text-gray-500 border-b">
-          <th className="py-2 pr-3">Reconduction</th><th className="py-2 pr-3">Date d’envoi</th><th className="py-2 pr-3">Canal</th>
+          <th className="py-2 pr-3">Reconduction</th><th className="py-2 pr-3">Date limite annoncée</th><th className="py-2 pr-3">Date d’envoi</th><th className="py-2 pr-3">Canal</th>
           <th className="py-2 pr-3">Référence</th><th className="py-2 pr-3">Noté</th><th className="py-2">État</th>
         </tr></thead>
         <tbody>{calendrier.envois.map((e) => (
           <tr key={e.id} className="border-b last:border-0 align-top">
             <td className="py-2 pr-3 whitespace-nowrap">{jourDe(e.dateReconduction)}</td>
+            <td className="py-2 pr-3 whitespace-nowrap">{jourDe(e.dateLimite)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{jourDe(e.dateEnvoi)}</td>
             <td className="py-2 pr-3">{LIBELLES_CANAL_INFORMATION[e.canal] ?? e.canal}</td>
             <td className="py-2 pr-3 break-words">{e.reference ?? '—'}</td>
@@ -139,7 +141,7 @@ export function InformationReconduction({ contratId, actif, version }: { contrat
       <p className="text-sm text-gray-700 m-0">{AIDE_CANAL_INFORMATION}</p>
       <label htmlFor={`${id}-reference`} className="text-sm text-gray-700 block">Référence (facultative)
         <input id={`${id}-reference`} className="form-input mt-1" value={saisie.reference} onChange={(e) => modifier({ ...saisie, reference: e.target.value })}
-          placeholder={`Numéro de la lettre recommandée, objet du courriel… (de ${REFERENCE_MIN} à ${REFERENCE_MAX} caractères)`} />
+          placeholder={`Numéro de la lettre recommandée, remise en main propre contre signature, objet du courriel… (de ${REFERENCE_MIN} à ${REFERENCE_MAX} caractères)`} />
       </label>
       {avertissement && <p role="alert" className="text-sm text-amber-900 font-medium m-0">{avertissement}</p>}
       {erreur && <p role="alert" className="text-sm text-red-700 m-0">{erreur}</p>}
@@ -148,7 +150,7 @@ export function InformationReconduction({ contratId, actif, version }: { contrat
         <button type="button" disabled={envoi} className="btn btn-secondary" onClick={() => setFormulaire(false)}>Fermer</button>
       </div>
     </form>}
-    {annulation && <DialogueMotif titre="Annuler l’envoi noté" aide="L’envoi reste dans la liste, barré, avec le motif de son annulation ; il ne compte plus comme information."
+    {annulation && <DialogueMotif titre="Annuler l’envoi noté" aide="L’envoi reste dans la liste, marqué annulé, avec le motif de son annulation ; il ne compte plus comme information."
       libelleConfirmer="Annuler l’envoi" libelleEnvoi="Enregistrement…" libelleFermer="Fermer" echecParDefaut="Annulation de l’envoi impossible."
       envoyer={(motif) => apiFetch(`${base}/envois/${encodeURIComponent(annulation.id)}/annulation`, { method: 'POST', body: JSON.stringify({ motif }) })}
       onClose={() => setAnnulation(null)} onFait={() => { setAnnulation(null); void charger(); }} />}

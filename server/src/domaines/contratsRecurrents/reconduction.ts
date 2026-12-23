@@ -121,7 +121,7 @@ export function reconductionsSuivies(c: ContratPourReconduction, aujourdhui: str
   return { reconductions: derniereAtteinte ? [derniereAtteinte, ...reconductions] : reconductions, alerteOptions };
 }
 
-export type EnvoiPourStatut = { dateReconduction: string; dateEnvoi: string; annule: boolean };
+export type EnvoiPourStatut = { dateReconduction: string; dateEnvoi: string; dateLimite: string; annule: boolean };
 export type StatutReconduction = {
   code: 'A_INFORMER' | 'INFORME' | 'TARDIVE' | 'NON_INFORME'; libelle: string; fenetreOuverte: boolean; alerte: string | null;
 };
@@ -130,26 +130,36 @@ export const alerteInformation = (dateReconduction: string) =>
   `Aucune information conforme n’est notée pour la reconduction du ${jourFr(dateReconduction)} : le client peut mettre fin gratuitement au contrat, à tout moment à compter de cette date (code de la consommation, art. L215-1, al. 2).`;
 
 // Statut d'une reconduction suivie (S1 à S4 de l'avis) : seuls les envois non annulés datés dans la fenêtre valent information
-// (R-K3b2-3) ; un envoi tardif ou l'absence d'envoi après la fin de la fenêtre donnent l'alerte.
+// (R-K3b2-3), et seulement si la date limite qu'ils annoncent (copiée à l'envoi) est celle en vigueur : après un changement du
+// préavis, un envoi qui annonçait une autre date limite est à renouveler (R-1006-1 de l'avis de l'expert-comptable sur la PR
+// #1006, option (a)). Un envoi tardif ou l'absence d'envoi après la fin de la fenêtre donnent l'alerte.
 export function statutReconduction(r: ReconductionSuivie, envois: EnvoiPourStatut[], aujourdhui: string): StatutReconduction {
-  const valables = envois.filter((e) => !e.annule && e.dateReconduction === r.dateReconduction).map((e) => e.dateEnvoi).sort();
+  const valables = envois.filter((e) => !e.annule && e.dateReconduction === r.dateReconduction).sort((a, b) => a.dateEnvoi.localeCompare(b.dateEnvoi));
   const fenetreOuverte = aujourdhui >= r.fenetreDebut && aujourdhui <= r.fenetreFin;
-  const conforme = valables.find((d) => d >= r.fenetreDebut && d <= r.fenetreFin);
-  if (conforme) return { code: 'INFORME', libelle: `Informé le ${jourFr(conforme)}`, fenetreOuverte, alerte: null };
-  const tardif = valables.find((d) => d > r.fenetreFin);
+  const dansFenetre = (d: string) => d >= r.fenetreDebut && d <= r.fenetreFin;
+  const conforme = valables.find((e) => dansFenetre(e.dateEnvoi) && e.dateLimite === r.dateLimite);
+  if (conforme) return { code: 'INFORME', libelle: `Informé le ${jourFr(conforme.dateEnvoi)}`, fenetreOuverte, alerte: null };
+  const tardif = valables.find((e) => e.dateEnvoi > r.fenetreFin);
   if (tardif) {
     return {
       code: 'TARDIVE', fenetreOuverte, alerte: alerteInformation(r.dateReconduction),
-      libelle: `Information tardive (envoi du ${jourFr(tardif)}) : le client peut mettre fin gratuitement au contrat, à tout moment à compter du ${jourFr(r.dateReconduction)}`,
+      libelle: `Information tardive (envoi du ${jourFr(tardif.dateEnvoi)}) : le client peut mettre fin gratuitement au contrat, à tout moment à compter du ${jourFr(r.dateReconduction)}`,
     };
   }
+  const autreLimite = valables.find((e) => dansFenetre(e.dateEnvoi) && e.dateLimite !== r.dateLimite);
+  const mentionAutreLimite = autreLimite
+    ? ` (envoi du ${jourFr(autreLimite.dateEnvoi)} : date limite annoncée le ${jourFr(autreLimite.dateLimite)}, différente de la date limite en vigueur : à renouveler)`
+    : '';
   if (aujourdhui > r.fenetreFin) {
-    return { code: 'NON_INFORME', fenetreOuverte, alerte: alerteInformation(r.dateReconduction), libelle: `Aucune information conforme notée (délai passé le ${jourFr(r.fenetreFin)})` };
+    return {
+      code: 'NON_INFORME', fenetreOuverte, alerte: alerteInformation(r.dateReconduction),
+      libelle: `Aucune information conforme notée (délai passé le ${jourFr(r.fenetreFin)})${mentionAutreLimite}`,
+    };
   }
-  const prematuree = valables.find((d) => d < r.fenetreDebut);
+  const prematuree = valables.find((e) => e.dateEnvoi < r.fenetreDebut);
   return {
     code: 'A_INFORMER', fenetreOuverte, alerte: null,
-    libelle: `À informer entre le ${jourFr(r.fenetreDebut)} et le ${jourFr(r.fenetreFin)}${prematuree ? ` (envoi du ${jourFr(prematuree)} prématuré : à renouveler)` : ''}`,
+    libelle: `À informer entre le ${jourFr(r.fenetreDebut)} et le ${jourFr(r.fenetreFin)}${prematuree ? ` (envoi du ${jourFr(prematuree.dateEnvoi)} prématuré : à renouveler)` : ''}${mentionAutreLimite}`,
   };
 }
 
@@ -218,7 +228,9 @@ function exposerEnvoi(e: EnvoiLu) {
     annulation: e.motifAnnulation ? { motif: e.motifAnnulation, le: e.annuleeLe, parNom: e.annuleeParNom } : null,
   };
 }
-const pourStatut = (e: EnvoiLu): EnvoiPourStatut => ({ dateReconduction: jour(e.dateReconduction), dateEnvoi: jour(e.dateEnvoi), annule: Boolean(e.motifAnnulation) });
+const pourStatut = (e: EnvoiLu): EnvoiPourStatut => ({
+  dateReconduction: jour(e.dateReconduction), dateEnvoi: jour(e.dateEnvoi), dateLimite: jour(e.dateLimite), annule: Boolean(e.motifAnnulation),
+});
 
 type ContratLu = Prisma.ContratRecurrentGetPayload<{ select: typeof CONTRAT_LU }>;
 function calendrier(contrat: ContratLu, envois: EnvoiLu[], aujourdhui: string) {
@@ -345,7 +357,7 @@ export function enregistrerRoutesReconduction(app: Express): void {
     }
   });
 
-  // Annulation motivée d'un envoi noté par erreur : { motif } ; l'envoi reste, barré, avec son motif. Contrat actif seulement.
+  // Annulation motivée d'un envoi noté par erreur : { motif } ; l'envoi reste, marqué annulé, avec son motif. Contrat actif seulement.
   app.post('/api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     const motif = texteSansControle((req.body ?? {}).motif, 3, 500);
     if (!motif) return res.status(400).json({ error: REFUS_MOTIF_ANNULATION });

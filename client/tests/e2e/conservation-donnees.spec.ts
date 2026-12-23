@@ -49,9 +49,11 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 //
 // Lot K-3b-2 (information avant reconduction d'un contrat récurrent, code de la consommation, art. L215-1 ; réponse de Nelson du
 // 22-12-2026, « Oui, liste et envoi noté », #995) : dix-sept lignes ; une ligne « Informations avant reconduction des contrats
-// récurrents notées », septième, entre les passages de la facturation automatique et les envois des comptes rendus, durée non
-// décidée (question posée à Nelson le 23-12-2026), pas encore appliquée, nature « Choix de la société, au-dessus du minimum
-// légal » ; aucune valeur de l'API ne la change. Textes : ceux du commit du code (5ca6c795).
+// récurrents notées », septième, entre les passages de la facturation automatique et les envois des comptes rendus ; durée :
+// décision de Nelson du 23-12-2026 (06:49:02 UTC), « Fin du contrat plus 5 ans » (jusqu'au 31-12 de la cinquième année qui suit
+// la fin du contrat, et au moins la règle des dix ans, lue de l'API, après l'envoi ou son annulation ; jamais pendant un gel) ; pas
+// encore appliquée (aucune purge écrite) ; nature « Choix de la société, au-dessus du minimum légal », qui date la décision.
+// Textes : ceux de la copie de travail de la PR #1006 après e14e73ed.
 //
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
@@ -122,10 +124,11 @@ function lignesAttendues(v: Valeurs): string[][] {
     // 22-12-2026 : même durée que les factures) », nature d'avant R-986-1 ; un départ à la fin du passage ; « dix ans » écrit en
     // dur dans la source quand l'API rend une autre durée, N3.
     ['Passages de la facturation automatique des contrats récurrents (factures émises, périodes refusées et leur motif)', regleDix, 'Jour du début du passage', `${LEGALE} (piste d’audit fiable) ; durée retenue le 22-12-2026 : celle du journal des factures`, `Livre des procédures fiscales, art. L102 B, I bis (BOI-CF-COM-10-10-30 § 20) ; ${dix}, comme le journal des factures`, APPLIQUEE],
-    // Lot K-3b-2 : informations avant reconduction notées ; durée non décidée (question posée à Nelson le 23-12-2026), aucune
-    // suppression. Lectures écartées : la ligne absente ; une durée décidée à la place de Nelson ou lue de l'API ; « Appliquée » ou
-    // « Jamais supprimées » ; une nature légale non réglable.
-    ['Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)', 'Non décidée (question posée le 23-12-2026) ; d’ici là, aucune suppression', 'À fixer avec la durée : fin du contrat ou date de l’envoi', 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client)', 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
+    // Lot K-3b-2 : informations avant reconduction notées ; durée décidée par Nelson le 23-12-2026 (« Fin du contrat plus 5 ans »),
+    // plancher de dix ans lu de l'API ; aucune purge encore écrite. Lectures écartées : la ligne absente ; « Dix ans après
+    // l'envoi » (réponse non retenue) ; « dix ans » écrit en dur quand l'API rend une autre durée (N3) ; « Appliquée » ou « Jamais
+    // supprimées » ; une nature légale non réglable.
+    ['Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)', `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`, 'Fin du contrat ; date de l’envoi ou de son annulation', 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client) ; durée décidée le 23-12-2026', 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
     ['Envois des comptes rendus d’intervention et des rapports de chantier', `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`, 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi', 'Choix de la société, qui suit les comptes rendus', 'Celle des comptes rendus (deux premières lignes), qu’elle suit', APPLIQUEE],
     ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
     ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
@@ -143,6 +146,8 @@ const RANG_COMPTE_RENDU_NON_SIGNE = 1;
 // Lot K-2c : la ligne des passages de la facturation automatique, cinquième, décale les suivantes d'un rang.
 // Lot K-2d : la ligne des transmissions notées hors d'Iris, cinquième à son tour, les décale d'un rang de plus.
 // Lot K-3b-2 : la ligne des informations avant reconduction notées, septième, décale d'un rang les lignes qui la suivent.
+// Lot K-3b-2 : rang de la ligne des informations avant reconduction notées (septième).
+const RANG_INFORMATIONS_RECONDUCTION = 6;
 const RANG_INTERVENTIONS = 10;
 const RANG_SANS_LIEN = 11;
 const RANG_REFERENTIELS = 13;
@@ -338,6 +343,9 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : un an)');
     expect(lignes[RANG_INTERVENTIONS][1]).toContain('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature');
     expect(lignes[RANG_AUTRES_TYPES][4]).toContain('Fiche intervenant, rémunération commerciale et prime mensuelle : sept ans si la société');
+    // Lot K-3b-2 (décision de Nelson du 23-12-2026, « Fin du contrat plus 5 ans ») : le plancher suit la règle lue de l'API (sept
+    // ans) ; la cinquième année est la décision, et non le réglage des données sans lien comptable (un an ici).
+    expect(lignes[RANG_INFORMATIONS_RECONDUCTION][1]).toBe('Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
     await expect(onglet(vue).getByText(/\bdix ans\b/i)).toHaveCount(0);
   });
 

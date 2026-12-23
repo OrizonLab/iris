@@ -37,6 +37,7 @@ AD | route /contrats-maintenance | — | défaut | menu « Interventions › Con
 AD | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
 AD | route /contrats-recurrents/:id | contrat-recurrent | défaut | hors menu ; accessible
 AD | route /contrats-recurrents/augmentations | — | défaut | hors menu ; accessible
+AD | route /contrats-recurrents/reconductions | — | défaut | hors menu ; accessible
 AD | route /devis | — | défaut | menu « Chantiers › Devis » ; accessible
 AD | route /factures | — | défaut | menu « Facturation › Factures » ; accessible
 AD | route /heures | — | défaut | menu « Chantiers › Journal des heures » ; accessible
