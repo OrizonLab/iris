@@ -452,8 +452,10 @@ if (!TEST_DATABASE_URL) {
       // registre, session seulement, aucune route /api/v1), plus les 4 routes de l'information avant reconduction (lot K-3b-2 :
       // liste des reconductions à informer, calendrier d'un contrat, envoi noté et son annulation ; garde du registre, session
       // seulement, aucune route /api/v1), plus les 2 routes de l'avoir de la part après la date d'effet d'une résiliation (lot
-      // K-3a-2b : aperçu et émission ; gardes du registre et des factures, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 251, 'routes de session de la table de D1a-1');
+      // K-3a-2b : aperçu et émission ; gardes du registre et des factures, session seulement, aucune route /api/v1), plus les 2
+      // routes de la facture de l'engagement restant à courir jusqu'au terme (lot K-3a-3a : aperçu et création du brouillon ; gardes
+      // du registre et des factures, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 253, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

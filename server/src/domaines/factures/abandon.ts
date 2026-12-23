@@ -48,7 +48,7 @@ export function enregistrerRouteAbandonBrouillon(app: Express): void {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
         const piece = await tx.facture.findFirst({
           where: pieceVisible(paramId(req), req.user?.role),
-          select: { id: true, type: true, origine: true, statut: true, numero: true, contratRecurrentId: true, echeanceDebut: true, contratRecurrent: { select: { libelle: true } }, echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { periodeDebut: 'asc' }, take: 1 } },
+          select: { id: true, type: true, origine: true, statut: true, numero: true, contratRecurrentId: true, echeanceDebut: true, engagementRestant: true, periodeDebut: true, periodeFin: true, contratRecurrent: { select: { libelle: true } }, echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { periodeDebut: 'asc' }, take: 1 } },
         });
         if (!piece) return refuser(404, 'Facture introuvable.');
         if (piece.type !== 'FACTURE' || piece.origine !== 'CONTRAT_RECURRENT' || !piece.contratRecurrentId) return refuser(400, REFUS_ABANDON_NATURE);
@@ -58,9 +58,13 @@ export function enregistrerRouteAbandonBrouillon(app: Express): void {
         await tx.facture.update({ where: { id: piece.id }, data: { statut: STATUT_ABANDONNEE } });
         const [echeance] = piece.echeancesFacturees;
         const periode = echeance ? ` du ${jourFr(dateSeuleEnJourCivil(echeance.periodeDebut))} au ${jourFr(dateSeuleEnJourCivil(echeance.periodeFin))}` : '';
+        // Facture de l'engagement restant (lot K-3a-3a) : nommée comme telle, avec sa période couverte.
+        const objet = piece.engagementRestant
+          ? `engagement restant${piece.periodeDebut && piece.periodeFin ? ` du ${jourFr(dateSeuleEnJourCivil(piece.periodeDebut))} au ${jourFr(dateSeuleEnJourCivil(piece.periodeFin))}` : ''}`
+          : `échéance${periode}`;
         await tx.journalFacture.create({ data: {
           factureId: piece.id, acteurId: req.user!.id, action: ACTION_ABANDON_BROUILLON,
-          detail: `Brouillon abandonné, contrat ${piece.contratRecurrent?.libelle ?? ''}, échéance${periode} ; motif : ${motif}`,
+          detail: `Brouillon abandonné, contrat ${piece.contratRecurrent?.libelle ?? ''}, ${objet} ; motif : ${motif}`,
         } });
         return tx.facture.findUniqueOrThrow({ where: { id: piece.id }, include: factureInclude });
       });

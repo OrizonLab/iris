@@ -994,6 +994,12 @@ model Facture {
   echeancesFacturees   EcheanceFacturee[]
   // Avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (lot K-3a-2b) : échéances qu'il crédite.
   echeancesCreditees   EcheanceCreditee[]
+  // Facture de l'engagement restant d'une résiliation jusqu'au terme (lot K-3a-3a) : origine CONTRAT_RECURRENT, sans échéance
+  // (echeanceDebut nul), une seule vivante par contrat ; marque portée aussi par son avoir ; mention de la résiliation (facture
+  // seulement), posées à la création et figées ; lignes et montants : EngagementRestantFacture.
+  engagementRestant        Boolean  @default(false)
+  mentionEngagementRestant String?
+  engagementsRestants      EngagementRestantFacture[]
   // Facture au temps passé (lot « facture au temps passé », seconde PR) : ses lignes reprennent le devis
   // de l'intervention, la ligne au temps passé valant les heures saisies sur l'intervention et ses suites,
   // arrondies au pas au-delà du minimum figé, avec au moins ce minimum. Posée à la création et figée ;
@@ -1218,6 +1224,8 @@ model FactureLigne {
   echeanceFacturee EcheanceFacturee?
   // Ligne d'un avoir de résiliation (lot K-3a-2b) : l'échéance dont elle crédite la part après la date d'effet, une au plus.
   echeanceCreditee EcheanceCreditee?
+  // Ligne d'une facture de l'engagement restant (lot K-3a-3a) : sa ligne du registre, une au plus.
+  engagementRestant EngagementRestantFacture?
   // Lot FE-2b-1 (cadrage FE-2b v3, § 4.1) : unité de la société et cas de TVA à 0 % choisis sur le brouillon (le cas sur une
   // ligne à 0 % seulement, CHECK) ; code d'unité et copies du cas posés à l'émission (src/domaines/factures/lignesTva.ts),
   // figés ensuite (facture_ligne_figee). Nuls sur les pièces d'avant le lot (règle 4).
@@ -1608,6 +1616,11 @@ model ContratRecurrent {
   resiliationMotif           String?
   resiliationNoteeParId      String?
   resiliationNoteeLe         DateTime?
+  // Facturation jusqu'au terme (lot K-3a-3a ; réponses de Nelson du 23-12-2026, « Une facture unique à la date d'effet » et
+  // « Aussi pendant une reconduction ») : choix posé avec la résiliation (ordinaire, du client, régime « Non ») et terme, fin
+  // de la période d'engagement ou reconduite qui contient la date d'effet ; figés avec elle (CHECK et déclencheurs en base).
+  resiliationJusquAuTerme    Boolean   @default(false)
+  resiliationTermeLe         DateTime?
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
@@ -1616,6 +1629,7 @@ model ContratRecurrent {
   // Factures d'échéance et leurs avoirs (K-1b-1), et échéances facturées.
   factures                   Facture[]
   echeancesFacturees         EcheanceFacturee[]
+  engagementsRestants        EngagementRestantFacture[]
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
@@ -1661,6 +1675,7 @@ model ContratRecurrentLigne {
   createdById        String
   createdAt          DateTime         @default(now())
   echeancesFacturees EcheanceFacturee[]
+  engagementsRestants EngagementRestantFacture[]
 
   @@unique([contratRecurrentId, ordre])
   @@index([contratRecurrentId, dateDebut])
@@ -1730,6 +1745,8 @@ model EcheanceCreditee {
   avoirLigne         FactureLigne?    @relation(fields: [avoirLigneId], references: [id], onDelete: Restrict)
   // Date d'effet de la résiliation au moment du crédit (égale à celle du contrat, qui ne change plus ensuite).
   effetLe            DateTime         @db.Date
+  // Borne des sommes dues (lot K-3a-3a) : le terme de l'engagement avec la facturation jusqu'au terme, sinon la date d'effet.
+  borneLe            DateTime         @db.Date
   // Dû recalculé de la ligne jusqu'à la date d'effet, et montant crédité par l'avoir (après désignation et plafond).
   montantDuHt        Decimal          @db.Decimal(12, 2)
   montantCrediteHt   Decimal          @db.Decimal(12, 2)
@@ -1740,6 +1757,40 @@ model EcheanceCreditee {
 
   @@index([avoirId])
   @@index([cleEnvoi])
+}
+
+// Registre de la facture de l'engagement restant (lot K-3a-3a ; RC-2 e de l'avis de l'expert-comptable du 23-12-2026) : une
+// ligne par ligne du contrat dont une période coupe ]date d'effet ; terme], sommes de ses périodes arrondies période par
+// période (premier jour non facturé, fin, base, remise, brut ; net = brut s'il est positif). Une ligne au brut négatif ou nul
+// n'a pas de ligne de facture (rien à facturer pour elle, RC-2 d) ; les autres en ont une, quantité 1, au net. Copies de la
+// ligne du contrat pour la sous-ligne imprimée. En ajout seul, cohérent à la validation de la transaction (migration
+// 20261223160000_facture_engagement_restant).
+model EngagementRestantFacture {
+  id                      String                @id @default(uuid())
+  factureId               String
+  facture                 Facture               @relation(fields: [factureId], references: [id], onDelete: Restrict)
+  factureLigneId          String?               @unique
+  factureLigne            FactureLigne?         @relation(fields: [factureLigneId], references: [id], onDelete: Restrict)
+  contratRecurrentId      String
+  contratRecurrent        ContratRecurrent      @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  contratRecurrentLigneId String
+  contratRecurrentLigne   ContratRecurrentLigne @relation(fields: [contratRecurrentLigneId], references: [id], onDelete: Restrict)
+  debut                   DateTime              @db.Date
+  fin                     DateTime              @db.Date
+  montantBaseHt           Decimal               @db.Decimal(12, 2)
+  remiseHt                Decimal               @db.Decimal(12, 2)
+  montantBrutHt           Decimal               @db.Decimal(12, 2)
+  montantHt               Decimal               @db.Decimal(12, 2)
+  quantite                Decimal               @db.Decimal(12, 3)
+  unite                   String?
+  prixUnitaireHt          Decimal               @db.Decimal(12, 2)
+  periodePrix             String // MOIS | AN (CHECK en base)
+  createdAt               DateTime              @default(now())
+  createdById             String
+
+  @@unique([factureId, contratRecurrentLigneId])
+  @@index([contratRecurrentId])
+  @@index([contratRecurrentLigneId])
 }
 
 // Compteur annuel atomique des références d'intervention : I26-0001, I26-0002…

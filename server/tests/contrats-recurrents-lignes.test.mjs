@@ -106,7 +106,9 @@ const FUSEAU = 'Europe/Paris';
 // Lot K-3a-1 : options du cycle de vie du contrat (éprouvées par contrats-recurrents-cycle-de-vie.test.mjs).
 // Lot K-3a-2a (réponses de Nelson du 22-12-2026, issue #995 : « Oui, motifs légaux compris ») : les sept colonnes de la résiliation
 // notée (`resiliation*`), toutes null sans résiliation, éprouvées par contrats-recurrents-resiliation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-3a-3a : le choix et le terme de la facturation jusqu'au terme (`resiliationJusquAuTerme`, faux, et `resiliationTermeLe`,
+// null, sans résiliation), éprouvés par contrats-recurrents-engagement-restant.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
 // Clés exactes d'une ligne : aucun total, aucun montant dérivé, aucun prix d'achat (cadrage v2, Q7 et N12).
 // Correctif du 05-12-2026 : prix d'une période saisi à la main (`prixPeriodeHt`), facultatif.

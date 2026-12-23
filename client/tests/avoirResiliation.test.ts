@@ -33,7 +33,8 @@ test('le libellé du bouton est celui que citent le refus de facturation et l’
   const resiliation = readFileSync(path.join(SERVEUR, 'resiliation.ts'), 'utf8');
   const cite = `(« ${LIBELLE_BOUTON_AVOIR_RESILIATION} »)`;
   assert.ok(calcul.includes(cite), 'facturationCalcul.ts cite le bouton (refus de la facture d’une période au-delà de la date d’effet)');
-  assert.equal(resiliation.split(cite).length - 1, 2, 'resiliation.ts cite le bouton dans ses deux avertissements (une période, plusieurs périodes)');
+  // Depuis K-3a-3a, un troisième avertissement (facturation jusqu'au terme : part après le terme) cite aussi le bouton.
+  assert.equal(resiliation.split(cite).length - 1, 3, 'resiliation.ts cite le bouton dans ses trois avertissements (une période, plusieurs périodes, jusqu’au terme)');
 });
 
 // Réponse « La lister jusqu'à son avoir » : avant la date d'effet, l'échéancier dit à partir de quel jour l'avoir est possible.

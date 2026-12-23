@@ -16,11 +16,12 @@ import { STATUT_ABANDONNEE } from '../factures/abandon';
 import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { COMPTE_SYSTEME_ID, ROLE_SYSTEME } from '../../droits/roles';
 import { avecAugmentationsDues, poserAugmentations } from './augmentationsPose';
-import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, calculerEcheancier } from './echeancier';
+import { type Echeancier, type LignePourEcheancier, type ContratPourEcheancier, type PeriodeEcheancier, EcheancierHorsLimites, borneSommesDues, calculerEcheancier } from './echeancier';
+import { controlerEngagementRestantEmission, etatEngagementRestant } from './engagementRestant';
 import {
   DESIGNATION_MAX, type EcheanceFigee, MENTION_REGULARISATION_PAR_DEFAUT, centimesDe, dateAuPlusTotComplement, dernierJourCouvert,
   dernierJourFactureDeLaLigne, designationLigneFacture, ecartConcordance, eurosDe, facturationDePeriode, jourFr, mentionRegularisationImprimee,
-  factureeAuDelaResiliation, messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, refusEmissionAuDelaResiliation,
+  factureeAuDelaResiliation, factureeAuDelaTerme, messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, refusEmissionAuDelaResiliation,
   sousLigneEcheance,
 } from './facturationCalcul';
 
@@ -147,7 +148,8 @@ async function lirePeriode(tx: Prisma.TransactionClient, contratId: string, peri
 // Un brouillon abandonné (lot CR-S2) ne compte pour aucune période : ni facture de la période, ni facture annulée (la
 // période redevient « À facturer » ou « À venir »), ni échéance figée.
 async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string, role: string | undefined, echeanceDebut?: string) {
-  const where: Prisma.FactureWhereInput = { contratRecurrentId: contratId, type: 'FACTURE', statut: { not: STATUT_ABANDONNEE }, ...(echeanceDebut ? { echeanceDebut: enDate(echeanceDebut) } : {}) };
+  // La facture de l'engagement restant (lot K-3a-3a) n'est d'aucune période : elle est lue à part (engagementRestant.ts).
+  const where: Prisma.FactureWhereInput = { contratRecurrentId: contratId, type: 'FACTURE', engagementRestant: false, statut: { not: STATUT_ABANDONNEE }, ...(echeanceDebut ? { echeanceDebut: enDate(echeanceDebut) } : {}) };
   const [factures, visibles] = await Promise.all([
     tx.facture.findMany({
       where, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -155,7 +157,7 @@ async function facturesDuContrat(tx: Prisma.TransactionClient, contratId: string
         id: true, numero: true, statut: true, echeanceDebut: true,
         echeancesFacturees: {
           orderBy: { factureLigne: { ordre: 'asc' } },
-          include: { factureLigne: { select: { tauxTva: true } }, creditee: { select: { avoirId: true, montantCrediteHt: true, effetLe: true, avoir: { select: { numero: true } } } } },
+          include: { factureLigne: { select: { tauxTva: true } }, creditee: { select: { avoirId: true, montantCrediteHt: true, effetLe: true, borneLe: true, avoir: { select: { numero: true } } } } },
         },
       },
     }),
@@ -222,8 +224,11 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
   // d'effet, avec ces factures ; elles restent listées jusqu'à l'avoir total, l'abandon du brouillon ou, depuis K-3a-2b, le
   // crédit de la part après la date d'effet (une échéance créditée ne compte plus). Pour chaque facture émise ou réglée que le
   // lecteur voit : l'avoir de résiliation possible à partir de la date d'effet (`avoirResiliation`).
+  // Depuis K-3a-3a, la borne des sommes dues (le terme, avec la facturation jusqu'au terme ; sinon la date d'effet) décide de la
+  // part à créditer : une période facturée au-delà de la date d'effet mais au plus tard au terme reste due.
   const finResiliation = echeancier.finResiliation;
-  const aCrediter = (e: FactureDuContrat['echeancesFacturees'][number]) => finResiliation !== null && jour(e.fin) > finResiliation && !e.creditee;
+  const borne = borneSommesDues(contrat);
+  const aCrediter = (e: FactureDuContrat['echeancesFacturees'][number]) => borne !== null && jour(e.fin) > borne && !e.creditee;
   const auDela = finResiliation === null ? [] : factures.filter((f) => f.statut !== 'ANNULEE' && f.echeancesFacturees.some(aCrediter));
   const periodesAuDela = [...new Set(auDela.map((f) => jour(f.echeancesFacturees[0].periodeDebut)))].sort().map((debut) => {
     const deLaPeriode = auDela.filter((f) => jour(f.echeancesFacturees[0].periodeDebut) === debut);
@@ -234,7 +239,7 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
         avoirResiliation: f.id !== null && ['EMISE', 'REGLEE'].includes(deLaPeriode[i].statut)
           ? { aPartirDu: finResiliation as string, possible: aujourdhui >= (finResiliation as string) } : null,
       })),
-      message: factureeAuDelaResiliation(finResiliation as string),
+      message: borne !== finResiliation ? factureeAuDelaTerme(borne as string) : factureeAuDelaResiliation(finResiliation as string),
     };
   });
   const periodes = echeancier.periodes.map((periode) => {
@@ -254,7 +259,7 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
         // comme la facture) et le montant crédité, nul pour un crédit sans avoir.
         creditee: e.creditee ? {
           avoirId: e.creditee.avoirId && lisible ? e.creditee.avoirId : null, avoirNumero: e.creditee.avoir && lisible ? e.creditee.avoir.numero : null,
-          avecAvoir: e.creditee.avoirId !== null, montantCrediteHt: e.creditee.montantCrediteHt, effetLe: jour(e.creditee.effetLe),
+          avecAvoir: e.creditee.avoirId !== null, montantCrediteHt: e.creditee.montantCrediteHt, effetLe: jour(e.creditee.effetLe), borneLe: jour(e.creditee.borneLe),
         } : null,
       };
     };
@@ -289,7 +294,11 @@ export async function echeancierAvecFacturation(tx: Prisma.TransactionClient, co
       statutFacturation, facture, factures: listeFactures, montantsFiges: false, montantsFigesEnPartie: true,
     };
   });
-  return { ...echeancier, periodes, ecartConcordance: ecart ? messageEcartConcordance(ecart, 'lecture') : null, periodesFactureesAuDelaResiliation: periodesAuDela };
+  return {
+    ...echeancier, periodes, ecartConcordance: ecart ? messageEcartConcordance(ecart, 'lecture') : null, periodesFactureesAuDelaResiliation: periodesAuDela,
+    // Facturation jusqu'au terme (lot K-3a-3a) : terme et facture vivante de l'engagement restant ; null sans le choix.
+    engagementRestant: await etatEngagementRestant(tx, contrat, role),
+  };
 }
 
 // --- Gardes du registre (§ 3.2.4), sous le verrou du contrat, pris par l'appelant ---
@@ -306,6 +315,12 @@ export async function contratAUneEcheanceFacturee(tx: Prisma.TransactionClient, 
   return (await tx.echeanceFacturee.count({ where: { contratRecurrentId: contratId, annulee: false } })) > 0;
 }
 
+// Annulation du contrat (lot K-3a-3a) : refusée aussi tant que la facture de l'engagement restant est vivante (ni annulée ni
+// abandonnée ; même garde en base, garder_engagement_restant_contrat).
+export async function contratAUneFactureEngagementRestantVivante(tx: Prisma.TransactionClient, contratId: string): Promise<boolean> {
+  return (await tx.facture.count({ where: { contratRecurrentId: contratId, engagementRestant: true, type: 'FACTURE', statut: { notIn: ['ANNULEE', STATUT_ABANDONNEE] } } })) > 0;
+}
+
 // Ajout d'une ligne (K-1b Q3, réponse A de Nelson du 13-12-2026, « Q3: A » ; lot CR-S3, choix C4, lecture restrictive à
 // confirmer) : refus si elle commence avant le premier jour de la dernière période qui porte une échéance facturée non
 // annulée ; une ligne qui commence dans cette période y est facturée par une facture complémentaire. Remplace l'option C
@@ -319,10 +334,11 @@ export async function refusAjoutLigneFacturee(tx: Prisma.TransactionClient, cont
 
 // Clôture d'une ligne : refus si sa date de fin tombe avant la fin de sa dernière échéance facturée non annulée (cas de
 // −50,00 € montré à Nelson ; après l'avoir total, la clôture est admise). Une échéance créditée après la date d'effet d'une
-// résiliation (lot K-3a-2b) compte pour la date d'effet notée avec le crédit, comme la garde en base (N7 du contrôle du cadrage).
+// résiliation (lot K-3a-2b) compte pour la borne des sommes dues notée avec le crédit (la date d'effet, ou le terme avec la
+// facturation jusqu'au terme, lot K-3a-3a), comme la garde en base (N7 du contrôle du cadrage).
 export async function refusClotureLigneFacturee(tx: Prisma.TransactionClient, ligneId: string, dateFin: Date | string): Promise<string | null> {
-  const fins = await tx.echeanceFacturee.findMany({ where: { contratRecurrentLigneId: ligneId, annulee: false }, select: { fin: true, creditee: { select: { effetLe: true } } } });
-  const derniere = dernierJourFactureDeLaLigne(fins.map((f) => jour(f.creditee ? f.creditee.effetLe : f.fin)));
+  const fins = await tx.echeanceFacturee.findMany({ where: { contratRecurrentLigneId: ligneId, annulee: false }, select: { fin: true, creditee: { select: { borneLe: true } } } });
+  const derniere = dernierJourFactureDeLaLigne(fins.map((f) => jour(f.creditee ? f.creditee.borneLe : f.fin)));
   if (derniere && jour(dateFin) < derniere) return `Cette ligne est facturée jusqu’au ${jourFr(derniere)} : sa date de fin ne peut pas être antérieure.`;
   return null;
 }
@@ -342,10 +358,16 @@ export async function refusClotureLigneFacturee(tx: Prisma.TransactionClient, li
 // débits est copiée sans refus par factures/copiesEmission.ts (même valeur ici et là, « OUI » ou « NON »).
 export async function controlerEtFigerEcheance(
   tx: Prisma.TransactionClient,
-  facture: { id: string; type: string; origine: string; contratRecurrentId: string | null },
+  facture: { id: string; type: string; origine: string; contratRecurrentId: string | null; engagementRestant?: boolean },
   mentions: { escompte: string | null },
 ): Promise<{ optionDebitsEmission?: string; mentionRegularisation?: string | null }> {
   if (facture.type !== 'FACTURE' || facture.origine !== 'CONTRAT_RECURRENT' || !facture.contratRecurrentId) return {};
+  // Facture de l'engagement restant (lot K-3a-3a) : engagement recalculé et comparé au registre, au lieu de la concordance des
+  // échéances ; puis conditions d'escompte et option pour les débits, comme une facture d'échéance ; aucune régularisation.
+  if (facture.engagementRestant) {
+    await controlerEngagementRestantEmission(tx, { id: facture.id, contratRecurrentId: facture.contratRecurrentId });
+    return { optionDebitsEmission: await copiesEscompteEtDebits(tx, mentions), mentionRegularisation: null };
+  }
   const contrat = await tx.contratRecurrent.findUnique({ where: { id: facture.contratRecurrentId }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
   if (!contrat) return refuser(404, REFUS_CONTRAT_INTROUVABLE);
   const echeancier = echeancierOuRefus(contrat, await aujourdhuiSociete(tx));
@@ -356,14 +378,20 @@ export async function controlerEtFigerEcheance(
   }
   const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id), echeancier.finResiliation);
   if (ecart) return refuser(409, messageEcartConcordance(ecart, 'emission'));
-  if (!mentions.escompte?.trim()) return refuser(409, REFUS_ESCOMPTE);
-  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true } });
-  if (societe?.optionDebits === null || societe?.optionDebits === undefined) return refuser(409, REFUS_DEBITS_NON_RENSEIGNE);
-  const optionDebitsEmission = optionDebitsEmissionDe(societe.optionDebits);
+  const optionDebitsEmission = await copiesEscompteEtDebits(tx, mentions);
   const regularisee = (await tx.echeanceFacturee.count({ where: { factureId: facture.id, regularisation: true } })) > 0;
   if (!regularisee) return { optionDebitsEmission, mentionRegularisation: null };
   const parametres = await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } });
   return { optionDebitsEmission, mentionRegularisation: parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT };
+}
+
+// Conditions d'escompte et option pour les débits (points 2 et 3 ci-dessus), communs à la facture de l'engagement restant :
+// rend l'option à copier.
+async function copiesEscompteEtDebits(tx: Prisma.TransactionClient, mentions: { escompte: string | null }): Promise<string> {
+  if (!mentions.escompte?.trim()) return refuser(409, REFUS_ESCOMPTE);
+  const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { optionDebits: true } });
+  if (societe?.optionDebits === null || societe?.optionDebits === undefined) return refuser(409, REFUS_DEBITS_NON_RENSEIGNE);
+  return optionDebitsEmissionDe(societe.optionDebits);
 }
 
 // --- Création du brouillon d'une échéance (§ 3.2.4) ---
@@ -475,6 +503,13 @@ async function alertesApercu(
   }
   if (aCreer.complementaire) alertes.push({ code: 'FACTURE_COMPLEMENTAIRE', message: RAPPEL_FACTURE_COMPLEMENTAIRE });
   if (ecart) alertes.push({ code: 'CONCORDANCE', message: ecart });
+  return [...alertes, ...await alertesMentionsEtDebits(tx)];
+}
+
+// Alertes des mentions légales, de l'escompte et de l'option pour les débits (aperçu d'une facture d'échéance et de la facture
+// de l'engagement restant, lot K-3a-3a).
+export async function alertesMentionsEtDebits(tx: Prisma.TransactionClient) {
+  const alertes: { code: string; message: string }[] = [];
   const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { escompte: true } });
   if (!mentions) alertes.push({ code: 'MENTIONS_LEGALES_ABSENTES', message: REFUS_MENTIONS_ABSENTES });
   else if (!mentions.escompte?.trim()) alertes.push({ code: 'ESCOMPTE_ABSENT', message: REFUS_ESCOMPTE });

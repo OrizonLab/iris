@@ -85,6 +85,15 @@ if (!adminUrl) {
       assert.deepEqual(changees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
     };
 
+    // Facture insérée en SQL : le client Prisma suit le schéma courant et poserait aussi, avec leur valeur par défaut, les colonnes
+    // ajoutées après cette migration (Facture.engagementRestant, lot K-3a-3a), absentes de cette base.
+    const insererFacture = async (tx, champs) => {
+      const ligne = { id: randomUUID(), updatedAt: new Date(), ...champs };
+      const colonnes = Object.keys(ligne).map((c) => `"${c}"`).join(', ');
+      // Valeurs converties au type de chaque colonne par json_populate_record.
+      await tx.$executeRawUnsafe(`INSERT INTO "Facture" (${colonnes}) SELECT ${colonnes} FROM json_populate_record(NULL::"Facture", $1::json)`, JSON.stringify(ligne));
+      return { id: ligne.id };
+    };
     // Pièce écrite en base comme l'application l'écrit (modèle : le test #230 d'api.test.mjs) : lignes et ventilation égales aux
     // totaux, écritures équilibrées sur le TTC, scellée. 1 × HT à 20 %. Écriture de TVA à la clé et au taux que l'application écrit
     // (`TVA:20`, tauxTva) : la migration du lot AC (#243), jouée avant le dernier test, contrôle la pièce à sa prochaine écriture,
@@ -92,13 +101,11 @@ if (!adminUrl) {
     const piece = async (tx, { type, numero, factureOrigineId = null, ht }) => {
       const tva = Math.round(ht * 20) / 100;
       const ttc = Math.round((ht + tva) * 100) / 100;
-      const creee = await tx.facture.create({ data: {
+      const creee = await insererFacture(tx, {
         clientId: ids.client, clientRaisonSociale: 'TEST Client migration réglée par avoirs', type, statut: 'EMISE', numero, factureOrigineId, estAvoirAnnulation: false,
         dateEmission: new Date('2026-09-08T00:00:00.000Z'), dateEcheance: new Date('2026-10-08T00:00:00.000Z'), totalHt: ht, totalTva: tva, totalTtc: ttc,
         origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST migration réglée par avoirs', identiteEmetteurId: ids.identite,
-        // Colonnes lues nommées : le client Prisma suit le schéma courant, dont les colonnes ajoutées après cette migration
-        // (Facture.cleEnvoi, lot X) n'existent pas dans cette base.
-      }, select: { id: true } });
+      });
       // Même raison pour la ligne : les colonnes ajoutées par FE-2b-1 (FactureLigne.unite, casTvaZeroId et copies) n'existent
       // pas dans cette base.
       await tx.factureLigne.create({ data: { factureId: creee.id, ordre: 0, designation: `TEST ${numero}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: ht, tauxTva: 20, totalHt: ht, totalTtc: ttc }, select: { id: true } });
@@ -195,11 +202,11 @@ if (!adminUrl) {
         } catch (erreur) { await db.query('ROLLBACK').catch(() => {}); throw erreur; }
       }, differee(ids.f), 'transaction sur la facture, refusée au COMMIT');
       // Un nouvel avoir, même resté brouillon (il ne compte pas), relit sa facture d'origine : refusé de même.
-      await refusee(() => prisma.facture.create({ data: {
+      await refusee(() => insererFacture(prisma, {
         clientId: ids.client, clientRaisonSociale: 'TEST Client migration réglée par avoirs', type: 'AVOIR', statut: 'BROUILLON', factureOrigineId: ids.f, estAvoirAnnulation: false,
         dateEmission: new Date('2026-09-08T00:00:00.000Z'), dateEcheance: new Date('2026-10-08T00:00:00.000Z'), totalHt: 1, totalTva: 0.2, totalTtc: 1.2,
         origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST nouvel avoir', identiteEmetteurId: ids.identite,
-      }, select: { id: true } }).then(() => null), differee(ids.f), 'nouvel avoir brouillon');
+      }).then(() => null), differee(ids.f), 'nouvel avoir brouillon');
       assert.equal(await statut(ids.f), 'EMISE');
       // Témoin : la facture couverte en partie (reste dû 100,00 €) n'est pas soldée, et s'écrit.
       const avant = (await db.query('SELECT "updatedAt" FROM "Facture" WHERE "id" = $1', [ids.g])).rows[0].updatedAt;

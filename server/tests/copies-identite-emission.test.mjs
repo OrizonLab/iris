@@ -73,8 +73,11 @@ const COLONNES_POSTERIEURES = {
   CompanySettings: ['controleFactureElectronique', 'regimeTva', ...COLONNES_COULEURS_INTERFACE],
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
   Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
-    'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'],
+    'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte', 'mentionEngagementRestant'],
 };
+// Colonne de facture de K-3a-3a (20261223160000_facture_engagement_restant) : ajoutée NOT NULL avec la valeur par défaut false,
+// écartée de l'empreinte d'après la migration et vérifiée à false sur les pièces d'avant (aucune reprise à true).
+const COLONNES_POSTERIEURES_DEFAUT = { Facture: ['engagementRestant'] };
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
@@ -386,7 +389,7 @@ if (!TEST_DATABASE_URL) {
     // Empreinte de toute la base par un client pg, les colonnes nouvelles écartées de Facture et de IdentiteEmetteur.
     const empreintePg = async (db, sansColonnesDuLot) => {
       const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`)).rows.map((r) => r.tablename);
-      const sql = tables.map((t) => sqlEmpreinte(t, sansColonnesDuLot ? [...({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []), ...(COLONNES_POSTERIEURES[t] ?? [])] : [])).join(' UNION ALL ');
+      const sql = tables.map((t) => sqlEmpreinte(t, sansColonnesDuLot ? [...({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []), ...(COLONNES_POSTERIEURES[t] ?? []), ...(COLONNES_POSTERIEURES_DEFAUT[t] ?? [])] : [])).join(' UNION ALL ');
       return Object.fromEntries((await db.query(sql)).rows.map(({ t, n, h }) => [t, `${n}:${h}`]));
     };
 
@@ -430,6 +433,7 @@ if (!TEST_DATABASE_URL) {
             + (await db.query(`SELECT count(*)::int AS n FROM "IdentiteEmetteur" WHERE ${COLONNES_IDENTITE.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n
             + (await db.query(`SELECT count(*)::int AS n FROM "FactureLigne" WHERE ${COLONNES_POSTERIEURES.FactureLigne.map((c) => `"${c}" IS NOT NULL`).join(' OR ')}`)).rows[0].n,
           controleSociete: (await db.query(`SELECT "controleFactureElectronique" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
+          engagementRestantFactures: (await db.query(`SELECT DISTINCT "engagementRestant" AS v FROM "Facture"`)).rows.map((r) => r.v),
           regimeSociete: (await db.query(`SELECT "regimeTva" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
           couleursSociete: (await db.query(`SELECT ${COLONNES_COULEURS_INTERFACE.map((c) => `"${c}"`).join(', ')} FROM "CompanySettings"`)).rows,
         };
@@ -532,6 +536,7 @@ if (!TEST_DATABASE_URL) {
       const changees = tablesChangees(etatAvantMigration, etatApresMigration.empreinte).filter((table) => !nouvelleEtVide(table));
       assert.deepEqual(changees, [], 'aucune ligne reprise ni réécrite par la migration');
       assert.equal(etatApresMigration.nouvellesNonNulles, 0, 'aucune copie posée sur une pièce ou une identité d’avant le lot');
+      assert.deepEqual(etatApresMigration.engagementRestantFactures, [false], 'K-3a-3a : pièces d’avant marquées hors engagement restant (valeur par défaut, aucune reprise)');
       // FE-2d-3b : la société d'avant porte le réglage désactivé, valeur par défaut de la colonne (aucune reprise à true).
       assert.deepEqual(etatApresMigration.controleSociete, [false], 'réglage du contrôle désactivé sur la société d’avant (FE-2d-3b)');
       assert.deepEqual((await colonnes('CompanySettings')).controleFactureElectronique, ['boolean', 'NO', 'false'], 'CompanySettings.controleFactureElectronique');

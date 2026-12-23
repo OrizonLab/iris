@@ -244,6 +244,15 @@ export const ROUTES_SESSION = {
   // contrats-recurrents-facture-echeance.test.mjs.
   'GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture': L('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture': A('contrat-recurrent'),
+  // Facture de l'engagement restant à courir jusqu'au terme (lot K-3a-3a ; réponses de Nelson du 23-12-2026, « Une facture
+  // unique à la date d'effet » et « Aussi pendant une reconduction ») : gardes requireGestionContratsRecurrents et
+  // requireGestionFactures (administration et assistante technique), sans contrôle de droit ni de périmètre après elles (un
+  // contrat récurrent n'a pas de périmètre). L'aperçu (GET, sans écriture) répond 409 sur un contrat sans résiliation notée
+  // avec la facturation jusqu'au terme. La création, écriture (a) : un corps vide est refusé (400 des dates) avant toute
+  // écriture, même sur un contrat inexistant. Leurs réponses, leurs montants et leurs droits sont éprouvés par
+  // contrats-recurrents-engagement-restant.test.mjs.
+  'GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture': L('contrat-recurrent'),
+  'POST /api/contrats-recurrents/:id/engagement-restant/facture': A('contrat-recurrent'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

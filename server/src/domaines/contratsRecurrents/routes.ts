@@ -15,11 +15,12 @@ import {
 } from './metier';
 import { creerLignes, enregistrerRoutesLignesContratsRecurrents, lireLignesCreation } from './lignes';
 import { enDate, enregistrerRoutesResiliation } from './resiliation';
-import { EcheancierHorsLimites, dernierJourFacture } from './echeancier';
+import { EcheancierHorsLimites, borneSommesDues, dernierJourFacture } from './echeancier';
 import {
-  REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, echeancierAvecFacturation,
-  enregistrerRoutesFacturationEcheances,
+  REFUS_ANNULATION_FACTUREE, REFUS_CONTRAT_FACTURE, contratAUneEcheanceFacturee, contratAUneFactureEcheance, contratAUneFactureEngagementRestantVivante,
+  echeancierAvecFacturation, enregistrerRoutesFacturationEcheances,
 } from './facturation';
+import { enregistrerRoutesEngagementRestant, refusClotureEngagementRestant } from './engagementRestant';
 import { enregistrerRouteBrouillonFacture } from '../factures/routesBrouillon';
 import { enregistrerRouteAbandonBrouillon } from '../factures/abandon';
 import { enregistrerRoutesAvoirResiliation } from '../factures/avoirResiliation';
@@ -297,6 +298,10 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
         if (statut === 'ANNULE' && await contratAUneEcheanceFacturee(tx, contrat.id)) return refus(409, REFUS_ANNULATION_FACTUREE);
+        // Facture de l'engagement restant vivante (lot K-3a-3a ; même garde en base).
+        if (statut === 'ANNULE' && await contratAUneFactureEngagementRestantVivante(tx, contrat.id)) {
+          return refus(409, 'Ce contrat a une facture de l’engagement restant non annulée : abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.');
+        }
         // Une ligne ouverte resterait sans fin pour l'échéancier : la clôture attend que toutes aient une date de
         // fin (lot K-1a-2 ; confirmé par Nelson le 29-11-2026, « Contrat clos : oui » ; la base le vérifie aussi,
         // hors concurrence en SQL direct, cf. #713). Compté sous le verrou du contrat, que l'ajout d'une ligne
@@ -345,20 +350,28 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           // peut pas finir avant sa dernière échéance facturée (garde en base). La part après la date d'effet se crédite d'abord
           // (avoir de résiliation, lot K-3a-2b), ou le brouillon s'abandonne ; une échéance créditée ne compte plus (sa ligne peut
           // finir à la date d'effet, garde garder_ligne_contrat_recurrent_facturee).
+          // Facturation jusqu'au terme (lot K-3a-3a) : la borne des sommes dues est le terme ; une période facturée au plus tard au
+          // terme reste due, et l'engagement restant non nul doit avoir eu une facture émise (refusClotureEngagementRestant).
           const effet = contrat.resiliationEffetLe;
+          const borne = enDate(borneSommesDues(contrat) as string);
           const auDela = await tx.echeanceFacturee.findFirst({
-            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: effet }, creditee: null }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
+            where: { contratRecurrentId: contrat.id, annulee: false, fin: { gt: borne }, creditee: null }, select: { periodeDebut: true }, orderBy: { periodeDebut: 'asc' },
           });
           if (auDela) {
-            return refus(409, `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : créditez la part après cette date depuis la fiche du contrat, ou abandonnez son brouillon, avant de clôturer le contrat.`);
+            return refus(409, contrat.resiliationJusquAuTerme
+              ? `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà du terme de l’engagement (${dateFrancaise(borne)}) : créditez la part après cette date depuis la fiche du contrat avant de clôturer le contrat.`
+              : `La période commençant le ${dateFrancaise(auDela.periodeDebut)} est facturée au-delà de la date d’effet de la résiliation (${dateFrancaise(effet)}) : créditez la part après cette date depuis la fiche du contrat, ou abandonnez son brouillon, avant de clôturer le contrat.`);
           }
-          // Les lignes ouvertes prennent pour date de fin la plus tardive de la date d'effet et de la veille de leur date de début
-          // (aucun jour couvert pour une ligne qui commencerait après), avant le passage à TERMINE (une ligne d'un contrat terminé
-          // ne s'écrit plus), chacune avec son entrée de journal, sous le motif de la clôture. Une ligne déjà clôturée garde sa date.
+          const engagement = await refusClotureEngagementRestant(tx, contrat);
+          if (engagement) return refus(409, engagement);
+          // Les lignes ouvertes prennent pour date de fin la plus tardive de la borne des sommes dues (date d'effet, ou terme avec la
+          // facturation jusqu'au terme : N3 du contrôle du cadrage de K-3a-3) et de la veille de leur date de début (aucun jour
+          // couvert pour une ligne qui commencerait après), avant le passage à TERMINE (une ligne d'un contrat terminé ne s'écrit
+          // plus), chacune avec son entrée de journal, sous le motif de la clôture. Une ligne déjà clôturée garde sa date.
           const ouvertes = await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id, dateFin: null }, orderBy: { ordre: 'asc' } });
           for (const ligne of ouvertes) {
             const veilleDebut = new Date(ligne.dateDebut.getTime() - 86_400_000);
-            const dateFin = veilleDebut.getTime() > effet.getTime() ? veilleDebut : enDate(effet.toISOString().slice(0, 10));
+            const dateFin = veilleDebut.getTime() > borne.getTime() ? veilleDebut : borne;
             const close = await tx.contratRecurrentLigne.update({ where: { id: ligne.id }, data: { dateFin } });
             await journaliserContratRecurrent(tx, req, 'CLOTURE_LIGNE', contrat.id, ligne, close, motif);
           }
@@ -447,6 +460,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   enregistrerRoutesFacturationEcheances(app);
   // Résiliation notée et son annulation (lot K-3a-2a, cf. resiliation.ts).
   enregistrerRoutesResiliation(app);
+  // Facture de l'engagement restant d'une résiliation jusqu'au terme (lot K-3a-3a, cf. engagementRestant.ts).
+  enregistrerRoutesEngagementRestant(app);
   // En-tête du brouillon d'une facture, de toute origine (FE-2c-1, factures/routesBrouillon.ts) : enregistrée ici, à la place
   // qu'elle avait dans les routes de K-1b-1, dont elle garde les contrôles propres à l'échéance.
   enregistrerRouteBrouillonFacture(app);

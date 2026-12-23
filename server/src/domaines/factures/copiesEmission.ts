@@ -114,8 +114,10 @@ export const CHAMPS_EN_TETE_AVOIR = ['periodeDebut', 'periodeFin', 'datePrestati
 type EnTeteAvoir = { periodeDebut: Date | null; periodeFin: Date | null; datePrestation: Date | null; categorieOperation: string | null; referenceAchat: string | null }
   & Record<typeof CHAMPS_LIEU_EXECUTION[number], string | null>;
 
-export function copiesAvoir(origine: CopiesClient & EnTeteAvoir & { optionDebitsEmission: string | null }) {
+// L'avoir d'une facture de l'engagement restant (lot K-3a-3a) en porte la marque, sans sa mention : sa date de la prestation,
+// recopiée, précède sa période (Facture_date_prestation_periode_check).
+export function copiesAvoir(origine: CopiesClient & EnTeteAvoir & { optionDebitsEmission: string | null; engagementRestant?: boolean }) {
   const copies = Object.fromEntries(CHAMPS_COPIES_CLIENT.map((champ) => [champ, origine[champ] ?? null])) as CopiesClient;
   const enTete = Object.fromEntries(CHAMPS_EN_TETE_AVOIR.map((champ) => [champ, origine[champ] ?? null])) as EnTeteAvoir;
-  return { ...copies, ...enTete, optionDebitsEmission: origine.optionDebitsEmission ?? null };
+  return { ...copies, ...enTete, optionDebitsEmission: origine.optionDebitsEmission ?? null, engagementRestant: origine.engagementRestant === true };
 }

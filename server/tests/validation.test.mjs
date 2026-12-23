@@ -2150,7 +2150,10 @@ describe('Copies figées à l’émission (FE-2a-2) : fonctions pures', async ()
       lieuExecutionAdresse: '3 rue du Chantier', lieuExecutionComplementAdresse: 'Lot 4', lieuExecutionCodePostal: '1000', lieuExecutionVille: 'Bruxelles',
       lieuExecutionCodePays: 'BE', lieuExecutionTexte: null,
     };
-    const { paiementMoyenAttendu: _m, paiementIban: _i, paiementBic: _b, ...attendu } = origine;
+    // Lot K-3a-3a : l'avoir porte aussi la marque de l'engagement restant de son origine (`engagementRestant`, faux ici et pour une
+    // origine sans la marque ; le cas vrai est éprouvé par contrats-recurrents-engagement-restant.test.mjs).
+    const { paiementMoyenAttendu: _m, paiementIban: _i, paiementBic: _b, ...copiees } = origine;
+    const attendu = { ...copiees, engagementRestant: false };
     const avoir = copiesAvoir(origine);
     assert.deepEqual(avoir, attendu);
     for (const champ of ['paiementMoyenAttendu', 'paiementIban', 'paiementBic']) assert.equal(Object.hasOwn(avoir, champ), false, `${champ} : aucun bloc paiement sur un avoir`);
@@ -2160,8 +2163,8 @@ describe('Copies figées à l’émission (FE-2a-2) : fonctions pures', async ()
     const EN_TETE = ['periodeDebut', 'periodeFin', 'datePrestation', 'categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse',
       'lieuExecutionCodePostal', 'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte'];
     const avantLot = Object.fromEntries([...CHAMPS_COPIES_CLIENT, 'optionDebitsEmission', ...EN_TETE].map((champ) => [champ, null]));
-    assert.deepEqual(copiesAvoir(avantLot), avantLot, 'origine émise avant le lot : tout nul');
-    assert.deepEqual(copiesAvoir({}), avantLot, 'copies absentes : nulles, et non indéfinies');
+    assert.deepEqual(copiesAvoir(avantLot), { ...avantLot, engagementRestant: false }, 'origine émise avant le lot : tout nul, sans la marque de l’engagement restant');
+    assert.deepEqual(copiesAvoir({}), { ...avantLot, engagementRestant: false }, 'copies absentes : nulles, et non indéfinies');
   });
 
   // § 3.1 et choix par défaut 2 : la copie de l'identité garde ses quatorze clés d'avant, dans leur ordre, puis le SIREN, le code

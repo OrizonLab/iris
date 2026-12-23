@@ -378,20 +378,25 @@ export const SELECTION_PIECE_EMISE = {
   identiteEmetteur: { select: { raisonSociale: true, nomCommercial: true, siret: true, siren: true, tvaIntra: true, adresseReceptionStatuts: true, adresse: true, codePostal: true, ville: true, codePays: true } },
   mentionsLegalesVersion: { select: { penalites: true, escompte: true, indemniteForfaitaire: true } },
   factureOrigine: { select: { numero: true, dateEmission: true } },
-  lignes: { select: { ordre: true, designation: true, quantite: true, prixUnitaireHt: true, totalHt: true, tauxTva: true, uniteCode: true, tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, echeanceFacturee: { select: { montantBaseHt: true, remiseHt: true, montantHt: true, debut: true, fin: true } } } },
+  lignes: { select: { ordre: true, designation: true, quantite: true, prixUnitaireHt: true, totalHt: true, tauxTva: true, uniteCode: true, tvaCategorie: true, tvaMotifCode: true, tvaMotifTexte: true, echeanceFacturee: { select: { montantBaseHt: true, remiseHt: true, montantHt: true, debut: true, fin: true } }, engagementRestant: { select: { montantBaseHt: true, remiseHt: true, montantHt: true, debut: true, fin: true } } } },
   ventilationTva: { select: { tauxTva: true, totalHt: true, totalTva: true } },
 } satisfies Prisma.FactureSelect;
 export type PieceEmiseLue = Prisma.FactureGetPayload<{ select: typeof SELECTION_PIECE_EMISE }>;
 
-export function sourceLignes(lignes: Array<{ ordre: number; designation: string; quantite: unknown; prixUnitaireHt: unknown; totalHt: unknown; tauxTva: unknown; echeanceFacturee: { montantBaseHt: unknown; remiseHt: unknown; montantHt: unknown; debut: Date; fin: Date } | null }>, copies: (index: number) => Pick<SourceLigne, 'uniteCode' | 'tvaCategorie' | 'tvaMotifCode' | 'tvaMotifTexte'>): SourceLigne[] {
-  return lignes.map((l, index) => ({
-    ordre: l.ordre, designation: l.designation, quantite: nombre(l.quantite), prixUnitaireHt: nombre(l.prixUnitaireHt), totalHt: nombre(l.totalHt), tauxTva: nombre(l.tauxTva),
-    ...copies(index),
-    echeance: l.echeanceFacturee ? {
-      montantBaseHt: nombre(l.echeanceFacturee.montantBaseHt), remiseHt: nombre(l.echeanceFacturee.remiseHt), montantHt: nombre(l.echeanceFacturee.montantHt),
-      debut: jourIso(l.echeanceFacturee.debut), fin: jourIso(l.echeanceFacturee.fin),
-    } : null,
-  }));
+type CopieLigneSource = { montantBaseHt: unknown; remiseHt: unknown; montantHt: unknown; debut: Date; fin: Date };
+// Copie d'échéance, ou ligne du registre de l'engagement restant (lot K-3a-3a) : base, remise et période de la ligne.
+export function sourceLignes(lignes: Array<{ ordre: number; designation: string; quantite: unknown; prixUnitaireHt: unknown; totalHt: unknown; tauxTva: unknown; echeanceFacturee: CopieLigneSource | null; engagementRestant?: CopieLigneSource | null }>, copies: (index: number) => Pick<SourceLigne, 'uniteCode' | 'tvaCategorie' | 'tvaMotifCode' | 'tvaMotifTexte'>): SourceLigne[] {
+  return lignes.map((l, index) => {
+    const copie = l.echeanceFacturee ?? l.engagementRestant ?? null;
+    return {
+      ordre: l.ordre, designation: l.designation, quantite: nombre(l.quantite), prixUnitaireHt: nombre(l.prixUnitaireHt), totalHt: nombre(l.totalHt), tauxTva: nombre(l.tauxTva),
+      ...copies(index),
+      echeance: copie ? {
+        montantBaseHt: nombre(copie.montantBaseHt), remiseHt: nombre(copie.remiseHt), montantHt: nombre(copie.montantHt),
+        debut: jourIso(copie.debut), fin: jourIso(copie.fin),
+      } : null,
+    };
+  });
 }
 export const sourceVentilation = (lignes: Array<{ tauxTva: unknown; totalHt: unknown; totalTva: unknown }>) => lignes.map((v) => ({ tauxTva: nombre(v.tauxTva), totalHt: nombre(v.totalHt), totalTva: nombre(v.totalTva) }));
 

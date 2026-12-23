@@ -73,9 +73,14 @@ const ASSISTANTE = 'AT';
 // Sous-lot K-1b-1 (cadrage v4.1, § 3.2, table des routes : gardes requireGestionContratsRecurrents et requireGestionFactures) :
 // la création de la facture d'une échéance d'un contrat récurrent lui est ouverte comme la facture au temps passé.
 const ROUTE_FACTURE_ECHEANCE = 'POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture';
+// Lot K-3a-3a (réponses de Nelson du 23-12-2026, « Une facture unique à la date d'effet » et « Aussi pendant une reconduction ») :
+// la création de la facture de l'engagement restant jusqu'au terme a les gardes de la facture d'une échéance
+// (requireGestionContratsRecurrents et requireGestionFactures), et s'ouvre comme elle à l'assistante technique (choix par défaut,
+// à confirmer).
+const ROUTE_FACTURE_ENGAGEMENT = 'POST /api/contrats-recurrents/:id/engagement-restant/facture';
 const ROUTES_OUVERTES_AT3 = [
   'POST /api/factures', 'POST /api/factures/:id/emettre', 'POST /api/factures/:id/envois', 'POST /api/interventions/:id/facture-temps-passe',
-  'POST /api/factures/:id/annuler', 'POST /api/factures/:id/avoirs', ROUTE_FACTURE_ECHEANCE,
+  'POST /api/factures/:id/annuler', 'POST /api/factures/:id/avoirs', ROUTE_FACTURE_ECHEANCE, ROUTE_FACTURE_ENGAGEMENT,
 ];
 // Les 11 autres comptes, refusés à l'entrée de chaque route des factures (entrees.txt, vérifié par le test de couverture), au
 // message de la garde de la route.
@@ -91,6 +96,9 @@ const ROUTES_DES_FACTURES = [
   // K-1b-1 : création du brouillon de la facture d'une échéance (contratsRecurrents/facturation.ts), réservée à D1a-5d par
   // matrice-droits-ecritures-modifications.test.mjs.
   ROUTE_FACTURE_ECHEANCE,
+  // K-3a-3a : création du brouillon de la facture de l'engagement restant (contratsRecurrents/engagementRestant.ts), réservée
+  // à D1a-5d de même.
+  ROUTE_FACTURE_ENGAGEMENT,
 ];
 // Constats des montants (cadrage §3 et §4.4), sans chiffre.
 const MONTANTS_INCHANGES = 'montants inchangés en base';
@@ -216,6 +224,26 @@ const MONTANTS = {
     ventilation: [[20, 12.53, 2.51, 15.04]],
   },
   echeancesFigees: [[12.53, 0, 12.53, 1.5, 8.35, false, null]],
+  // Facture de l'engagement restant jusqu'au terme (K-3a-3a ; réponses de Nelson du 23-12-2026, « Une facture unique à la date
+  // d'effet » ; calcul période par période, option c1, choix par défaut, à confirmer) : abonnement mensuel à échoir du 01-01-2025,
+  // 24 mois sans reconduction (terme le 31-12-2026), préavis nul, même ligne de 1,5 × 8,35 € HT par mois à 20 % ; résiliation à
+  // l'initiative du client, ordinaire, à effet du 15-06-2025 (dernier jour du service), jusqu'au terme ; juin raccourci au 15
+  // facturé en brouillon (12,525 × 15/30 = 6,2625, arrondi à 6,26). Engagement restant : juin entier (12,525, arrondi à 12,53)
+  // moins le facturé (6,26), 6,27 ; dix-huit mois entiers de juillet 2025 à décembre 2026, 18 × 12,53 = 225,54 ; HT 231,81 ; TVA
+  // 46,362 arrondie à 46,36 ; TTC 278,172 arrondi à 278,17 (ligne et ventilation).
+  // Lectures écartées : d'un seul tenant (12,525 × 18,5 = 231,7125), 231,71 ; part de juin au prorata, arrondie seule (6,26),
+  // 231,80 ; mois arrondis au pair, tronqués ou en flottant (12,52), 231,62 ; part de juin au prorata, date d'effet comprise (16
+  // jours, 6,68), 232,22 ; un mois de trop (terme au 31-01-2027), 244,34. Ligne de facture : quantité 1, prix unitaire égal au HT
+  // (écarte la recopie de la quantité 1,5 et du prix 8,35 du contrat). Registre : une ligne, du lendemain de l'effet au terme, base
+  // et net 231,81, remise nulle, copies de la quantité et du prix du contrat. Le total attendu 231,80 est refusé (409, rien
+  // d'écrit).
+  engagement: { debut: '01-01-2025', demande: '01-06-2025', effet: '15-06-2025', juinFacture: 6.26, totalHtPartSeule: 231.8 },
+  factureEngagement: {
+    type: 'FACTURE', statut: 'BROUILLON', totalHt: 231.81, totalTva: 46.36, totalTtc: 278.17,
+    lignes: [{ nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 231.81, tauxTva: 20, totalHt: 231.81, totalTtc: 278.17 }],
+    ventilation: [[20, 231.81, 46.36, 278.17]],
+  },
+  registreEngagement: [[231.81, 0, 231.81, 1.5, 8.35, '2025-06-16', '2026-12-31']],
   // Montants HT des cibles propres (une ligne à 20 %) : distincts entre eux et de ceux du jeu de données (10, 100, 80), pour
   // qu'une valeur existante relue à tort ne passe pas.
   cibles: { emiseNonReglee: 200, reglee: 50, annulee: 30, avoirPartiel: 300, soldeeParAvoir: 20, autreClient: 45, clientDesactive: 40 },
@@ -400,6 +428,13 @@ if (!TEST_DATABASE_URL) {
       if (m.echeances) {
         const { rows } = await lecture.query('SELECT "montantBaseHt", "remiseHt", "montantHt", quantite, "prixUnitaireHt", regularisation, "prixAnnuelHt" FROM public."EcheanceFacturee" WHERE "factureId" = $1 ORDER BY debut, "contratRecurrentLigneId"', [creee.id]);
         if (!memeValeur(rows.map((e) => [e.montantBaseHt, e.remiseHt, e.montantHt, e.quantite, e.prixUnitaireHt, e.regularisation, e.prixAnnuelHt]), m.echeances)) ecarts.push('échéances figées');
+      }
+      // Facture de l'engagement restant (K-3a-3a) : le registre de la pièce créée (base, remise, net, copies de la quantité et du
+      // prix du contrat, période du lendemain de l'effet au terme), relu en base et comparé à l'attendu.
+      if (m.registre) {
+        const { rows } = await lecture.query(`SELECT r."montantBaseHt", r."remiseHt", r."montantHt", r.quantite, r."prixUnitaireHt", r.debut::text AS debut, r.fin::text AS fin
+          FROM public."EngagementRestantFacture" r JOIN public."ContratRecurrentLigne" l ON l.id = r."contratRecurrentLigneId" WHERE r."factureId" = $1 ORDER BY l.ordre`, [creee.id]);
+        if (!memeValeur(rows.map((r) => [r.montantBaseHt, r.remiseHt, r.montantHt, r.quantite, r.prixUnitaireHt, r.debut, r.fin]), m.registre)) ecarts.push('registre de l’engagement restant');
       }
       return constat(m.genre, ecarts, await autresMontants({ factures: [creee.id] }, 'de la pièce'));
     };
@@ -637,6 +672,23 @@ if (!TEST_DATABASE_URL) {
       // Un jour qui n'ouvre aucune période de l'échéancier (le 15 du même mois) : 404 « Échéance introuvable ».
       d.horsEcheancier = `${anneePrecedente}-${mm}-15`;
       d.apercuEcheance = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEcheance}/echeances/${d.periodeEcheance}/apercu-facture`);
+      // Facture de l'engagement restant (K-3a-3a) : abonnement de client-actif (B2B, régime « non »), mensuel, à échoir, du
+      // 01-01-2025, 24 mois sans reconduction (terme le 31-12-2026), préavis nul, même ligne que l'échéance ; résiliation reçue le
+      // 01-06-2025, à l'initiative du client, ordinaire, à effet du 15-06-2025, jusqu'au terme ; juin raccourci au 15 facturé en
+      // brouillon (la période de l'effet se facture avant l'engagement restant). Dates passées : le cas ne dépend pas du jour.
+      // Aperçu lu avant l'instantané.
+      const eng = MONTANTS.engagement;
+      d.contratEngagement = (await api(SA, 'POST', '/api/contrats-recurrents', {
+        clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Abonnement résilié jusqu’au terme de la matrice des factures', dateDebut: eng.debut,
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 24, reconductionTacite: false, preavisMois: 0, regimeConsommateur: false,
+        lignes: [{ designation: 'TEST Ligne résiliée jusqu’au terme de la matrice des factures', nature: 'PRESTATION', quantite: MONTANTS.echeance.quantite, prixUnitaireHt: MONTANTS.echeance.prixUnitaireHt, periodePrix: 'MOIS', tauxTva: 20, dateDebut: eng.debut }],
+      }, 201)).id;
+      const resiliation = await api(SA, 'POST', `/api/contrats-recurrents/${d.contratEngagement}/resiliation`, {
+        initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation jusqu’au terme de la matrice des factures', dateDemande: eng.demande, dateEffet: eng.effet, jusquAuTerme: true,
+      });
+      const apercuJuin = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEngagement}/echeances/2025-06-01/apercu-facture`);
+      const juin = await api(SA, 'POST', `/api/contrats-recurrents/${d.contratEngagement}/echeances/2025-06-01/facture`, { dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, totalHtAttendu: apercuJuin.totalHt }, 201);
+      d.apercuEngagement = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEngagement}/engagement-restant/apercu-facture`);
       // Version brouillon des mentions légales, publiée par une écriture indirecte.
       d.versionBrouillon = (await api(SA, 'POST', '/api/mentions-legales', { mentions: 'TEST mentions de la matrice des factures v2', cgv: 'TEST CGV v2', penalites: 'TEST pénalités v2', escompte: 'TEST escompte FE-2c-1', indemniteForfaitaire: 'TEST indemnité FE-2c-1' }, 201)).version;
       // Versions des règles comptables, relues en base pour les remappages.
@@ -670,6 +722,13 @@ if (!TEST_DATABASE_URL) {
           totaux: [d.apercuEcheance.totalHt, d.apercuEcheance.totalTva, d.apercuEcheance.totalTtc],
           lignes: d.apercuEcheance.lignes.map((l) => [l.quantite, l.prixUnitaireHt, l.montantBaseHt, l.remiseHt, l.montantHt, l.totalTtc, l.regularisation]),
           alertes: d.apercuEcheance.alertes.map((a) => a.code).filter((code) => ['DEJA_FACTUREE', 'DATE_PREVUE_FUTURE', 'CONCORDANCE'].includes(code)),
+        },
+        // K-3a-3a : choix et terme notés, juin raccourci facturé en brouillon, aperçu de l'engagement restant (totaux, effet, terme,
+        // sans facture vivante, et alertes : aucune ne bloque la création).
+        engagement: {
+          resiliation: [resiliation.resiliationJusquAuTerme, resiliation.resiliationTermeLe], juin: [juin.totalHt, juin.statut],
+          totaux: [d.apercuEngagement.totalHt, d.apercuEngagement.totalTva, d.apercuEngagement.totalTtc], effet: d.apercuEngagement.effet, terme: d.apercuEngagement.terme, facture: d.apercuEngagement.facture,
+          alertes: d.apercuEngagement.alertes.map((a) => a.code).filter((code) => ['DEJA_FACTUREE', 'DATE_EFFET_FUTURE', 'RIEN_A_FACTURER'].includes(code)),
         },
       };
 
@@ -791,6 +850,19 @@ if (!TEST_DATABASE_URL) {
         echeance('contrat-recurrent-echeance', 'défaut, corps date d’émission future', cheminEcheance(d.contratEcheance, d.periodeEcheance), corpsEcheance(d.apercuEcheance.totalHt, { futur: true }), { code: 400 });
         echeance('contrat-recurrent-echeance', 'défaut, jour hors de l’échéancier, corps dates et total de l’aperçu', cheminEcheance(d.contratEcheance, d.horsEcheancier), corpsEcheance(d.apercuEcheance.totalHt), { code: 404 });
         echeance('inexistant', 'défaut, corps dates et total de l’aperçu', cheminEcheance(id('contrat-recurrent', 'inexistant'), d.periodeEcheance), corpsEcheance(d.apercuEcheance.totalHt), { code: 404 });
+
+        // Facture de l'engagement restant jusqu'au terme (K-3a-3a) : total de l'aperçu lu avant l'instantané (201, montants et
+        // registre relus) ; total de la part de juin arrondie seule (409) ; date d'émission future (400) ; contrat sans résiliation
+        // notée jusqu'au terme (l'abonnement de l'échéance, 409) ; contrat inexistant (404). Aucun refus n'écrit.
+        const cheminEngagement = (contratId) => `/api/contrats-recurrents/${contratId}/engagement-restant/facture`;
+        const engagement = (cible, contexte, chemin, corps, attendu) => ajouter(compte, ROUTE_FACTURE_ENGAGEMENT, cible, contexte, chemin, corps, attendu);
+        engagement('contrat-recurrent-engagement-restant', 'défaut, corps dates et total de l’aperçu', cheminEngagement(d.contratEngagement), corpsEcheance(d.apercuEngagement.totalHt), {
+          code: 201, montant: { genre: 'creation', attendu: MONTANTS.factureEngagement, registre: MONTANTS.registreEngagement },
+        });
+        engagement('contrat-recurrent-engagement-restant', 'défaut, corps dates et total de la part de juin arrondie seule', cheminEngagement(d.contratEngagement), corpsEcheance(MONTANTS.engagement.totalHtPartSeule), { code: 409 });
+        engagement('contrat-recurrent-engagement-restant', 'défaut, corps date d’émission future', cheminEngagement(d.contratEngagement), corpsEcheance(d.apercuEngagement.totalHt, { futur: true }), { code: 400 });
+        engagement('contrat-recurrent-echeance', 'défaut, contrat sans résiliation jusqu’au terme, corps dates et total de l’aperçu', cheminEngagement(d.contratEcheance), corpsEcheance(d.apercuEngagement.totalHt), { code: 409 });
+        engagement('inexistant', 'défaut, corps dates et total de l’aperçu', cheminEngagement(id('contrat-recurrent', 'inexistant')), corpsEcheance(d.apercuEngagement.totalHt), { code: 404 });
 
         // Règlements (cible portée par le corps : factureId).
         const reglements = 'POST /api/reglements';
@@ -959,6 +1031,35 @@ if (!TEST_DATABASE_URL) {
         statut: 'A_FACTURER', totaux: [fe.totalHt, fe.totalTva, fe.totalTtc],
         lignes: [[ech.quantite, ech.prixUnitaireHt, fe.totalHt, 0, fe.totalHt, fe.totalTtc, false]], alertes: [],
       }, 'facture d’une échéance : aperçu relu avant l’instantané');
+      // Facture de l'engagement restant (K-3a-3a) : HT recalculé en décimal exact, période par période, depuis la quantité et le
+      // prix de la ligne du contrat (en 10^-5 €) : juin entier moins juin raccourci au 15 (15 jours sur 30), plus dix-huit mois
+      // entiers ; TVA, TTC, ligne, ventilation et registre en découlent ; chaque lecture écartée en diffère ; aperçu relu avant
+      // l'instantané (choix et terme notés, juin en brouillon, effet, terme, sans facture vivante ni alerte qui bloque).
+      const eng = MONTANTS.engagement;
+      const qpEng = enUnites(ech.quantite, 3) * enUnites(ech.prixUnitaireHt, 2);
+      const moisEng = auCentime(qpEng, 1000n);
+      const juinRaccourci = auCentime(qpEng * 15n, 1000n * 30n);
+      const htEng = (moisEng - juinRaccourci) + 18n * moisEng;
+      const tvaEng = exact.tva(htEng, 20);
+      const fg = MONTANTS.factureEngagement;
+      assert.equal(eng.juinFacture, exact.euros(juinRaccourci), 'engagement restant : juin raccourci au 15');
+      assert.deepEqual([fg.totalHt, fg.totalTva, fg.totalTtc, fg.lignes[0].quantite, fg.lignes[0].prixUnitaireHt, fg.lignes[0].totalHt, fg.lignes[0].totalTtc, fg.ventilation],
+        [exact.euros(htEng), exact.euros(tvaEng), exact.euros(htEng + tvaEng), 1, exact.euros(htEng), exact.euros(htEng), exact.euros(exact.ttcLigne(htEng, 20)), [[20, exact.euros(htEng), exact.euros(tvaEng), exact.euros(htEng + tvaEng)]]], 'engagement restant : totaux, ligne et ventilation');
+      assert.deepEqual(MONTANTS.registreEngagement, [[exact.euros(htEng), 0, exact.euros(htEng), ech.quantite, ech.prixUnitaireHt, '2025-06-16', '2026-12-31']], 'engagement restant : registre');
+      const moisAuPair = arrondiAuPair(qpEng / 100n);
+      for (const [ecartee, quoi] of [
+        [auCentime(qpEng * 37n, 1000n * 2n), 'd’un seul tenant (18,5 mois)'],
+        [juinRaccourci + 18n * moisEng, 'part de juin au prorata, arrondie seule'],
+        [(moisAuPair - juinRaccourci) + 18n * moisAuPair, 'mois arrondis au pair'],
+        [auCentime(qpEng * 16n, 1000n * 30n) + 18n * moisEng, 'part de juin au prorata, date d’effet comprise'],
+        [htEng + moisEng, 'un mois de trop'],
+        [htEng - moisEng, 'un mois de moins'],
+      ]) assert.notEqual(exact.euros(ecartee), fg.totalHt, `engagement restant, lecture écartée : ${quoi}`);
+      assert.equal(eng.totalHtPartSeule, exact.euros(juinRaccourci + 18n * moisEng), 'total refusé : la part de juin arrondie seule');
+      assert.ok(![10, 100, 80, fe.totalHt, ...Object.values(MONTANTS.cibles)].includes(fg.totalHt), 'engagement restant : montant distinct du jeu de données, des cibles et de l’échéance');
+      assert.deepEqual(t.engagement, {
+        resiliation: [true, '2026-12-31T00:00:00.000Z'], juin: [eng.juinFacture, 'BROUILLON'], totaux: [fg.totalHt, fg.totalTva, fg.totalTtc], effet: '2025-06-15', terme: '2026-12-31', facture: null, alertes: [],
+      }, 'engagement restant : résiliation, juin et aperçu relus avant l’instantané');
       // Avoir total de facture-emise-non-reglee : totaux, ligne, ventilation et écritures recalculés en décimal exact depuis
       // le HT relu en base ; les écritures sont celles de l'émission, débit et crédit inversés. Lecture écartée : écritures
       // recopiées sans inversion.
@@ -1007,6 +1108,8 @@ if (!TEST_DATABASE_URL) {
       assert.equal(n('La facture au temps passé a changé depuis l’aperçu (total HT 77,13 € au lieu de 77,12 €) : relisez l’aperçu avant de la créer.'), '409 « La facture au temps passé a changé depuis l’aperçu (total HT <montant> au lieu de <montant>) : relisez l’aperçu avant de la créer. » inchangé');
       assert.equal(n('Le règlement doit être entièrement affecté : 1 234,56 € répartis pour un montant de 70,00 €.'), '409 « Le règlement doit être entièrement affecté : <montant> répartis pour un montant de <montant>. » inchangé');
       assert.equal(n('La facture <numéro> est déjà soldée (reste dû 0,00 €) : elle ne reçoit plus de règlement.'), '409 « La facture <numéro> est déjà soldée (reste dû <montant>) : elle ne reçoit plus de règlement. » inchangé');
+      // K-3a-3a : total de l'engagement restant changé depuis l'aperçu.
+      assert.equal(n('L’engagement restant a changé depuis l’aperçu (total HT 231,81 € au lieu de 231,80 €) : relisez l’aperçu.'), '409 « L’engagement restant a changé depuis l’aperçu (total HT <montant> au lieu de <montant>) : relisez l’aperçu. » inchangé');
       assert.equal(n('Un autre message à 12,50 €.'), '409 « Un autre message à 12,50 €. » inchangé', 'un montant d’un autre message n’est pas normalisé');
       // Garde « aucun montant » : option `comptesAChiffre` (patch de #457, trois témoins), et comportement par défaut.
       const comptesAdmis = [...COMPTES_JOUES];
