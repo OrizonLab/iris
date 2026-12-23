@@ -81,8 +81,41 @@ export const texteEffetPasse = (effetIso: string, jourConnu = true, jusquAuTerme
     ? 'les échéances s’arrêteront à cette date ; l’engagement restant sera facturé jusqu’au terme par une facture unique'
     : 'la facturation s’arrêtera à cette date';
   return jourConnu
-    ? `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée ni corrigée, et ${suite}.`
-    : `Le jour de la société n’a pas pu être lu : si la date d’effet, le ${jourFrancais(effetIso)}, est passée, la résiliation ne pourra plus être annulée ni corrigée une fois notée, et ${suite}.`;
+    ? `La date d’effet, le ${jourFrancais(effetIso)}, est passée : une fois notée, la résiliation ne pourra plus être annulée (${CORRECTION_POSSIBLE}), et ${suite}.`
+    : `Le jour de la société n’a pas pu être lu : si la date d’effet, le ${jourFrancais(effetIso)}, est passée, la résiliation ne pourra plus être annulée une fois notée (${CORRECTION_POSSIBLE}), et ${suite}.`;
+};
+// Depuis K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction motivée » ; N5 de #1003, N6 du contrôle du cadrage) : la
+// correction motivée de la date d'effet, et ses limites (refus provisoire après un crédit ou la facture de l'engagement restant).
+const CORRECTION_POSSIBLE = 'sa date d’effet se corrigera seulement avec un motif, tant qu’aucune part n’est créditée ni l’engagement restant facturé';
+
+// ---------------------------------------------------------------------------
+// Correction motivée de la date d'effet (lot K-3a-4) : proposée sur un contrat actif dont la date d'effet notée est passée (B1 du
+// contrôle du cadrage : avant, « Annuler la résiliation » reste la voie, avec l'accord du client) ; jour de la société inconnu :
+// proposée, le serveur juge. Textes : choix par défaut, à confirmer.
+// ---------------------------------------------------------------------------
+export function correctionProposee(c: Pick<ContratRecurrent, 'statut' | 'resiliationEffetLe'>, aujourdhui: string | undefined): boolean {
+  if (c.statut !== 'ACTIF' || !c.resiliationEffetLe) return false;
+  return !aujourdhui || aujourdhui.slice(0, 10) > c.resiliationEffetLe.slice(0, 10);
+}
+export const LIBELLE_BOUTON_CORRECTION = 'Corriger la date d’effet';
+export const AIDE_CORRECTION = 'Pour une date d’effet saisie par erreur. Seule la date d’effet (dernier jour du service, inclus) se corrige, avec un motif écrit au journal ; la réception, l’initiative et la nature notées restent, et la date corrigée suit les mêmes règles qu’à la saisie. La facturation suit la date corrigée. La correction est refusée si une part a été créditée après la date d’effet, si l’engagement restant est facturé, ou si une facture d’échéance ne concorderait plus (elle s’annule d’abord par un avoir total, ou son brouillon s’abandonne).';
+// Message exact du serveur (correctionResiliation.ts, REFUS_MEME_DATE).
+export const REFUS_MEME_DATE = 'La date d’effet corrigée est celle déjà notée : rien n’est corrigé.';
+export function erreurSaisieCorrection(dateEffet: string, effetNote: string | null | undefined): string | null {
+  const iso = planningDayToIso(dateEffet.trim());
+  if (!iso) return 'Date d’effet corrigée invalide (JJ-MM-AAAA).';
+  if (effetNote && iso === effetNote.slice(0, 10)) return REFUS_MEME_DATE;
+  return null;
+}
+export const corpsCorrection = (dateEffet: string, motif: string) => ({ dateEffet: dateEffet.trim(), motif });
+// Confirmation d'une date corrigée passée (N6) : « une fois corrigée ».
+export const texteEffetCorrigePasse = (effetIso: string, jourConnu = true, jusquAuTerme = false) => {
+  const suite = jusquAuTerme
+    ? 'les échéances s’arrêteront à cette date et le terme de l’engagement sera recalculé'
+    : 'la facturation s’arrêtera à cette date';
+  return jourConnu
+    ? `La date d’effet corrigée, le ${jourFrancais(effetIso)}, est passée : une fois corrigée, ${suite}.`
+    : `Le jour de la société n’a pas pu être lu : si la date d’effet corrigée, le ${jourFrancais(effetIso)}, est passée, ${suite} une fois corrigée.`;
 };
 
 // Facturation de l'engagement restant jusqu'au terme (lot K-3a-3b, sur #1016 ; réponses de Nelson du 23-12-2026, « Une facture
@@ -159,4 +192,13 @@ export function notationResiliation(journal: EntreeJournalContrat[], fuseau: str
   if (!entree) return null;
   const instant = horodatageEntree(entree, fuseau);
   return instant ? `Notée le ${instant} par ${entree.auteurNom}` : null;
+}
+// Dernière correction de la date d'effet (lot K-3a-4, N7 du contrôle du cadrage) : seulement si le contrat en porte une (une
+// correction d'une résiliation annulée puis notée de nouveau ne s'affiche pas), lue dans l'historique avec son motif.
+export function correctionNotee(journal: EntreeJournalContrat[], fuseau: string, contrat: Pick<ContratRecurrent, 'resiliationCorrigeeLe'>): string | null {
+  if (!contrat.resiliationCorrigeeLe) return null;
+  const entree = journal.find((e) => e.action === 'CORRECTION_RESILIATION');
+  if (!entree) return null;
+  const instant = horodatageEntree(entree, fuseau);
+  return instant ? `Date d’effet corrigée le ${instant} par ${entree.auteurNom}${entree.motif ? ` (motif : ${entree.motif})` : ''}` : null;
 }

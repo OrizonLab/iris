@@ -43,6 +43,8 @@ export type ContratRecurrent = {
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
   // Facturation de l'engagement restant jusqu'au terme (lot K-3a-3a, #1016) : choix noté avec la résiliation et terme figé.
   resiliationJusquAuTerme?: boolean; resiliationTermeLe?: string | null;
+  // Correction motivée de la date d'effet (lot K-3a-4) : horodatage de la dernière correction (null sans correction).
+  resiliationCorrigeeLe?: string | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -134,7 +136,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
   MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
-  RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
+  RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation', CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -550,6 +552,14 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       const terme = apres?.resiliationJusquAuTerme === true && typeof apres?.resiliationTermeLe === 'string'
         ? [`Engagement restant facturé jusqu’au terme, le ${jourDe(texte(apres?.resiliationTermeLe))}, par une facture unique`] : [];
       return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`, ...terme];
+    }
+    case 'CORRECTION_RESILIATION': {
+      // Lot K-3a-4 : la date d'effet (dernier jour du service) et, avec la facturation jusqu'au terme, le terme qui en découle.
+      const lignes = [`Dernier jour du service : ${jourDe(texte(avant?.resiliationEffetLe))} → ${jourDe(texte(apres?.resiliationEffetLe))}`];
+      if (typeof avant?.resiliationTermeLe === 'string' && typeof apres?.resiliationTermeLe === 'string' && avant.resiliationTermeLe !== apres.resiliationTermeLe) {
+        lignes.push(`Terme de l’engagement facturé jusqu’au terme : ${jourDe(avant.resiliationTermeLe)} → ${jourDe(apres.resiliationTermeLe)}`);
+      }
+      return lignes;
     }
     case 'ANNULATION_RESILIATION': {
       const accord = objet(apres?.accordClient);

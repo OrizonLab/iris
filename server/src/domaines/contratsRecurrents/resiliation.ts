@@ -1,4 +1,5 @@
 import type { Express } from 'express';
+import type { Prisma } from '@prisma/client';
 import { transactionVerifiee } from '../../db';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireGestionContratsRecurrents } from '../../http/gardes';
@@ -43,9 +44,9 @@ import { avertissementResiliationInformation, envoisPourStatut } from './recondu
 export const INITIATIVES_RESILIATION = ['CLIENT', 'SOCIETE'] as const;
 export const NATURES_RESILIATION = ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const;
 
-const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
-const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
-const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
+export const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
+export const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
+export const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const REFUS_DATE_DEMANDE = 'La date de réception de la résiliation doit être valide au format JJ-MM-AAAA.';
 const REFUS_DATE_EFFET = 'La date d’effet (dernier jour du service, inclus) doit être valide au format JJ-MM-AAAA.';
 const REFUS_INITIATIVE = 'Indiquez l’initiative de la résiliation : le client ou la société.';
@@ -63,7 +64,7 @@ const REFUS_MOTIF_LEGAL_SOCIETE = 'Ces motifs (défaut d’information, rétract
 const REFUS_MOTIF_CONSOMMATEUR = 'Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut que pour un client consommateur ou non-professionnel.';
 const AVERTISSEMENT_RETRACTATION_PROFESSIONNEL = 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.';
 const REFUS_PREAVIS_NON_RENSEIGNE = 'Le préavis du contrat n’est pas renseigné : renseignez-le avant de noter une résiliation ordinaire.';
-const REFUS_AUCUNE_RESILIATION = 'Aucune résiliation n’est notée sur ce contrat.';
+export const REFUS_AUCUNE_RESILIATION = 'Aucune résiliation n’est notée sur ce contrat.';
 const REFUS_MOYEN_ACCORD = 'Indiquez le moyen de l’accord du client (de 3 à 100 caractères, sans caractère de contrôle), par exemple « courriel du client ».';
 const REFUS_DATE_ACCORD = 'La date de l’accord du client doit être valide au format JJ-MM-AAAA.';
 
@@ -71,11 +72,73 @@ export const enDate = (j: string) => new Date(`${j}T00:00:00.000Z`);
 // Jour saisi (JJ-MM-AAAA, AAAA-MM-JJ ou date-heure ISO, lue au jour écrit), rendu en AAAA-MM-JJ pour les comparaisons.
 const jourSaisi = (valeur: unknown): string | null => dateIsoStricte(valeur)?.slice(0, 10) ?? null;
 const jour = (valeur: Date | string) => dateSeuleEnJourCivil(valeur);
-type Refus = { statut: number; message: string };
+export type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
 
 // Date d'effet au plus tôt : preavis.ts (commune à la résiliation et à la date limite de non-reconduction, K-3b-2).
 export { dateEffetAuPlusTot };
+
+// Règles de la date d'effet, communes à la saisie et à la correction (lot K-3a-4, C5 du cadrage : mêmes règles, appliquées à la
+// réception, à l'initiative et à la nature notées). Rend le refus (400), ou null.
+export function refusDateEffet(
+  contrat: { dateDebut: Date | string; dureeEngagementMois: number | null; reconductionTacite: boolean | null; preavisMois: number | null },
+  nature: string, dateDemande: string, dateEffet: string,
+): Refus | null {
+  const debut = jour(contrat.dateDebut);
+  const finEng = finEngagement(debut, contrat.dureeEngagementMois);
+  const veilleDebut = ajouterJoursCivils(debut, -1);
+  if (nature === 'RETRACTATION') {
+    // R-1000-2 : sans demande expresse d'exécution anticipée recueillie, rien n'est dû (effet la veille du début) ; sinon,
+    // l'effet est au plus tard le jour de la réception de la rétractation. Reçue avant le début du contrat : la veille du début.
+    if (dateDemande < veilleDebut) {
+      if (dateEffet !== veilleDebut) return { statut: 400, message: `Rétractation reçue avant le début du contrat : la date d’effet est la veille du début, le ${jourFr(veilleDebut)} (rien n’est dû).` };
+    } else if (dateEffet > dateDemande) {
+      return { statut: 400, message: `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${jourFr(dateDemande)} (la veille du début du contrat si rien n’est dû).` };
+    }
+  } else {
+    const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
+    if (dateEffet < auPlusTot) {
+      const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `veille du même jour, ${contrat.preavisMois} mois après la réception de la résiliation` : 'le jour de la réception de la résiliation';
+      return { statut: 400, message: `La date d’effet est au plus tôt le ${jourFr(auPlusTot)} (${raison}).` };
+    }
+  }
+  if (dateEffet < veilleDebut) return { statut: 400, message: `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr(veilleDebut)}.` };
+  if (contrat.reconductionTacite === false && finEng && dateEffet > finEng) {
+    return { statut: 400, message: `Le contrat s’arrête déjà le ${jourFr(finEng)}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.` };
+  }
+  return null;
+}
+
+// Avertissements qui dépendent de la date d'effet, communs à la saisie et à la correction (lot K-3a-4, N8 du contrôle du
+// cadrage) : périodes déjà facturées au-delà de la date d'effet (ou du terme, avec la facturation jusqu'au terme), facturation
+// jusqu'au terme et ligne d'article.
+export async function avertissementsDeLaDateEffet(tx: Prisma.TransactionClient, contratId: string, dateEffet: string, termeJusquAuTerme: { terme: string; reconduite: boolean } | null): Promise<string[]> {
+  const avertissements: string[] = [];
+  // Avec la facturation jusqu'au terme, une période facturée au-delà de la date d'effet mais au plus tard au terme reste due
+  // (§ 2.1 de l'avis) : seule la part après le terme se crédite ; un brouillon qui couvre un jour après la date d'effet
+  // s'abandonne toujours (son émission est refusée).
+  const borne = termeJusquAuTerme ? termeJusquAuTerme.terme : dateEffet;
+  const auDela = await tx.echeanceFacturee.findMany({
+    where: { contratRecurrentId: contratId, annulee: false, OR: [{ fin: { gt: enDate(borne) } }, { fin: { gt: enDate(dateEffet) }, facture: { statut: 'BROUILLON' } }] },
+    select: { periodeDebut: true }, distinct: ['periodeDebut'],
+  });
+  // Part au-delà de la date d'effet (lot K-3a-2b) : elle se crédite par l'avoir de résiliation à partir de la date d'effet ;
+  // un brouillon s'abandonne (textes : choix par défaut, à confirmer).
+  if (termeJusquAuTerme && auDela.length) {
+    // Facturation jusqu'au terme : la part qui suit le terme se crédite ; un brouillon s'abandonne (choix par défaut, à confirmer).
+    const nombre = auDela.length === 1 ? 'Une période est déjà facturée' : `${auDela.length} périodes sont déjà facturées`;
+    avertissements.push(`${nombre} au-delà du terme de l’engagement (${jourFr(borne)}) ou en brouillon au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit le terme depuis la fiche du contrat (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne avant la facture de l’engagement restant.`);
+  } else if (auDela.length === 1) {
+    avertissements.push(`Une période est déjà facturée au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.`);
+  } else if (auDela.length > 1) {
+    avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez leurs brouillons puis facturez les périodes raccourcies.`);
+  }
+  if (termeJusquAuTerme) {
+    avertissements.push(avertissementJusquAuTerme(termeJusquAuTerme.terme, termeJusquAuTerme.reconduite));
+    if (await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contratId, nature: 'ARTICLE' } }) > 0) avertissements.push(AVERTISSEMENT_JUSQU_AU_TERME_ARTICLE);
+  }
+  return avertissements;
+}
 
 // Avertissement d'un contrat de maintenance actif ou suspendu rattaché (« Non, Iris avertit seulement » ; la clôture reste
 // refusée tant qu'il l'est, « 2. A »). Le statut est relu sous son verrou, pris après celui du contrat récurrent.
@@ -128,26 +191,8 @@ export function enregistrerRoutesResiliation(app: Express): void {
           if (dateDemande <= finEng) return refus(400, `Le défaut d’information avant reconduction (art. L215-1 du code de la consommation) ne vaut qu’à compter de la reconduction tacite du contrat, après le ${jourFr(finEng)}.`);
         }
         if (nature === 'ORDINAIRE' && contrat.preavisMois === null) return refus(409, REFUS_PREAVIS_NON_RENSEIGNE);
-        const veilleDebut = ajouterJoursCivils(debut, -1);
-        if (nature === 'RETRACTATION') {
-          // R-1000-2 : sans demande expresse d'exécution anticipée recueillie, rien n'est dû (effet la veille du début) ; sinon,
-          // l'effet est au plus tard le jour de la réception de la rétractation. Reçue avant le début du contrat : la veille du début.
-          if (dateDemande < veilleDebut) {
-            if (dateEffet !== veilleDebut) return refus(400, `Rétractation reçue avant le début du contrat : la date d’effet est la veille du début, le ${jourFr(veilleDebut)} (rien n’est dû).`);
-          } else if (dateEffet > dateDemande) {
-            return refus(400, `La date d’effet d’une rétractation est au plus tard le jour de sa réception, le ${jourFr(dateDemande)} (la veille du début du contrat si rien n’est dû).`);
-          }
-        } else {
-          const auPlusTot = dateEffetAuPlusTot(dateDemande, nature, contrat.preavisMois ?? 0);
-          if (dateEffet < auPlusTot) {
-            const raison = nature === 'ORDINAIRE' && (contrat.preavisMois ?? 0) > 0 ? `veille du même jour, ${contrat.preavisMois} mois après la réception de la résiliation` : 'le jour de la réception de la résiliation';
-            return refus(400, `La date d’effet est au plus tôt le ${jourFr(auPlusTot)} (${raison}).`);
-          }
-        }
-        if (dateEffet < veilleDebut) return refus(400, `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr(veilleDebut)}.`);
-        if (contrat.reconductionTacite === false && finEng && dateEffet > finEng) {
-          return refus(400, `Le contrat s’arrête déjà le ${jourFr(finEng)}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`);
-        }
+        const refusDate = refusDateEffet(contrat, nature, dateDemande, dateEffet);
+        if (refusDate) return { refus: refusDate };
         // Facturation jusqu'au terme (RC-1 a et b de l'avis) : professionnel exprès ; terme calculé (refus du calcul : 400 ou 409).
         let termeJusquAuTerme: { terme: string; reconduite: boolean } | null = null;
         if (jusquAuTerme) {
@@ -175,29 +220,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const avertissements: string[] = [];
         const maintenance = await avertissementMaintenance(tx, contrat.contratMaintenance);
         if (maintenance) avertissements.push(maintenance);
-        // Avec la facturation jusqu'au terme, une période facturée au-delà de la date d'effet mais au plus tard au terme reste due
-        // (§ 2.1 de l'avis) : seule la part après le terme se crédite ; un brouillon qui couvre un jour après la date d'effet
-        // s'abandonne toujours (son émission est refusée).
-        const borne = termeJusquAuTerme ? termeJusquAuTerme.terme : dateEffet;
-        const auDela = await tx.echeanceFacturee.findMany({
-          where: { contratRecurrentId: contrat.id, annulee: false, OR: [{ fin: { gt: enDate(borne) } }, { fin: { gt: enDate(dateEffet) }, facture: { statut: 'BROUILLON' } }] },
-          select: { periodeDebut: true }, distinct: ['periodeDebut'],
-        });
-        // Part au-delà de la date d'effet (lot K-3a-2b) : elle se crédite par l'avoir de résiliation à partir de la date d'effet ;
-        // un brouillon s'abandonne (textes : choix par défaut, à confirmer).
-        if (termeJusquAuTerme && auDela.length) {
-          // Facturation jusqu'au terme : la part qui suit le terme se crédite ; un brouillon s'abandonne (choix par défaut, à confirmer).
-          const nombre = auDela.length === 1 ? 'Une période est déjà facturée' : `${auDela.length} périodes sont déjà facturées`;
-          avertissements.push(`${nombre} au-delà du terme de l’engagement (${jourFr(borne)}) ou en brouillon au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit le terme depuis la fiche du contrat (« Créditer la part après la date d’effet ») ; un brouillon s’abandonne avant la facture de l’engagement restant.`);
-        } else if (auDela.length === 1) {
-          avertissements.push(`Une période est déjà facturée au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.`);
-        } else if (auDela.length > 1) {
-          avertissements.push(`${auDela.length} périodes sont déjà facturées au-delà de la date d’effet : à partir du ${jourFr(dateEffet)}, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez leurs brouillons puis facturez les périodes raccourcies.`);
-        }
-        if (termeJusquAuTerme) {
-          avertissements.push(avertissementJusquAuTerme(termeJusquAuTerme.terme, termeJusquAuTerme.reconduite));
-          if (await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contrat.id, nature: 'ARTICLE' } }) > 0) avertissements.push(AVERTISSEMENT_JUSQU_AU_TERME_ARTICLE);
-        }
+        avertissements.push(...await avertissementsDeLaDateEffet(tx, contrat.id, dateEffet, termeJusquAuTerme));
         if (nature === 'RETRACTATION' && !consommateur) avertissements.push(AVERTISSEMENT_RETRACTATION_PROFESSIONNEL);
         // Information avant reconduction (lot K-3b-2 ; N-K3b2-1 de l'avis de l'expert-comptable du 23-12-2026, texte T-N1).
         const information = avertissementResiliationInformation({ ...contrat, client: { typeClient } }, nature, dateDemande, await envoisPourStatut(tx, contrat.id));
@@ -276,6 +299,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
           data: {
             resiliationDemandeLe: null, resiliationInitiative: null, resiliationNature: null, resiliationEffetLe: null,
             resiliationMotif: null, resiliationNoteeParId: null, resiliationNoteeLe: null, resiliationJusquAuTerme: false, resiliationTermeLe: null,
+            resiliationCorrigeeLe: null, resiliationCorrigeeParId: null,
           },
           include: CONTRAT_RECURRENT_INCLUDE,
         });

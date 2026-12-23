@@ -10,10 +10,10 @@ import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecur
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
-import { AnnulerResiliation, AvertissementsResiliation, NoterResiliation } from '../components/ResiliationContrat';
+import { AnnulerResiliation, AvertissementsResiliation, CorrigerDateEffet, NoterResiliation } from '../components/ResiliationContrat';
 import { InformationReconduction } from '../components/InformationReconduction';
 import { useCompanyTimezone } from '../companyTimezoneContext';
-import { annulationProposee, notationResiliation } from '../lib/resiliationContrat';
+import { annulationProposee, correctionNotee, correctionProposee, LIBELLE_BOUTON_CORRECTION, notationResiliation } from '../lib/resiliationContrat';
 import {
   augmentationLisible, contratActif, contratRemisable, jourDe, LIBELLE_AUGMENTATION, LIBELLE_REMISE, libelleEngagement, libellePeriodicite, libelleReconduction, libelleRemiseContrat,
   LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME, libelleDureeReconduction, libellePreavis, libelleRegime,
@@ -35,6 +35,8 @@ import {
 // jusqu'au jour de sa date d'effet (jour de la société rendu par l'échéancier ; inconnu : proposé, le serveur juge), avertissements
 // du serveur affichés jusqu'à leur fermeture, et « Notée le … par … » lu dans l'historique. Un seul formulaire ouvert à la fois.
 // Information avant reconduction (K-3b-2, L215-1) : section propre, relue avec la fiche (InformationReconduction).
+// Correction motivée de la date d'effet (K-3a-4) : « Corriger la date d’effet » quand « Annuler » ne l'est plus (date notée
+// passée) ; « Date d’effet corrigée le … par … (motif : …) » lu dans l'historique ; avertissements titrés pour la correction.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -49,8 +51,9 @@ export default function ContratRecurrentDetail() {
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
   const [editionAugmentation, setEditionAugmentation] = useState(false);
-  const [formulaireResiliation, setFormulaireResiliation] = useState<'NOTER' | 'ANNULER' | null>(null);
+  const [formulaireResiliation, setFormulaireResiliation] = useState<'NOTER' | 'ANNULER' | 'CORRIGER' | null>(null);
   const [avertissements, setAvertissements] = useState<string[]>([]);
+  const [titreAvertissements, setTitreAvertissements] = useState<string | undefined>(undefined);
   // Relecture de l'information avant reconduction (K-3b-2) à chaque relecture de la fiche.
   const [version, setVersion] = useState(0);
   const fuseau = useCompanyTimezone();
@@ -90,6 +93,7 @@ export default function ContratRecurrentDetail() {
   const resilie = resiliationNotee(contrat);
   const formulaireOuvert = edition || editionAugmentation || formulaireResiliation !== null;
   const notation = resilie ? notationResiliation(journal, fuseau) : null;
+  const correction = resilie ? correctionNotee(journal, fuseau, contrat) : null;
   const options: [string, string][] = [
     ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
@@ -110,7 +114,7 @@ export default function ContratRecurrentDetail() {
       <h1 className="text-2xl font-bold text-gray-900 break-words">{contrat.libelle}</h1>
     </div>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
-    <AvertissementsResiliation avertissements={avertissements} onFermer={() => setAvertissements([])} />
+    <AvertissementsResiliation avertissements={avertissements} titre={titreAvertissements} onFermer={() => setAvertissements([])} />
     <section className="rounded-xl border bg-white p-5 shadow-sm space-y-3 min-w-0">
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{options.map(([terme, valeur]) => (
         <div key={terme} className="min-w-0"><dt className="text-sm text-gray-500">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
@@ -119,20 +123,26 @@ export default function ContratRecurrentDetail() {
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 m-0">{lignesResiliation(contrat).map(([terme, valeur]) => (
           <div key={terme} className="min-w-0"><dt className="text-sm text-gray-600">{terme}</dt><dd className="m-0 break-words">{valeur}</dd></div>))}</dl>
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
+        {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
       {actif && !formulaireOuvert && <div className="flex flex-wrap gap-2">
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
         {contrat.type === 'ABONNEMENT' && !resilie
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
-        {!resilie && <button type="button" className="btn btn-secondary" onClick={() => { setAvertissements([]); setFormulaireResiliation('NOTER'); }}>Noter une résiliation</button>}
+        {!resilie && <button type="button" className="btn btn-secondary" onClick={() => { setAvertissements([]); setTitreAvertissements(undefined); setFormulaireResiliation('NOTER'); }}>Noter une résiliation</button>}
         {annulationProposee(contrat, aujourdhui)
           && <button type="button" className="btn btn-secondary" onClick={() => setFormulaireResiliation('ANNULER')}>Annuler la résiliation</button>}
+        {correctionProposee(contrat, aujourdhui)
+          && <button type="button" className="btn btn-secondary" onClick={() => { setAvertissements([]); setFormulaireResiliation('CORRIGER'); }}>{LIBELLE_BOUTON_CORRECTION}</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
     </section>
     {actif && formulaireResiliation === 'NOTER' && !resilie && <NoterResiliation contrat={contrat} echeancier={echeancier} aujourdhui={aujourdhui}
       onFermer={() => setFormulaireResiliation(null)} onFait={(liste) => { setFormulaireResiliation(null); setAvertissements(liste); void charger(); }} />}
+    {actif && formulaireResiliation === 'CORRIGER' && resilie && <CorrigerDateEffet contrat={contrat} aujourdhui={aujourdhui}
+      onFermer={() => setFormulaireResiliation(null)}
+      onFait={(liste) => { setFormulaireResiliation(null); setTitreAvertissements('Date d’effet corrigée. Points à vérifier :'); setAvertissements(liste); void charger(); }} />}
     {actif && formulaireResiliation === 'ANNULER' && resilie && <AnnulerResiliation contrat={contrat}
       onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}
     {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
