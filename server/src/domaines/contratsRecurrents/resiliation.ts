@@ -7,8 +7,7 @@ import { decimalToNumber } from '../../commun/montants';
 import { ajouterJoursCivils, dateIsoStricte, dateSeuleEnJourCivil } from '../../commun/dates';
 import { motifContratValide, verrouillerContratMaintenance } from '../contrats/metier';
 import { CONTRAT_RECURRENT_INCLUDE, aujourdhuiSociete, journaliserContratRecurrent, texteSansControle, verrouillerContratRecurrent } from './metier';
-import { EcheancierHorsLimites, blocCivil, calculerEcheancier, finEngagement } from './echeancier';
-import { contratRemisable } from './remise';
+import { EcheancierHorsLimites, calculerEcheancier, finEngagement } from './echeancier';
 import { ecartConcordance, jourFr } from './facturationCalcul';
 import { echeancesFigees } from './facturation';
 import { dateEffetAuPlusTot } from './preavis';
@@ -29,10 +28,11 @@ import { avertissementResiliationInformation, envoisPourStatut } from './recondu
 // veille du début (rien n'est dû) et le jour de la réception (R-1000-2) ; défaut d'information réservé à un client consommateur
 // ou non-professionnel (régime « Oui », ou client particulier), seulement après la reconduction tacite (L215-1) ; rétractation
 // admise pour tout client, avec un avertissement pour un professionnel (L221-3, R-1000-1) ; réception au plus tard
-// aujourd'hui ; accord du client daté entre la réception et aujourd'hui. Résiliation ordinaire en cours de période d'un
-// abonnement payé d'avance avec remise : refusée, en attendant la réponse de Nelson (question qu'il s'est réservée le
-// 05-12-2026) ; un motif légal suit la loi, au prorata du prix convenu, remise comprise (relecture de l'avis de
-// l'expert-comptable du 23-12-2026, R-1000-8 : F33991, F10485).
+// aujourd'hui ; accord du client daté entre la réception et aujourd'hui. Période d'un abonnement payé d'avance avec
+// remise coupée par la date d'effet : facturée au prorata, remise comprise au même taux (calcul de l'échéancier, Q4 A et Q7 A),
+// pour une résiliation ordinaire (réponse de Nelson du 23-12-2026 à 06:48:25 UTC, carte « Comment facturer une période
+// remisée coupée par une résiliation ? », « Remise au prorata, même taux » ; question qu'il s'était réservée le 05-12-2026)
+// comme pour un motif légal (relecture de l'avis de l'expert-comptable du 23-12-2026, R-1000-8 : F33991, F10485).
 
 export const INITIATIVES_RESILIATION = ['CLIENT', 'SOCIETE'] as const;
 export const NATURES_RESILIATION = ['ORDINAIRE', 'DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'] as const;
@@ -64,31 +64,6 @@ const refus = (statut: number, message: string): { refus: Refus } => ({ refus: {
 
 // Date d'effet au plus tôt : preavis.ts (commune à la résiliation et à la date limite de non-reconduction, K-3b-2).
 export { dateEffetAuPlusTot };
-
-// Période d'un abonnement payé d'avance avec remise (contrat remisable, taux non nul ou prix de période saisi) que la date
-// d'effet d'une résiliation ordinaire couperait : refusée tant que Nelson n'a pas répondu (« Ne code pas le cas d'une
-// résiliation en cours de période payée d'avance avec remise : pose-moi la question au cadrage de la résiliation. »,
-// 05-12-2026). Rend la date d'effet admise la plus proche (dernier jour de la période, ou fin de l'engagement sans reconduction
-// tacite si elle tombe avant : la facturation s'y arrête déjà, au prorata, sans la résiliation), ou null si la date d'effet ne
-// coupe rien. L'appelant ne l'applique qu'à une résiliation ordinaire.
-export function periodeRemiseeCoupee(
-  contrat: {
-    type: string; terme: string; periodiciteFacturationMois: number; tauxRemise: unknown; dateDebut: Date | string;
-    reconductionTacite: boolean | null; dureeEngagementMois: number | null;
-  },
-  lignes: { prixPeriodeHt: unknown }[], dateEffet: string,
-): string | null {
-  if (!contratRemisable(contrat)) return null;
-  const remise = (contrat.tauxRemise !== null && contrat.tauxRemise !== undefined && Number(contrat.tauxRemise) > 0)
-    || lignes.some((l) => l.prixPeriodeHt !== null && l.prixPeriodeHt !== undefined);
-  if (!remise || dateEffet < jour(contrat.dateDebut)) return null;
-  const finPeriode = blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin;
-  const finEng = contrat.reconductionTacite === false ? finEngagement(contrat.dateDebut, contrat.dureeEngagementMois) : null;
-  const admise = finEng && finEng < finPeriode ? finEng : finPeriode;
-  return admise === dateEffet ? null : admise;
-}
-export const refusResiliationRemiseeCoupee = (admise: string, finDePeriode: boolean) =>
-  `Une résiliation ordinaire en cours de période n’est pas encore possible pour un abonnement payé d’avance avec remise : choisissez le ${jourFr(admise)}, ${finDePeriode ? 'dernier jour de la période' : 'fin de l’engagement'}.`;
 
 // Avertissement d'un contrat de maintenance actif ou suspendu rattaché (« Non, Iris avertit seulement » ; la clôture reste
 // refusée tant qu'il l'est, « 2. A »). Le statut est relu sous son verrou, pris après celui du contrat récurrent.
@@ -158,10 +133,6 @@ export function enregistrerRoutesResiliation(app: Express): void {
         if (dateEffet < veilleDebut) return refus(400, `La date d’effet est au plus tôt la veille de la date de début du contrat, le ${jourFr(veilleDebut)}.`);
         if (contrat.reconductionTacite === false && finEng && dateEffet > finEng) {
           return refus(400, `Le contrat s’arrête déjà le ${jourFr(finEng)}, à la fin de son engagement sans reconduction tacite : la date d’effet ne peut pas être plus tardive.`);
-        }
-        if (nature === 'ORDINAIRE') {
-          const admise = periodeRemiseeCoupee(contrat, await tx.contratRecurrentLigne.findMany({ where: { contratRecurrentId: contrat.id }, select: { prixPeriodeHt: true } }), dateEffet);
-          if (admise) return refus(409, refusResiliationRemiseeCoupee(admise, admise === blocCivil(dateEffet, contrat.periodiciteFacturationMois).fin));
         }
         const maj = await tx.contratRecurrent.update({
           where: { id: contrat.id },
