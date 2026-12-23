@@ -57,6 +57,9 @@
 //    facturée au-delà, avoir total, puis refacturation au prorata) ;
 //  - prix gelé (K-4b) : aucune augmentation posée ni prévue, raison RESILIATION, dans l'échéancier, la liste des augmentations et
 //    la tâche ; les augmentations déjà posées restent ; annulation : de nouveau due ; taux d'augmentation non modifiable (409) ;
+//    hausse perdue pour l'année (réponse de Nelson du 23-12-2026, « Non, perdue pour l'année ») : résiliation annulée après la
+//    facture de janvier (brouillon ou émise), aucune augmentation dans l'année (raison PERIODE_FACTUREE : échéancier, liste,
+//    tâche, facture de février), la suivante posée au prix en cours (102,50 €, et non 105,06 €) ;
 //  - options figées (PATCH 409), ajout d'une ligne après l'effet (409), ajout d'une ligne au prix de période saisi après une
 //    résiliation ordinaire qui coupe une période (201 à chaque compte, période coupée au prorata du prix saisi ; 401 par une clé
 //    d'intégration), clôture d'un contrat résilié (lignes ouvertes closes à
@@ -75,7 +78,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test, { describe, mock } from 'node:test';
 import {
-  ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, TEXTES as TEXTES_BANC, aplatir, banc, centimes, exact, fr, iso, lendemain, veille,
+  ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, TEXTES as TEXTES_BANC, aplatir, banc, centimes, exact, fr, iso, jourSociete, lendemain, veille,
 } from './aides/facture-echeance.mjs';
 import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
@@ -152,6 +155,9 @@ const TEXTES = {
   avertissementR2122: 'La société résilie sans préavis un contrat de consommateur ou de non-professionnel : la clause qui permet au professionnel de résilier sans préavis d’une durée raisonnable est présumée abusive, sauf preuve contraire (code de la consommation, art. R212-2, 4°, et R212-5). Vérifiez votre contrat avec votre conseil.',
   avertissementL2213: 'Un client professionnel ne peut se rétracter que s’il emploie cinq salariés au plus, pour un contrat conclu hors de votre établissement dont l’objet n’entre pas dans son activité principale (art. L221-3 du code de la consommation). Vérifiez ces conditions.',
   prixGele: 'Une résiliation est notée sur ce contrat : son prix est gelé, aucune augmentation n’est posée.',
+  // Alerte PERIODE_FACTUREE de K-4b (contratsRecurrents/augmentation.ts ; texte de l'avis de l'expert-comptable du 21-12-2026 sur
+  // #976), relevée pour le test « hausse perdue pour l'année » (réponse de Nelson du 23-12-2026, « Non, perdue pour l'année »).
+  periodeFacturee: 'Une période qui commence à la date d’effet ou après est déjà facturée à l’ancien prix (facture émise ou brouillon) : l’augmentation n’est pas posée cette année sur cette ligne, toutes ses périodes de l’année restent à l’ancien prix, et l’augmentation suivante partira de ce prix. Si le contrat prévoit l’augmentation et que vous souhaitez l’appliquer, facturez l’écart par une facture distincte qui renvoie à la facture initiale (numéro et date) ; aucune facture émise n’est modifiée.',
 };
 // Les sept colonnes de la résiliation ; clés exactes d'un contrat rendu par le registre (sans ses lignes) depuis le lot. Lot K-3a-3a :
 // le choix et le terme de la facturation jusqu'au terme (`resiliationJusquAuTerme`, faux, et `resiliationTermeLe`, null, sans ce
@@ -1434,6 +1440,21 @@ if (!process.env.TEST_DATABASE_URL) {
     // Prix gelé (K-4b) : « Non, prix gelé à la résiliation ».
     // ==================================================================================================================
 
+    // Abonnement vieilli, commun aux tests « prix gelé » et « hausse perdue pour l'année » : 2,5 % d'augmentation annuelle, préavis
+    // nul, sans engagement (aucune fin de facturation tant qu'aucune résiliation n'est notée, donc aucune raison FIN_ENGAGEMENT),
+    // une ligne de 100,00 € HT par mois depuis le 01-01 de l'an dernier ; contrat, ligne et journal créés le 01-06 de l'an dernier
+    // (écriture SQL déclencheurs suspendus) : l'augmentation du 01-01 de cette année lui est due.
+    const vieilli = async (designation) => {
+      const A = Number(b.jour.slice(0, 4));
+      const c = await contrat({ tauxAugmentation: '2,5', preavisMois: 0, dateDebut: `01-01-${A - 1}`, lignes: [b.ligne({ designation, dateDebut: `01-01-${A - 1}` })] });
+      await sousReplica([
+        ['UPDATE "ContratRecurrent" SET "createdAt" = $2::timestamp WHERE "id" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
+        ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
+        ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
+      ]);
+      return c;
+    };
+
     // Abonnement à 2,5 % d'augmentation annuelle, ligne de 100,00 € HT par mois depuis le 01-01 de l'an dernier, vieilli (créé
     // le 01-06 de l'an dernier) : l'augmentation du 01-01 de cette année est due (102,50 €). Résiliation à effet du 31-12 de cette
     // année, après la date de l'augmentation (« quelle que soit la date »). Écarte : une augmentation posée ou montrée sur un
@@ -1442,15 +1463,6 @@ if (!process.env.TEST_DATABASE_URL) {
     // une augmentation déjà posée retirée à la notation.
     test('prix gelé : sur un contrat résilié, l’augmentation due n’est ni montrée (échéancier à 100,00 €, alerte RESILIATION) ni listée à poser (NON_POSEE, raison RESILIATION), ni posée par la tâche ou à la facture ; une augmentation déjà posée reste ; après l’annulation, de nouveau due', async () => {
       const A = Number(b.jour.slice(0, 4));
-      const vieilli = async (designation) => {
-        const c = await contrat({ tauxAugmentation: '2,5', preavisMois: 0, dateDebut: `01-01-${A - 1}`, lignes: [b.ligne({ designation, dateDebut: `01-01-${A - 1}` })] });
-        await sousReplica([
-          ['UPDATE "ContratRecurrent" SET "createdAt" = $2::timestamp WHERE "id" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
-          ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
-          ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, `${A - 1}-06-01 10:00:00`]],
-        ]);
-        return c;
-      };
       const designation = `TEST Ligne gelée ${b.suffixe()}`;
       const gele = await vieilli(designation);
       const ligneId = gele.lignes[0].id;
@@ -1485,6 +1497,125 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(annuler(gele.id));
       e = await b.echeancier(gele.id);
       assert.deepEqual([e.augmentation.dues, e.augmentation.alertes, janvier(e)], [[{ ligneId, dateEffet: `${A}-01-01` }], [], [102.5]], 'après l’annulation : de nouveau due');
+    });
+
+    // Réponse de Nelson du 23-12-2026 (06:48:31 UTC) à la carte « Rattraper la hausse annuelle quand une résiliation est annulée
+    // après une facture ? », mot pour mot : « Non, perdue pour l'année » (consignée sur #995, commentaire 7983657576). Avec « Non,
+    // prix gelé à la résiliation » (22-12-2026), aucune augmentation n'est posée tant qu'une résiliation est notée. Lecture du
+    // code vérifiée ici (contratsRecurrents/augmentation.ts, evaluerAugmentation ; augmentationsPose.ts) : résiliation notée →
+    // raison RESILIATION ; après l'annulation, une période de l'année déjà facturée (brouillon ou facture émise) → raison
+    // PERIODE_FACTUREE, dont le message dit que toutes les périodes de l'année restent à l'ancien prix et que l'augmentation
+    // suivante partira de ce prix ; la tâche (poserAugmentationsDues) et la création d'une facture d'échéance suivent cette
+    // évaluation.
+    // Scénario, sur deux abonnements vieillis (ci-dessus ; A : l'année du jour de la société), l'un avec la facture de janvier A
+    // laissée en brouillon, l'autre avec cette facture émise : témoin, l'augmentation du 01-01-A est due, 100,00 × 1,025 =
+    // 102,50 € ; résiliation notée le jour même, à effet du 31-12-A ; facture de janvier A créée (puis émise sur le second) à
+    // 100,00 € ; résiliation annulée, accord du client noté. Puis la tâche du jour, la facture de février A, et la tâche passée
+    // au 01-01-(A+1). Attendus : aucune augmentation en A (échéancier sans augmentation due et alerte PERIODE_FACTUREE, les douze
+    // périodes de A à 100,00 €, liste NON_POSEE raison PERIODE_FACTUREE, tâche sans ligne posée ni entrée AUGMENTATION_LIGNE,
+    // février à 100,00 € à l'aperçu et à la création) ; au 01-01-(A+1), l'augmentation posée au prix en cours : 102,50 €.
+    // Montants (HT ; TVA à 20 %), choisis pour que chaque lecture donne un autre résultat :
+    //  - rattrapage dans l'année (« Oui, dès la période suivante », l'autre option de la carte) : février A et les autres périodes
+    //    non facturées de A à 102,50 € (aperçu de février 102,50 € HT, 20,50 € de TVA, 123,00 € TTC), augmentation due ou à poser
+    //    (A_POSER), ligne nouvelle posée par la tâche ou à la création de la facture ; écarté par 100,00 € et l'alerte ;
+    //  - cumul l'an prochain : 100,00 × 1,025 × 1,025 = 105,0625, soit 105,06 € (ou le taux doublé, 100,00 × 1,05 = 105,00 €) au
+    //    01-01-(A+1) ; écarté par 102,50 € ;
+    //  - augmentation perdue aussi l'an prochain : ligne restée à 100,00 € au 01-01-(A+1), aucune augmentation prévue dans la
+    //    liste ; écarté par la ligne nouvelle à 102,50 € et la ligne PREVUE de 100,00 à 102,50 € ;
+    //  - prix non gelé sous la résiliation : facture de janvier A à 102,50 € ; écarté par 100,00 € (échéance figée comprise).
+    // Février A est facturé le jour même, ou, avant le 01-02-A (passage en janvier), sous l'horloge figée au 01-02-A à 11 h, heure
+    // de Paris : sa date de facturation prévue (à échoir) est le 01-02-A ; ce brouillon n'est pas émis, la chronologie de la
+    // numérotation des tests suivants reste intacte. Les deux passages de la tâche (le jour même, puis au 01-01-(A+1)) parcourent
+    // toute la base du fichier : ils posent aussi les augmentations dues des abonnements à taux non nul créés plus haut (test
+    // « prix gelé »), qu'aucun test ne relit ensuite.
+    test('hausse perdue pour l’année : résiliation annulée après la facture de janvier (brouillon ou émise) — l’augmentation du 01-01 n’est pas rattrapée (échéancier à 100,00 € et alerte PERIODE_FACTUREE, liste NON_POSEE, tâche sans pose, février à 100,00 €) ; au 01-01 suivant, posée au prix en cours : 102,50 € et non 105,06 €', async () => {
+      const A = Number(b.jour.slice(0, 4));
+      const COMPTE_SYSTEME_ID = '00000000-0000-4000-8000-000000000001';
+      const pose = await import('../dist/src/domaines/contratsRecurrents/augmentationsPose.js');
+      const { poserAugmentationsDues } = pose.default ?? pose;
+      const janvierA = `${A}-01-01`;
+      const fevrierA = `${A}-02-01`;
+      const finFevrierA = new Date(Date.UTC(A, 2, 0)).toISOString().slice(0, 10);
+      const janvierSuivant = `${A + 1}-01-01`;
+      const moisDeA = Array.from({ length: 12 }, (_, i) => `${A}-${String(i + 1).padStart(2, '0')}-01`);
+      const periodesDeA = (echeancier) => echeancier.periodes.filter((p) => p.debut.startsWith(`${A}-`)).map((p) => [p.debut, p.totalHt, p.lignes.map((l) => [l.ligneId, l.montantHt])]);
+      const actions = async (id) => (await journal(id)).map((x) => x.action);
+      const prixEnBase = async (id) => (await b.sql.query(`SELECT to_char("dateDebut", 'YYYY-MM-DD') AS "debut", to_char("dateFin", 'YYYY-MM-DD') AS "fin", "prixUnitaireHt"::text AS "prix"
+        FROM "ContratRecurrentLigne" WHERE "contratRecurrentId" = $1 ORDER BY "ordre"`, [id])).rows.map((l) => [l.debut, l.fin, l.prix]);
+      const figees = async (factureId) => (await b.echeancesDeFacture(factureId)).map((x) => [x.contratRecurrentLigneId, x.debut, x.fin, x.prixUnitaireHt, x.montantHt, x.annulee]);
+      const totaux = async (factureId) => { const f = await b.facture(factureId); return [f.statut, f.totalHt, f.totalTva, f.totalTtc]; };
+      const instantFevrier = Math.max(Date.now(), Date.parse(`${fevrierA}T10:00:00.000Z`));
+      const jourFevrier = jourSociete(new Date(instantFevrier));
+      const AD = b.par('AD');
+      const cas = [];
+      for (const etatJanvier of ['BROUILLON', 'EMISE']) {
+        const quoi = `janvier ${etatJanvier === 'EMISE' ? 'émise' : 'en brouillon'}`;
+        const designation = `TEST Ligne hausse perdue ${b.suffixe()}`;
+        const c = await vieilli(designation);
+        const ligneId = c.lignes[0].id;
+        // Témoin : sans résiliation ni facture, l'augmentation du 01-01-A est due et montrée à 102,50 €.
+        let e = await b.echeancier(c.id);
+        assert.deepEqual([e.augmentation.dues, e.augmentation.alertes, periodesDeA(e)[0]], [[{ ligneId, dateEffet: janvierA }], [], [janvierA, 102.5, [[`augmentation:${ligneId}`, 102.5]]]], `${quoi} : témoin, augmentation due à 102,50 €`);
+
+        // Résiliation notée, facture de janvier A à 100,00 € (prix gelé), annulation avec l'accord du client.
+        await resilie(c.id, { dateDemande: fr(b.jour), dateEffet: `31-12-${A}` });
+        const janvier = await b.facturer(c.id, janvierA);
+        if (etatJanvier === 'EMISE') await b.emise(janvier.id);
+        assert.deepEqual(await totaux(janvier.id), [etatJanvier, '100.00', '20.00', '120.00'], `${quoi} : facture de janvier à 100,00 € HT`);
+        assert.deepEqual(await figees(janvier.id), [[ligneId, janvierA, `${A}-01-31`, '100.00', '100.00', false]], `${quoi} : échéance de janvier figée à 100,00 €`);
+        await b.ok(annuler(c.id));
+        assert.deepEqual(sans(await enBase(c.id), ['statut']), VIDE_EN_BASE, `${quoi} : résiliation annulée`);
+        assert.deepEqual(await prixEnBase(c.id), [[`${A - 1}-01-01`, null, '100.00']], `${quoi} : une seule ligne, à 100,00 €`);
+
+        // Échéancier : aucune augmentation due, alerte PERIODE_FACTUREE au 01-01-A ; les douze périodes de A à 100,00 € sur la ligne.
+        e = await b.echeancier(c.id);
+        assert.deepEqual(e.augmentation, { tauxAugmentation: 2.5, prochaineDateEffet: janvierSuivant, dues: [], alertes: [{ ligneId, designation, dateEffet: janvierA, message: TEXTES.periodeFacturee }] }, `${quoi} : échéancier, alerte PERIODE_FACTUREE`);
+        assert.deepEqual(periodesDeA(e), moisDeA.map((debut) => [debut, 100, [[ligneId, 100]]]), `${quoi} : toutes les périodes de A à 100,00 €`);
+        assert.equal(e.ecartConcordance, null, `${quoi} : aucun écart de concordance`);
+
+        // Liste des augmentations : A non posée (PERIODE_FACTUREE) ; A+1 prévue au prix en cours, de 100,00 à 102,50 €.
+        const liste = (await b.sansEcriture(() => b.appeler('get', '/contrats-recurrents/augmentations'), 200, `${quoi} : liste des augmentations`)).lignes.filter((l) => l.contrat.id === c.id);
+        assert.deepEqual(liste.map((l) => [l.ligne.id, l.dateEffet, l.etat, l.raison ?? null, l.message, l.prixUnitaireHt ?? null, l.nouveauPrixUnitaireHt ?? null]), [
+          [ligneId, janvierA, 'NON_POSEE', 'PERIODE_FACTUREE', TEXTES.periodeFacturee, null, null],
+          [ligneId, janvierSuivant, 'PREVUE', null, null, 100, 102.5],
+        ], `${quoi} : liste des augmentations`);
+
+        // Tâche du jour : rien de posé sur ce contrat, aucune entrée AUGMENTATION_LIGNE.
+        const bilan = await poserAugmentationsDues({ aujourdhui: b.jour });
+        assert.equal(bilan.erreurs, 0, `${quoi} : tâche du jour sans erreur`);
+        assert.deepEqual(await prixEnBase(c.id), [[`${A - 1}-01-01`, null, '100.00']], `${quoi} : tâche du jour, aucune ligne posée`);
+        assert.deepEqual(await actions(c.id), ['CREATION', 'RESILIATION', 'ANNULATION_RESILIATION'], `${quoi} : tâche du jour, aucune entrée AUGMENTATION_LIGNE`);
+
+        // Février A : aperçu sans écriture et création à 100,00 € HT, sans augmentation posée.
+        // Par l'administrateur : son jeton est sans expiration, celui de la session de secours dure une heure (horloge avancée).
+        let fevrier;
+        await sousHorloge(instantFevrier, async () => {
+          const apercu = await b.sansEcriture(() => b.apercu(c.id, fevrierA, AD), 200, `${quoi} : aperçu de février`);
+          assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [100, 20, 120], `${quoi} : aperçu de février à 100,00 € HT`);
+          fevrier = await b.facturer(c.id, fevrierA, { auth: AD, dateEmission: fr(jourFevrier), dateEcheance: fr(jourFevrier) });
+        });
+        assert.deepEqual(await totaux(fevrier.id), ['BROUILLON', '100.00', '20.00', '120.00'], `${quoi} : facture de février à 100,00 € HT`);
+        assert.deepEqual(await figees(fevrier.id), [[ligneId, fevrierA, finFevrierA, '100.00', '100.00', false]], `${quoi} : échéance de février figée à 100,00 €`);
+        assert.deepEqual(await prixEnBase(c.id), [[`${A - 1}-01-01`, null, '100.00']], `${quoi} : facture de février, aucune ligne posée`);
+        assert.deepEqual(await actions(c.id), ['CREATION', 'RESILIATION', 'ANNULATION_RESILIATION'], `${quoi} : facture de février, aucune entrée AUGMENTATION_LIGNE`);
+        cas.push({ quoi, c, ligneId, janvierId: janvier.id, fevrierId: fevrier.id, etatJanvier });
+      }
+
+      // L'an prochain : la tâche au 01-01-(A+1) pose l'augmentation au prix en cours, 100,00 × 1,025 = 102,50 € (et non 105,06 €,
+      // cumul de deux années, ni 100,00 €, augmentation perdue aussi l'an prochain) ; A reste à 100,00 €, factures comprises.
+      const bilan = await poserAugmentationsDues({ aujourdhui: janvierSuivant });
+      assert.equal(bilan.erreurs, 0, 'tâche du 01-01 suivant sans erreur');
+      for (const { quoi, c, ligneId, janvierId, fevrierId, etatJanvier } of cas) {
+        assert.deepEqual(await prixEnBase(c.id), [[`${A - 1}-01-01`, `${A}-12-31`, '100.00'], [janvierSuivant, null, '102.50']], `${quoi} : ligne close le 31-12-A, ligne nouvelle à 102,50 € au 01-01-(A+1)`);
+        const entrees = (await journal(c.id)).filter((x) => x.action === 'AUGMENTATION_LIGNE');
+        assert.deepEqual(entrees.map((x) => [x.auteurId, x.motif, x.apres.tauxAugmentation, x.apres.dateEffet, x.apres.ligneCloturee.id, x.apres.nouvelleLigne.prixUnitaireHt]), [
+          [COMPTE_SYSTEME_ID, `Augmentation annuelle de 2,5 % au ${fr(janvierSuivant)} (taux du contrat), posée par la tâche des augmentations.`, 2.5, janvierSuivant, ligneId, 102.5],
+        ], `${quoi} : une entrée AUGMENTATION_LIGNE, au nom d’Iris`);
+        const e = await b.echeancier(c.id);
+        assert.deepEqual(periodesDeA(e), moisDeA.map((debut) => [debut, 100, [[ligneId, 100]]]), `${quoi} : les périodes de A restent à 100,00 €`);
+        assert.deepEqual(e.periodes.find((p) => p.debut === janvierSuivant)?.lignes.map((l) => l.montantHt), [102.5], `${quoi} : janvier A+1 à 102,50 €`);
+        assert.deepEqual([await totaux(janvierId), await totaux(fevrierId)], [[etatJanvier, '100.00', '20.00', '120.00'], ['BROUILLON', '100.00', '20.00', '120.00']], `${quoi} : factures de janvier et février inchangées`);
+      }
     });
 
     // ==================================================================================================================
