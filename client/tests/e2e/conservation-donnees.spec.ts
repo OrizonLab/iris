@@ -55,6 +55,13 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 // encore appliquée (aucune purge écrite) ; nature « Choix de la société, au-dessus du minimum légal », qui date la décision.
 // Textes : ceux de la copie de travail de la PR #1006 après e14e73ed.
 //
+// Lot K-3b-3 (confirmation de la résiliation au client, code de la consommation, art. L215-1-1) : dix-huit lignes ; une ligne
+// « Confirmations de la résiliation des contrats récurrents notées », huitième, entre les informations avant reconduction et les
+// envois des comptes rendus ; durée : carte « Combien de temps garder la trace des confirmations de résiliation ? » posée à Nelson
+// le 24-12-2026, sans réponse ; option recommandée appliquée (« Fin du contrat plus 5 ans », même durée que l'information avant
+// reconduction, plancher de la règle des dix ans lue de l'API), choix par défaut, à confirmer ; pas encore appliquée. Textes :
+// ceux du commit du code (a3123f58).
+//
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
 // exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
@@ -129,6 +136,11 @@ function lignesAttendues(v: Valeurs): string[][] {
     // l'envoi » (réponse non retenue) ; « dix ans » écrit en dur quand l'API rend une autre durée (N3) ; « Appliquée » ou « Jamais
     // supprimées » ; une nature légale non réglable.
     ['Informations avant reconduction des contrats récurrents notées (date, canal, référence, avertissement confirmé, annulation et son motif)', `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`, 'Fin du contrat ; date de l’envoi ou de son annulation', 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client) ; durée décidée le 23-12-2026', 'Code de la consommation, art. L215-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
+    // Lot K-3b-3 : confirmations de la résiliation notées ; option recommandée appliquée (carte du 24-12-2026 sans réponse), choix
+    // par défaut, à confirmer ; plancher de dix ans lu de l'API ; aucune purge encore écrite. Lectures écartées : la ligne absente ;
+    // « dix ans » écrit en dur quand l'API rend une autre durée (N3) ; « Appliquée » ou « Jamais supprimées » ; une nature légale
+    // non réglable ; une durée dite « décidée » ; la source de l'information avant reconduction (art. L215-1) reprise telle quelle.
+    ['Confirmations de la résiliation des contrats récurrents notées (date, canal, référence, dernier jour annoncé, annulation et son motif)', `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`, 'Fin du contrat ; date de l’envoi ou de son annulation', 'Choix de la société, au-dessus du minimum légal (preuve de la confirmation donnée au client) ; choix par défaut, à confirmer', 'Code de la consommation, art. L215-1-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490', A_VENIR],
     ['Envois des comptes rendus d’intervention et des rapports de chantier', `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`, 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi', 'Choix de la société, qui suit les comptes rendus', 'Celle des comptes rendus (deux premières lignes), qu’elle suit', APPLIQUEE],
     ['Journal des chantiers : heures, achats, coûts des interventions, contrats de maintenance, contrats récurrents, chantiers et devis', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 70, 90 et 130', APPLIQUEE],
     ['Journal des chantiers : changement de l’identité fiscale ou du pays de facturation d’un client', regleDix, 'Date de l’entrée', LEGALE, 'BOI-BIC-DECLA-30-10-20-40 § 230 et 490 ; BOI-TVA-DECLA-30-20-30-20 § 120', APPLIQUEE],
@@ -147,11 +159,13 @@ const RANG_COMPTE_RENDU_NON_SIGNE = 1;
 // Lot K-2d : la ligne des transmissions notées hors d'Iris, cinquième à son tour, les décale d'un rang de plus.
 // Lot K-3b-2 : la ligne des informations avant reconduction notées, septième, décale d'un rang les lignes qui la suivent.
 // Lot K-3b-2 : rang de la ligne des informations avant reconduction notées (septième).
+// Lot K-3b-3 : la ligne des confirmations de la résiliation notées, huitième, décale d'un rang les lignes qui la suivent.
 const RANG_INFORMATIONS_RECONDUCTION = 6;
-const RANG_INTERVENTIONS = 10;
-const RANG_SANS_LIEN = 11;
-const RANG_REFERENTIELS = 13;
-const RANG_AUTRES_TYPES = 14;
+const RANG_CONFIRMATIONS_RESILIATION = 7;
+const RANG_INTERVENTIONS = 11;
+const RANG_SANS_LIEN = 12;
+const RANG_REFERENTIELS = 14;
+const RANG_AUTRES_TYPES = 15;
 
 // --- Appels ---
 async function lireJournal(request: APIRequestContext, token: string) {
@@ -249,7 +263,7 @@ async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
   await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
   await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
   await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
-  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(17);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(18);
   expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
   // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
   await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
@@ -267,7 +281,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
   // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
   // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
-  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : dix-sept lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : dix-huit lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
     const valeurs = await lireJournal(request, session.token);
     // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
     expect(valeurs.conservationReferentielsAns).toBe(10);
@@ -346,6 +360,8 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     // Lot K-3b-2 (décision de Nelson du 23-12-2026, « Fin du contrat plus 5 ans ») : le plancher suit la règle lue de l'API (sept
     // ans) ; la cinquième année est la décision, et non le réglage des données sans lien comptable (un an ici).
     expect(lignes[RANG_INFORMATIONS_RECONDUCTION][1]).toBe('Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
+    // Lot K-3b-3 : même règle pour les confirmations de la résiliation (option recommandée appliquée, choix par défaut, à confirmer).
+    expect(lignes[RANG_CONFIRMATIONS_RESILIATION][1]).toBe('Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
     await expect(onglet(vue).getByText(/\bdix ans\b/i)).toHaveCount(0);
   });
 
@@ -364,7 +380,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
         expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
         const note = onglet(page).getByRole('note');
         await expect(note, quoi).toHaveText(AVERTISSEMENT);
-        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(17);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(18);
       }
 
       const T = await aujourdhuiSociete(request, session.token);
@@ -376,7 +392,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await page.goto('/admin', { waitUntil: 'networkidle' });
       let lecture = await ouvrirConservation(page);
       expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
-      await expect(tableau(page).getByRole('rowheader')).toHaveCount(17);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(18);
       await laisserRendre(page);
       await expect(onglet(page).getByRole('note')).toHaveCount(0);
       await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
@@ -405,7 +421,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const { exercices } = await ouvrirConservation(vue);
       expect(exercices.status()).toBe(500);
       expect(refusees).toBeGreaterThan(0);
-      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(17);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(18);
       await laisserRendre(vue);
       await expect(onglet(vue).getByRole('note')).toHaveCount(0);
       await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
@@ -536,7 +552,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await page.unroute(lectureJournal);
     await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await ouvrirConservation(vue);
-    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(17);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(18);
     await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
   });
 });

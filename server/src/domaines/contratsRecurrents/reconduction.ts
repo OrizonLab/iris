@@ -244,7 +244,7 @@ function calendrier(contrat: ContratLu, envois: EnvoiLu[], aujourdhui: string) {
 }
 
 // Nom de l'auteur copié, comme une transmission (factures/transmissions.ts) : son nom, à défaut son adresse, à défaut son identifiant.
-async function nomAuteur(tx: Prisma.TransactionClient, auteur: { id: string; name: string }) {
+export async function nomAuteur(tx: Prisma.TransactionClient, auteur: { id: string; name: string }) {
   if (auteur.name.trim()) return auteur.name.trim();
   const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { email: true } });
   return compte?.email || auteur.id;

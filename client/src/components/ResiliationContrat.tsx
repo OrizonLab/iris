@@ -5,11 +5,11 @@ import { planningDayToIso } from '../lib/contractPlanningDate';
 import { jourCivilEntrepriseIso } from '../lib/dateFormatting';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import {
-  jourDe, LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, type ContratRecurrent, type Echeancier, type InitiativeResiliation,
-  type NatureResiliation,
+  jourDe, LIBELLES_CANAL_RESILIATION, LIBELLES_INITIATIVE_RESILIATION, LIBELLES_NATURE_RESILIATION, ORDRE_CANAUX_RESILIATION, type CanalResiliation,
+  type ContratRecurrent, type Echeancier, type InitiativeResiliation, type NatureResiliation,
 } from '../lib/contratsRecurrents';
 import {
-  AIDE_ANNULATION, AIDE_CORRECTION, AIDE_JUSQU_AU_TERME, aideDelaiRetractation, aideNature, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
+  AIDE_ANNULATION, AIDE_CORRECTION, AIDE_DATE_ENVOI, AIDE_JUSQU_AU_TERME, aideDelaiRetractation, CANAL_PRECISION_MAX, CANAL_PRECISION_MIN, intituleCanalSaisie, aideNature, avertissementEngagement, caseJusquAuTermeProposee, corpsAnnulation,
   corpsCorrection, corpsResiliation, effetPasse, erreurSaisieCorrection, LIBELLE_BOUTON_CORRECTION, LIBELLE_CASE_JUSQU_AU_TERME,
   erreurSaisieAnnulation, erreurSaisieResiliation, MOYEN_ACCORD_MAX, MOYEN_ACCORD_MIN, naturesProposees, texteEffetCorrigePasse, texteEffetPasse,
   type SaisieAnnulation, type SaisieResiliation,
@@ -45,7 +45,7 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
   const fuseau = useCompanyTimezone();
   // Jour de la société rendu par le serveur : celui de la fiche (gardé aussi quand l'échéancier est refusé, 422), sinon celui de l'échéancier.
   const jourSociete = aujourdhui ?? echeancier?.aujourdhui;
-  const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false });
+  const [saisie, setSaisie] = useState<SaisieResiliation>({ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false, canal: '', canalPrecision: '', dateEnvoi: '' });
   const [confirmation, setConfirmation] = useState(false);
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -108,6 +108,24 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
             onChange={(e) => { setSaisie({ ...saisie, dateEffet: e.target.value }); setConfirmation(false); }} />
         </label>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label htmlFor={`${id}-canal`} className="text-sm text-gray-700">{intituleCanalSaisie(saisie.initiative)}
+          <select id={`${id}-canal`} className="form-input mt-1" value={saisie.canal ?? ''}
+            onChange={(e) => setSaisie({ ...saisie, canal: e.target.value as CanalResiliation | '' })}>
+            <option value="">Choisir le canal</option>
+            {ORDRE_CANAUX_RESILIATION.map((c) => <option key={c} value={c}>{LIBELLES_CANAL_RESILIATION[c]}</option>)}
+          </select>
+        </label>
+        <label htmlFor={`${id}-envoi`} className="text-sm text-gray-700">Date d’envoi, facultative (JJ-MM-AAAA)
+          <input id={`${id}-envoi`} inputMode="numeric" className="form-input mt-1" value={saisie.dateEnvoi ?? ''}
+            onChange={(e) => setSaisie({ ...saisie, dateEnvoi: e.target.value })} />
+        </label>
+      </div>
+      {saisie.canal === 'AUTRE' && <label htmlFor={`${id}-precision`} className="text-sm text-gray-700 block">Précision du canal (obligatoire)
+        <input id={`${id}-precision`} className="form-input mt-1" value={saisie.canalPrecision ?? ''} onChange={(e) => setSaisie({ ...saisie, canalPrecision: e.target.value })}
+          placeholder={`De ${CANAL_PRECISION_MIN} à ${CANAL_PRECISION_MAX} caractères`} />
+      </label>}
+      <p className="text-sm text-gray-700 m-0">{AIDE_DATE_ENVOI}</p>
       {caseProposee && <div className="space-y-1">
         <label className="text-sm flex items-start gap-2">
           <input type="checkbox" className="mt-1" checked={saisie.jusquAuTerme === true} onChange={(e) => setSaisie({ ...saisie, jusquAuTerme: e.target.checked })} />

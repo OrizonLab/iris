@@ -1627,6 +1627,14 @@ model ContratRecurrent {
   // sans correction, vidés par une annulation.
   resiliationCorrigeeLe      DateTime?
   resiliationCorrigeeParId   String?
+  // Canal de la résiliation (lot K-3b-3) : LETTRE_RECOMMANDEE | LETTRE_SIMPLE | COURRIEL | REMISE_EN_MAIN_PROPRE |
+  // ACTE_COMMISSAIRE_JUSTICE | RESILIATION_EN_LIGNE | AUTRE (précision de 3 à 100 caractères) ; reçue par la société quand le client
+  // résilie, envoyée par elle sinon. Obligatoire pour une résiliation nouvellement notée, vide pour celles notées avant le lot ;
+  // date d'envoi facultative, au plus tard la réception, sans effet sur aucun calcul. Figés avec la résiliation (CHECK et
+  // déclencheur en base), vidés par son annulation.
+  resiliationCanal           String?
+  resiliationCanalPrecision  String?
+  resiliationEnvoyeeLe       DateTime?
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
@@ -1641,6 +1649,8 @@ model ContratRecurrent {
   @@index([statut, createdAt])
   // Envois notés de l'information avant reconduction (lot K-3b-2, L215-1), en ajout seul.
   informationsReconduction InformationReconduction[]
+  // Confirmations de la résiliation au client notées (lot K-3b-3), en ajout seul.
+  confirmationsResiliation ConfirmationResiliation[]
 }
 
 // Ligne de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
@@ -2321,4 +2331,30 @@ model InformationReconduction {
   annuleeParNom      String?
 
   @@index([contratRecurrentId, dateReconduction])
+}
+
+// Confirmation au client d'une résiliation à son initiative, notée (lot K-3b-3 ; code de la consommation, art. L215-1-1, pour
+// un consommateur ou non-professionnel quand la société contracte par voie électronique). Iris n'envoie rien : il note l'envoi
+// fait par la société, en ajout seul, avec annulation motivée (déclencheur en base). Liée à sa résiliation par l'instant de sa
+// saisie (resiliationNoteeLe copié) ; dateFinAnnoncee : dernier jour du service annoncé au client, copié de la date d'effet ;
+// après une correction de la date d'effet, la confirmation n'est plus en vigueur. Seule la dernière confirmation non annulée de
+// la résiliation fait foi ; une nouvelle n'est refusée que si la dernière annonce déjà le dernier jour noté (déclencheur en base).
+model ConfirmationResiliation {
+  id                 String           @id @default(uuid())
+  contratRecurrentId String
+  contratRecurrent   ContratRecurrent @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  resiliationNoteeLe DateTime
+  dateFinAnnoncee    DateTime         @db.Date
+  dateEnvoi          DateTime         @db.Date
+  canal              String // LETTRE | COURRIEL (CHECK en base)
+  reference          String?
+  auteurId           String
+  auteurNom          String
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  motifAnnulation    String?
+  annuleeLe          DateTime?        @db.Timestamptz(3)
+  annuleeParId       String?
+  annuleeParNom      String?
+
+  @@index([contratRecurrentId])
 }

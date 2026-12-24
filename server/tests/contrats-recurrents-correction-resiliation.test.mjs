@@ -105,8 +105,10 @@ const TEXTES = {
 // Clés exactes d'un contrat rendu par le registre (sans ses lignes), comme contrats-recurrents-resiliation.test.mjs.
 const RESIL = ['resiliationDemandeLe', 'resiliationInitiative', 'resiliationNature', 'resiliationEffetLe', 'resiliationMotif', 'resiliationNoteeParId', 'resiliationNoteeLe'];
 const CORRECTION = ['resiliationCorrigeeLe', 'resiliationCorrigeeParId'];
+// Lot K-3b-3 : canal, précision et date d'envoi de la résiliation, gardés par la correction (contrats-recurrents-confirmation-resiliation.test.mjs).
+const CANAL = ['resiliationCanal', 'resiliationCanalPrecision', 'resiliationEnvoyeeLe'];
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
-  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, ...CORRECTION, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
+  'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, ...CORRECTION, ...CANAL, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));
 const plusJours = (jourIso, n) => new Date(Date.parse(`${jourIso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -130,7 +132,8 @@ if (!process.env.TEST_DATABASE_URL) {
     // préavis de 1 mois et régime « non » (valeurs de banc), client B2B France du banc.
     const contrat = ({ lignes, designation, ...extra } = {}) => b.creerContrat({ lignes: lignes ?? [b.ligne({ designation: designation ?? `TEST Ligne K-3a-4 ${b.suffixe()}` })], ...extra });
     // Résiliation reçue le 10-02-2025 (au plus tôt le 09-03-2025 avec 1 mois de préavis, la veille du même jour), effet le 17-03-2025.
-    const corpsResiliation = (extra = {}) => ({ dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif: MOTIF, ...extra });
+    // Lot K-3b-3 : canal obligatoire pour noter une résiliation (option recommandée appliquée, choix par défaut, à confirmer).
+    const corpsResiliation = (extra = {}) => ({ dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif: MOTIF, canal: 'LETTRE_RECOMMANDEE', ...extra });
     const resilie = (id, extra = {}, auth = b.par('SA')) => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, corpsResiliation(extra), auth));
     const corpsCorrection = (extra = {}) => ({ dateEffet: '20-03-2025', motif: MOTIF_CORRECTION, ...extra });
     const corriger = (id, corps = corpsCorrection(), auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${id}/resiliation/correction`, corps, auth);
@@ -844,7 +847,7 @@ if (!process.env.TEST_DATABASE_URL) {
       }
       const libre = await contrat();
       const nouvelle = `"resiliationDemandeLe" = '2025-02-10', "resiliationInitiative" = 'CLIENT', "resiliationNature" = 'ORDINAIRE', "resiliationEffetLe" = '2025-03-17',
-        "resiliationMotif" = 'TEST motif SQL', "resiliationNoteeParId" = '${AD}', "resiliationNoteeLe" = '2025-02-10 10:00:00'`;
+        "resiliationMotif" = 'TEST motif SQL', "resiliationNoteeParId" = '${AD}', "resiliationNoteeLe" = '2025-02-10 10:00:00', "resiliationCanal" = 'LETTRE_RECOMMANDEE'`;
       for (const ensemble of [`${nouvelle}, "resiliationCorrigeeLe" = '2025-02-11 10:00:00', "resiliationCorrigeeParId" = '${AD}'`, `${nouvelle}, "resiliationCorrigeeParId" = '${AD}'`,
         `${nouvelle}, "resiliationCorrigeeLe" = '2025-02-11 10:00:00'`]) {
         const erreur = await essai(libre.id, ensemble);
@@ -854,7 +857,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await essai(c.id, correction), null, 'correction complète admise');
       assert.equal(await essai(c.id, `"resiliationEffetLe" = '2025-03-25', "resiliationCorrigeeLe" = "resiliationCorrigeeLe" + interval '1 millisecond', "resiliationCorrigeeParId" = '${AD}'`), null, 'horodatage plus tardif d’une milliseconde admis');
       assert.equal(await essai(c.id, `"resiliationCorrigeeLe" = "resiliationCorrigeeLe" + interval '1 hour'`), null, 'horodatage qui avance seul admis');
-      assert.equal(await essai(c.id, `${RESIL.map((k) => `"${k}" = NULL`).join(', ')}, "resiliationJusquAuTerme" = FALSE, "resiliationTermeLe" = NULL, "resiliationCorrigeeLe" = NULL, "resiliationCorrigeeParId" = NULL`), null, 'annulation complète admise');
+      assert.equal(await essai(c.id, `${[...RESIL, ...CANAL].map((k) => `"${k}" = NULL`).join(', ')}, "resiliationJusquAuTerme" = FALSE, "resiliationTermeLe" = NULL, "resiliationCorrigeeLe" = NULL, "resiliationCorrigeeParId" = NULL`), null, 'annulation complète admise');
     });
 
     // CHECK ContratRecurrent_resiliation_correction_check : les deux colonnes ou aucune, aucune sans résiliation, horodatage après
@@ -866,7 +869,7 @@ if (!process.env.TEST_DATABASE_URL) {
       await resilie(c.id);
       const AD = b.comptes.AD.id;
       const essai = (id, ensemble) => b.essaiSql([[`UPDATE "ContratRecurrent" SET ${ensemble} WHERE "id" = $1`, [id]]]);
-      const vider = `${RESIL.map((k) => `"${k}" = NULL`).join(', ')}, "resiliationJusquAuTerme" = FALSE, "resiliationTermeLe" = NULL`;
+      const vider = `${[...RESIL, ...CANAL].map((k) => `"${k}" = NULL`).join(', ')}, "resiliationJusquAuTerme" = FALSE, "resiliationTermeLe" = NULL`;
       const libre = await contrat();
       const corrigeAvecAuteur = await contrat();
       await resilie(corrigeAvecAuteur.id);

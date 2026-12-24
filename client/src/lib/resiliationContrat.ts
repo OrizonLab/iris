@@ -1,7 +1,7 @@
 import { planningDayToIso } from './contractPlanningDate';
 import { jourFrancais } from './dateFormatting';
 import {
-  horodatageEntree, type ContratRecurrent, type EntreeJournalContrat, type InitiativeResiliation, type NatureResiliation,
+  horodatageEntree, type CanalResiliation, type ContratRecurrent, type EntreeJournalContrat, type InitiativeResiliation, type NatureResiliation,
 } from './contratsRecurrents';
 
 // ---------------------------------------------------------------------------
@@ -136,19 +136,48 @@ export type SaisieResiliation = {
   dateDemande: string; initiative: InitiativeResiliation | ''; nature: NatureResiliation | ''; dateEffet: string; motif: string;
   // Case « jusqu'au terme » (K-3a-3b) : envoyée seulement cochée.
   jusquAuTerme?: boolean;
+  // Canal (lot K-3b-3), obligatoire ; précision pour « autre » ; date d'envoi facultative.
+  canal?: CanalResiliation | ''; canalPrecision?: string; dateEnvoi?: string;
 };
+// Canal de la résiliation (lot K-3b-3) : liste fixe et obligatoire (question posée à Nelson le 24-12-2026, option recommandée
+// appliquée en attendant sa réponse, choix par défaut, à confirmer). Aides : choix d'affichage par défaut, à confirmer.
+export const CANAL_PRECISION_MIN = 3;
+export const CANAL_PRECISION_MAX = 100;
+export const intituleCanalSaisie = (initiative: InitiativeResiliation | '') =>
+  initiative === 'SOCIETE' ? 'Canal d’envoi de la résiliation au client' : 'Canal de réception de la résiliation';
+// Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot.
+export const AIDE_DATE_ENVOI = 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : Iris compte le préavis depuis la date de réception.';
 // Contrôle de la saisie avant envoi (message, ou null si elle est complète) ; le serveur juge les règles de dates.
 export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureResiliation[]): string | null {
   if (!s.initiative) return 'Indiquez qui résilie : le client ou la société.';
   if (!s.nature || !natures.includes(s.nature)) return 'Indiquez la nature de la résiliation.';
   if (!planningDayToIso(s.dateDemande.trim())) return 'Date de réception de la résiliation invalide (JJ-MM-AAAA).';
   if (!planningDayToIso(s.dateEffet.trim())) return 'Date d’effet invalide (JJ-MM-AAAA).';
+  if (!s.canal) return 'Indiquez le canal de la résiliation.';
+  if (s.canal === 'AUTRE') {
+    const precision = (s.canalPrecision ?? '').trim();
+    const longueur = [...precision].length;
+    if (longueur < CANAL_PRECISION_MIN || longueur > CANAL_PRECISION_MAX || /[\p{Cc}\p{Cf}]/u.test(precision)) {
+      return `Précisez le canal « autre » (de ${CANAL_PRECISION_MIN} à ${CANAL_PRECISION_MAX} caractères, sans caractère de contrôle).`;
+    }
+  }
+  const envoi = (s.dateEnvoi ?? '').trim();
+  if (envoi) {
+    const envoiIso = planningDayToIso(envoi);
+    if (!envoiIso) return 'Date d’envoi de la résiliation invalide (JJ-MM-AAAA), ou laissez-la vide.';
+    const receptionIso = planningDayToIso(s.dateDemande.trim());
+    if (receptionIso && envoiIso > receptionIso) return 'La date d’envoi de la résiliation ne peut pas suivre sa date de réception.';
+  }
   return null;
 }
 // Corps envoyé : dates telles que saisies (le serveur lit JJ-MM-AAAA) ; « jusqu'au terme » (#1016) seulement si la case est cochée.
+// Canal (K-3b-3) toujours ; précision seulement pour « autre » ; date d'envoi seulement saisie.
 export const corpsResiliation = (s: SaisieResiliation, motif: string) => ({
   dateDemande: s.dateDemande.trim(), initiative: s.initiative, nature: s.nature, dateEffet: s.dateEffet.trim(), motif,
   ...(s.jusquAuTerme ? { jusquAuTerme: true } : {}),
+  canal: s.canal ?? '',
+  ...(s.canal === 'AUTRE' ? { canalPrecision: (s.canalPrecision ?? '').trim() } : {}),
+  ...((s.dateEnvoi ?? '').trim() ? { dateEnvoi: (s.dateEnvoi ?? '').trim() } : {}),
 });
 
 export type SaisieAnnulation = { motif: string; dateAccordClient: string; moyenAccordClient: string };

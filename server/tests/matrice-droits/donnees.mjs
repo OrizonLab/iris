@@ -34,6 +34,9 @@ export const VALEURS_FIXES = {
   // Annulation d'un envoi noté de l'information avant reconduction (lot K-3b-2) : identifiant absent, sous chaque contrat récurrent
   // de la famille.
   envoiId: '00000000-0000-4000-8000-00000000b3b2',
+  // Annulation d'une confirmation de la résiliation notée (lot K-3b-3) : identifiant absent, sous chaque contrat récurrent de la
+  // famille.
+  confirmationId: '00000000-0000-4000-8000-00000000b3b3',
 };
 
 // Société du jeu de données (identité complète : un devis ne se signe et une facture ne s'émet qu'avec elle).

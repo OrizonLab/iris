@@ -29,6 +29,7 @@ import { ficheAvecPrixAffiches, messageRegularisationNegative, regularisationAnn
 import { avecAugmentationsDues, enregistrerRouteAugmentations } from './augmentationsPose';
 import { enregistrerRoutesFacturationAutomatique } from './facturationAutomatique';
 import { enregistrerRoutesReconduction } from './reconduction';
+import { enregistrerRoutesConfirmationResiliation } from './confirmationResiliation';
 import {
   REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
 } from './augmentation';
@@ -100,6 +101,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   enregistrerRoutesFacturationAutomatique(app);
   // Information avant reconduction (lot K-3b-2 ; reconduction.ts), avant /:id.
   enregistrerRoutesReconduction(app);
+  // Confirmation de la résiliation notée (lot K-3b-3 ; confirmationResiliation.ts) : liste des résiliations à confirmer, avant /:id.
+  enregistrerRoutesConfirmationResiliation(app);
 
   // Fiche : pour chaque ligne d'abonnement « par mois », le prix mensuel de base, le prix d'une période entière,
   // l'équivalent par mois et la remise affichée, calculés par le serveur (remise.ts, `prixAffichesLigne`).

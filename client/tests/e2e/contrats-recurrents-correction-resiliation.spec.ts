@@ -96,6 +96,8 @@ function outils(request: APIRequestContext, token: string) {
   }, 201);
   const resilier = (id: string, reception: string, effet: string) => envoyer('post', `/contrats-recurrents/${id}/resiliation`, {
     dateDemande: fr(reception), initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: fr(effet), motif: 'Départ du client (E2E K-3a-4)',
+    // Lot K-3b-3 : canal obligatoire (option recommandée appliquée, choix par défaut, à confirmer).
+    canal: 'LETTRE_RECOMMANDEE',
   });
   const resiliation = (id: string) => lire<Record<string, unknown>>(`/contrats-recurrents/${id}`).then((c) => ({
     effet: c.resiliationEffetLe ?? null, corrigeeLe: c.resiliationCorrigeeLe ?? null, corrigeeParId: c.resiliationCorrigeeParId ?? null,

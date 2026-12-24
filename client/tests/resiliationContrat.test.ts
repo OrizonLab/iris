@@ -30,6 +30,11 @@ import {
   erreurSaisieCorrection, erreurSaisieResiliation, ligneResiliationListe, naturesProposees, notationResiliation, resilieACloturer, texteEffetCorrigePasse,
   texteEffetPasse, type SaisieAnnulation, type SaisieResiliation,
 } from '../src/lib/resiliationContrat.ts';
+// Lot K-3b-3 : canal de la résiliation (liste fixe et obligatoire, précision pour « autre », date d'envoi facultative).
+import {
+  AIDE_DATE_ENVOI, CANAL_PRECISION_MAX, CANAL_PRECISION_MIN, intituleCanalSaisie,
+} from '../src/lib/resiliationContrat.ts';
+import { LIBELLES_CANAL_RESILIATION, ORDRE_CANAUX_RESILIATION } from '../src/lib/contratsRecurrents.ts';
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RESILIATION_SERVEUR = readFileSync(path.resolve(ICI, '..', '..', 'server', 'src', 'domaines', 'contratsRecurrents', 'resiliation.ts'), 'utf8');
@@ -202,8 +207,10 @@ test('date d’effet passée : confirmation si l’effet précède le jour de la
 // sans requête ; la nature doit être l'une des natures proposées (« La société » ne garde pas un motif légal). Écarte : des
 // dates converties en AAAA-MM-JJ (ou au fuseau du processus) ; une date impossible (31-02) ou ISO admise ; un corps qui porte
 // une clé en trop ; un motif légal envoyé pour la société ; l'ordre des contrôles changé (initiative d'abord).
+// Lot K-3b-3 (canal obligatoire, option recommandée appliquée, choix par défaut, à confirmer) : la saisie complète porte un canal,
+// que le corps envoie (contrôles du canal : tests du lot K-3b-3, plus bas).
 test('saisie d’une résiliation : initiative, nature proposée, dates JJ-MM-AAAA valides ; corps aux dates saisies, sans « jusqu’au terme »', () => {
-  const complete: SaisieResiliation = { dateDemande: ' 10-02-2027 ', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027 ', motif: 'Déménagement du client' };
+  const complete: SaisieResiliation = { dateDemande: ' 10-02-2027 ', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027 ', motif: 'Déménagement du client', canal: 'LETTRE_RECOMMANDEE' };
   const natures = naturesProposees('CLIENT', true);
   assert.equal(erreurSaisieResiliation(complete, natures), null);
   assert.equal(erreurSaisieResiliation({ ...complete, initiative: '' }, natures), 'Indiquez qui résilie : le client ou la société.');
@@ -219,8 +226,8 @@ test('saisie d’une résiliation : initiative, nature proposée, dates JJ-MM-AA
   }
   assert.equal(erreurSaisieResiliation({ ...complete, dateEffet: '29-02-2028' }, natures), null, '29-02 d’une année bissextile');
   const corps = corpsResiliation(complete, 'Déménagement du client');
-  assert.deepEqual(corps, { dateDemande: '10-02-2027', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027', motif: 'Déménagement du client' });
-  assert.deepEqual(Object.keys(corps).sort(), ['dateDemande', 'dateEffet', 'initiative', 'motif', 'nature']);
+  assert.deepEqual(corps, { dateDemande: '10-02-2027', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027', motif: 'Déménagement du client', canal: 'LETTRE_RECOMMANDEE' });
+  assert.deepEqual(Object.keys(corps).sort(), ['canal', 'dateDemande', 'dateEffet', 'initiative', 'motif', 'nature']);
   for (const saisie of [complete, { ...complete, initiative: 'SOCIETE' as const }, { ...complete, nature: 'RETRACTATION' as const }]) {
     assert.ok(!('jusquAuTerme' in corpsResiliation(saisie, 'Motif')) && !/jusqu/i.test(JSON.stringify(corpsResiliation(saisie, 'Motif'))), 'jamais « jusqu’au terme »');
   }
@@ -255,13 +262,14 @@ test('case « jusqu’au terme » proposée : le client, résiliation ordinaire,
 // K-3b-1). Écarte : `jusquAuTerme: false` envoyé pour une case décochée ou non proposée ; une valeur autre qu'un booléen vrai ;
 // une clé en trop ; les dates converties.
 test('corps de la résiliation : « jusquAuTerme: true » seulement quand la case est cochée ; aucune clé sinon', () => {
-  const saisie: SaisieResiliation = { dateDemande: ' 30-11-2026 ', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026 ', motif: 'Départ du client' };
+  // Lot K-3b-3 : le canal fait partie de toute saisie complète, et part dans le corps.
+  const saisie: SaisieResiliation = { dateDemande: ' 30-11-2026 ', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026 ', motif: 'Départ du client', canal: 'COURRIEL' };
   assert.deepEqual(corpsResiliation({ ...saisie, jusquAuTerme: true }, 'Départ du client'), {
-    dateDemande: '30-11-2026', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026', motif: 'Départ du client', jusquAuTerme: true,
+    dateDemande: '30-11-2026', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-11-2026', motif: 'Départ du client', jusquAuTerme: true, canal: 'COURRIEL',
   });
   for (const jusquAuTerme of [false, undefined]) {
     const corps = corpsResiliation({ ...saisie, jusquAuTerme }, 'Départ du client');
-    assert.deepEqual(Object.keys(corps).sort(), ['dateDemande', 'dateEffet', 'initiative', 'motif', 'nature'], `case ${String(jusquAuTerme)} : aucune clé`);
+    assert.deepEqual(Object.keys(corps).sort(), ['canal', 'dateDemande', 'dateEffet', 'initiative', 'motif', 'nature'], `case ${String(jusquAuTerme)} : aucune clé`);
     assert.ok(!('jusquAuTerme' in corps));
   }
 });
@@ -334,8 +342,8 @@ test('formulaire de la résiliation : la case n’apparaît et ne part que sous 
   // Changement d'initiative (choisirInitiative) et de nature (liste) : la case se décoche.
   assert.match(declaration('choisirInitiative'), /setSaisie\(\(s\) => \(\{ \.\.\.s, initiative, jusquAuTerme: false,/);
   assert.match(texte, /onChange=\{\(e\) => setSaisie\(\{ \.\.\.saisie, nature: e\.target\.value as NatureResiliation \| '', jusquAuTerme: false \}\)\}/);
-  // Décochée par défaut.
-  assert.match(texte, /useState<SaisieResiliation>\(\{ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false \}\)/);
+  // Décochée par défaut. Lot K-3b-3 : canal, précision et date d'envoi vides au départ (aucun canal choisi d'avance).
+  assert.match(texte, /useState<SaisieResiliation>\(\{ dateDemande: '', initiative: '', nature: '', dateEffet: '', motif: '', jusquAuTerme: false, canal: '', canalPrecision: '', dateEnvoi: '' \}\)/);
 });
 
 // Annulation (cadrage, périmètre 2) : Motif, Date de l’accord du client (JJ-MM-AAAA), Moyen de l’accord du client (3 à 100
@@ -546,4 +554,148 @@ test('correction notée : « Date d’effet corrigée le … par … (motif : �
   assert.equal(correctionNotee(journal.filter((e) => e.action !== 'CORRECTION_RESILIATION'), 'Europe/Paris', corrige), null, 'aucune entrée CORRECTION_RESILIATION');
   assert.equal(correctionNotee([], 'Europe/Paris', corrige), null);
   assert.equal(correctionNotee([entree('c', 'CORRECTION_RESILIATION', 'pas une date', 'Assistante E')], 'Europe/Paris', corrige), null, 'date illisible');
+});
+
+// --- Canal de la résiliation (lot K-3b-3) ------------------------------------------------------------------------------------
+// Cadrage K-3b-3 v2, périmètre 1 : « `canal` obligatoire, liste fermée LETTRE_RECOMMANDEE | LETTRE_SIMPLE | COURRIEL |
+// REMISE_EN_MAIN_PROPRE | ACTE_COMMISSAIRE_JUSTICE | RESILIATION_EN_LIGNE | AUTRE ; `canalPrecision` obligatoire pour AUTRE (3 à
+// 100), refusée sinon ; `dateEnvoi` facultative, au plus tard la réception, sans effet sur aucun calcul (R-K3b3-4) ». Carte
+// « Noter le canal de chaque résiliation dans une liste fixe et obligatoire ? » posée à Nelson le 24-12-2026, sans réponse :
+// option recommandée appliquée, choix par défaut, à confirmer. L'écran reflète les refus du serveur (canalResiliation.ts), seul
+// juge.
+const CANAL_SERVEUR = readFileSync(path.resolve(ICI, '..', '..', 'server', 'src', 'domaines', 'contratsRecurrents', 'canalResiliation.ts'), 'utf8');
+const RESILIATION_COMPLETE: SaisieResiliation = { dateDemande: '10-02-2027', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027', motif: 'Déménagement du client', canal: 'LETTRE_RECOMMANDEE' };
+const MESSAGE_CANAL = 'Indiquez le canal de la résiliation.';
+const MESSAGE_PRECISION = 'Précisez le canal « autre » (de 3 à 100 caractères, sans caractère de contrôle).';
+const MESSAGE_ENVOI = 'Date d’envoi de la résiliation invalide (JJ-MM-AAAA), ou laissez-la vide.';
+const MESSAGE_ENVOI_APRES = 'La date d’envoi de la résiliation ne peut pas suivre sa date de réception.';
+
+// Liste et libellés : même liste et même ordre que le serveur ; libellés (choix d'affichage par défaut, à confirmer) relevés tels
+// que la bibliothèque les écrit ; « Remise en main propre contre décharge » depuis N-1029-2 de l'avis de l'expert-comptable sur
+// la PR #1029 (commit 3e32040d). Écarte : un canal du serveur absent de la liste (impossible à choisir) ; un canal que le serveur
+// refuserait ; un ordre autre que celui du serveur ; un libellé vide ou en code ; une remise en main propre sans décharge, que
+// le serveur compte pourtant parmi les moyens qui prouvent la réception (pas d'avertissement à la société).
+test('canal de la résiliation : les sept canaux du serveur, dans son ordre, chacun avec son libellé en français', () => {
+  assert.deepEqual(ORDRE_CANAUX_RESILIATION, listeDuServeur(CANAL_SERVEUR, 'CANAUX_RESILIATION'), 'même liste et même ordre que le serveur');
+  assert.deepEqual(LIBELLES_CANAL_RESILIATION, {
+    LETTRE_RECOMMANDEE: 'Lettre recommandée avec avis de réception (papier ou électronique)', LETTRE_SIMPLE: 'Lettre simple', COURRIEL: 'Courriel',
+    REMISE_EN_MAIN_PROPRE: 'Remise en main propre contre décharge', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
+    RESILIATION_EN_LIGNE: 'Fonctionnalité de résiliation en ligne', AUTRE: 'Autre',
+  });
+});
+
+// Canal obligatoire (cadrage, 400 « canal absent ») : un message, sans requête ; contrôlé après les dates (l'ordre de la
+// bibliothèque : initiative, nature, réception, effet, puis canal, précision, envoi). Chaque canal de la liste suffit, quelle que
+// soit l'initiative (R-K3b3-3 : aucun refus selon le canal reçu du client ; l'avertissement de la société vient du serveur, après
+// l'enregistrement). Écarte : une résiliation sans canal laissée partir (le serveur la refuserait, 400) ; un canal refusé à la
+// société ou au client selon sa nature ; le canal contrôlé avant une date invalide.
+test('saisie d’une résiliation : le canal est obligatoire, chacun des sept admis pour le client comme pour la société, contrôlé après les dates', () => {
+  const natures = naturesProposees('CLIENT', true);
+  assert.equal(erreurSaisieResiliation(RESILIATION_COMPLETE, natures), null);
+  for (const canal of ['', undefined] as const) {
+    assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal }, natures), MESSAGE_CANAL, `canal ${String(canal)}`);
+  }
+  const { canal: _sansCanal, ...sansCle } = RESILIATION_COMPLETE;
+  assert.equal(erreurSaisieResiliation(sansCle, natures), MESSAGE_CANAL, 'clé absente');
+  for (const canal of ORDRE_CANAUX_RESILIATION.filter((c) => c !== 'AUTRE')) {
+    assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal }, natures), null, `client, ${canal}`);
+    assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, initiative: 'SOCIETE', canal }, naturesProposees('SOCIETE', true)), null, `société, ${canal}`);
+  }
+  // Ordre : les dates d'abord, le canal ensuite.
+  assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: '', dateDemande: '31-02-2027' }, natures), 'Date de réception de la résiliation invalide (JJ-MM-AAAA).');
+  assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: '', dateEffet: '' }, natures), 'Date d’effet invalide (JJ-MM-AAAA).');
+  assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: '', nature: '' }, natures), 'Indiquez la nature de la résiliation.');
+  // Le canal manquant passe avant une précision ou une date d'envoi fautive.
+  assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: '', canalPrecision: 'x', dateEnvoi: '99-99-9999' }, natures), MESSAGE_CANAL);
+});
+
+// Précision du canal « autre » : bornes du serveur (REFUS_CANAL_PRECISION, texteSansControle : 3 à 100 caractères comptés en
+// caractères et non en unités UTF-16, espaces de bord retirés, sans caractère de contrôle ni de mise en forme invisible). Pour
+// un autre canal, l'écran ignore la précision (le champ n'est montré que pour « autre ») et ne l'envoie pas : le serveur la
+// refuserait (REFUS_CANAL_PRECISION_INATTENDUE). Écarte : 2 ou 101 caractères admis ; des espaces de bord comptés ; un emoji compté
+// pour deux (99 emojis refusés) ; une tabulation, un saut de ligne ou une espace insécable invisible (U+200B) admis ; une
+// précision exigée ou envoyée pour un autre canal.
+test('saisie d’une résiliation : « Autre » exige une précision de 3 à 100 caractères sans caractère de contrôle ; ignorée pour un autre canal', () => {
+  assert.equal(CANAL_PRECISION_MIN, 3);
+  assert.equal(CANAL_PRECISION_MAX, 100);
+  assert.ok(CANAL_SERVEUR.includes('precision = vide ? null : texteSansControle(brute, 3, 100);'), 'bornes du serveur : 3 à 100');
+  const natures = naturesProposees('CLIENT', true);
+  const autre = (canalPrecision: string | undefined) => erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: 'AUTRE', canalPrecision }, natures);
+  for (const precision of [undefined, '', '   ', 'ab', ' ab ', 'a'.repeat(101), 'Fax\u0009reçu', 'Fax\nreçu', 'Fax\u200Breçu', '😀'.repeat(101)]) {
+    assert.equal(autre(precision), MESSAGE_PRECISION, `précision ${JSON.stringify(precision)}`);
+  }
+  for (const precision of ['Fax', ' Fax ', 'a'.repeat(100), `  ${'a'.repeat(100)}  `, '😀😀😀', '😀'.repeat(99), 'Remis au technicien sur place']) {
+    assert.equal(autre(precision), null, `précision ${JSON.stringify(precision)}`);
+  }
+  // Autre canal : la précision, même fautive, n'est pas contrôlée.
+  for (const canalPrecision of ['', 'ab', 'Fax\nreçu', 'a'.repeat(101)]) {
+    assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: 'COURRIEL', canalPrecision }, natures), null, `courriel, précision ${JSON.stringify(canalPrecision)}`);
+  }
+  assert.equal(MESSAGE_PRECISION, `Précisez le canal « autre » (de ${CANAL_PRECISION_MIN} à ${CANAL_PRECISION_MAX} caractères, sans caractère de contrôle).`);
+});
+
+// Date d'envoi facultative (cadrage : « au plus tard la réception » ; R-K3b3-4 : sans effet sur aucun calcul) : vide ou faite
+// d'espaces, aucun contrôle ; saisie, JJ-MM-AAAA valide et au plus tard la date de réception (le jour même admis, le lendemain
+// refusé, comme REFUS_ENVOI_APRES_RECEPTION du serveur, comparaison de jours). Écarte : une date d'envoi exigée ; une date ISO,
+// impossible ou au format libre admise ; le jour même refusé (« avant » strict) ; le lendemain admis ; une comparaison au fuseau
+// du processus (Gambier) qui décalerait d'un jour ; la date d'envoi comparée à la date d'effet.
+test('saisie d’une résiliation : date d’envoi facultative, JJ-MM-AAAA valide, au plus tard la réception (le jour même oui, le lendemain non)', () => {
+  const natures = naturesProposees('CLIENT', true);
+  const envoi = (dateEnvoi: string | undefined) => erreurSaisieResiliation({ ...RESILIATION_COMPLETE, dateEnvoi }, natures);
+  for (const vide of [undefined, '', '   ']) assert.equal(envoi(vide), null, `date d’envoi ${JSON.stringify(vide)}`);
+  for (const date of ['2027-02-09', '31-02-2027', '09/02/2027', '9-2-2027', '00-01-0000', 'hier']) {
+    assert.equal(envoi(date), MESSAGE_ENVOI, `date d’envoi « ${date} »`);
+  }
+  assert.equal(envoi('10-02-2027'), null, 'le jour même de la réception');
+  assert.equal(envoi(' 09-02-2027 '), null, 'la veille, espaces de bord retirés');
+  assert.equal(envoi('31-12-2026'), null, 'une autre année');
+  assert.equal(envoi('11-02-2027'), MESSAGE_ENVOI_APRES, 'le lendemain de la réception');
+  assert.equal(envoi('01-01-2028'), MESSAGE_ENVOI_APRES, 'l’année suivante');
+  // Comparée à la réception, et non à la date d'effet (10-03-2027).
+  assert.equal(envoi('01-03-2027'), MESSAGE_ENVOI_APRES, 'avant la date d’effet mais après la réception');
+  assert.equal(MESSAGE_ENVOI_APRES, CANAL_SERVEUR.match(/export const REFUS_ENVOI_APRES_RECEPTION = '([^']+)';/)?.[1], 'même texte que le refus du serveur');
+  // Ordre : la précision de « autre » avant la date d'envoi.
+  assert.equal(erreurSaisieResiliation({ ...RESILIATION_COMPLETE, canal: 'AUTRE', canalPrecision: '', dateEnvoi: '99-99-9999' }, natures), MESSAGE_PRECISION);
+});
+
+// Corps envoyé (cadrage : `canal`, `canalPrecision` pour AUTRE seulement, `dateEnvoi` facultative) : le canal toujours ; la
+// précision seulement pour « autre », rognée ; la date d'envoi seulement saisie, telle qu'écrite (le serveur lit JJ-MM-AAAA).
+// Écarte : une précision envoyée avec un autre canal (le serveur la refuserait, 400) ; une précision non rognée ; `dateEnvoi: ''`
+// ou une date convertie en AAAA-MM-JJ ; un canal omis du corps (le serveur refuserait).
+test('corps de la résiliation : canal toujours, précision seulement pour « Autre » (rognée), date d’envoi seulement saisie, telle qu’écrite', () => {
+  const base = { dateDemande: '10-02-2027', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '10-03-2027', motif: 'Motif' };
+  assert.deepEqual(corpsResiliation({ ...RESILIATION_COMPLETE, canal: 'AUTRE', canalPrecision: '  Remis au technicien  ', dateEnvoi: ' 09-02-2027 ' }, 'Motif'),
+    { ...base, canal: 'AUTRE', canalPrecision: 'Remis au technicien', dateEnvoi: '09-02-2027' });
+  for (const canal of ORDRE_CANAUX_RESILIATION.filter((c) => c !== 'AUTRE')) {
+    const corps = corpsResiliation({ ...RESILIATION_COMPLETE, canal, canalPrecision: 'Précision restée du choix « Autre »' }, 'Motif');
+    assert.deepEqual(corps, { ...base, canal }, `${canal} : ni précision ni date d’envoi`);
+  }
+  for (const dateEnvoi of [undefined, '', '  ']) {
+    assert.ok(!('dateEnvoi' in corpsResiliation({ ...RESILIATION_COMPLETE, dateEnvoi }, 'Motif')), `date d’envoi ${JSON.stringify(dateEnvoi)} : aucune clé`);
+  }
+  assert.equal(corpsResiliation({ ...RESILIATION_COMPLETE, dateEnvoi: '09-02-2027' }, 'Motif').dateEnvoi, '09-02-2027');
+  // « Autre » sans précision saisie : la clé part vide (le contrôle de saisie l'arrête avant ; le serveur la refuserait).
+  assert.equal(corpsResiliation({ ...RESILIATION_COMPLETE, canal: 'AUTRE' }, 'Motif').canalPrecision, '');
+});
+
+// Intitulé du choix du canal et aide de la date d'envoi (cadrage : « Reçue par » / « Envoyée par » ; textes : choix d'affichage
+// par défaut, à confirmer, relevés tels que la bibliothèque les écrit). Le composant affiche l'intitulé selon l'initiative, la
+// liste des sept canaux avec « Choisir le canal » sans canal choisi d'avance, la précision seulement pour « autre », et l'aide de
+// la date d'envoi. Écarte : « réception » pour la société, qui envoie ; un canal choisi d'avance ; la précision montrée pour un
+// autre canal ; une aide qui annoncerait un effet de la date d'envoi sur le préavis.
+test('formulaire de la résiliation : « Canal de réception » pour le client, « Canal d’envoi … au client » pour la société ; liste sans canal choisi d’avance ; précision sous « Autre » seulement ; aide de la date d’envoi', () => {
+  assert.equal(intituleCanalSaisie('CLIENT'), 'Canal de réception de la résiliation');
+  assert.equal(intituleCanalSaisie(''), 'Canal de réception de la résiliation');
+  assert.equal(intituleCanalSaisie('SOCIETE'), 'Canal d’envoi de la résiliation au client');
+  // Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot (commit 3e32040d) : Iris compte le préavis
+  // depuis la réception, sans affirmer la règle de droit (V-1029-1, à vérifier).
+  assert.equal(AIDE_DATE_ENVOI, 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : Iris compte le préavis depuis la date de réception.');
+  const texte = readFileSync(COMPOSANT, 'utf8');
+  assert.ok(texte.includes('{intituleCanalSaisie(saisie.initiative)}'), 'intitulé selon l’initiative saisie');
+  assert.ok(texte.includes('<option value="">Choisir le canal</option>'), 'option vide « Choisir le canal »');
+  assert.ok(texte.includes('{ORDRE_CANAUX_RESILIATION.map((c) => <option key={c} value={c}>{LIBELLES_CANAL_RESILIATION[c]}</option>)}'), 'les sept canaux, libellés en français');
+  assert.match(texte, /\{saisie\.canal === 'AUTRE' && <label htmlFor=\{`\$\{id\}-precision`\}[^>]*>Précision du canal \(obligatoire\)/, 'précision sous « Autre » seulement');
+  assert.ok(texte.includes('Date d’envoi, facultative (JJ-MM-AAAA)'), 'libellé de la date d’envoi (N2 du contrôle de cohérence, commit 3e32040d)');
+  assert.ok(!texte.includes('Date d’envoi (facultative) (JJ-MM-AAAA)'), 'plus de double parenthèse');
+  assert.ok(texte.includes('{AIDE_DATE_ENVOI}'), 'aide de la date d’envoi affichée');
 });

@@ -456,8 +456,10 @@ if (!TEST_DATABASE_URL) {
       // routes de la facture de l'engagement restant à courir jusqu'au terme (lot K-3a-3a : aperçu et création du brouillon ; gardes
       // du registre et des factures, session seulement, aucune route /api/v1), plus POST /api/contrats-recurrents/:id/resiliation/correction
       // (lot K-3a-4 : correction motivée de la date d'effet d'une résiliation notée, garde du registre, session seulement, aucune
+      // route /api/v1), plus les 4 routes de la confirmation de la résiliation (lot K-3b-3 : liste des résiliations à confirmer,
+      // état et confirmations d'un contrat, confirmation notée et son annulation ; garde du registre, session seulement, aucune
       // route /api/v1).
-      assert.equal(routesSession.length, 254, 'routes de session de la table de D1a-1');
+      assert.equal(routesSession.length, 258, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

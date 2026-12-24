@@ -114,6 +114,9 @@ test('facture réglée au-delà de la date d’effet (E1) : l’administration c
     expect((await a.lire<{ solde: { resteDu: number } }>(`/factures/${facture.id}/reglements`)).solde.resteDu, 'facture réglée en entier').toBe(0);
     const note = await a.envoyer<{ avertissements: string[] }>('post', `/contrats-recurrents/${contrat.id}/resiliation`, {
       dateDemande: '23-05-2026', initiative: 'SOCIETE', nature: 'ORDINAIRE', dateEffet: '23-06-2026', motif: `Fin du service du parcours ${suffixe}`,
+      // Lot K-3b-3 : canal obligatoire (option recommandée appliquée, choix par défaut, à confirmer) ; une lettre recommandée
+      // prouve la réception : aucun avertissement de canal ne s'ajoute à celui de la période facturée.
+      canal: 'LETTRE_RECOMMANDEE',
     });
     expect(note.avertissements).toEqual(['Une période est déjà facturée au-delà de la date d’effet : à partir du 23-06-2026, créditez la part qui suit cette date depuis la fiche du contrat (« Créditer la part après la date d’effet »), ou abandonnez son brouillon puis facturez la période raccourcie.']);
 
@@ -203,7 +206,7 @@ test('avant la date d’effet : l’échéancier dit à partir de quel jour l’
     const client = await creerClient(`avoir avant l’effet ${suffixe}`);
     const contrat = await abonnementAnnuel(a, client.id, `Abonnement résilié avant l’effet K3A2B ${suffixe}`, `Supervision K3A2B ${suffixe}`, { dateDebut: '01-01-2025', prix: '100', tauxRemise: null, preavisMois: 1 });
     const facture = await factureEmise(a, contrat.id, '2025-01-01', 1200);
-    await a.envoyer('post', `/contrats-recurrents/${contrat.id}/resiliation`, { dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif: `Résiliation du parcours ${suffixe}` });
+    await a.envoyer('post', `/contrats-recurrents/${contrat.id}/resiliation`, { dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif: `Résiliation du parcours ${suffixe}`, canal: 'LETTRE_RECOMMANDEE' });
 
     const page = await connexion('SA');
     await page.route(`**/api/contrats-recurrents/${contrat.id}/echeancier`, async (route) => {

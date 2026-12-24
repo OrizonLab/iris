@@ -405,12 +405,12 @@ if (!TEST_DATABASE_URL) {
       // Résiliation notée (lot K-3a-2a) : un contrat récurrent du client actif, résilié à effet dans trente jours (faute du
       // prestataire, sans préavis), dont la résiliation s'annule (accord du client du jour).
       const recurrentResilie = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié de la matrice des journaux', dateDebut: d.aujourdhui, periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
-      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice des journaux' });
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResilie.id}/resiliation`, { dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(30), motif: 'TEST résiliation préalable de la matrice des journaux', canal: 'LETTRE_RECOMMANDEE' });
       CIBLES_PROPRES['contrat-recurrent-resilie'] = { ids: { id: recurrentResilie.id } };
       // Correction de la date d'effet (lot K-3a-4) : un contrat récurrent du client actif commencé soixante jours avant ce jour,
       // résilié pour faute du prestataire (reçue quarante jours avant ce jour) à effet vingt jours avant ce jour, sans facture.
       const recurrentResiliePasse = await api(SA, 'POST', '/api/contrats-recurrents', { clientId: d.clientActif, type: 'ABONNEMENT', libelle: 'TEST Contrat récurrent résilié, effet passé, de la matrice des journaux', dateDebut: jourSociete(-60), periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 1, regimeConsommateur: false }, 201);
-      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResiliePasse.id}/resiliation`, { dateDemande: jourSociete(-40), initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(-20), motif: 'TEST résiliation passée de la matrice des journaux' });
+      await api(SA, 'POST', `/api/contrats-recurrents/${recurrentResiliePasse.id}/resiliation`, { dateDemande: jourSociete(-40), initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: jourSociete(-20), motif: 'TEST résiliation passée de la matrice des journaux', canal: 'LETTRE_RECOMMANDEE' });
       CIBLES_PROPRES['contrat-recurrent-resilie-passe'] = { ids: { id: recurrentResiliePasse.id } };
       // Intervention terminée marquée « à suivre » (retrait de la marque), comme D1a-5b.
       const aSuivre = await api(SA, 'POST', '/api/interventions', { clientId: d.clientActif, titre: 'TEST Intervention à suivre de la matrice des journaux' }, 201);
@@ -786,7 +786,8 @@ if (!TEST_DATABASE_URL) {
         // Résiliation notée et son annulation (lot K-3a-2a ; « Oui, motifs légaux compris », « Avant l'effet, accord noté ») :
         // entrées RESILIATION et ANNULATION_RESILIATION au journal du contrat récurrent (cible CONTRAT_RECURRENT), motivées ;
         // l'annulation porte l'accord du client (date et moyen) dans son « après ».
-        ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation', 'contrat-recurrent-actif', 'défaut, corps demande et effet du jour, client, faute du prestataire, motif', () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation') }));
+        // Lot K-3b-3 : le canal, obligatoire, est une lettre recommandée (nom du corps inchangé).
+        ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation', 'contrat-recurrent-actif', 'défaut, corps demande et effet du jour, client, faute du prestataire, motif', () => ({ dateDemande: d.aujourdhui, initiative: 'CLIENT', nature: 'FAUTE_PRESTATAIRE', dateEffet: d.aujourdhui, motif: motif('résiliation'), canal: 'LETTRE_RECOMMANDEE' }));
         ajouter(compte, 'POST /api/contrats-recurrents/:id/resiliation/annulation', 'contrat-recurrent-resilie', 'défaut, corps motif, accord du client du jour et son moyen', () => ({ motif: motif('annulation de la résiliation'), dateAccordClient: d.aujourdhui, moyenAccordClient: 'TEST courriel du client' }));
         // Correction motivée de la date d'effet (lot K-3a-4 ; « Oui, correction motivée ») : entrée CORRECTION_RESILIATION au journal
         // du contrat récurrent (cible CONTRAT_RECURRENT), motivée.

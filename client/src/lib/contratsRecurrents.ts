@@ -45,6 +45,9 @@ export type ContratRecurrent = {
   resiliationJusquAuTerme?: boolean; resiliationTermeLe?: string | null;
   // Correction motivée de la date d'effet (lot K-3a-4) : horodatage de la dernière correction (null sans correction).
   resiliationCorrigeeLe?: string | null;
+  // Canal de la résiliation (lot K-3b-3) : vide pour une résiliation notée avant le lot ; précision pour « autre » ; date d'envoi
+  // facultative.
+  resiliationCanal?: CanalResiliation | null; resiliationCanalPrecision?: string | null; resiliationEnvoyeeLe?: string | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -57,15 +60,39 @@ export const LIBELLES_NATURE_RESILIATION: Record<NatureResiliation, string> = {
   ORDINAIRE: 'Ordinaire, avec le préavis du contrat', DEFAUT_INFORMATION: 'Défaut d’information avant reconduction (art. L215-1 du code de la consommation)',
   RETRACTATION: 'Rétractation', FAUTE_PRESTATAIRE: 'Inexécution ou mauvaise exécution par le prestataire', MOTIF_CONTRAT: 'Motif prévu au contrat',
 };
+// Canal de la résiliation (lot K-3b-3) : reçue par la société quand le client résilie, envoyée par elle sinon. Liste fixe du
+// serveur (canalResiliation.ts) ; libellés : choix d'affichage par défaut, à confirmer.
+export type CanalResiliation = 'LETTRE_RECOMMANDEE' | 'LETTRE_SIMPLE' | 'COURRIEL' | 'REMISE_EN_MAIN_PROPRE' | 'ACTE_COMMISSAIRE_JUSTICE' | 'RESILIATION_EN_LIGNE' | 'AUTRE';
+export const LIBELLES_CANAL_RESILIATION: Record<CanalResiliation, string> = {
+  LETTRE_RECOMMANDEE: 'Lettre recommandée avec avis de réception (papier ou électronique)', LETTRE_SIMPLE: 'Lettre simple', COURRIEL: 'Courriel',
+  REMISE_EN_MAIN_PROPRE: 'Remise en main propre contre décharge', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
+  RESILIATION_EN_LIGNE: 'Fonctionnalité de résiliation en ligne', AUTRE: 'Autre',
+};
+export const ORDRE_CANAUX_RESILIATION = Object.keys(LIBELLES_CANAL_RESILIATION) as CanalResiliation[];
+export const libelleCanalResiliation = (canal: unknown, precision: unknown): string | null => {
+  if (typeof canal !== 'string' || !canal) return null;
+  const libelle = LIBELLES_CANAL_RESILIATION[canal as CanalResiliation] ?? canal;
+  return canal === 'AUTRE' && typeof precision === 'string' && precision ? `${libelle} : ${precision}` : libelle;
+};
+export const intituleCanalResiliation = (initiative: unknown) => (initiative === 'SOCIETE' ? 'Envoyée par' : 'Reçue par');
 export const resiliationNotee = (c: Pick<ContratRecurrent, 'resiliationEffetLe'>) => Boolean(c.resiliationEffetLe);
 // Lignes de la fiche pour une résiliation notée (vide sans résiliation).
 export function lignesResiliation(c: ContratRecurrent): [string, string][] {
   if (!c.resiliationEffetLe) return [];
   return [
     ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de réception de la résiliation', jourDe(c.resiliationDemandeLe ?? '')],
+    ...canalEtEnvoi(c.resiliationInitiative, c.resiliationCanal, c.resiliationCanalPrecision, c.resiliationEnvoyeeLe),
     ['Initiative', c.resiliationInitiative ? LIBELLES_INITIATIVE_RESILIATION[c.resiliationInitiative] : '—'],
     ['Nature', c.resiliationNature ? LIBELLES_NATURE_RESILIATION[c.resiliationNature] : '—'], ['Motif', c.resiliationMotif ?? '—'],
     ...(c.resiliationJusquAuTerme && c.resiliationTermeLe ? [[LIBELLE_JUSQU_AU_TERME, `Oui, par une facture unique jusqu’au ${jourDe(c.resiliationTermeLe)}`] as [string, string]] : []),
+  ];
+}
+// Canal et date d'envoi (lot K-3b-3), absents pour une résiliation notée avant le lot.
+function canalEtEnvoi(initiative: unknown, canal: unknown, precision: unknown, envoi: unknown): [string, string][] {
+  const libelle = libelleCanalResiliation(canal, precision);
+  return [
+    ...(libelle ? [[intituleCanalResiliation(initiative), libelle] as [string, string]] : []),
+    ...(typeof envoi === 'string' && envoi ? [['Date d’envoi de la résiliation', jourDe(envoi)] as [string, string]] : []),
   ];
 }
 // Facturation de l'engagement restant jusqu'au terme (lot K-3a-3b) : ligne de la fiche, absente sans le choix.
@@ -551,7 +578,9 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       const nature = LIBELLES_NATURE_RESILIATION[apres?.resiliationNature as NatureResiliation] ?? '—';
       const terme = apres?.resiliationJusquAuTerme === true && typeof apres?.resiliationTermeLe === 'string'
         ? [`Engagement restant facturé jusqu’au terme, le ${jourDe(texte(apres?.resiliationTermeLe))}, par une facture unique`] : [];
-      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`, ...terme];
+      const canal = canalEtEnvoi(apres?.resiliationInitiative, apres?.resiliationCanal, apres?.resiliationCanalPrecision, apres?.resiliationEnvoyeeLe)
+        .map(([intitule, valeur]) => `${intitule} : ${valeur}`);
+      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, ...canal, `Initiative : ${initiative} ; nature : ${nature}`, ...terme];
     }
     case 'CORRECTION_RESILIATION': {
       // Lot K-3a-4 : la date d'effet (dernier jour du service) et, avec la facturation jusqu'au terme, le terme qui en découle.

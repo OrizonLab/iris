@@ -156,6 +156,18 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       application: APPLICATION_A_VENIR,
     },
     {
+      // Lot K-3b-3 : confirmations de la résiliation au client notées (code de la consommation, art. L215-1-1). Durée : question
+      // posée à Nelson le 24-12-2026, « Combien de temps garder la trace des confirmations de résiliation ? », sans réponse à
+      // l'écriture du lot ; option recommandée appliquée, même durée que l'information avant reconduction (choix par défaut, à
+      // confirmer). Aucune purge n'est encore écrite : suppression refusée en base.
+      donnee: 'Confirmations de la résiliation des contrats récurrents notées (date, canal, référence, dernier jour annoncé, annulation et son motif)',
+      duree: `Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins ${dix} après l’envoi ou son annulation ; jamais pendant un gel`,
+      depart: 'Fin du contrat ; date de l’envoi ou de son annulation',
+      nature: 'Choix de la société, au-dessus du minimum légal (preuve de la confirmation donnée au client) ; choix par défaut, à confirmer',
+      source: 'Code de la consommation, art. L215-1-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
+      application: APPLICATION_A_VENIR,
+    },
+    {
       donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
       duree: `Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : ${dix} (règle des ${dix}), et pas avant la suppression des comptes rendus des interventions du chantier`,
       depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',

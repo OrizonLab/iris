@@ -61,7 +61,9 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
     lignes: [{ designation, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '100', periodePrix: 'MOIS', tauxTva: '20', dateDebut: '01-01-2025' }],
   }, 201);
   const motif = `Déménagement du client ${suffixe}`;
-  const resiliation = { dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif };
+  // Lot K-3b-3 : le canal est obligatoire (carte du 24-12-2026 sans réponse, option recommandée appliquée, choix par défaut, à
+  // confirmer) ; la fiche le montre sous « Reçue par ».
+  const resiliation = { dateDemande: '10-02-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '17-03-2025', motif, canal: 'LETTRE_RECOMMANDEE' };
   const assistante = await envoyer<{ id: string; name: string }>('post', '/users', { email: `k3a2a.at.${suffixe}@iris.test`, name: `Assistante technique résiliation ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' }, 201);
 
   // 1. Abonnement résilié par l'API, relu par l'API.
@@ -77,11 +79,13 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   await expect(page.getByRole('heading', { level: 1, name: contrat.libelle })).toBeVisible();
   const bloc = page.locator('div[aria-labelledby="titre-resiliation"]');
   await expect(page.getByRole('heading', { level: 2, name: 'Résiliation notée', exact: true })).toBeVisible();
+  // Canal juste après la date de réception (N2 du contrôle de cohérence de la PR #1029, commit 3e32040d).
   expect(await definitions(bloc)).toEqual([
-    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de réception de la résiliation', '10-02-2025'], ['Initiative', 'Le client'],
+    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de réception de la résiliation', '10-02-2025'],
+    ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'], ['Initiative', 'Le client'],
     ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
   ]);
-  await expect(bloc).not.toContainText(/\d{4}-\d{2}-\d{2}|CLIENT|ORDINAIRE|null/);
+  await expect(bloc).not.toContainText(/\d{4}-\d{2}-\d{2}|CLIENT|ORDINAIRE|LETTRE_RECOMMANDEE|null/);
   // Le contrat ne se modifie plus tant que la résiliation est notée : boutons « Modifier » et « Modifier l’augmentation
   // annuelle » masqués (prix gelé, le serveur refuse aussi le taux) ; la clôture reste proposée.
   await expect(page.getByRole('button', { name: 'Modifier', exact: true })).toHaveCount(0);
@@ -107,6 +111,7 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   expect(await entrees.evaluateAll((items) => items.map((li) => li.querySelector('span')?.textContent ?? ''))).toEqual(['Résiliation notée', 'Création']);
   await expect(entrees.nth(0)).toContainText('Résiliation reçue le 10-02-2025 ; dernier jour du service : 17-03-2025');
   await expect(entrees.nth(0)).toContainText('Initiative : le client ; nature : Ordinaire, avec le préavis du contrat');
+  await expect(entrees.nth(0)).toContainText('Reçue par : Lettre recommandée avec avis de réception (papier ou électronique)');
   await expect(entrees.nth(0)).toContainText(`Motif : ${motif}`);
   await expect(entrees.nth(0)).toContainText(/ · \d{2}-\d{2}-\d{4} \d{2}:\d{2} · /);
   expect((await historique(page).textContent()) ?? '').not.toMatch(/[{}]|\d{4}-\d{2}-\d{2}|T\d{2}:\d{2}|resiliation|RESILIATION|CLIENT|ORDINAIRE|null/);

@@ -4,6 +4,7 @@ import { CalendarRange, FilePlus2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
 import { FacturationAutomatique } from '../components/FacturationAutomatique';
+import { ResiliationsAConfirmer } from '../components/ResiliationsAConfirmer';
 import { gereLesFactures } from '../lib/droits';
 import { jourCivilEntrepriseIso } from '../lib/dateFormatting';
 import { useCompanyTimezone } from '../companyTimezoneContext';
@@ -22,7 +23,8 @@ import {
 // transmettre, périodes dues sans facture) suit la liste, pour les comptes qui gèrent aussi les factures. Depuis K-3b-1 : la date
 // d'effet d'une résiliation notée s'affiche sous le contrat, et le filtre propose « Résiliés à clôturer » (contrat actif, date
 // d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »). Depuis K-3b-2 : un lien
-// mène aux reconductions à informer (L215-1).
+// mène aux reconductions à informer (L215-1). Depuis K-3b-3 : les résiliations à confirmer d'un client consommateur ou
+// non-professionnel (L215-1-1) s'affichent en tête du registre.
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -64,6 +66,7 @@ export default function ContratsRecurrents() {
         <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
       </div>
     </div>
+    <ResiliationsAConfirmer />
     {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
     <label className="text-sm text-gray-700 flex items-center gap-2">Statut
       <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | '')}>
