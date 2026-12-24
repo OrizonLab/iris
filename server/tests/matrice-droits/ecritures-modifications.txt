@@ -427,6 +427,10 @@ AD | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation |
 AD | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-actif | défaut, corps envoi du jour, courriel | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AD | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-resilie | défaut, corps envoi du jour, courriel | 201 écrit (ConfirmationResiliation)
+AD | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | confirmation-resiliation | défaut, corps motif | 200 écrit (ConfirmationResiliation)
+AD | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 AD | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
@@ -786,6 +790,10 @@ AD-COM | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulati
 AD-COM | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-actif | défaut, corps envoi du jour, courriel | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-resilie | défaut, corps envoi du jour, courriel | 201 écrit (ConfirmationResiliation)
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | confirmation-resiliation | défaut, corps motif | 200 écrit (ConfirmationResiliation)
+AD-COM | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AD-COM | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
@@ -1102,6 +1110,10 @@ AT | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation |
 AT | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-actif | défaut, corps envoi du jour, courriel | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+AT | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-resilie | défaut, corps envoi du jour, courriel | 201 écrit (ConfirmationResiliation)
+AT | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | confirmation-resiliation | défaut, corps motif | 200 écrit (ConfirmationResiliation)
+AT | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
@@ -2633,6 +2645,10 @@ DIR | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation 
 DIR | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 DIR | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-actif | défaut, corps envoi du jour, courriel | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+DIR | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-resilie | défaut, corps envoi du jour, courriel | 201 écrit (ConfirmationResiliation)
+DIR | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | confirmation-resiliation | défaut, corps motif | 200 écrit (ConfirmationResiliation)
+DIR | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 DIR | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 DIR | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)
@@ -3477,6 +3493,10 @@ SA | POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation |
 SA | POST /api/contrats-recurrents/:id/resiliation | contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-actif | défaut, corps motif, accord du client du jour et son moyen | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 SA | POST /api/contrats-recurrents/:id/resiliation/annulation | contrat-recurrent-resilie | défaut, corps motif, accord du client du jour et son moyen | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-actif | défaut, corps envoi du jour, courriel | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
+SA | POST /api/contrats-recurrents/:id/resiliation/confirmations | contrat-recurrent-resilie | défaut, corps envoi du jour, courriel | 201 écrit (ConfirmationResiliation)
+SA | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | confirmation-resiliation | défaut, corps motif | 200 écrit (ConfirmationResiliation)
+SA | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 SA | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 SA | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | POST /api/correspondances-unites | — | défaut, corps unité et code | 201 écrit (CorrespondanceUnite,JournalAdministration)

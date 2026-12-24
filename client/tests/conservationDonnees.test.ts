@@ -69,6 +69,13 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // encore écrite : « Pas encore appliquée », aucune suppression (refusée en base) ; nature « Choix de la société, au-dessus du
 // minimum légal », qui date la décision ; « dix ans » lu de l'API, comme sur les autres lignes (N3). Textes exacts : ceux de la
 // copie de travail de la PR #1006 après e14e73ed (bibliothèque modifiée, non commitée à l'écriture de ce test).
+// Lot K-3b-3 (confirmation de la résiliation au client, code de la consommation, art. L215-1-1) : dix-huit lignes ; une ligne
+// « Confirmations de la résiliation des contrats récurrents notées », huitième, après les informations avant reconduction et avant
+// les envois des comptes rendus (même place qu'au tableau de docs/CONSERVATION-DONNEES.md). Durée : carte « Combien de temps
+// garder la trace des confirmations de résiliation ? » posée à Nelson le 24-12-2026, sans réponse à l'écriture de ce test ;
+// option recommandée appliquée (« Fin du contrat plus 5 ans », même durée que l'information avant reconduction), choix par
+// défaut, à confirmer. Aucune purge n'est encore écrite : « Pas encore appliquée ». Textes exacts : ceux du commit du code
+// (a3123f58).
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -110,10 +117,12 @@ const valeurs = (autres: Partial<ValeursConservation>): ValeursConservation => (
 // Lot K-2d : ligne des transmissions notées hors d'Iris, cinquième, entre les envois des pièces et les passages, qui deviennent sixièmes.
 // Lot K-3b-2 : ligne des informations avant reconduction notées, septième, entre les passages et les envois des comptes rendus,
 // qui deviennent huitièmes (chaque ligne suivante descend d'un rang).
+// Lot K-3b-3 : ligne des confirmations de la résiliation notées, huitième, entre les informations avant reconduction et les envois
+// des comptes rendus, qui deviennent neuvièmes (chaque ligne suivante descend d'un rang).
 const RANG = {
   compteRenduSigne: 0, compteRenduNonSigne: 1, journalFactures: 2, envoisPieces: 3, transmissions: 4, passagesFacturation: 5,
-  informationsReconduction: 6, envoisComptesRendus: 7, chantiersComptables: 8, identiteFiscale: 9, interventions: 10, sansLienComptable: 11,
-  autreEntreeChantiers: 12, referentiels: 13, autresTypes: 14, signatureDevis: 15, gel: 16,
+  informationsReconduction: 6, confirmationsResiliation: 7, envoisComptesRendus: 8, chantiersComptables: 9, identiteFiscale: 10,
+  interventions: 11, sansLienComptable: 12, autreEntreeChantiers: 13, referentiels: 14, autresTypes: 15, signatureDevis: 16, gel: 17,
 } as const;
 
 // Témoin : les valeurs lues dans les sources du serveur sont celles du cadrage (« 90 jours et 5 ans à l'installation », dix
@@ -125,7 +134,7 @@ test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, a
   });
 });
 
-// Référence complète des dix-sept lignes (seize avant le lot K-3b-2, quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
+// Référence complète des dix-huit lignes (dix-sept avant le lot K-3b-3, seize avant le lot K-3b-2, quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
 // l'expert-comptable sur la SHA de la PR, choix C3 ; textes corrigés après sa relecture du 19-12-2026 sur la PR 958 : réserve
 // RT-958-1 et corrections des lignes 1, 4, 7, 8, 10, 11 et 12, nature légale « Règle légale, non réglable » ; lot C-a : lignes 1,
 // 5 et 8 appliquées, rattachements de RB-1 écrits, ligne 2 du compte rendu non signé, durée supplémentaire). Un changement de
@@ -224,6 +233,22 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Pas encore appliquée : conservées sans limite pour l’instant',
   },
   {
+    // Lot K-3b-3 (code de la consommation, art. L215-1-1) ; durée : carte « Combien de temps garder la trace des confirmations de
+    // résiliation ? » posée à Nelson le 24-12-2026, sans réponse ; option recommandée appliquée (« Fin du contrat plus 5 ans »,
+    // même durée que l'information avant reconduction), choix par défaut, à confirmer. Lectures écartées : la ligne absente
+    // (confirmations gardées sans être nommées) ; la ligne fondue dans celle des informations avant reconduction ; « Dix ans après
+    // l'envoi » seul, ou la fin du contrat seule, sans le plancher ; l'annulation oubliée comme point de départ ; le gel oublié ;
+    // « Appliquée » ou « Jamais supprimées » (aucune purge n'est encore écrite) ; une nature légale non réglable ; une nature qui
+    // dirait la durée « décidée » (la carte est sans réponse) ; une source sans l'article L215-1-1, ou l'article L215-1 de
+    // l'information avant reconduction.
+    donnee: 'Confirmations de la résiliation des contrats récurrents notées (date, canal, référence, dernier jour annoncé, annulation et son motif)',
+    duree: 'Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins dix ans après l’envoi ou son annulation ; jamais pendant un gel',
+    depart: 'Fin du contrat ; date de l’envoi ou de son annulation',
+    nature: 'Choix de la société, au-dessus du minimum légal (preuve de la confirmation donnée au client) ; choix par défaut, à confirmer',
+    source: 'Code de la consommation, art. L215-1-1 ; fiche F10029 de Service Public Entreprendre (contrats et correspondance commerciale : cinq ans) ; BOI-BIC-DECLA-30-10-20-40 § 490',
+    application: 'Pas encore appliquée : conservées sans limite pour l’instant',
+  },
+  {
     donnee: 'Envois des comptes rendus d’intervention et des rapports de chantier',
     duree: 'Envoi d’un compte rendu : celle des entrées de sa chaîne d’interventions (ligne du journal des interventions), et pas avant la suppression des comptes rendus de l’intervention ; envoi d’un rapport de chantier : dix ans (règle des dix ans), et pas avant la suppression des comptes rendus des interventions du chantier',
     depart: 'Compte rendu : celui de sa chaîne d’interventions ; rapport de chantier : date de l’envoi',
@@ -307,9 +332,9 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
 ];
 
-test('à l’installation, le tableau a dix-sept lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
+test('à l’installation, le tableau a dix-huit lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
   const lignes = lignesConservation(INSTALLATION);
-  assert.equal(lignes.length, 17);
+  assert.equal(lignes.length, 18);
   lignes.forEach((ligne, rang) => assert.deepEqual(ligne, REFERENCE_INSTALLATION[rang], `ligne ${rang + 1}`));
 });
 
@@ -351,14 +376,17 @@ test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de
 // Lot K-3b-2 : les informations avant reconduction notées ne sont pas encore appliquées (durée décidée par Nelson le 23-12-2026,
 // « Fin du contrat plus 5 ans », mais aucune purge n'est encore écrite). Lectures écartées : « Appliquée » (aucune purge
 // n'existe) ; « Jamais supprimées » (la purge viendra, avec la durée décidée).
-test('seules la signature d’un devis et les informations avant reconduction notées (K-3b-2) ne sont pas encore appliquées ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les treize autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique et les transmissions notées hors d’Iris (lots C-a, C-b, K-2c et K-2d, B3)', () => {
+// Lot K-3b-3 : les confirmations de la résiliation notées ne sont pas encore appliquées non plus (durée : option recommandée
+// appliquée, choix par défaut, à confirmer ; aucune purge n'est encore écrite). Lectures écartées : « Appliquée » ; « Jamais
+// supprimées ».
+test('seules la signature d’un devis, les informations avant reconduction notées (K-3b-2) et les confirmations de la résiliation notées (K-3b-3) ne sont pas encore appliquées ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les treize autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique et les transmissions notées hors d’Iris (lots C-a, C-b, K-2c et K-2d, B3)', () => {
   assert.equal(APPLICATION_APPLIQUEE, 'Appliquée : supprimées chaque jour une fois la durée échue');
   assert.equal(APPLICATION_A_VENIR, 'Pas encore appliquée : conservées sans limite pour l’instant');
   assert.equal(APPLICATION_JAMAIS, 'Jamais supprimées');
   assert.equal(APPLICATION_GEL, 'Appliqué : la purge ne supprime aucune de ces données d’un client gelé');
   const lignes = lignesConservation(INSTALLATION);
   const rangs = (etat: string) => lignes.flatMap((l, rang) => (l.application === etat ? [rang] : []));
-  assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.informationsReconduction, RANG.signatureDevis]);
+  assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.informationsReconduction, RANG.confirmationsResiliation, RANG.signatureDevis]);
   assert.deepEqual(rangs(APPLICATION_JAMAIS), [RANG.autreEntreeChantiers]);
   assert.deepEqual(rangs(APPLICATION_GEL), [RANG.gel]);
   assert.equal(rangs(APPLICATION_APPLIQUEE).length, 13);
@@ -409,6 +437,12 @@ test('les six durées légales de dix ans, dont les transmissions notées hors d
   // légale non réglable ; une nature muette sur la décision.
   assert.equal(lignes[RANG.informationsReconduction].nature, 'Choix de la société, au-dessus du minimum légal (preuve de l’information du client) ; durée décidée le 23-12-2026');
   assert.ok(!lignes[RANG.informationsReconduction].nature.startsWith(NATURE_LEGALE), 'informations avant reconduction : pas une nature légale');
+  // Lot K-3b-3 : la preuve de la confirmation donnée au client est un choix de la société ; la durée est l'option recommandée
+  // appliquée (carte du 24-12-2026 sans réponse), choix par défaut, à confirmer. Lectures écartées : une nature légale non
+  // réglable ; « durée décidée » (aucune réponse de Nelson) ; la nature des informations avant reconduction reprise telle quelle.
+  assert.equal(lignes[RANG.confirmationsResiliation].nature, 'Choix de la société, au-dessus du minimum légal (preuve de la confirmation donnée au client) ; choix par défaut, à confirmer');
+  assert.ok(!lignes[RANG.confirmationsResiliation].nature.startsWith(NATURE_LEGALE), 'confirmations de la résiliation : pas une nature légale');
+  assert.ok(!/décidée/.test(lignes[RANG.confirmationsResiliation].nature), 'confirmations de la résiliation : aucune durée décidée');
   assert.equal(lignes.filter((l) => l.nature === NATURE_LEGALE).length, 6, 'aucune autre ligne « Règle légale, non réglable » seule');
   assert.deepEqual(lignes.filter((l) => l.nature.startsWith(NATURE_LEGALE)).map((l) => l.donnee),
     [RANG.journalFactures, RANG.envoisPieces, RANG.transmissions, RANG.passagesFacturation, RANG.chantiersComptables, RANG.identiteFiscale, RANG.referentiels].map((rang) => lignes[rang].donnee),
@@ -463,6 +497,10 @@ test('les durées affichées sont celles que rend l’API : 37 jours, trois ans 
   assert.equal(lignes[RANG.informationsReconduction].duree, 'Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
   const sansDuree = (l: LigneConservation) => Object.fromEntries(Object.entries(l).filter(([colonne]) => colonne !== 'duree'));
   assert.deepEqual(sansDuree(lignes[RANG.informationsReconduction]), sansDuree(lignesConservation(INSTALLATION)[RANG.informationsReconduction]), 'informations avant reconduction : seule la durée suit l’API');
+  // Lot K-3b-3 : même règle pour les confirmations de la résiliation (plancher de dix ans lu de l'API, cinquième année écrite).
+  // Lectures écartées : « dix ans » écrit en dur ; « la troisième année » (réglage des données sans lien comptable).
+  assert.equal(lignes[RANG.confirmationsResiliation].duree, 'Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
+  assert.deepEqual(sansDuree(lignes[RANG.confirmationsResiliation]), sansDuree(lignesConservation(INSTALLATION)[RANG.confirmationsResiliation]), 'confirmations de la résiliation : seule la durée suit l’API');
   // Plus aucune trace de dix ans : ni dans les lignes, ni dans la règle (N3, seule source).
   const textes = [...lignes.flatMap((l) => Object.values(l)), texteRegleDixAns(7)];
   assert.deepEqual(textes.filter((t) => /\bdix\b/i.test(t)), [], 'dix ans écrits en dur');

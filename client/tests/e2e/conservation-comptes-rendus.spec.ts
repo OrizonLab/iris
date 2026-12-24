@@ -50,10 +50,11 @@ async function lignesComptesRendus(page: Page) {
   await page.getByRole('button', { name: 'Conservation', exact: true }).click();
   await lecture;
   const tableau = page.getByRole('table', { name: 'Durées de conservation des données' });
-  // Dix-sept lignes depuis le lot K-3b-2 (ligne des informations avant reconduction notées, septième, après les passages ; seize
+  // Dix-huit lignes depuis le lot K-3b-3 (ligne des confirmations de la résiliation notées, huitième) ; dix-sept depuis le lot
+  // K-3b-2 (ligne des informations avant reconduction notées, septième, après les passages ; seize
   // depuis le lot K-2d, ligne des transmissions notées hors d'Iris, cinquième, après les envois ; quinze depuis le lot K-2c, ligne
   // des passages de la facturation automatique).
-  await expect(tableau.getByRole('rowheader')).toHaveCount(17);
+  await expect(tableau.getByRole('rowheader')).toHaveCount(18);
   const lignes = await tableau.locator('tbody tr').evaluateAll((rangees) => rangees.slice(0, 2).map((tr) => [...tr.querySelectorAll('th, td')].map((cellule) => (cellule.textContent ?? '').trim())));
   // Témoin de l'ordre : la ligne 1 est celle du compte rendu signé, la ligne 2 celle du non signé.
   expect(lignes.map((ligne) => ligne[0].split(' :')[0])).toEqual(['Compte rendu d’intervention signé', 'Compte rendu d’intervention non signé']);

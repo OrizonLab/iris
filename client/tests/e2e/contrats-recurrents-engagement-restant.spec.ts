@@ -84,6 +84,8 @@ const champReception = (f: Locator) => champ(f, 'Date de réception de la résil
 const champEffet = (f: Locator) => champ(f, 'Date d’effet (dernier jour du service, inclus) (JJ-MM-AAAA)');
 const champMotif = (f: Locator) => champ(f, 'Motif (obligatoire)');
 const listeNature = (f: Locator) => f.getByRole('combobox', { name: 'Nature', exact: true });
+// Lot K-3b-3 : canal obligatoire (option recommandée appliquée, choix par défaut, à confirmer) ; intitulé de la résiliation du client.
+const listeCanal = (f: Locator) => f.getByRole('combobox', { name: 'Canal de réception de la résiliation', exact: true });
 const caseTerme = (f: Locator) => f.getByRole('checkbox', { name: CASE, exact: true });
 const blocResiliation = (page: Page) => page.locator('div[aria-labelledby="titre-resiliation"]');
 const definitions = (portee: Locator) => portee.locator('dl > div').evaluateAll((blocs) => blocs.map((b) => [b.querySelector('dt')?.textContent ?? '', b.querySelector('dd')?.textContent ?? '']));
@@ -212,6 +214,7 @@ test.describe('contrats récurrents : facture unique de l’engagement restant j
       await champReception(f).fill(fr(effet));
       await champEffet(f).fill(fr(effet));
       await champMotif(f).fill(motif);
+      await listeCanal(f).selectOption('LETTRE_RECOMMANDEE');
       await expect(f).toContainText(T7(fr(terme)));
       await expect(f).not.toContainText(AIDE_CASE);
       // Cochée : T7 disparaît, l'aide RC-1 c le remplace (B2).
@@ -225,7 +228,7 @@ test.describe('contrats récurrents : facture unique de l’engagement restant j
       const note = pageAssistante.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contrat.id}/resiliation` && r.request().method() === 'POST');
       await bouton(f, 'Confirmer la date passée').click();
       expect((await note).status()).toBe(200);
-      expect(envoisResiliation).toEqual([{ dateDemande: fr(effet), initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: fr(effet), motif, jusquAuTerme: true }]);
+      expect(envoisResiliation).toEqual([{ dateDemande: fr(effet), initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: fr(effet), motif, jusquAuTerme: true, canal: 'LETTRE_RECOMMANDEE' }]);
       expect(await resiliation(contrat.id)).toEqual([`${effet}T00:00:00.000Z`, 'CLIENT', 'ORDINAIRE', `${effet}T00:00:00.000Z`, true, `${terme}T00:00:00.000Z`]);
       await expect(f).toHaveCount(0);
       // Avertissement du serveur (RC-1 c), avec le terme.
@@ -235,6 +238,7 @@ test.describe('contrats récurrents : facture unique de l’engagement restant j
       expect(await definitions(blocResiliation(pageAssistante))).toEqual([
         ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(effet)], ['Initiative', 'Le client'],
         ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Facturation jusqu’au terme', `Oui, par une facture unique jusqu’au ${fr(terme)}`],
+        ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'],
       ]);
       const entree = historique(pageAssistante).locator('li').nth(0);
       await expect(entree.locator('span').first()).toHaveText('Résiliation notée');
@@ -448,12 +452,13 @@ test.describe('contrats récurrents : facture unique de l’engagement restant j
     await champReception(f).fill(fr(aujourdhui));
     await champEffet(f).fill(fr(aujourdhui));
     await champMotif(f).fill(motif);
+    await listeCanal(f).selectOption('COURRIEL');
     await expect(f).not.toContainText(T7(fr(terme)));
     const reponse = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contratPublic.id}/resiliation` && r.request().method() === 'POST');
     await bouton(f, 'Noter la résiliation').click();
     expect((await reponse).status()).toBe(400);
     await expect(f.getByRole('alert')).toHaveText(REFUS_ENTITE_PUBLIQUE);
-    expect(envois).toEqual([{ dateDemande: fr(aujourdhui), initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: fr(aujourdhui), motif, jusquAuTerme: true }]);
+    expect(envois).toEqual([{ dateDemande: fr(aujourdhui), initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: fr(aujourdhui), motif, jusquAuTerme: true, canal: 'COURRIEL' }]);
     await expect(caseTerme(f)).toBeChecked();
     await expect(champMotif(f)).toHaveValue(motif);
     await expect(champEffet(f)).toHaveValue(fr(aujourdhui));

@@ -490,7 +490,8 @@ if (!process.env.TEST_DATABASE_URL) {
       ]) await sousHorloge(jour, async () => assert.deepEqual((await calendrier(c.id)).reconductions, [attendu], `fenêtre, le ${jour}`));
       // La route de la résiliation applique la même règle : reçue à la date limite, effet admis la veille de la reconduction (le
       // calendrier ne suit alors plus R1) ; reçue le lendemain, la veille de la reconduction est refusée, au message exact.
-      const corps = (dateDemande) => ({ dateDemande, initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-03-2026', motif: 'TEST résiliation à la date limite' });
+      // Lot K-3b-3 : canal obligatoire pour noter une résiliation (option recommandée appliquée, choix par défaut, à confirmer).
+      const corps = (dateDemande) => ({ dateDemande, initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: '30-03-2026', motif: 'TEST résiliation à la date limite', canal: 'LETTRE_RECOMMANDEE' });
       const aLaLimite = await contratF();
       const tardive = await contratF();
       await sousHorloge('2026-01-05', async () => {
@@ -583,7 +584,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // Résiliations notées le 10-12-2025, d'effet la veille de R1 ou le jour même (préavis de 3 mois : au plus tôt le 09-03-2026).
       for (const [effet, attendu] of [['30-03-2026', []], ['31-03-2026', [F.reconduction]]]) {
         const r = await contratF();
-        await sousHorloge('2025-12-10', () => b.ok(b.appeler('post', `/contrats-recurrents/${r.id}/resiliation`, { dateDemande: '10-12-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: effet, motif: 'TEST résiliation K-3b-2' }, parSA())));
+        await sousHorloge('2025-12-10', () => b.ok(b.appeler('post', `/contrats-recurrents/${r.id}/resiliation`, { dateDemande: '10-12-2025', initiative: 'CLIENT', nature: 'ORDINAIRE', dateEffet: effet, motif: 'TEST résiliation K-3b-2', canal: 'LETTRE_RECOMMANDEE' }, parSA())));
         for (const jour of ['2025-12-15', '2026-06-01']) {
           const lu = await sousHorloge(jour, async () => ({ cal: await calendrier(r.id), liste: duContrat(await liste(), r.id) }));
           assert.deepEqual(lu.cal.reconductions.map((x) => x.dateReconduction), attendu, `effet le ${effet}, lu le ${jour}`);
@@ -1051,7 +1052,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // ordinaire, effet au plus tôt le 30-06-2026 (préavis de 3 mois, la veille du même jour ; le 01-07-2026 « de date à date »,
       // qui refuserait cette date) ; défaut d'information, effet le jour même. Témoin : le même envoi du 29-11-2025 noté sous le
       // préavis de 3 mois, inchangé, informe ; ni T-N1 ni signal inverse ne changent pour lui.
-      const resilier = (id, corps) => sousHorloge('2026-04-01', () => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation R-1006-1', dateDemande: '01-04-2026', ...corps }, parSA())));
+      const resilier = (id, corps) => sousHorloge('2026-04-01', () => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation R-1006-1', dateDemande: '01-04-2026', canal: 'LETTRE_RECOMMANDEE', ...corps }, parSA())));
       const ordinaire = { nature: 'ORDINAIRE', dateEffet: '30-06-2026' };
       const defaut = { nature: 'DEFAUT_INFORMATION', dateEffet: '01-04-2026' };
       assert.deepEqual((await resilier((await prepare(1, 3)).c.id, ordinaire)).avertissements, [TEXTES.tN1('31-03-2026')], 'T-N1 : l’envoi annonçait une autre date limite');
@@ -1192,7 +1193,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // conforme ; un envoi tardif ou annulé compté comme information ; T-N1 servi à une entreprise au régime « Non » ou avant toute
     // reconduction ; le signal inverse oublié (défaut d'information noté malgré un envoi conforme) ou servi sans envoi conforme.
     test('résiliation (N-K3b2-1) : ordinaire, après une reconduction sans envoi conforme noté (aucun, tardif ou annulé) — avertissement T-N1 au texte exact ; avec un envoi conforme, aucun ; défaut d’information noté alors qu’un envoi conforme existe — avertissement ; entreprise au régime « Non » ou avant la reconduction — aucun', async () => {
-      const resilier = (id, corps) => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation K-3b-2', ...corps }, parSA()));
+      const resilier = (id, corps) => b.ok(b.appeler('post', `/contrats-recurrents/${id}/resiliation`, { initiative: 'CLIENT', motif: 'TEST résiliation K-3b-2', canal: 'LETTRE_RECOMMANDEE', ...corps }, parSA()));
       const ordinaire = { dateDemande: '10-06-2026', nature: 'ORDINAIRE', dateEffet: '30-09-2026' };
       const defaut = { dateDemande: '10-06-2026', nature: 'DEFAUT_INFORMATION', dateEffet: '10-06-2026' };
       const prepare = async (envois = [], extra = {}) => {

@@ -191,6 +191,14 @@ const ROUTES_COMME_AD_K3B2 = [
   'POST /api/contrats-recurrents/:id/reconduction/envois', 'POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation',
 ];
 for (const route of ROUTES_COMME_AD_K3B2) ROUTES_COMME_AD.add(route);
+// Lot K-3b-3 (canal de la résiliation et confirmation notée, issue #995 ; mêmes droits que la résiliation, choix par défaut, à
+// confirmer) : la liste des résiliations à confirmer, l'état et les confirmations d'un contrat, la confirmation notée et son
+// annulation, par AT comme par l'administration.
+const ROUTES_COMME_AD_K3B3 = [
+  'GET /api/contrats-recurrents/resiliations-a-confirmer', 'GET /api/contrats-recurrents/:id/resiliation/confirmations',
+  'POST /api/contrats-recurrents/:id/resiliation/confirmations', 'POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation',
+];
+for (const route of ROUTES_COMME_AD_K3B3) ROUTES_COMME_AD.add(route);
 // Lot (k), K-1b-1 (cadrage v4.1, § 3.2.4, « Droits », choix par défaut 1, à confirmer) : l'aperçu et la création du brouillon de
 // la facture d'une échéance, sous les gardes du registre et des factures, par AT comme par l'administration (un contrat récurrent
 // n'a pas de périmètre). Les mentions du brouillon (PATCH /api/factures/:id/brouillon) suivent les routes des pièces

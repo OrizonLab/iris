@@ -685,6 +685,8 @@ if (!TEST_DATABASE_URL) {
       }, 201)).id;
       const resiliation = await api(SA, 'POST', `/api/contrats-recurrents/${d.contratEngagement}/resiliation`, {
         initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation jusqu’au terme de la matrice des factures', dateDemande: eng.demande, dateEffet: eng.effet, jusquAuTerme: true,
+        // Lot K-3b-3 : canal obligatoire (option recommandée appliquée, choix par défaut, à confirmer).
+        canal: 'LETTRE_RECOMMANDEE',
       });
       const apercuJuin = await api(SA, 'GET', `/api/contrats-recurrents/${d.contratEngagement}/echeances/2025-06-01/apercu-facture`);
       const juin = await api(SA, 'POST', `/api/contrats-recurrents/${d.contratEngagement}/echeances/2025-06-01/facture`, { dateEmission: d.aujourdhui, dateEcheance: d.aujourdhui, totalHtAttendu: apercuJuin.totalHt }, 201);

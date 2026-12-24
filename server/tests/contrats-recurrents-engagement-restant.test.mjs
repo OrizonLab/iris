@@ -162,7 +162,8 @@ if (!process.env.TEST_DATABASE_URL) {
     const ADMIS = [...ADMINISTRATION, ...ASSISTANTES];
 
     // --- Appels ---
-    const resilier = (contratId, corps, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: MOTIF, jusquAuTerme: true, ...corps }, auth);
+    // Lot K-3b-3 : canal obligatoire pour noter une résiliation (option recommandée appliquée, choix par défaut, à confirmer).
+    const resilier = (contratId, corps, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: MOTIF, canal: 'LETTRE_RECOMMANDEE', jusquAuTerme: true, ...corps }, auth);
     const resilie = (contratId, corps, auth = b.par('SA')) => b.ok(resilier(contratId, corps, auth));
     const annulerResiliation = (contratId, jour, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation/annulation`, {
       motif: 'TEST annulation de la résiliation K-3a-3a', dateAccordClient: fr(jour), moyenAccordClient: 'Courriel du client',
@@ -322,7 +323,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.match(emise.numero, /2025-\d{4}$/, 'numérotée dans la série de 2025, année de son émission');
       await b.refuse(() => annulerResiliation(ct.id, jour), 409, TEXTES.annulationFacture(emise.numero), 'annulation, administration');
       await b.refuse(() => annulerResiliation(ct.id, jour, b.par('AT')), 409, TEXTES.annulationFacture(null), 'annulation, assistante hors de son poste');
-      const effacer = [['UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationJusquAuTerme" = false, "resiliationTermeLe" = NULL WHERE "id" = $1', [ct.id]]];
+      // Lot K-3b-3 : le canal se vide avec la résiliation (CHECK ContratRecurrent_resiliation_canal_check).
+      const effacer = [['UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationJusquAuTerme" = false, "resiliationTermeLe" = NULL, "resiliationCanal" = NULL, "resiliationCanalPrecision" = NULL, "resiliationEnvoyeeLe" = NULL WHERE "id" = $1', [ct.id]]];
       assert.equal((await b.essaiSql(effacer))?.message, BASE.resiliationFacturee, 'garde en base : résiliation effacée après la facture');
       // Sans facture : l'annulation efface le choix et le terme.
       const libre = await contrat({ dateDebut: '01-01-2025', dureeEngagementMois: 24, preavisMois: 0, lignes: [ligne('Annulation sans facture', '30', { dateDebut: '01-01-2025' })] });
@@ -1226,7 +1228,8 @@ if (!process.env.TEST_DATABASE_URL) {
       await factureEmise(ct.id, '2025-06-01');
       const tenue = await tenirVerrou(b.prisma, async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "ContratRecurrent" WHERE "id" = ${ct.id} FOR UPDATE`;
-        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationJusquAuTerme" = false, "resiliationTermeLe" = NULL WHERE "id" = ${ct.id}`;
+        // Lot K-3b-3 : le canal se vide avec la résiliation.
+        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationJusquAuTerme" = false, "resiliationTermeLe" = NULL, "resiliationCanal" = NULL, "resiliationCanalPrecision" = NULL, "resiliationEnvoyeeLe" = NULL WHERE "id" = ${ct.id}`;
       }, { contexte: 'verrou du contrat tenu par le test' });
       let reponse;
       try {
@@ -1316,7 +1319,8 @@ if (!process.env.TEST_DATABASE_URL) {
       // Contrat : CHECK du choix (contrat sans résiliation : les gardes d'une résiliation notée ne jouent pas).
       const neuf = await contratE4('Base, CHECK');
       const surNeuf = (cols) => [`UPDATE "ContratRecurrent" SET ${cols} WHERE "id" = $1`, [neuf.id]];
-      const complet = `"resiliationDemandeLe" = '2025-05-15', "resiliationInitiative" = 'CLIENT', "resiliationNature" = 'ORDINAIRE', "resiliationEffetLe" = '2025-06-15', "resiliationMotif" = 'TEST motif SQL', "resiliationNoteeParId" = '${b.secours.id}', "resiliationNoteeLe" = now()`;
+      // Lot K-3b-3 : une résiliation nouvellement notée porte son canal (déclencheur, avant les CHECK).
+      const complet = `"resiliationDemandeLe" = '2025-05-15', "resiliationInitiative" = 'CLIENT', "resiliationNature" = 'ORDINAIRE', "resiliationEffetLe" = '2025-06-15', "resiliationMotif" = 'TEST motif SQL', "resiliationNoteeParId" = '${b.secours.id}', "resiliationNoteeLe" = now(), "resiliationCanal" = 'LETTRE_RECOMMANDEE'`;
       const choix = '"resiliationJusquAuTerme" = true, "resiliationTermeLe" = \'2027-01-31\'';
       for (const [quoi, requetes] of [
         ['choix sans terme', [surNeuf(`${complet}, "resiliationJusquAuTerme" = true`)]],

@@ -153,7 +153,8 @@ if (!process.env.TEST_DATABASE_URL) {
     const apercuOk = (factureId, designes = [], auth = b.par('SA')) => b.sansEcriture(() => apercu(factureId, designes, auth), 200, 'aperçu de l’avoir de résiliation');
     const crediter = (factureId, corps = {}, auth = b.par('SA')) => b.appeler('post', chemin(factureId), corps, auth);
     const credite = async (factureId, corps = {}, auth = b.par('SA')) => b.ok(crediter(factureId, corps, auth), 201);
-    const resilier = (contratId, corps, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: MOTIF, ...corps }, auth);
+    // Lot K-3b-3 : canal obligatoire pour noter une résiliation (option recommandée appliquée, choix par défaut, à confirmer).
+    const resilier = (contratId, corps, auth = b.par('SA')) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: MOTIF, canal: 'LETTRE_RECOMMANDEE', ...corps }, auth);
     const resilie = (contratId, corps, auth = b.par('SA')) => b.ok(resilier(contratId, corps, auth));
     const annulerResiliation = (contratId, auth = b.par('SA'), jour = b.jour) => b.appeler('post', `/contrats-recurrents/${contratId}/resiliation/annulation`, {
       motif: 'TEST annulation de la résiliation K-3a-2b', dateAccordClient: fr(jour), moyenAccordClient: 'Courriel du client',
@@ -1106,7 +1107,8 @@ if (!process.env.TEST_DATABASE_URL) {
         ['ligne sans avoir', { avoirId: null, montantCrediteHt: '0' }, 'EcheanceCreditee_avoir_ou_rien'],
       ]) assert.equal((await refus(inserer(extra), quoi)).constraint, contrainte, quoi);
       // Résiliation : effacée (annulation) refusée après un crédit (E2, contrat toujours actif) ; témoin sur le contrat « avant l'effet ».
-      const effacer = (id) => [['UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL WHERE "id" = $1', [id]]];
+      // Lot K-3b-3 : le canal de la résiliation se vide avec elle (CHECK ContratRecurrent_resiliation_canal_check).
+      const effacer = (id) => [['UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationCanal" = NULL, "resiliationCanalPrecision" = NULL, "resiliationEnvoyeeLe" = NULL WHERE "id" = $1', [id]]];
       assert.equal((await refus(effacer(p.e2.contrat.id), 'résiliation effacée après un crédit')).message, BASE.resiliationCreditee);
       await admis(effacer(p.avant.contrat.id), 'résiliation sans crédit effacée');
       assert.equal((await refus([['UPDATE "ContratRecurrent" SET "resiliationEffetLe" = \'2024-03-16\' WHERE "id" = $1', [p.e2.contrat.id]]], 'date d’effet déplacée')).message, BASE.resiliationNoteeFigee);
@@ -1245,7 +1247,8 @@ if (!process.env.TEST_DATABASE_URL) {
       await resilieE1(ct.id);
       const tenue = await tenirVerrou(b.prisma, async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "ContratRecurrent" WHERE "id" = ${ct.id} FOR UPDATE`;
-        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL WHERE "id" = ${ct.id}`;
+        // Lot K-3b-3 : le canal se vide avec la résiliation.
+        await tx.$executeRaw`UPDATE "ContratRecurrent" SET "resiliationDemandeLe" = NULL, "resiliationInitiative" = NULL, "resiliationNature" = NULL, "resiliationEffetLe" = NULL, "resiliationMotif" = NULL, "resiliationNoteeParId" = NULL, "resiliationNoteeLe" = NULL, "resiliationCanal" = NULL, "resiliationCanalPrecision" = NULL, "resiliationEnvoyeeLe" = NULL WHERE "id" = ${ct.id}`;
       }, { contexte: 'effacement de la résiliation tenu par le test' });
       let reponse;
       try {
