@@ -84,10 +84,11 @@ export function lireAbonnementDevis(body: Record<string, unknown>, reglages: Reg
 }
 
 // Données de création d'un abonnement (création imbriquée dans le devis) : la copie du catalogue de chaque ligne est résolue
-// dans la transaction de l'appelant. Une ligne existante du devis (`ligneId`) garde sa fiche d'origine et sa référence,
+// par le client donné, avant la numérotation pour une création (aucun numéro perdu sur un refus du catalogue, comme les
+// lignes à prix unique), dans la transaction qui tient le verrou du devis pour une modification. Une ligne existante du devis (`ligneId`) garde sa fiche d'origine et sa référence,
 // comme une ligne à prix unique (lot pilote 2, A8) : la fiche peut avoir été modifiée ou désactivée depuis ; une nouvelle
 // ligne reprise du catalogue exige une fiche active, qui n'est pas une main d'œuvre.
-async function donneesAbonnement(tx: Prisma.TransactionClient, saisie: SaisieAbonnementDevis, existant: AbonnementDevisExistant | null) {
+export async function donneesAbonnementDevis(tx: Prisma.TransactionClient, saisie: SaisieAbonnementDevis, existant: AbonnementDevisExistant | null) {
   const parId = new Map((existant?.lignes ?? []).map((ligne) => [ligne.id, ligne]));
   const vues = new Set<string>();
   const lignes = [];
@@ -118,11 +119,11 @@ async function donneesAbonnement(tx: Prisma.TransactionClient, saisie: SaisieAbo
   };
 }
 
-// Écrit l'abonnement d'un devis non signé, dans la transaction de l'appelant qui tient son verrou : rien si la clé était
-// absente ; sinon l'abonnement en place est retiré (avec ses lignes), puis le nouveau est créé.
-export async function ecrireAbonnementDevis(tx: Prisma.TransactionClient, devisId: string, saisie: SaisieAbonnementDevis | null | undefined, existant: AbonnementDevisExistant | null) {
+// Remplace l'abonnement d'un devis non signé, dans la transaction de l'appelant qui tient son verrou : rien si la clé
+// était absente ; sinon l'abonnement en place est retiré (avec ses lignes), puis le nouveau est créé.
+export async function remplacerAbonnementDevis(tx: Prisma.TransactionClient, devisId: string, saisie: SaisieAbonnementDevis | null | undefined, existant: AbonnementDevisExistant | null) {
   if (saisie === undefined) return;
-  const donnees = saisie ? await donneesAbonnement(tx, saisie, existant) : null;
+  const donnees = saisie ? await donneesAbonnementDevis(tx, saisie, existant) : null;
   if (existant) await tx.devisAbonnement.delete({ where: { devisId } });
   if (donnees) await tx.devisAbonnement.create({ data: { devisId, ...donnees } });
 }

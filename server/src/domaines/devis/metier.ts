@@ -98,7 +98,10 @@ export function devisPayload(body: Record<string, unknown>) {
   const clientId = String(body.clientId || '').trim(), objet = String(body.objet || '').trim();
   const lignes = Array.isArray(body.lignes) ? body.lignes : [];
   // Un devis qui envoie un abonnement (lot K-5a-1, ./abonnement.ts) peut ne porter aucune ligne à prix unique : un devis
-  // d'abonnement seul (choix par défaut, à confirmer). Son total est alors nul et il n'exige pas d'acompte.
+  // d'abonnement seul (choix par défaut, à confirmer). Son total est alors nul et il n'exige pas d'acompte. Le refus d'un
+  // corps sans ligne reste rendu ici, avant les autres contrôles (ordre des refus de #570) : un devis d'abonnement seul
+  // se modifie donc en renvoyant son abonnement, ce qu'une clé d'intégration ne peut pas faire (choix par défaut, le plus
+  // restrictif, à confirmer).
   const avecAbonnement = !!body.abonnement && typeof body.abonnement === 'object' && !Array.isArray(body.abonnement);
   if (!clientId || !objet || objet.length > 300 || (!lignes.length && !avecAbonnement)) throw new DevisSaisieError('Client, objet et au moins une ligne sont requis.');
   // Marqueur du devis au temps passé : absent, un PATCH garde celui du devis (cf. modifierDevis).

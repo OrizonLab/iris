@@ -62,7 +62,7 @@ ALTER TABLE "DevisLigneAbonnement" ADD CONSTRAINT "DevisLigneAbonnement_ligne_ch
   AND ("prixPeriodeHt" IS NULL OR "prixPeriodeHt" >= 0)
   AND "tauxTva" IN (0, 5.5, 10, 20)
   AND (("catalogueFamille" IS NULL AND "catalogueId" IS NULL AND "reference" IS NULL)
-    OR ("catalogueFamille" IN ('prestations', 'articles', 'equipements') AND "catalogueId" IS NOT NULL AND "reference" IS NOT NULL))
+    OR ("catalogueFamille" IS NOT NULL AND "catalogueFamille" IN ('prestations', 'articles', 'equipements') AND "catalogueId" IS NOT NULL AND "reference" IS NOT NULL))
 );
 
 -- Prix d'une période saisi à la main : seulement sur un abonnement à échoir facturé par trimestre, semestre ou année, et au

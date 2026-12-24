@@ -35,7 +35,7 @@ import {
   dureeTempsPasse, type ReglagesTempsPasseDevis,
 } from './tempsPasse';
 import { ForfaitSaisieError, exigerForfaitHorsTempsPasse } from './forfaitMainOeuvre';
-import { contenuDevisEtAbonnementSigne, copieAbonnementDevis, ecrireAbonnementDevis, exigerAbonnementCopiable, exigerAcompteSurPrixUniques, lireAbonnementDevis } from './abonnement';
+import { contenuDevisEtAbonnementSigne, copieAbonnementDevis, donneesAbonnementDevis, exigerAbonnementCopiable, exigerAcompteSurPrixUniques, lireAbonnementDevis, remplacerAbonnementDevis } from './abonnement';
 import { annulerDevisEnCascade } from './annulation';
 import { chantierPourInterventionDuDevis, rattacherInterventionDuDevis } from './rattachement';
 import { DEVIS_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiDevis } from '../documents/envois';
@@ -97,16 +97,17 @@ const creerDevis: express.RequestHandler = async (req, res) => { try {
   const totaux = totauxDevis(lignes);
   const parametres = await getParametres();
   const { acompteExige, tauxAcompte } = acompteDevisPayload(body, parametres.tauxAcompteDefaut);
-  // Abonnement du devis (lot K-5a-1, ./abonnement.ts) : lu et contrôlé avant la numérotation ; sa copie du catalogue est
-  // résolue dans la transaction de création.
+  // Abonnement du devis (lot K-5a-1, ./abonnement.ts) : lu, contrôlé et sa copie du catalogue résolue avant la
+  // numérotation, comme les lignes à prix unique : un refus ne consomme aucun numéro.
   const abonnement = lireAbonnementDevis(body, parametres, !!(req as ApiRequest).apiKey);
   exigerAcompteSurPrixUniques(lignes.length, acompteExige);
+  const donneesAbonnement = abonnement ? await donneesAbonnementDevis(prisma, abonnement, null) : null;
   const numero = await nouveauNumeroDevis();
-  const devis = await transactionVerifiee(async tx => {
-    const cree = await tx.devis.create({ data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse, lignes: { create: lignes } } });
-    await ecrireAbonnementDevis(tx, cree.id, abonnement, null);
-    return tx.devis.findUniqueOrThrow({ where: { id: cree.id }, include: devisInclude });
-  });
+  const devis = await transactionVerifiee(tx => tx.devis.create({
+    data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse,
+      lignes: { create: lignes }, ...(donneesAbonnement ? { abonnement: { create: donneesAbonnement } } : {}) },
+    include: devisInclude,
+  }));
   res.status(201).json(devisPourLecteur(req, decimalToNumber(devis)));
 } catch (error) { devisErreur(res, error); } };
 const listerDevis: express.RequestHandler = async (req, res) => { try { res.json(devisPourLecteur(req, decimalToNumber(await prisma.devis.findMany({ include: devisInclude, orderBy: { createdAt: 'desc' } })))); } catch (error) { devisErreur(res, error); } };
@@ -152,7 +153,7 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
       data: { clientId: payload.clientId, objet: payload.objet, ...totauxDevis(lignes), ...acompte, auTempsPasse, ...reglagesTempsPasse,
         lignes: { deleteMany: {}, create: lignes } },
     });
-    await ecrireAbonnementDevis(tx, precedent.id, abonnement, precedent.abonnement);
+    await remplacerAbonnementDevis(tx, precedent.id, abonnement, precedent.abonnement);
     return tx.devis.findUniqueOrThrow({ where: { id: precedent.id }, include: devisInclude });
   });
   res.json(devisPourLecteur(req, decimalToNumber(devis)));
