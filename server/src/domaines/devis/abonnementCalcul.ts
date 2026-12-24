@@ -37,6 +37,57 @@ export function prixAbonnementDevis<L extends LignePrixAbonnement>(abonnement: C
   };
 }
 
-// Libellés imprimés (mêmes mots que l'écran des contrats récurrents, client/src/lib/contratsRecurrents.ts).
+// Libellés imprimés : périodicités de l'écran des contrats récurrents (client/src/lib/contratsRecurrents.ts) ; le terme
+// échu y est « Échu », écrit ici « à terme échu » dans une phrase.
 export const LIBELLES_PERIODICITE_ABONNEMENT: Record<number, string> = { 1: 'mensuelle', 3: 'trimestrielle', 6: 'semestrielle', 12: 'annuelle' };
 export const LIBELLES_TERME_ABONNEMENT: Record<string, string> = { A_ECHOIR: 'à échoir', ECHU: 'à terme échu' };
+
+const nombre = (valeur: unknown, decimales: number) => Number(valeur).toLocaleString('fr-FR', { maximumFractionDigits: decimales });
+const mois = (n: number) => `${n} mois`;
+const PERIODES_CIVILES: Record<number, string> = {
+  1: 'mois civils',
+  3: 'trimestres civils (janvier à mars, avril à juin, juillet à septembre, octobre à décembre)',
+  6: 'semestres civils (janvier à juin, juillet à décembre)',
+  12: 'années civiles (janvier à décembre)',
+};
+const PART_D_UN_MOIS: Record<number, string> = { 1: 'du prix du mois', 3: 'du tiers du prix du trimestre', 6: 'du sixième du prix du semestre', 12: 'du douzième du prix de l’année' };
+
+export type ConditionsImprimables = {
+  periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null; reconductionTacite: boolean | null; dureeReconductionMois: number | null;
+  preavisMois: number; tauxRemise: unknown; tauxAugmentation: unknown; dateDebutPrevue: Date | null; lignes: { prixPeriodeHt: unknown }[];
+};
+
+// Conditions de l'abonnement, une phrase chacune (lot K-5a-1 ; réponse de Nelson du 24-12-2026, « Tout sur le devis, signé ») :
+// imprimées sur le PDF et comprises dans le contenu signé (avis de l'expert-comptable sur #1034, V-1034-2 : l'empreinte
+// couvre les phrases, et non les seules valeurs). Elles décrivent les règles d'Iris pour un abonnement (augmentation au
+// 1er janvier, après douze mois au moins, sur le prix en cours, au centime le plus proche, réponses du 21-12-2026) ; aucune
+// n'est une mention légale ; leur rédaction est un choix par défaut, à confirmer par Nelson et à relire par le juriste.
+// Périodes et prorata comme l'échéancier (contratsRecurrents/echeancier.ts ; R-1034-2) : périodes sur le calendrier civil
+// (blocCivil ; NK-05 en mensuel, réponse « 6, C » du 28-11-2026 au-delà) ; période incomplète au prorata des jours couverts,
+// mois par mois (fractionMensuelle : du 15 au 31 mars, 17/31 d'un mois), appliqué au prix de la période (remise ou prix
+// saisi compris). Remise (R-1034-1) : jamais attribuée à une ligne dont le prix de période est fixé, qui imprime la sienne.
+export function conditionsAbonnementImprimees(abonnement: ConditionsImprimables): string[] {
+  const periodicite = abonnement.periodiciteFacturationMois;
+  const conditions = [`Facturation ${LIBELLES_PERIODICITE_ABONNEMENT[periodicite] ?? mois(periodicite)}, ${LIBELLES_TERME_ABONNEMENT[abonnement.terme] ?? abonnement.terme}.`];
+  if (abonnement.dateDebutPrevue) conditions.push(`Date de début prévue : ${abonnement.dateDebutPrevue.toISOString().slice(0, 10).split('-').reverse().join('-')}.`);
+  if (abonnement.dureeEngagementMois === null) conditions.push('Sans engagement de durée.');
+  else {
+    conditions.push(`Engagement : ${mois(abonnement.dureeEngagementMois)} à compter de la date de début de l’abonnement.`);
+    conditions.push(abonnement.reconductionTacite && abonnement.dureeReconductionMois !== null
+      ? `Reconduction tacite : par périodes de ${mois(abonnement.dureeReconductionMois)}.`
+      : 'Pas de reconduction tacite.');
+  }
+  conditions.push(abonnement.preavisMois === 0 ? 'Préavis de résiliation : aucun.' : `Préavis de résiliation : ${mois(abonnement.preavisMois)}.`);
+  const fixees = abonnement.lignes.filter((ligne) => ligne.prixPeriodeHt !== null && ligne.prixPeriodeHt !== undefined).length;
+  if (abonnement.tauxRemise !== null && abonnement.tauxRemise !== undefined && Number(abonnement.tauxRemise) > 0 && fixees < abonnement.lignes.length) {
+    conditions.push(fixees === 0
+      ? `Remise pour paiement d’avance : ${nombre(abonnement.tauxRemise, 2)} %, comprise dans le prix d’une période.`
+      : `Remise pour paiement d’avance : ${nombre(abonnement.tauxRemise, 2)} %, comprise dans le prix d’une période, sauf pour les lignes dont le prix de la période est fixé, qui portent leur propre remise.`);
+  }
+  conditions.push(Number(abonnement.tauxAugmentation) > 0
+    ? `Augmentation annuelle : ${nombre(abonnement.tauxAugmentation, 2)} % du prix en cours, au 1er janvier, après douze mois d’abonnement au moins, au centime le plus proche.`
+    : 'Augmentation annuelle : aucune.');
+  conditions.push(`Les périodes de facturation suivent le calendrier : ${PERIODES_CIVILES[periodicite] ?? `blocs de ${mois(periodicite)}`}.`);
+  conditions.push(`Une période incomplète, la première ou la dernière, est facturée au prorata, mois par mois, des jours couverts rapportés aux jours de chaque mois : du 15 au 31 mars, 17/31 ${PART_D_UN_MOIS[periodicite] ?? 'd’un mois du prix de la période'}.`);
+  return conditions;
+}

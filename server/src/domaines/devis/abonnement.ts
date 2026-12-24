@@ -3,7 +3,7 @@ import { PLAFOND_MONTANT } from '../../commun/montants';
 import { dateIsoStricte } from '../../commun/dates';
 import { type ReglagesOptionsContrat, SaisieContratRecurrentInvalide, lireOptionsContrat } from '../contratsRecurrents/metier';
 import { type LigneSaisieSansDate, lireLigneSansDate, referenceCatalogueLigne, verifierLigneDuContrat } from '../contratsRecurrents/lignes';
-import { prixAbonnementDevis } from './abonnementCalcul';
+import { conditionsAbonnementImprimees, prixAbonnementDevis } from './abonnementCalcul';
 import { DevisConflitError, DevisDroitError, DevisSaisieError, contenuDevisSigne } from './metier';
 
 // Abonnement porté par un devis (lot K-5a-1 ; réponses de Nelson du 24-12-2026, issue #1033) :
@@ -182,6 +182,8 @@ export function contenuAbonnementSigne(abonnement: AbonnementDevisExistant) {
     })),
     mensuel: totauxFiges(prix.mensuel),
     periode: totauxFiges(prix.periode),
+    // Phrases des conditions imprimées sur le PDF (V-1034-2) : une autre rédaction donnerait une autre empreinte.
+    conditions: conditionsAbonnementImprimees(abonnement),
   };
 }
 type DevisASigner = Parameters<typeof contenuDevisSigne>[0] & { abonnement: AbonnementDevisExistant | null };

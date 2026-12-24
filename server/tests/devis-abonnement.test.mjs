@@ -81,6 +81,7 @@ const REFUS = {
   vidage: 'Devis, lignes et signatures : vidage interdit (TRUNCATE).',
   prixPeriodeBaseNonRemisable: 'Ligne d\'abonnement du devis : le prix de la période ne se saisit que sur un abonnement à échoir facturé par trimestre, semestre ou année.',
   prixPeriodeBaseMax: 'Ligne d\'abonnement du devis : le prix de la période dépasse le prix mensuel multiplié par le nombre de mois de la période.',
+  conditionsPrixPeriode: 'Abonnement du devis : une ligne porte un prix de période saisi ; la périodicité et le terme ne changent pas en place.',
   // Conditions (création d'un contrat récurrent).
   periodicite: 'Choisissez la périodicité de facturation : mensuelle, trimestrielle, semestrielle ou annuelle.',
   terme: 'Choisissez le terme de facturation : à échoir ou échu.',
@@ -114,6 +115,29 @@ const REFUS = {
   catalogueNature: 'La nature de la ligne ne correspond pas à la fiche du catalogue.',
   ficheInactive: 'Fiche catalogue introuvable ou désactivée.',
   mainOeuvre: 'Une main d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.',
+};
+
+// Phrases des conditions, imprimées sur le PDF et comprises dans le contenu signé, mot pour mot (devis/abonnementCalcul.ts,
+// conditionsAbonnementImprimees ; rédaction : choix par défaut du code, à confirmer par Nelson). Avis de l'expert-comptable sur
+// #1034 : R-1034-1 (la remise du devis n'est jamais attribuée à une ligne dont le prix de la période est fixé), R-1034-2 (prorata
+// mois par mois des jours couverts, comme l'échéancier, fractionMensuelle), V-1034-2 (l'empreinte couvre les phrases).
+const PHRASES = {
+  // Aucune ligne au prix de période fixé.
+  remise: (taux) => `Remise pour paiement d’avance : ${taux} %, comprise dans le prix d’une période.`,
+  // Certaines lignes, et non toutes, au prix de période fixé ; toutes : aucune phrase de remise.
+  remiseSaufFixees: (taux) => `Remise pour paiement d’avance : ${taux} %, comprise dans le prix d’une période, sauf pour les lignes dont le prix de la période est fixé, qui portent leur propre remise.`,
+  periodes: {
+    1: 'Les périodes de facturation suivent le calendrier : mois civils.',
+    3: 'Les périodes de facturation suivent le calendrier : trimestres civils (janvier à mars, avril à juin, juillet à septembre, octobre à décembre).',
+    6: 'Les périodes de facturation suivent le calendrier : semestres civils (janvier à juin, juillet à décembre).',
+    12: 'Les périodes de facturation suivent le calendrier : années civiles (janvier à décembre).',
+  },
+  prorata: {
+    1: 'Une période incomplète, la première ou la dernière, est facturée au prorata, mois par mois, des jours couverts rapportés aux jours de chaque mois : du 15 au 31 mars, 17/31 du prix du mois.',
+    3: 'Une période incomplète, la première ou la dernière, est facturée au prorata, mois par mois, des jours couverts rapportés aux jours de chaque mois : du 15 au 31 mars, 17/31 du tiers du prix du trimestre.',
+    6: 'Une période incomplète, la première ou la dernière, est facturée au prorata, mois par mois, des jours couverts rapportés aux jours de chaque mois : du 15 au 31 mars, 17/31 du sixième du prix du semestre.',
+    12: 'Une période incomplète, la première ou la dernière, est facturée au prorata, mois par mois, des jours couverts rapportés aux jours de chaque mois : du 15 au 31 mars, 17/31 du douzième du prix de l’année.',
+  },
 };
 
 // Jeu A : trimestriel à échoir, remise de 2,50 %, une ligne au prix de période saisi, TVA 20 % et 10 % (lectures écartées :
@@ -276,7 +300,9 @@ if (!TEST_DATABASE_URL) {
       const lecteur = new PDFParse({ data: res.body });
       try { return (await lecteur.getText()).text; } finally { await lecteur.destroy(); }
     };
-    const aplati = (texte) => texte.replace(/\s+/g, ' ');
+    // Texte sur une ligne, sans l'habillage de chaque page (pied de la société, numéro de page, marqueur de page de pdf-parse) :
+    // une phrase coupée par un saut de page se lit entière, mot pour mot.
+    const aplati = (texte) => texte.replace(new RegExp(`\\s*${SOCIETE.piedFacture}\\s+Page \\d+ / \\d+\\s+-- \\d+ of \\d+ --\\s*`, 'g'), ' ').replace(/\s+/g, ' ');
 
     // Paramètres de la société (administration) ; chaque test qui les règle remet les valeurs lues au départ.
     const regler = async (valeurs) => ok(appeler('put', '/api/parametres', valeurs));
@@ -581,6 +607,16 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([borne.abonnement.lignes[0].prixPeriode, borne.abonnement.lignes[0].remiseAffichee], [99.99, 0], 'prix de période à la borne');
       // Plafond : le total d'une période ou d'un mois ne dépasse pas celui des pièces (9 999 999 999,99 €). 1 000 × 9 999 999 999,99 €.
       await refuse(() => creerDevis({ abonnement: { ...CONDITIONS_A, tauxRemise: null, lignes: [{ ...LIGNES_A[1], quantite: 1000, prixUnitaireHt: '9999999999,99' }] } }), 400, REFUS.plafond, 'plafond');
+      // Chaque branche du plafond, seule en cause (audit des montants de #1034) :
+      // - période seule au-delà : 1 × 4 000 000 000,00 € par mois, TVA 0 %, trimestre sans remise = 12 000 000 000,00 € (le mois, 4 000 000 000,00 €, reste sous le plafond) ;
+      await refuse(() => creerDevis({ abonnement: { ...CONDITIONS_A, tauxRemise: null, lignes: [{ ...LIGNES_A[1], quantite: 1, prixUnitaireHt: '4000000000', tauxTva: '0' }] } }), 400, REFUS.plafond, 'plafond : période seule au-delà');
+      // - mois seul au-delà : 2 × 9 999 999 999,99 € par mois, prix de période saisi à 0 € (la période, 0 €, reste sous le plafond) ;
+      await refuse(() => creerDevis({ abonnement: { ...CONDITIONS_A, tauxRemise: null, lignes: [{ ...LIGNES_A[1], quantite: 2, prixUnitaireHt: '9999999999,99', prixPeriodeHt: '0', tauxTva: '0' }] } }), 400, REFUS.plafond, 'plafond : mois seul au-delà');
+      // - TTC au-delà, HT en deçà : 9 000 000 000,00 € HT par mois à 20 %, 10 800 000 000,00 € TTC (lecture écartée : plafond sur le HT) ;
+      await refuse(() => creerDevis({ abonnement: { periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, lignes: [{ ...LIGNES_A[1], quantite: 1, prixUnitaireHt: '9000000000', tauxTva: '20' }] } }), 400, REFUS.plafond, 'plafond : TTC au-delà, HT en deçà');
+      // - borne atteinte, admise : 1 × 9 999 999 999,99 € par mois, TVA 0 %, mensuel (lecture écartée : borne exclue).
+      const aLaBorne = await creerDevisOk({ abonnement: { periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, lignes: [{ ...LIGNES_A[1], quantite: 1, prixUnitaireHt: '9999999999,99', tauxTva: '0' }] } });
+      assert.deepEqual(aLaBorne.abonnement.totaux.periode, { totalHt: 9999999999.99, totalTva: 0, totalTtc: 9999999999.99 }, 'plafond atteint : admis');
       // Le prix d'achat n'existe pas sur une ligne d'abonnement : envoyé, il n'est ni lu ni rendu.
       const avecAchat = await creerDevisOk({ abonnement: { ...CONDITIONS_A, lignes: [{ ...LIGNES_A[1], prixAchatUnitaireHt: 7.77, reference: 'TEST-REF-SAISIE' }] } });
       assert.ok(!('prixAchatUnitaireHt' in avecAchat.abonnement.lignes[0]), 'aucun prix d’achat rendu');
@@ -870,8 +906,10 @@ if (!TEST_DATABASE_URL) {
     // compris) et totaux d'un mois et d'une période. Le contenu est reconstruit en dur, indépendamment du code : si l'empreinte
     // du serveur lui est égale, chaque valeur reconstruite (préavis, remise, date de début prévue, prix de période saisi, totaux…)
     // y est couverte, et la changer changerait l'empreinte. Deux abonnements de conditions différentes (A, et un mensuel sans
-    // engagement repris du catalogue) couvrent les valeurs nulles et la référence copiée.
-    test('contenu signé : l’empreinte d’un devis sans abonnement reste celle d’avant le lot ; celle d’un devis avec abonnement couvre conditions, lignes et totaux', async () => {
+    // engagement repris du catalogue) couvrent les valeurs nulles et la référence copiée. Avis de l'expert-comptable sur #1034,
+    // V-1034-2 : le contenu porte aussi, en dernière clé, les phrases des conditions imprimées sur le PDF, mot pour mot ; une
+    // autre rédaction (remise attribuée à la ligne au prix fixé, prorata « de ses jours ») donnerait une autre empreinte.
+    test('contenu signé : l’empreinte d’un devis sans abonnement reste celle d’avant le lot ; celle d’un devis avec abonnement couvre conditions, lignes, totaux et phrases imprimées des conditions', async () => {
       const sha = (contenu) => createHash('sha256').update(JSON.stringify(contenu), 'utf8').digest('hex');
       const base = (devis) => ({
         devisId: devis.id, dossierId: devis.dossierId, numero: devis.numero, version: 1, clientId: client.id, objet: devis.objet,
@@ -895,11 +933,30 @@ if (!TEST_DATABASE_URL) {
         ],
         mensuel: { totalHt: '60.47', totalTva: '10.89', totalTtc: '71.36' },
         periode: { totalHt: '174.34', totalTva: '31.35', totalTtc: '205.69' },
+        conditions: [
+          'Facturation trimestrielle, à échoir.', 'Date de début prévue : 01-03-2027.', 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
+          'Reconduction tacite : par périodes de 12 mois.', 'Préavis de résiliation : 1 mois.',
+          // Une ligne sur trois au prix de période fixé (63,31 €) : la remise de 2,5 % ne lui est pas attribuée (R-1034-1).
+          PHRASES.remiseSaufFixees('2,5'),
+          'Augmentation annuelle : 2,75 % du prix en cours, au 1er janvier, après douze mois d’abonnement au moins, au centime le plus proche.',
+          PHRASES.periodes[3], PHRASES.prorata[3],
+        ],
       };
-      assert.equal(signatureA.empreinte, sha({ ...base(avec), abonnement: abonnementSigneA }), 'avec abonnement : conditions, lignes et totaux dans le contenu signé');
+      assert.equal(signatureA.empreinte, sha({ ...base(avec), abonnement: abonnementSigneA }), 'avec abonnement : conditions, lignes, totaux et phrases des conditions dans le contenu signé');
       assert.notEqual(signatureA.empreinte, sha(base(avec)), 'l’abonnement change l’empreinte');
       for (const [champ, valeur] of [['preavisMois', 2], ['tauxRemise', '2.00'], ['dateDebutPrevue', null], ['dureeReconductionMois', 24]]) {
         assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: { ...abonnementSigneA, [champ]: valeur } }), `une autre valeur de ${champ} donnerait une autre empreinte`);
+      }
+      // Lectures écartées pour les phrases (V-1034-2) : contenu sans les phrases (valeurs seules, comme avant l'avis) ; phrase de
+      // remise d'avant R-1034-1 (2,5 % attribués à toutes les lignes, la ligne au prix fixé comprise) ; prorata d'avant R-1034-2.
+      const { conditions: phrasesA, ...valeursSeulesA } = abonnementSigneA;
+      assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: valeursSeulesA }), 'les phrases des conditions sont dans le contenu signé');
+      for (const [quoi, rang, ancienne] of [
+        ['remise attribuée à toutes les lignes', 5, PHRASES.remise('2,5')],
+        ['prorata « de ses jours »', 8, 'Une période incomplète, la première ou la dernière, est facturée au prorata de ses jours.'],
+      ]) {
+        assert.ok(phrasesA[rang] !== ancienne, quoi);
+        assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: { ...abonnementSigneA, conditions: phrasesA.with(rang, ancienne) } }), `${quoi} : une autre rédaction donnerait une autre empreinte`);
       }
       // Mensuel, sans engagement, sans date de début, préavis et augmentation nuls, ligne reprise du catalogue.
       const fiche = fiches.prestations;
@@ -915,7 +972,9 @@ if (!TEST_DATABASE_URL) {
         lignes: [{ ordre: 0, designation: 'TEST Supervision reprise', nature: 'PRESTATION', reference: fiche.reference, unite: null, quantite: '2.000', prixUnitaireHt: '10.00', prixPeriodeHt: null, tauxTva: '5.50', prixMensuelBase: '20.00', prixPeriode: '20.00' }],
         mensuel: { totalHt: '20.00', totalTva: '1.10', totalTtc: '21.10' },
         periode: { totalHt: '20.00', totalTva: '1.10', totalTtc: '21.10' },
-      } }), 'mensuel sans engagement : valeurs nulles et référence du catalogue dans le contenu signé');
+        // Ni date de début, ni reconduction, ni remise (à terme échu) : aucune phrase pour elles.
+        conditions: ['Facturation mensuelle, à terme échu.', 'Sans engagement de durée.', 'Préavis de résiliation : aucun.', 'Augmentation annuelle : aucune.', PHRASES.periodes[1], PHRASES.prorata[1]],
+      } }), 'mensuel sans engagement : valeurs nulles, référence du catalogue et phrases des conditions dans le contenu signé');
     });
 
     // Règle 2 (documents figés) : après la signature, la base refuse toute écriture sur l'abonnement et ses lignes, et leur vidage ;
@@ -976,9 +1035,10 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Migration 20261224200000_abonnement_devis : contraintes des conditions et des lignes (celles d'un contrat récurrent
-    // d'abonnement), déclencheur du prix de période, un abonnement par devis, une ligne par rang, suppression en cascade avec un
-    // devis non signé. Chaque écriture est jouée dans une transaction annulée.
-    test('contrôles en base de la migration : conditions, lignes, prix de période saisi, un abonnement par devis, suppression en cascade avec le devis non signé', async () => {
+    // d'abonnement, désignation et unité comprises), déclencheurs du prix de période (ligne, et conditions sous une ligne au prix
+    // saisi), un abonnement par devis, une ligne par rang, suppression en cascade avec un devis non signé. Chaque écriture est
+    // jouée dans une transaction annulée.
+    test('contrôles en base de la migration : conditions, lignes (désignation et unité bornées), prix de période saisi (périodicité et terme figés sous lui), un abonnement par devis, suppression en cascade avec le devis non signé', async () => {
       const nu = await creerDevisOk();
       const valeursAbonnement = { periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, tauxRemise: '2.5', tauxAugmentation: '0', dateDebutPrevue: '2027-03-01 00:00:00' };
       const insererAbonnement = (devisId, extra = {}) => {
@@ -1026,6 +1086,10 @@ if (!TEST_DATABASE_URL) {
         await insererLigne(idA);
         await insererLigne(idA, { ordre: 6, prixPeriodeHt: '66.66' }); // borne : 22,22 × 3
         await insererLigne(idA, { ordre: 7, nature: 'ARTICLE', reference: 'TEST-REF', catalogueFamille: 'equipements', catalogueId: 'fiche' });
+        // Bornes de la désignation et de l'unité, atteintes, en caractères et non en octets (« é » : deux octets en UTF-8 ;
+        // lectures écartées : borne exclue, longueur en octets).
+        await insererLigne(idA, { ordre: 8, designation: 'é'.repeat(500), unite: 'é'.repeat(40) });
+        await insererLigne(idA, { ordre: 9, designation: 'T', unite: 'h' });
       });
       const CHECK_LIGNE = { code: '23514', constraint: 'DevisLigneAbonnement_ligne_check' };
       for (const [quoi, extra] of [
@@ -1039,11 +1103,40 @@ if (!TEST_DATABASE_URL) {
         ['référence sans fiche', { reference: 'TEST-REF' }],
         ['fiche sans référence', { catalogueFamille: 'articles', catalogueId: 'fiche' }],
         ['famille inconnue', { reference: 'TEST-REF', catalogueFamille: 'mains-oeuvre', catalogueId: 'fiche' }],
+        // Désignation et unité bornées comme sur une ligne de contrat récurrent (20261128200000) : 1 à 500 et 1 à 40 caractères,
+        // sans blanc en bord (unité vide : null, et non une chaîne vide).
+        ['désignation vide', { designation: '' }],
+        ['désignation précédée d’un blanc', { designation: ' TEST Ligne' }],
+        ['désignation suivie d’un blanc', { designation: 'TEST Ligne ' }],
+        ['désignation faite de blancs', { designation: '   ' }],
+        ['désignation de 501 caractères', { designation: 'é'.repeat(501) }],
+        ['unité vide', { unite: '' }],
+        ['unité précédée d’un blanc', { unite: ' mois' }],
+        ['unité suivie d’un blanc', { unite: 'mois ' }],
+        ['unité de 41 caractères', { unite: 'é'.repeat(41) }],
       ]) await refusEnBase(() => insererLigne(idA, extra), CHECK_LIGNE, quoi);
+      // Même contrôle quand la désignation ou l'unité est changée en place.
+      for (const [quoi, ensemble] of [['désignation vidée', '"designation" = \'\''], ['unité de 41 caractères', `"unite" = '${'u'.repeat(41)}'`], ['désignation suivie d’un blanc', '"designation" = "designation" || \' \'']]) {
+        await refusEnBase(() => sql.query(`UPDATE "DevisLigneAbonnement" SET ${ensemble} WHERE "devisAbonnementId" = $1 AND "ordre" = 0`, [idA]), CHECK_LIGNE, `modification : ${quoi}`);
+      }
       await refusEnBase(() => insererLigne(idA, { prixPeriodeHt: '66.67' }), (e) => e.message === REFUS.prixPeriodeBaseMax, 'prix de période au-delà de 22,22 × 3');
       await refusEnBase(() => insererLigne(idM, { prixPeriodeHt: '10' }), (e) => e.message === REFUS.prixPeriodeBaseNonRemisable, 'prix de période sur un abonnement mensuel');
       await refusEnBase(() => sql.query('UPDATE "DevisLigneAbonnement" SET "prixPeriodeHt" = 1 WHERE "devisAbonnementId" = $1', [idM]), (e) => e.message === REFUS.prixPeriodeBaseNonRemisable, 'prix de période posé par modification');
       await refusEnBase(() => insererLigne(idA, { ordre: 0 }), { code: '23505', constraint: 'DevisLigneAbonnement_devisAbonnementId_ordre_key' }, 'deux lignes au même rang');
+      // Conditions changées en place sous une ligne au prix de période saisi (63,31 € pour un trimestre, ligne 3 de A) : refusé,
+      // comme figer_contrat_recurrent pour un contrat (audit des montants de #1034). Sans ce garde, la base admettait un
+      // passage en mensuel ou à terme échu (prix de période sur un abonnement non remisable), ou en annuel puis un prix de
+      // période de 250 € gardé au retour en trimestriel (plafond 22,22 × 3 = 66,66 €).
+      for (const [quoi, ensemble] of [
+        ['passage en mensuel', '"periodiciteFacturationMois" = 1, "tauxRemise" = NULL'],
+        ['passage en annuel', '"periodiciteFacturationMois" = 12'],
+        ['passage à terme échu', '"terme" = \'ECHU\', "tauxRemise" = NULL'],
+      ]) await refusEnBase(() => sql.query(`UPDATE "DevisAbonnement" SET ${ensemble} WHERE "id" = $1`, [idA]), (e) => e.message === REFUS.conditionsPrixPeriode, `conditions : ${quoi}`);
+      // Témoins : sans prix de période saisi, la périodicité change en place ; avec, une autre condition aussi.
+      await dansTransaction(async () => {
+        await sql.query('UPDATE "DevisAbonnement" SET "periodiciteFacturationMois" = 3 WHERE "id" = $1', [idM]);
+        await sql.query('UPDATE "DevisAbonnement" SET "preavisMois" = 2 WHERE "id" = $1', [idA]);
+      });
       // Suppression d'un devis non signé : son abonnement et ses lignes partent avec lui.
       await dansTransaction(async () => {
         await sql.query('DELETE FROM "Devis" WHERE "id" = $1', [devisA.id]);
@@ -1096,17 +1189,25 @@ if (!TEST_DATABASE_URL) {
           /^Abonnement$/m, /^Désignation\s+Qté\s+Prix\/mois HT\s+TVA\s+Mois HT$/m,
           /^TEST Télésurveillance\s+0,5 mois\s+30,17 €\s+20 %\s+15,09 €$/m, /^TEST Location du transmetteur\s+1\s+12,05 €\s+10 %\s+12,05 €$/m,
           /^TEST Maintenance du détecteur\s+1,5\s+22,22 €\s+20 %\s+33,33 €$/m,
-          /^\s*Période de 3 mois : 44,12 € HT$/m, /^\s*Période de 3 mois : 35,25 € HT$/m, /^\s*Période de 3 mois : 94,97 € HT$/m,
+          // Lignes 1 et 2 : remise du devis, sans précision. Ligne 3, au prix de période saisi : « prix fixé » et sa propre remise,
+          // 5,02 % (1 − 94,97 ÷ 99,99), et non celle du devis, 2,5 % (R-1034-1).
+          /^\s*Période de 3 mois : 44,12 € HT$/m, /^\s*Période de 3 mois : 35,25 € HT$/m, /^\s*Période de 3 mois : 94,97 € HT, prix fixé \(remise de 5,02 %\)$/m,
           /^Total d’un mois au prix de base HT : 60,47 €$/m, /^TVA 10 % sur 12,05 € : 1,21 €$/m, /^TVA 20 % sur 48,42 € : 9,68 €$/m, /^Total d’un mois au prix de base TTC : 71,36 €$/m,
           /^Total d’une période de 3 mois HT : 174,34 €$/m, /^TVA 10 % sur 35,25 € : 3,53 €$/m, /^TVA 20 % sur 139,09 € : 27,82 €$/m, /^Total d’une période de 3 mois TTC : 205,69 €$/m,
         ]) assert.match(texte, ligne, `${quoi}\n${texte}`);
         const plat = aplati(texte);
         for (const condition of [
           'Facturation trimestrielle, à échoir.', 'Date de début prévue : 01-03-2027.', 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
-          'Reconduction tacite : par périodes de 12 mois.', 'Préavis de résiliation : 1 mois.', 'Remise pour paiement d’avance : 2,5 %, comprise dans le prix d’une période.',
+          'Reconduction tacite : par périodes de 12 mois.', 'Préavis de résiliation : 1 mois.', PHRASES.remiseSaufFixees('2,5'),
           'Augmentation annuelle : 2,75 % du prix en cours, au 1er janvier, après douze mois d’abonnement au moins, au centime le plus proche.',
-          'Une période incomplète, la première ou la dernière, est facturée au prorata de ses jours.',
+          PHRASES.periodes[3], PHRASES.prorata[3],
         ]) assert.ok(plat.includes(condition), `${quoi} : condition absente « ${condition} »\n${texte}`);
+        // R-1034-1 : la phrase de remise n'attribue pas 2,5 % à la ligne au prix de période saisi (lecture écartée : phrase courte,
+        // remise comprise dans le prix de chaque ligne) ; seule cette ligne porte « prix fixé ».
+        assert.ok(!plat.includes(PHRASES.remise('2,5')), `${quoi} : remise du devis attribuée à toutes les lignes\n${texte}`);
+        assert.equal((plat.match(/Remise pour paiement d’avance/g) ?? []).length, 1, `${quoi} : une seule phrase de remise`);
+        assert.equal((texte.match(/prix fixé/g) ?? []).length, 1, `${quoi} : « prix fixé » sur la seule ligne au prix de période saisi`);
+        assert.ok(!plat.includes('prorata de ses jours'), `${quoi} : ancienne phrase du prorata`);
         // Les prix uniques précèdent l'abonnement ; le total mensuel précède celui de la période ; l'acompte suit les prix uniques.
         assert.ok(texte.indexOf('Prix uniques') < texte.indexOf('Total TTC des prix uniques') && texte.indexOf('Total TTC des prix uniques') < texte.indexOf('Acompte demandé'), `${quoi} : ordre des prix uniques`);
         assert.ok(texte.indexOf('Acompte demandé') < texte.indexOf('Total d’un mois') && texte.indexOf('Total d’un mois') < texte.indexOf('Total d’une période'), `${quoi} : ordre de l’abonnement`);
@@ -1133,14 +1234,60 @@ if (!TEST_DATABASE_URL) {
         assert.ok(!texte.includes(mot), `« ${mot} » imprimé sur un devis d’abonnement seul mensuel\n${texte}`);
       }
       const plat = aplati(texte);
-      for (const condition of ['Facturation mensuelle, à échoir.', 'Sans engagement de durée.', 'Préavis de résiliation : aucun.', 'Augmentation annuelle : aucune.']) assert.ok(plat.includes(condition), `condition absente « ${condition} »\n${texte}`);
+      for (const condition of ['Facturation mensuelle, à échoir.', 'Sans engagement de durée.', 'Préavis de résiliation : aucun.', 'Augmentation annuelle : aucune.', PHRASES.periodes[1], PHRASES.prorata[1]]) assert.ok(plat.includes(condition), `condition absente « ${condition} »\n${texte}`);
       // Engagement sans reconduction, semestriel échu : « Pas de reconduction tacite. », période de 6 mois.
       const semestriel = await creerDevisOk({ abonnement: { periodiciteFacturationMois: 6, terme: 'ECHU', dureeEngagementMois: 24, reconductionTacite: false, preavisMois: 2, tauxAugmentation: '0', lignes: [{ designation: 'TEST Supervision', nature: 'PRESTATION', quantite: '0,5', prixUnitaireHt: '30,17', tauxTva: '20' }] } });
       const texteS = await textePdf(semestriel.id);
       const platS = aplati(texteS);
-      for (const condition of ['Facturation semestrielle, à terme échu.', 'Engagement : 24 mois à compter de la date de début de l’abonnement.', 'Pas de reconduction tacite.', 'Préavis de résiliation : 2 mois.']) assert.ok(platS.includes(condition), `condition absente « ${condition} »\n${texteS}`);
+      for (const condition of ['Facturation semestrielle, à terme échu.', 'Engagement : 24 mois à compter de la date de début de l’abonnement.', 'Pas de reconduction tacite.', 'Préavis de résiliation : 2 mois.', PHRASES.periodes[6], PHRASES.prorata[6]]) assert.ok(platS.includes(condition), `condition absente « ${condition} »\n${texteS}`);
+      // Annuel à échoir : l'année civile (blocCivil : du 01-01 au 31-12) ; prorata d'un douzième par mois.
+      const annuel = await creerDevisOk({ abonnement: { periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, tauxRemise: null, tauxAugmentation: '0', lignes: [LIGNES_A[1]] } });
+      const platA = aplati(await textePdf(annuel.id));
+      for (const condition of [PHRASES.periodes[12], PHRASES.prorata[12]]) assert.ok(platA.includes(condition), `condition absente « ${condition} »\n${platA}`);
+      // Sans remise, aucune phrase de remise ; aucune ligne au prix fixé.
+      assert.ok(!platA.includes('Remise pour paiement') && !platA.includes('prix fixé'), platA);
       assert.match(texteS, /^Total d’une période de 6 mois HT : 90,51 €$/m, texteS);
       assert.match(texteS, /^\s*Période de 6 mois : 90,51 € HT$/m, texteS);
+    });
+
+    // Avis de l'expert-comptable sur #1034, R-1034-1 : la remise pour paiement d'avance du devis n'est jamais attribuée à une
+    // ligne dont le prix de la période est fixé ; cette ligne imprime « prix fixé » et sa propre remise (remise affichée,
+    // 1 − prix de la période ÷ prix mensuel × 3), « prix fixé » seul quand cette remise est nulle ou sans objet. Toutes les lignes
+    // au prix fixé : aucune phrase de remise ; aucune : la phrase courte (jeu A, une ligne sur trois : test du PDF ci-dessus).
+    test('PDF : la remise du devis n’est jamais attribuée à une ligne au prix de période fixé, qui imprime « prix fixé » et sa propre remise ; toutes les lignes au prix fixé : aucune phrase de remise ; aucune ligne au prix fixé : la phrase courte', async () => {
+      const conditions = { periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, tauxRemise: '2,5', tauxAugmentation: '0' };
+      // Toutes au prix fixé, remise du devis de 2,5 % :
+      //  - 1,5 × 22,22 €, 63,31 € la période : 94,97 € (94,965 au-dessus), remise propre 5,02 % (1 − 94,97 ÷ 99,99 ; et non 2,5) ;
+      //  - 1 × 22,22 €, 66,66 € la période (le plafond, 22,22 × 3) : remise propre 0 → « prix fixé » seul (et non « remise de 0 % ») ;
+      //  - 1 × 0,00 €, 0,00 € la période : remise sans objet (base nulle) → « prix fixé » seul.
+      const toutes = await creerDevisOk({ abonnement: { ...conditions, lignes: [
+        { ...LIGNES_A[2] },
+        { designation: 'TEST Visite au plafond', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '22,22', prixPeriodeHt: '66,66', tauxTva: '20' },
+        { designation: 'TEST Accès offert', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '0', prixPeriodeHt: '0', tauxTva: '20' },
+      ] } });
+      assert.deepEqual(toutes.abonnement.lignes.map((l) => [l.prixPeriode, l.remiseAffichee]), [[94.97, 5.02], [66.66, 0], [0, null]], 'prix de période et remise propre de chaque ligne');
+      // Total d'une période : 161,63 HT ; TVA 20 % sur la base cumulée 32,326 → 32,33 (ligne par ligne : 18,99 + 13,33 + 0 = 32,32).
+      // Lectures écartées : remise du devis appliquée en plus du prix fixé, un seul arrondi : 92,59 + 64,99 = 157,58 HT ; prix fixé
+      // ignoré, remise du devis : 97,49 + 64,99 = 162,48 HT (calculs hors de l'application, BigInt).
+      assert.deepEqual(toutes.abonnement.totaux.periode, { totalHt: 161.63, totalTva: 32.33, totalTtc: 193.96 }, 'total d’une période, prix fixés seuls');
+      const texteT = await textePdf(toutes.id);
+      const platT = aplati(texteT);
+      for (const ligne of [
+        /^\s*Période de 3 mois : 94,97 € HT, prix fixé \(remise de 5,02 %\)$/m,
+        /^\s*Période de 3 mois : 66,66 € HT, prix fixé$/m,
+        /^\s*Période de 3 mois : 0,00 € HT, prix fixé$/m,
+        /^Total d’une période de 3 mois HT : 161,63 €$/m,
+      ]) assert.match(texteT, ligne, texteT);
+      assert.ok(!platT.includes('Remise pour paiement'), `toutes les lignes au prix fixé : aucune phrase de remise\n${texteT}`);
+      assert.ok(!platT.includes('remise de 0') && !platT.includes('remise de 2,5'), `ni remise nulle ni remise du devis sur une ligne au prix fixé\n${texteT}`);
+      for (const condition of ['Facturation trimestrielle, à échoir.', PHRASES.periodes[3], PHRASES.prorata[3]]) assert.ok(platT.includes(condition), `condition absente « ${condition} »\n${texteT}`);
+      // Aucune au prix fixé : la phrase courte, sans « sauf » ; aucune ligne ne porte « prix fixé ».
+      const aucune = await creerDevisOk({ abonnement: { ...conditions, lignes: [{ ...LIGNES_A[0] }, { ...LIGNES_A[1] }] } });
+      const texteN = await textePdf(aucune.id);
+      const platN = aplati(texteN);
+      assert.ok(platN.includes(PHRASES.remise('2,5')), `aucune ligne au prix fixé : phrase courte\n${texteN}`);
+      assert.ok(!platN.includes('sauf pour les lignes') && !texteN.includes('prix fixé'), `aucune ligne au prix fixé : ni « sauf » ni « prix fixé »\n${texteN}`);
+      for (const ligne of [/^\s*Période de 3 mois : 44,12 € HT$/m, /^\s*Période de 3 mois : 35,25 € HT$/m]) assert.match(texteN, ligne, texteN);
     });
 
     // ==================================================================================================================

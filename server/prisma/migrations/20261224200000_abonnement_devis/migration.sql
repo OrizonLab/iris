@@ -53,7 +53,7 @@ CREATE TABLE "DevisLigneAbonnement" (
 CREATE UNIQUE INDEX "DevisLigneAbonnement_devisAbonnementId_ordre_key" ON "DevisLigneAbonnement"("devisAbonnementId", "ordre");
 ALTER TABLE "DevisLigneAbonnement" ADD CONSTRAINT "DevisLigneAbonnement_devisAbonnementId_fkey" FOREIGN KEY ("devisAbonnementId") REFERENCES "DevisAbonnement"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 -- Nature d'une ligne de contrat récurrent (une main d'œuvre n'en est pas une) ; prix par mois ; TVA française (commun/tva.ts) ;
--- une référence ne vient que d'une fiche du catalogue.
+-- désignation et unité bornées comme sur une ligne de contrat récurrent ; une référence ne vient que d'une fiche du catalogue.
 ALTER TABLE "DevisLigneAbonnement" ADD CONSTRAINT "DevisLigneAbonnement_ligne_check" CHECK (
   "nature" IN ('PRESTATION', 'ARTICLE')
   AND "ordre" >= 0
@@ -61,6 +61,8 @@ ALTER TABLE "DevisLigneAbonnement" ADD CONSTRAINT "DevisLigneAbonnement_ligne_ch
   AND "prixUnitaireHt" >= 0
   AND ("prixPeriodeHt" IS NULL OR "prixPeriodeHt" >= 0)
   AND "tauxTva" IN (0, 5.5, 10, 20)
+  AND char_length("designation") BETWEEN 1 AND 500 AND "designation" = btrim("designation")
+  AND ("unite" IS NULL OR (char_length("unite") BETWEEN 1 AND 40 AND "unite" = btrim("unite")))
   AND (("catalogueFamille" IS NULL AND "catalogueId" IS NULL AND "reference" IS NULL)
     OR ("catalogueFamille" IS NOT NULL AND "catalogueFamille" IN ('prestations', 'articles', 'equipements') AND "catalogueId" IS NOT NULL AND "reference" IS NOT NULL))
 );
@@ -86,6 +88,22 @@ END;
 $$;
 CREATE TRIGGER devis_ligne_abonnement_verifiee BEFORE INSERT OR UPDATE ON "DevisLigneAbonnement"
 FOR EACH ROW EXECUTE FUNCTION verifier_ligne_abonnement_devis();
+
+-- Côté conditions, la même règle (comme figer_contrat_recurrent pour un contrat) : la périodicité et le terme ne changent pas
+-- en place tant qu’une ligne porte un prix de période saisi, qui ne vaut que pour la périodicité et le terme où il a été saisi
+-- (un prix saisi pour un an et gardé sur un trimestre dépasserait le prix mensuel × 3). L’API remplace l’abonnement avec ses
+-- lignes ; ce déclencheur, nommé après devis_abonnement_fige_si_signe, joue après lui.
+CREATE FUNCTION verifier_conditions_abonnement_devis() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF (NEW."periodiciteFacturationMois" IS DISTINCT FROM OLD."periodiciteFacturationMois" OR NEW."terme" IS DISTINCT FROM OLD."terme")
+     AND EXISTS (SELECT 1 FROM "DevisLigneAbonnement" WHERE "devisAbonnementId" = OLD."id" AND "prixPeriodeHt" IS NOT NULL) THEN
+    RAISE EXCEPTION 'Abonnement du devis : une ligne porte un prix de période saisi ; la périodicité et le terme ne changent pas en place.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER devis_abonnement_verifie BEFORE UPDATE ON "DevisAbonnement"
+FOR EACH ROW EXECUTE FUNCTION verifier_conditions_abonnement_devis();
 
 -- Un devis signé est un document figé (règle 2), abonnement compris : ses conditions et ses lignes ne s'ajoutent, ne se
 -- modifient ni ne se suppriment plus (comme figer_lignes_devis_signe pour ses lignes à prix unique).

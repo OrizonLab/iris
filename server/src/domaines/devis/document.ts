@@ -3,7 +3,7 @@ import { jourCivilEntreprise } from '../../commun/dates';
 import { formatMontantFacture } from '../factures/metier';
 import { ligneColonnes, ouvrirDocumentPdf, replierTexte, type IdentiteImprimee } from '../documents/gabarit';
 import { mentionTempsPasse } from './tempsPasse';
-import { LIBELLES_PERIODICITE_ABONNEMENT, LIBELLES_TERME_ABONNEMENT, prixAbonnementDevis } from './abonnementCalcul';
+import { conditionsAbonnementImprimees, prixAbonnementDevis } from './abonnementCalcul';
 
 // PDF du devis (lot 6a-2), sur le modèle commun du lot 6a-1. L'appelant fournit l'identité et le
 // client à imprimer : les copies prises à la signature pour un devis signé, les données
@@ -25,31 +25,6 @@ export type AbonnementImprime = {
 
 const nombre = (valeur: unknown, decimales: number) => Number(valeur).toLocaleString('fr-FR', { maximumFractionDigits: decimales });
 const mois = (n: number) => `${n} mois`;
-
-// Conditions de l'abonnement, une phrase chacune (lot K-5a-1 ; réponse de Nelson du 24-12-2026, « Tout sur le devis, signé ») :
-// ce que la conversion recopiera sur le contrat. Elles décrivent les règles d'Iris pour un abonnement (périodes
-// incomplètes au prorata des jours, message de Nelson du 05-12-2026 ; augmentation au 1er janvier, après douze mois au
-// moins, sur le prix en cours, au centime le plus proche, réponses du 21-12-2026) ; aucune n'est une mention légale.
-export function conditionsAbonnementImprimees(abonnement: AbonnementImprime): string[] {
-  const conditions = [`Facturation ${LIBELLES_PERIODICITE_ABONNEMENT[abonnement.periodiciteFacturationMois] ?? mois(abonnement.periodiciteFacturationMois)}, ${LIBELLES_TERME_ABONNEMENT[abonnement.terme] ?? abonnement.terme}.`];
-  if (abonnement.dateDebutPrevue) conditions.push(`Date de début prévue : ${abonnement.dateDebutPrevue.toISOString().slice(0, 10).split('-').reverse().join('-')}.`);
-  if (abonnement.dureeEngagementMois === null) conditions.push('Sans engagement de durée.');
-  else {
-    conditions.push(`Engagement : ${mois(abonnement.dureeEngagementMois)} à compter de la date de début de l’abonnement.`);
-    conditions.push(abonnement.reconductionTacite && abonnement.dureeReconductionMois !== null
-      ? `Reconduction tacite : par périodes de ${mois(abonnement.dureeReconductionMois)}.`
-      : 'Pas de reconduction tacite.');
-  }
-  conditions.push(abonnement.preavisMois === 0 ? 'Préavis de résiliation : aucun.' : `Préavis de résiliation : ${mois(abonnement.preavisMois)}.`);
-  if (abonnement.tauxRemise !== null && abonnement.tauxRemise !== undefined && Number(abonnement.tauxRemise) > 0) {
-    conditions.push(`Remise pour paiement d’avance : ${nombre(abonnement.tauxRemise, 2)} %, comprise dans le prix d’une période.`);
-  }
-  conditions.push(Number(abonnement.tauxAugmentation) > 0
-    ? `Augmentation annuelle : ${nombre(abonnement.tauxAugmentation, 2)} % du prix en cours, au 1er janvier, après douze mois d’abonnement au moins, au centime le plus proche.`
-    : 'Augmentation annuelle : aucune.');
-  conditions.push('Une période incomplète, la première ou la dernière, est facturée au prorata de ses jours.');
-  return conditions;
-}
 
 export async function rendreDocumentDevisPdf({ devis, identite, client, fuseau }: {
   devis: DevisImprime;
@@ -154,7 +129,11 @@ function imprimerAbonnement(document: ReturnType<typeof ouvrirDocumentPdf>, abon
     ligne(colonnes(premiere, quantite, formatMontantFacture(item.prixUnitaireHt), `${nombre(item.tauxTva, 3)} %`, formatMontantFacture(item.prixMensuelBase)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
     if (item.reference) for (const reste of replierTexte(`Réf. ${item.reference}`, 85)) ligne(reste, { taille: 9 });
-    if (periodicite > 1) ligne(`  Période de ${mois(periodicite)} : ${formatMontantFacture(item.prixPeriode)} HT`, { taille: 9 });
+    // Une ligne à prix de période fixé porte sa propre remise, imprimée avec elle (avis de l'expert-comptable sur #1034,
+    // R-1034-1) : la remise du devis ne lui est jamais attribuée (conditionsAbonnementImprimees).
+    const fixe = item.prixPeriodeHt !== null && item.prixPeriodeHt !== undefined;
+    const precision = !fixe ? '' : item.remiseAffichee ? `, prix fixé (remise de ${nombre(item.remiseAffichee, 2)} %)` : ', prix fixé';
+    if (periodicite > 1) ligne(`  Période de ${mois(periodicite)} : ${formatMontantFacture(item.prixPeriode)} HT${precision}`, { taille: 9 });
   }
   pdf.font('Helvetica');
   pdf.moveDown();
