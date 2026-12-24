@@ -9,7 +9,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // sans réponse : le lot applique l'option recommandée de chacune (choix par défaut, à confirmer) : canal dans une liste fixe et
 // obligatoire ; alerte pour un client consommateur ou non-professionnel seulement ; trace gardée jusqu'à la fin du contrat plus
 // cinq ans ; l'alerte rappelle la condition de l'article L215-1-1 (contrat conclu par voie électronique). Textes d'écran : choix
-// d'affichage par défaut, à confirmer, relevés tels que le code les écrit (commit a3123f58).
+// d'affichage par défaut, à confirmer, relevés tels que le code les écrit (commit a3123f58) ; depuis le commit 3e32040d, l'alerte
+// A, l'aide de la section et le libellé « Remise en main propre contre décharge » sont mot pour mot ceux de l'avis de
+// l'expert-comptable sur la PR #1029 (N-1029-1, R-1029-1, N-1029-2), le libellé de la date d'envoi et l'ordre des lignes (canal
+// juste après la réception, sur la fiche et dans l'historique) ceux de N2 du contrôle de cohérence.
 //
 // Cadrage K-3b-3 v2, critère E2E : « noter une résiliation avec canal (et AUTRE + précision), voir « Reçue par » sur la fiche ;
 // bloc « Résiliations à confirmer » de la liste ; noter une confirmation, voir l'état « Confirmation notée », annuler la
@@ -43,10 +46,13 @@ const premierDuMois = (iso: string, n: number) => {
 };
 
 // Alerte du serveur (texteAlerteConfirmation, texte A : R-K3b3-1 de l'avis de l'expert-comptable sur le cadrage, condition de
-// l'article L215-1-1 rappelée ; carte « Signez-vous des contrats par voie électronique ? » sans réponse, option recommandée « Je
-// ne sais pas » appliquée, choix par défaut, à confirmer). Lecture écartée : une alerte sans sa condition, qui imposerait la
-// confirmation à toute société.
-const ALERTE_A = (reception: string, fin: string) => `Résiliation reçue le ${fr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si la société propose de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans un délai raisonnable, de la date de fin du contrat (dernier jour du service : le ${fr(fin)}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`;
+// l'article L215-1-1 rappelée, texte de N-1029-1 de l'avis sur la PR #1029 mot pour mot ; carte « Signez-vous des contrats par
+// voie électronique ? » sans réponse, option recommandée « Je ne sais pas » appliquée, choix par défaut, à confirmer). Lecture
+// écartée : une alerte sans sa condition, qui imposerait la confirmation à toute société.
+const ALERTE_A = (reception: string, fin: string) => `Résiliation reçue le ${fr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si, le jour de la résiliation, la société proposait aux consommateurs de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans des délais raisonnables, de la date à laquelle le contrat prend fin (dernier jour du service : le ${fr(fin)}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`;
+// Aide de la section (R-1029-1 de l'avis sur la PR #1029, mot pour mot).
+const AIDE_CONFIRMATION = 'Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi. Seule la dernière confirmation notée fait foi : si la date d’effet est corrigée, une nouvelle confirmation se note, même pour une date déjà annoncée auparavant.';
+const CHAMP_DATE_ENVOI = 'Date d’envoi, facultative (JJ-MM-AAAA)';
 const LETTRE_RECOMMANDEE = 'Lettre recommandée avec avis de réception (papier ou électronique)';
 
 // --- Écran ---
@@ -124,7 +130,7 @@ test.describe('confirmation de la résiliation d’un contrat récurrent (K-3b-3
     // Aucun canal choisi d'avance : la liste propose les sept canaux, en français, après « Choisir le canal ».
     await expect(listeCanal(f)).toHaveValue('');
     expect(await listeCanal(f).locator('option').allTextContents()).toEqual([
-      'Choisir le canal', LETTRE_RECOMMANDEE, 'Lettre simple', 'Courriel', 'Remise en main propre', 'Acte de commissaire de justice',
+      'Choisir le canal', LETTRE_RECOMMANDEE, 'Lettre simple', 'Courriel', 'Remise en main propre contre décharge', 'Acte de commissaire de justice',
       'Fonctionnalité de résiliation en ligne', 'Autre',
     ]);
     await expect(f.getByRole('textbox', { name: 'Précision du canal (obligatoire)', exact: true })).toHaveCount(0);
@@ -132,12 +138,12 @@ test.describe('confirmation de la résiliation d’un contrat récurrent (K-3b-3
     await expect(f.getByRole('alert')).toHaveText('Indiquez le canal de la résiliation.');
     await listeCanal(f).selectOption({ label: LETTRE_RECOMMANDEE });
     // Date d'envoi le lendemain de la réception : refusée par l'écran, sans requête.
-    await champ(f, 'Date d’envoi (facultative) (JJ-MM-AAAA)').fill(fr(demain));
+    await champ(f, CHAMP_DATE_ENVOI).fill(fr(demain));
     await bouton(f, 'Noter la résiliation').click();
     await expect(f.getByRole('alert')).toHaveText('La date d’envoi de la résiliation ne peut pas suivre sa date de réception.');
     expect(envoisResiliation).toHaveLength(0);
     // Envoyée la veille de la réception : notée.
-    await champ(f, 'Date d’envoi (facultative) (JJ-MM-AAAA)').fill(fr(hier));
+    await champ(f, CHAMP_DATE_ENVOI).fill(fr(hier));
     const note = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/contrats-recurrents/${contrat.id}/resiliation` && r.request().method() === 'POST');
     await bouton(f, 'Noter la résiliation').click();
     expect((await note).status()).toBe(200);
@@ -145,24 +151,29 @@ test.describe('confirmation de la résiliation d’un contrat récurrent (K-3b-3
     await expect(f).toHaveCount(0);
     const fiche = await lire<Record<string, unknown>>(`/contrats-recurrents/${contrat.id}`);
     expect([fiche.resiliationCanal, fiche.resiliationCanalPrecision, fiche.resiliationEnvoyeeLe]).toEqual(['LETTRE_RECOMMANDEE', null, `${hier}T00:00:00.000Z`]);
-    // Fiche : « Reçue par » et la date d'envoi, en JJ-MM-AAAA et en français.
+    // Fiche : « Reçue par » et la date d'envoi, en JJ-MM-AAAA et en français, juste après la date de réception (N2).
     await expect(blocResiliation(page)).toBeVisible();
     expect(await definitions(blocResiliation(page))).toEqual([
-      ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(aujourdhui)], ['Initiative', 'Le client'],
-      ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Reçue par', LETTRE_RECOMMANDEE], ['Date d’envoi de la résiliation', fr(hier)],
+      ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(aujourdhui)],
+      ['Reçue par', LETTRE_RECOMMANDEE], ['Date d’envoi de la résiliation', fr(hier)], ['Initiative', 'Le client'],
+      ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
     ]);
     await expect(blocResiliation(page)).not.toContainText(/(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)|LETTRE_RECOMMANDEE|CLIENT|ORDINAIRE|null/);
-    // Historique : le canal et la date d'envoi dans l'entrée « Résiliation notée ».
+    // Historique : le canal et la date d'envoi dans l'entrée « Résiliation notée », juste après « Résiliation reçue le … » et
+    // avant l'initiative (N2), puis le motif.
     const entree = historique(page).locator('li').nth(0);
     await expect(entree.locator('span').first()).toHaveText('Résiliation notée');
-    await expect(entree).toContainText(`Reçue par : ${LETTRE_RECOMMANDEE}`);
-    await expect(entree).toContainText(`Date d’envoi de la résiliation : ${fr(hier)}`);
+    await expect(entree.locator('p')).toHaveText([
+      new RegExp(`^Résiliation notée · ${fr(aujourdhui)} \\d{2}:\\d{2} · ${echapper(assistante.name)}$`),
+      `Résiliation reçue le ${fr(aujourdhui)} ; dernier jour du service : ${fr(effet)}`, `Reçue par : ${LETTRE_RECOMMANDEE}`,
+      `Date d’envoi de la résiliation : ${fr(hier)}`, 'Initiative : le client ; nature : Ordinaire, avec le préavis du contrat', `Motif : ${motif}`,
+    ]);
     // Section de la confirmation : « À confirmer », alerte du serveur (client particulier), aide, bouton de saisie.
     const section = sectionConfirmation(page);
     await expect(section).toBeVisible();
     await expect(section).toContainText(`État : À confirmer ; dernier jour du service noté : ${fr(effet)}`);
     await expect(section.getByRole('alert')).toHaveText(ALERTE_A(aujourdhui, effet));
-    await expect(section).toContainText('Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi.');
+    await expect(section).toContainText(AIDE_CONFIRMATION);
     await expect(section.getByRole('table', { name: 'Confirmations de la résiliation notées' })).toHaveCount(0);
     await expect(bouton(section, 'Noter une confirmation')).toBeVisible();
 
@@ -310,8 +321,8 @@ test.describe('confirmation de la résiliation d’un contrat récurrent (K-3b-3
     await expect(f).toHaveCount(0);
     await expect(blocResiliation(page)).toBeVisible();
     expect(await definitions(blocResiliation(page))).toEqual([
-      ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(aujourdhui)], ['Initiative', 'Le client'],
-      ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Reçue par', `Autre : ${texte}`],
+      ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(aujourdhui)], ['Reçue par', `Autre : ${texte}`],
+      ['Initiative', 'Le client'], ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
     ]);
     await expect(historique(page).locator('li').nth(0)).toContainText(`Reçue par : Autre : ${texte}`);
     await expect(sectionConfirmation(page)).toContainText(`État : À confirmer ; dernier jour du service noté : ${fr(effet)}`);

@@ -1308,36 +1308,38 @@ test('formulaire : trois champs libellés en français, préavis au motif d’un
 // Fiche : « Reçue par » quand le client résilie (la société reçoit), « Envoyée par » quand la société résilie ; « Autre : <précision> » ;
 // date d'envoi en JJ-MM-AAAA telle qu'écrite par l'API (la suite tourne à Pacific/Gambier, UTC−9 : une relecture au fuseau du
 // processus afficherait la veille, et le 31-12 pour un 1er janvier) ; rien pour une résiliation notée avant le lot (canal vide).
-// Écarte : « Reçue par » pour la société ; un code affiché (LETTRE_RECOMMANDEE, AUTRE) ; « Autre » sans sa précision, ou la
-// précision montrée pour un autre canal ; une ligne « Reçue par — » ou une date d'envoi vide inventée pour une résiliation
-// d'avant le lot ; la date d'envoi en ISO ou reculée d'un jour ; les lignes de K-3b-1 déplacées.
-test('résiliation, fiche : « Reçue par » (client) ou « Envoyée par » (société) avec le libellé du canal, « Autre : précision », date d’envoi en JJ-MM-AAAA ; rien pour une résiliation d’avant le lot', () => {
+// Ordre : le canal et la date d'envoi juste après la date de réception, avant l'initiative (N2 du contrôle de cohérence de la
+// PR #1029, commit 3e32040d). Écarte : « Reçue par » pour la société ; un code affiché (LETTRE_RECOMMANDEE, AUTRE) ; « Autre » sans
+// sa précision, ou la précision montrée pour un autre canal ; une ligne « Reçue par — » ou une date d'envoi vide inventée pour une
+// résiliation d'avant le lot ; la date d'envoi en ISO ou reculée d'un jour ; le canal en fin de bloc (ordre d'avant le contrôle),
+// ou après l'initiative ; les lignes de K-3b-1 changées.
+test('résiliation, fiche : « Reçue par » (client) ou « Envoyée par » (société) avec le libellé du canal, « Autre : précision », date d’envoi en JJ-MM-AAAA, juste après la date de réception ; rien pour une résiliation d’avant le lot', () => {
   const contrat = (extra: Record<string, unknown> = {}) => ({ ...enBase(), lignes: [], ...extra }) as unknown as ContratRecurrent;
-  const cinq = [
-    ['Date d’effet (dernier jour du service, inclus)', '17-03-2027'], ['Date de réception de la résiliation', '10-02-2027'], ['Initiative', 'Le client'],
-    ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', 'Déménagement du client'],
-  ];
+  const dates = [['Date d’effet (dernier jour du service, inclus)', '17-03-2027'], ['Date de réception de la résiliation', '10-02-2027']];
+  const suite = [['Initiative', 'Le client'], ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', 'Déménagement du client']];
+  const cinq = [...dates, ...suite];
   assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationCanal: 'LETTRE_RECOMMANDEE', resiliationCanalPrecision: null, resiliationEnvoyeeLe: '2027-01-01T00:00:00.000Z' })), [
-    ...cinq, ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'], ['Date d’envoi de la résiliation', '01-01-2027'],
+    ...dates, ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'], ['Date d’envoi de la résiliation', '01-01-2027'], ...suite,
   ]);
   assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationCanal: 'AUTRE', resiliationCanalPrecision: 'Remis au technicien', resiliationEnvoyeeLe: null })), [
-    ...cinq, ['Reçue par', 'Autre : Remis au technicien'],
+    ...dates, ['Reçue par', 'Autre : Remis au technicien'], ...suite,
   ]);
   const societe = lignesResiliation(contrat({ ...RESILIE, resiliationInitiative: 'SOCIETE', resiliationCanal: 'COURRIEL', resiliationEnvoyeeLe: '2027-02-09' }));
-  assert.deepEqual(societe.slice(5), [['Envoyée par', 'Courriel'], ['Date d’envoi de la résiliation', '09-02-2027']]);
+  assert.deepEqual(societe.slice(2, 5), [['Envoyée par', 'Courriel'], ['Date d’envoi de la résiliation', '09-02-2027'], ['Initiative', 'La société']]);
   for (const canal of Object.keys(LIBELLES_CANAL_RESILIATION)) {
     const lignes = lignesResiliation(contrat({ ...RESILIE, resiliationCanal: canal, resiliationCanalPrecision: canal === 'AUTRE' ? 'Fax' : null }));
-    assert.deepEqual(lignes.slice(0, 5), cinq, `${canal} : lignes de K-3b-1 inchangées`);
+    assert.deepEqual([...lignes.slice(0, 2), ...lignes.slice(3)], cinq, `${canal} : lignes de K-3b-1 inchangées autour du canal`);
     assert.equal(lignes.length, 6, `${canal} : une ligne de plus, sans date d’envoi`);
-    assert.ok(!/_|\b[A-Z]{3,}\b/.test(lignes[5][1]), `${canal} : pas de code (« ${lignes[5][1]} »)`);
+    assert.equal(lignes[2][0], 'Reçue par', `${canal} : troisième ligne, après la date de réception`);
+    assert.ok(!/_|\b[A-Z]{3,}\b/.test(lignes[2][1]), `${canal} : pas de code (« ${lignes[2][1]} »)`);
   }
   // Résiliation d'avant le lot : ni canal ni date d'envoi (aucune valeur inventée, règle 4).
   for (const avant of [{}, { resiliationCanal: null, resiliationCanalPrecision: null, resiliationEnvoyeeLe: null }, { resiliationCanal: '', resiliationEnvoyeeLe: '' }]) {
     assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, ...avant })), cinq, JSON.stringify(avant));
   }
-  // Avec la facturation jusqu'au terme (K-3a-3b), le canal suit sa ligne.
-  assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2028-01-01T00:00:00.000Z', resiliationCanal: 'COURRIEL' })).slice(5), [
-    ['Facturation jusqu’au terme', 'Oui, par une facture unique jusqu’au 01-01-2028'], ['Reçue par', 'Courriel'],
+  // Avec la facturation jusqu'au terme (K-3a-3b) : le canal après la réception, la ligne du terme en dernier.
+  assert.deepEqual(lignesResiliation(contrat({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2028-01-01T00:00:00.000Z', resiliationCanal: 'COURRIEL' })), [
+    ...dates, ['Reçue par', 'Courriel'], ...suite, ['Facturation jusqu’au terme', 'Oui, par une facture unique jusqu’au 01-01-2028'],
   ]);
 });
 
@@ -1354,19 +1356,23 @@ test('résiliation, canal : « Autre : précision » seulement pour « Autre » 
 });
 
 // Historique (cadrage : « Canal dans l'entrée RESILIATION du journal ») : le résumé de l'entrée RESILIATION écrite par le
-// serveur (contrat après, dates à minuit UTC) dit le canal, puis la date d'envoi, entre la ligne de l'initiative et celle de la
-// facturation jusqu'au terme. Écarte : le canal tu dans l'historique ; « Reçue par » pour la société ; la date d'envoi en ISO ou
-// reculée d'un jour ; une ligne de canal écrite pour une résiliation d'avant le lot.
-test('historique d’une résiliation : « Reçue par : … » ou « Envoyée par : … », puis « Date d’envoi de la résiliation : JJ-MM-AAAA », avant la ligne du terme ; rien sans canal', () => {
-  const deux = ['Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : le client ; nature : Ordinaire, avec le préavis du contrat'];
+// serveur (contrat après, dates à minuit UTC) dit le canal, puis la date d'envoi, juste après la première ligne (« Résiliation
+// reçue le … »), avant celle de l'initiative (N2 du contrôle de cohérence de la PR #1029, commit 3e32040d), et la ligne de la
+// facturation jusqu'au terme en dernier. Écarte : le canal tu dans l'historique ; « Reçue par » pour la société ; la date d'envoi
+// en ISO ou reculée d'un jour ; une ligne de canal écrite pour une résiliation d'avant le lot ; le canal après l'initiative (ordre
+// d'avant le contrôle) ; l'ancien libellé « Remise en main propre », sans la décharge (N-1029-2).
+test('historique d’une résiliation : « Reçue par : … » ou « Envoyée par : … », puis « Date d’envoi de la résiliation : JJ-MM-AAAA », juste après « Résiliation reçue le … » et avant l’initiative ; ligne du terme en dernier ; rien sans canal', () => {
+  const recue = 'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027';
+  const initiative = 'Initiative : le client ; nature : Ordinaire, avec le préavis du contrat';
+  const deux = [recue, initiative];
   assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationCanal: 'REMISE_EN_MAIN_PROPRE', resiliationCanalPrecision: null, resiliationEnvoyeeLe: '2027-01-01T00:00:00.000Z' }))), [
-    ...deux, 'Reçue par : Remise en main propre', 'Date d’envoi de la résiliation : 01-01-2027',
+    recue, 'Reçue par : Remise en main propre contre décharge', 'Date d’envoi de la résiliation : 01-01-2027', initiative,
   ]);
   assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationInitiative: 'SOCIETE', resiliationCanal: 'AUTRE', resiliationCanalPrecision: 'Fax' }))), [
-    'Résiliation reçue le 10-02-2027 ; dernier jour du service : 17-03-2027', 'Initiative : la société ; nature : Ordinaire, avec le préavis du contrat', 'Envoyée par : Autre : Fax',
+    recue, 'Envoyée par : Autre : Fax', 'Initiative : la société ; nature : Ordinaire, avec le préavis du contrat',
   ]);
   assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, resiliationJusquAuTerme: true, resiliationTermeLe: '2028-01-01T00:00:00.000Z', resiliationCanal: 'COURRIEL' }))), [
-    ...deux, 'Reçue par : Courriel', 'Engagement restant facturé jusqu’au terme, le 01-01-2028, par une facture unique',
+    recue, 'Reçue par : Courriel', initiative, 'Engagement restant facturé jusqu’au terme, le 01-01-2028, par une facture unique',
   ]);
   for (const avant of [{}, { resiliationCanal: null, resiliationCanalPrecision: null, resiliationEnvoyeeLe: null }]) {
     assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, ...avant }))), deux, JSON.stringify(avant));

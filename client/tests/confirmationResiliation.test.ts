@@ -145,13 +145,15 @@ test('ton de l’état : « Confirmation notée » en vert, « Sans objet » en 
   assert.equal(tonEtatConfirmation('A_RENOUVELER'), 'text-amber-800');
 });
 
-// Libellés d'état du serveur (codes de l'écran = codes du serveur), affichés tels que le serveur les rend ; aide de la section.
-// Écarte : un code d'état que l'écran ne connaîtrait pas ; une aide qui dirait qu'Iris envoie la confirmation ; une aide muette
-// sur la correction de la date d'effet.
-test('états et aide : les quatre codes du serveur, libellés en français ; Iris n’envoie rien, la confirmation garde le dernier jour qu’elle annonce', () => {
+// Libellés d'état du serveur (codes de l'écran = codes du serveur), affichés tels que le serveur les rend ; aide de la section,
+// texte de R-1029-1 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot (commit 3e32040d). Écarte : un code d'état que
+// l'écran ne connaîtrait pas ; une aide qui dirait qu'Iris envoie la confirmation ; une aide muette sur la correction de la date
+// d'effet ; l'aide d'avant l'avis (« La confirmation garde le dernier jour du service qu'elle annonce »), qui laissait croire
+// qu'une confirmation ancienne vaut de nouveau quand la date d'effet revient à la date qu'elle annonçait.
+test('états et aide : les quatre codes du serveur, libellés en français ; Iris n’envoie rien, seule la dernière confirmation notée fait foi (R-1029-1)', () => {
   assert.ok(SERVEUR.includes('SANS_OBJET: \'Sans objet\', A_CONFIRMER: \'À confirmer\', A_RENOUVELER: \'À confirmer de nouveau (date d’effet corrigée)\', CONFIRMEE: \'Confirmation notée\','), 'libellés du serveur');
   assert.ok(SERVEUR.includes('export type CodeConfirmation = \'SANS_OBJET\' | \'A_CONFIRMER\' | \'A_RENOUVELER\' | \'CONFIRMEE\';'), 'codes du serveur');
-  assert.equal(AIDE_CONFIRMATION, 'Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi. La confirmation garde le dernier jour du service qu’elle annonce : si la date d’effet est corrigée, une nouvelle confirmation se note.');
+  assert.equal(AIDE_CONFIRMATION, 'Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi. Seule la dernière confirmation notée fait foi : si la date d’effet est corrigée, une nouvelle confirmation se note, même pour une date déjà annoncée auparavant.');
   assert.doesNotMatch(AIDE_CONFIRMATION, /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, 'aucun sigle');
 });
 

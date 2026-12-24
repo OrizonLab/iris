@@ -235,10 +235,11 @@ test.describe('contrats récurrents : facture unique de l’engagement restant j
       await expect(pageAssistante.getByRole('region', { name: 'Avertissements de la résiliation' })).toContainText(AVERTISSEMENT_TERME(fr(terme)));
       // Bloc « Résiliation notée » : la ligne « Facturation jusqu’au terme » ; historique : le choix et le terme (N12).
       await expect(blocResiliation(pageAssistante)).toBeVisible();
+      // Canal juste après la date de réception (N2 du contrôle de cohérence de la PR #1029, commit 3e32040d).
       expect(await definitions(blocResiliation(pageAssistante))).toEqual([
-        ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(effet)], ['Initiative', 'Le client'],
+        ['Date d’effet (dernier jour du service, inclus)', fr(effet)], ['Date de réception de la résiliation', fr(effet)],
+        ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'], ['Initiative', 'Le client'],
         ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Facturation jusqu’au terme', `Oui, par une facture unique jusqu’au ${fr(terme)}`],
-        ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'],
       ]);
       const entree = historique(pageAssistante).locator('li').nth(0);
       await expect(entree.locator('span').first()).toHaveText('Résiliation notée');

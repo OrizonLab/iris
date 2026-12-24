@@ -571,13 +571,15 @@ const MESSAGE_ENVOI = 'Date d’envoi de la résiliation invalide (JJ-MM-AAAA), 
 const MESSAGE_ENVOI_APRES = 'La date d’envoi de la résiliation ne peut pas suivre sa date de réception.';
 
 // Liste et libellés : même liste et même ordre que le serveur ; libellés (choix d'affichage par défaut, à confirmer) relevés tels
-// que la bibliothèque les écrit. Écarte : un canal du serveur absent de la liste (impossible à choisir) ; un canal que le serveur
-// refuserait ; un ordre autre que celui du serveur ; un libellé vide ou en code.
+// que la bibliothèque les écrit ; « Remise en main propre contre décharge » depuis N-1029-2 de l'avis de l'expert-comptable sur
+// la PR #1029 (commit 3e32040d). Écarte : un canal du serveur absent de la liste (impossible à choisir) ; un canal que le serveur
+// refuserait ; un ordre autre que celui du serveur ; un libellé vide ou en code ; une remise en main propre sans décharge, que
+// le serveur compte pourtant parmi les moyens qui prouvent la réception (pas d'avertissement à la société).
 test('canal de la résiliation : les sept canaux du serveur, dans son ordre, chacun avec son libellé en français', () => {
   assert.deepEqual(ORDRE_CANAUX_RESILIATION, listeDuServeur(CANAL_SERVEUR, 'CANAUX_RESILIATION'), 'même liste et même ordre que le serveur');
   assert.deepEqual(LIBELLES_CANAL_RESILIATION, {
     LETTRE_RECOMMANDEE: 'Lettre recommandée avec avis de réception (papier ou électronique)', LETTRE_SIMPLE: 'Lettre simple', COURRIEL: 'Courriel',
-    REMISE_EN_MAIN_PROPRE: 'Remise en main propre', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
+    REMISE_EN_MAIN_PROPRE: 'Remise en main propre contre décharge', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
     RESILIATION_EN_LIGNE: 'Fonctionnalité de résiliation en ligne', AUTRE: 'Autre',
   });
 });
@@ -685,12 +687,15 @@ test('formulaire de la résiliation : « Canal de réception » pour le client, 
   assert.equal(intituleCanalSaisie('CLIENT'), 'Canal de réception de la résiliation');
   assert.equal(intituleCanalSaisie(''), 'Canal de réception de la résiliation');
   assert.equal(intituleCanalSaisie('SOCIETE'), 'Canal d’envoi de la résiliation au client');
-  assert.equal(AIDE_DATE_ENVOI, 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : le préavis court depuis la réception.');
+  // Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot (commit 3e32040d) : Iris compte le préavis
+  // depuis la réception, sans affirmer la règle de droit (V-1029-1, à vérifier).
+  assert.equal(AIDE_DATE_ENVOI, 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : Iris compte le préavis depuis la date de réception.');
   const texte = readFileSync(COMPOSANT, 'utf8');
   assert.ok(texte.includes('{intituleCanalSaisie(saisie.initiative)}'), 'intitulé selon l’initiative saisie');
   assert.ok(texte.includes('<option value="">Choisir le canal</option>'), 'option vide « Choisir le canal »');
   assert.ok(texte.includes('{ORDRE_CANAUX_RESILIATION.map((c) => <option key={c} value={c}>{LIBELLES_CANAL_RESILIATION[c]}</option>)}'), 'les sept canaux, libellés en français');
   assert.match(texte, /\{saisie\.canal === 'AUTRE' && <label htmlFor=\{`\$\{id\}-precision`\}[^>]*>Précision du canal \(obligatoire\)/, 'précision sous « Autre » seulement');
-  assert.ok(texte.includes('Date d’envoi (facultative) (JJ-MM-AAAA)'), 'libellé de la date d’envoi');
+  assert.ok(texte.includes('Date d’envoi, facultative (JJ-MM-AAAA)'), 'libellé de la date d’envoi (N2 du contrôle de cohérence, commit 3e32040d)');
+  assert.ok(!texte.includes('Date d’envoi (facultative) (JJ-MM-AAAA)'), 'plus de double parenthèse');
   assert.ok(texte.includes('{AIDE_DATE_ENVOI}'), 'aide de la date d’envoi affichée');
 });

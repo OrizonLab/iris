@@ -220,7 +220,9 @@ export function enregistrerRoutesConfirmationResiliation(app: Express): void {
           },
           select: CONFIRMATION_LUE,
         });
-        return exposer(confirmation, contrat, confirmation.id);
+        // Portée au regard de toutes les confirmations, la nouvelle comprise (R-1029-1) : une confirmation envoyée avant la
+        // dernière n'est pas la dernière, comme la lecture le dit ensuite.
+        return exposer(confirmation, contrat, derniereConfirmation(contrat, [...existantes, confirmation])?.id ?? null);
       });
       return res.status(201).json(cree);
     } catch (error) {

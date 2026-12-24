@@ -2,7 +2,11 @@
 // consommation, art. L215-1-1 ; report de N5 de l'audit de #1000 vers K-3b, issue #995). Spécification telle qu'implémentée au
 // commit a3123f58 de la branche feat/k3-canal-confirmation-resiliation, lue avec le cadrage révisé du lot (v2, après le contrôle
 // de cohérence et l'avis de l'expert-comptable du 24-12-2026 sur le cadrage : R-K3b3-1 à R-K3b3-4, N-K3b3-2 et N-K3b3-4), section
-// « Critères observables et tests (B5) ».
+// « Critères observables et tests (B5) », puis corrigée au commit 3e32040d d'après l'avis de l'expert-comptable sur la PR #1029 :
+// R-1029-1 (seule la dernière confirmation non annulée de la résiliation en cours, par date d'envoi puis par saisie, fait foi,
+// même quand la date d'effet revient à une date déjà annoncée ; refus 409 seulement si elle annonce déjà le dernier jour noté ;
+// index unique partiel remplacé par le déclencheur, sous le verrou du contrat ; portée « Remplacée par une confirmation plus
+// récente »), R-1029-2, N-1029-1 à N-1029-3 (textes mot pour mot) et N2 du contrôle de cohérence.
 //
 // Quatre cartes posées à Nelson le 24-12-2026, sans réponse à l'écriture de ces tests : le code applique l'option recommandée de
 // chacune (option recommandée appliquée, choix par défaut, à confirmer), et ces tests éprouvent ce comportement tel quel :
@@ -26,13 +30,16 @@
 //    et son ordre (après les refus d'avant le lot, avant la recherche du contrat) ; avertissement « canal sans preuve » ;
 //  - confirmation notée (quatre routes) : droits (six comptes admis, 403 aux sept autres types, 401 sans session, par un jeton
 //    d'un autre secret et par une clé d'intégration, aucune route /api/v1) ; saisie, copie de la résiliation (instant de saisie,
-//    dernier jour du service), refus 400, 404 et 409 dans l'ordre ; unicité et concurrence ; annulation motivée ; fuseau de la
-//    société ;
+//    dernier jour du service), refus 400, 404 et 409 dans l'ordre ; seule la dernière confirmation fait foi (R-1029-1 : ordre
+//    par date d'envoi puis par saisie, retour à une date déjà annoncée, portée « Remplacée ») ; concurrence ; annulation
+//    motivée ; fuseau de la société ;
 //  - états et alerte : particulier, régime « Oui », client devenu particulier ; confirmation, annulation, correction de la date
 //    d'effet (« à confirmer de nouveau »), annulation de la résiliation ; jamais pour un professionnel ni pour une résiliation de
 //    la société ; texte B de la rétractation ; liste des résiliations à confirmer (contrat actif et terminé, jamais annulé) ;
 //  - base : CHECK du canal, déclencheur de la résiliation (canal obligatoire, figé, même par une correction, vidé par
-//    l'annulation) ; table ConfirmationResiliation en ajout seul (déclencheur, CHECK, index unique partiel, vidage refusé).
+//    l'annulation) ; table ConfirmationResiliation en ajout seul (déclencheur, CHECK, vidage refusé), sans index unique, et
+//    refus par le déclencheur d'un ajout quand la dernière confirmation annonce déjà ce dernier jour (verrou du contrat :
+//    deux ajouts simultanés, un seul passe).
 //
 // Textes : chaque message attendu est écrit en dur d'après le code du lot (contratsRecurrents/canalResiliation.ts,
 // confirmationResiliation.ts et la migration 20261224100000_canal_confirmation_resiliation, apostrophe droite du SQL) ; le
@@ -52,7 +59,8 @@ const TITRE = 'Lot K-3b-3 : canal de la résiliation d’un contrat récurrent e
 const TABLE = 'ConfirmationResiliation';
 const MIGRATION = '20261224100000_canal_confirmation_resiliation';
 
-// Messages exacts (apostrophe typographique), relevés dans le code du lot au commit a3123f58.
+// Messages exacts (apostrophe typographique), relevés dans le code du lot au commit a3123f58, et au commit 3e32040d pour ceux
+// qu'il change (refus 409, avertissement, textes de l'alerte, mot pour mot ceux de l'avis sur la PR #1029).
 const REFUS = {
   garde: REFUS_BANC.garde,
   authentification: REFUS_BANC.authentification,
@@ -72,7 +80,7 @@ const REFUS = {
   contratAnnule: 'Un contrat récurrent annulé ne reçoit pas de confirmation de résiliation.',
   aucuneResiliation: 'Aucune résiliation n’est notée sur ce contrat.',
   resiliationSociete: 'La confirmation se note pour une résiliation à l’initiative du client ; ce contrat est résilié par la société.',
-  dejaConfirmee: 'Une confirmation non annulée annonce déjà ce dernier jour du service : annulez-la d’abord si elle a été notée par erreur.',
+  dejaConfirmee: 'La dernière confirmation notée annonce déjà ce dernier jour du service : annulez-la d’abord si elle a été notée par erreur.',
   canalConfirmation: 'Choisissez le canal de la confirmation : lettre ou courriel.',
   dateEnvoiConfirmation: 'La date d’envoi de la confirmation doit être valide au format JJ-MM-AAAA.',
   reference: 'La référence de la confirmation compte de 3 à 100 caractères, sans caractère de contrôle (ou laissez-la vide).',
@@ -82,20 +90,24 @@ const REFUS = {
   avantReception: (receptionFr) => `La confirmation ne peut pas être datée avant la réception de la résiliation, le ${receptionFr}.`,
   apresAujourdhui: (jourFr) => `La confirmation ne peut pas être datée après aujourd’hui, le ${jourFr}.`,
 };
-// Avertissement de la résiliation par la société par un moyen qui ne prouve pas la réception (R-K3b3-4).
-const AVERTISSEMENT_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation, alors que cette date fait courir le préavis. Gardez une preuve de la réception (accusé de réception, réponse du client).';
-// Textes de l'alerte (R-K3b3-1 et R-K3b3-2 de l'avis ; rédaction du code, choix par défaut, à confirmer par l'avis sur la PR).
+// Avertissement de la résiliation par la société par un moyen qui ne prouve pas la réception (R-K3b3-4 ; texte de R-1029-2 de
+// l'avis sur la PR #1029, mot pour mot).
+const AVERTISSEMENT_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation ; or Iris compte le préavis depuis cette date. Gardez une preuve de la réception (accusé de réception, réponse du client).';
+// Textes de l'alerte (R-K3b3-1 et R-K3b3-2 de l'avis sur le cadrage), mot pour mot ceux de l'avis sur la PR #1029 : N-1029-1
+// (texte A), N-1029-3 (texte B), R-1029-1 (à confirmer de nouveau : la date que la dernière confirmation annonçait).
 const TEXTES = {
   // Texte A : résiliation (toute nature sauf la rétractation), avec la condition de l'article L215-1-1.
-  a: (receptionFr, finFr) => `Résiliation reçue le ${receptionFr} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si la société propose de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans un délai raisonnable, de la date de fin du contrat (dernier jour du service : le ${finFr}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`,
+  a: (receptionFr, finFr) => `Résiliation reçue le ${receptionFr} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si, le jour de la résiliation, la société proposait aux consommateurs de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans des délais raisonnables, de la date à laquelle le contrat prend fin (dernier jour du service : le ${finFr}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`,
   // Texte B : rétractation, sans article.
-  b: (receptionFr) => `Rétractation reçue le ${receptionFr} d’un client consommateur ou non-professionnel, sans confirmation notée. Confirmez-lui la réception de sa rétractation, de préférence sur un support durable, puis notez la confirmation.`,
-  // Après une correction de la date d'effet.
-  renouveler: (annonceFr, finFr) => `Date d’effet corrigée : la confirmation notée annonçait le ${annonceFr} comme dernier jour du service ; le dernier jour noté est désormais le ${finFr}. Informez le client de cette nouvelle date sur un support durable, puis notez la nouvelle confirmation.`,
+  b: (receptionFr) => `Rétractation reçue le ${receptionFr} d’un client consommateur ou non-professionnel, sans confirmation notée. Confirmez-lui la réception de sa rétractation, de préférence sur un support durable ; s’il l’a remplie et transmise sur le site internet de la société, un accusé de réception lui est dû. Notez ensuite la confirmation.`,
+  // Après une correction de la date d'effet : la date qu'annonçait la dernière confirmation notée.
+  renouveler: (annonceFr, finFr) => `Date d’effet corrigée : la dernière confirmation notée annonçait le ${annonceFr} comme dernier jour du service ; le dernier jour noté est désormais le ${finFr}. Informez le client de cette nouvelle date sur un support durable, puis notez la nouvelle confirmation.`,
 };
 const LIBELLES = { SANS_OBJET: 'Sans objet', A_CONFIRMER: 'À confirmer', A_RENOUVELER: 'À confirmer de nouveau (date d’effet corrigée)', CONFIRMEE: 'Confirmation notée' };
 const PORTEE = {
   enVigueur: 'En vigueur', annulee: 'Annulée', resiliationAnnulee: 'Résiliation annulée ou notée de nouveau depuis', corrigee: 'Plus en vigueur : date d’effet corrigée depuis',
+  // R-1029-1 : confirmation valide de la résiliation en cours qui n'est pas la dernière.
+  remplacee: 'Remplacée par une confirmation plus récente',
 };
 // Messages des déclencheurs (migration du lot ; fonction commune du vidage, 20261218170000), apostrophe droite.
 const BASE = {
@@ -103,6 +115,8 @@ const BASE = {
   resiliationFigee: 'Contrat récurrent : une résiliation notée ne se modifie pas ; seule sa date d\'effet se corrige, avec un motif.',
   sansAnnulation: 'Confirmation de résiliation : une confirmation est notée sans annulation ; l\'annulation est une modification à part.',
   incoherente: 'Confirmation de résiliation : elle porte sur la résiliation notée du contrat, à l\'initiative du client, et en copie le dernier jour du service.',
+  // R-1029-1 : remplace l'index unique partiel ConfirmationResiliation_en_vigueur_unique (commit 3e32040d).
+  derniere: 'Confirmation de résiliation : la dernière confirmation notée annonce déjà ce dernier jour du service.',
   dateEnvoi: 'Confirmation de résiliation : la date d\'envoi est entre la réception de la résiliation et aujourd\'hui.',
   annulationSeule: 'Confirmation de résiliation : seule l\'annulation motivée d\'une confirmation non annulée est permise.',
   suppression: 'Confirmation de résiliation : une confirmation notée ne se supprime pas (aucune purge écrite).',
@@ -248,6 +262,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const colonnes = Object.keys(valeurs);
       return [`INSERT INTO "${TABLE}" (${colonnes.map((c) => `"${c}"`).join(', ')}) SELECT ${colonnes.map((c) => valeurs[c]).join(', ')} FROM "ContratRecurrent" c WHERE c."id" = $1 RETURNING *`, [contratId]];
     };
+    // Annulation directe d'une confirmation (seule modification admise par le déclencheur), dans une transaction d'essai.
+    const surConfirmation = (confirmationId) => [`UPDATE "${TABLE}" SET "motifAnnulation" = 'TEST annulation SQL', "annuleeParId" = $2, "annuleeParNom" = 'TEST auteur SQL' WHERE "id" = $1`, [confirmationId, b.secours.id]];
 
     // ==================================================================================================================
     // Modèle (migration 20261224100000_canal_confirmation_resiliation).
@@ -255,8 +271,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Écarte : une migration absente ou annulée ; une colonne du canal obligatoire ou dotée d'une valeur par défaut (un contrat
     // neuf aurait un canal) ; une date d'envoi de type texte ; une fiche ou une liste qui omettrait les colonnes ; un index
-    // d'unicité total (une confirmation annulée empêcherait d'en noter une autre) ou absent.
-    test('modèle : migration enregistrée ; trois colonnes du canal facultatives, sans valeur par défaut, vides sur un contrat neuf (fiche et liste, chaque compte admis) ; table ConfirmationResiliation et son index unique partiel', async () => {
+    // d'unicité gardé sur la table (R-1029-1 : il refuserait une nouvelle confirmation d'une date déjà annoncée par une
+    // confirmation que la dernière a remplacée ; le déclencheur en tient lieu, test « base, dernière confirmation »).
+    test('modèle : migration enregistrée ; trois colonnes du canal facultatives, sans valeur par défaut, vides sur un contrat neuf (fiche et liste, chaque compte admis) ; table ConfirmationResiliation sans index unique hors sa clé (index ConfirmationResiliation_en_vigueur_unique retiré, R-1029-1)', async () => {
       const { rows: migration } = await b.sql.query('SELECT finished_at, rolled_back_at FROM _prisma_migrations WHERE migration_name = $1', [MIGRATION]);
       assert.equal(migration.length, 1, 'migration du lot enregistrée');
       assert.ok(migration[0].finished_at && !migration[0].rolled_back_at, 'migration terminée, sans retour arrière');
@@ -272,9 +289,9 @@ if (!process.env.TEST_DATABASE_URL) {
         const registre = await b.ok(b.appeler('get', '/contrats-recurrents', undefined, b.par(code)));
         assert.deepEqual(choisir(registre.find((x) => x.id === c.id), CANAL), SANS_CANAL, `${code} : liste`);
       }
-      const index = (await b.sql.query('SELECT indexdef FROM pg_indexes WHERE tablename = $1 AND indexname = $2', [TABLE, 'ConfirmationResiliation_en_vigueur_unique'])).rows;
-      assert.equal(index.length, 1, 'index unique partiel présent');
-      assert.match(index[0].indexdef, /^CREATE UNIQUE INDEX .* \("contratRecurrentId", "resiliationNoteeLe", "dateFinAnnoncee"\) WHERE \("motifAnnulation" IS NULL\)$/, index[0].indexdef);
+      const index = (await b.sql.query('SELECT indexname, indexdef FROM pg_indexes WHERE tablename = $1 ORDER BY indexname', [TABLE])).rows;
+      assert.deepEqual(index.map((i) => i.indexname), ['ConfirmationResiliation_contratRecurrentId_idx', 'ConfirmationResiliation_pkey'], 'index de la table : la clé et l’index du contrat seulement');
+      assert.deepEqual(index.filter((i) => /^CREATE UNIQUE INDEX/.test(i.indexdef)).map((i) => i.indexname), ['ConfirmationResiliation_pkey'], 'seule la clé est unique');
     });
 
     // ==================================================================================================================
@@ -532,10 +549,11 @@ if (!process.env.TEST_DATABASE_URL) {
       }
     });
 
-    // Une seule confirmation non annulée par résiliation et par dernier jour annoncé ; sous verrou du contrat. Écarte : une
-    // seconde confirmation en vigueur admise ; deux saisies simultanées toutes deux admises (verrou absent) ou toutes deux refusées ;
-    // une erreur 500 au lieu du 409.
-    test('confirmation : 409 pour une seconde confirmation non annulée du même dernier jour (rien d’écrit) ; deux saisies simultanées — 201 et 409, une seule confirmation', async () => {
+    // R-1029-1 : une nouvelle confirmation est refusée quand la dernière confirmation notée annonce déjà le dernier jour noté
+    // (état « Confirmation notée ») ; sous le verrou du contrat. Écarte : une seconde confirmation du même dernier jour admise ; deux
+    // saisies simultanées toutes deux admises (verrou absent) ou toutes deux refusées ; une erreur 500 au lieu du 409 ; le texte
+    // du refus d'avant l'avis (« Une confirmation non annulée … »).
+    test('confirmation : 409 au texte de R-1029-1 quand la dernière confirmation annonce déjà le dernier jour noté (rien d’écrit) ; deux saisies simultanées — 201 et 409, une seule confirmation', async () => {
       const c = await contrat({ genre: 'regime' });
       await resilie(c.id);
       await confirme(c.id);
@@ -630,10 +648,14 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // R-K3b3-2 : la confirmation garde le dernier jour du service qu'elle annonçait ; après une correction de la date d'effet,
     // elle n'est plus en vigueur, l'alerte revient (« à renouveler ») et une nouvelle confirmation se note. N6 du contrôle du
-    // cadrage : la correction garde le canal. Écarte : une confirmation qui suivrait la date corrigée (dernier jour relu sur le
-    // contrat) ; un état « À confirmer » sans mention de la date annoncée ; une nouvelle confirmation refusée ; une correction qui
-    // effacerait ou changerait le canal ; une confirmation antérieure oubliée quand la date revient à celle qu'elle annonçait.
-    test('correction de la date d’effet : confirmation « Plus en vigueur », état « À confirmer de nouveau », texte « Date d’effet corrigée … » au texte exact, listé ; canal gardé (base, entrée CORRECTION_RESILIATION) ; nouvelle confirmation admise, qui annonce la date corrigée ; retour à la date d’origine : la première de nouveau en vigueur, saisie 409', async () => {
+    // cadrage : la correction garde le canal. R-1029-1 de l'avis sur la PR #1029 (A → B → A) : seule la dernière confirmation
+    // notée fait foi, même quand la date d'effet revient à une date déjà annoncée ; la confirmation qu'elle remplace est
+    // « Remplacée par une confirmation plus récente ». Écarte : une confirmation qui suivrait la date corrigée (dernier jour relu
+    // sur le contrat) ; un état « À confirmer » sans mention de la date annoncée ; une nouvelle confirmation refusée ; une
+    // correction qui effacerait ou changerait le canal ; la lecture d'avant l'avis, où la première confirmation (17-03) redevenait
+    // en vigueur au retour de la date et la saisie était refusée (409), alors que le client a reçu en dernier l'annonce du 31-03 ;
+    // un texte qui citerait le 17-03 ; une égalité de date d'envoi départagée contre l'ordre de saisie.
+    test('correction de la date d’effet : confirmation « Plus en vigueur », état « À confirmer de nouveau », texte « Date d’effet corrigée … » au texte exact, listé ; canal gardé (base, entrée CORRECTION_RESILIATION) ; nouvelle confirmation admise, qui annonce la date corrigée, la première « Remplacée » ; retour à la date d’origine (R-1029-1) : « À confirmer de nouveau » citant la dernière (31-03), puis nouvelle confirmation admise (201), puis 409', async () => {
       const c = await contrat({ genre: 'particulier' });
       await resilie(c.id, { canal: 'AUTRE', canalPrecision: 'Dépôt à l’accueil', dateEnvoi: '07-02-2025' });
       const x = await confirme(c.id);
@@ -654,13 +676,103 @@ if (!process.env.TEST_DATABASE_URL) {
       const y = await confirme(c.id, { dateEnvoi: fr(b.jour) });
       assert.equal(y.dateFinAnnoncee, '2025-03-31', 'nouvelle confirmation : dernier jour corrigé');
       assert.deepEqual(await etat(c.id), { code: 'CONFIRMEE', libelle: LIBELLES.CONFIRMEE, alerte: null, dateFin: '2025-03-31' }, 'confirmée de nouveau');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.portee]), [[y.id, PORTEE.enVigueur], [x.id, PORTEE.remplacee]], 'la première, remplacée par la seconde');
       assert.equal(await ligneDe(c.id), null, 'plus listé');
       assert.equal((await confirmationsEnBase(c.id))[1].resiliationNoteeLe, canalAvant.noteeLe, 'même résiliation : même instant de saisie copié');
-      // Retour à la date d'origine : la première confirmation annonce de nouveau le dernier jour noté.
+      // Retour à la date d'origine (R-1029-1) : la dernière confirmation (celle du 31-03) fait foi, et non la première, qui
+      // annonçait le 17-03 : à confirmer de nouveau, le texte cite le 31-03.
       await b.ok(corriger(c.id, '17-03-2025'));
-      assert.deepEqual(await etat(c.id), { code: 'CONFIRMEE', libelle: LIBELLES.CONFIRMEE, alerte: null, dateFin: '2025-03-17' }, 'retour au 17-03-2025 : confirmée');
-      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.portee]), [[y.id, PORTEE.corrigee], [x.id, PORTEE.enVigueur]], 'portées après le retour');
-      await b.refuse(() => confirmer(c.id), 409, REFUS.dejaConfirmee, 'retour au 17-03-2025 : déjà confirmée');
+      const retour = TEXTES.renouveler('31-03-2025', '17-03-2025');
+      assert.deepEqual(await etat(c.id), { code: 'A_RENOUVELER', libelle: LIBELLES.A_RENOUVELER, alerte: retour, dateFin: '2025-03-17' }, 'retour au 17-03-2025 : à confirmer de nouveau, texte citant le 31-03-2025');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.dateFinAnnoncee, z.portee]), [[y.id, '2025-03-31', PORTEE.corrigee], [x.id, '2025-03-17', PORTEE.remplacee]], 'portées après le retour');
+      assert.deepEqual(choisir(await ligneDe(c.id), ['statut', 'libelleStatut', 'dateFin', 'message']), {
+        statut: 'A_RENOUVELER', libelleStatut: LIBELLES.A_RENOUVELER, dateFin: '2025-03-17', message: retour,
+      }, 'retour au 17-03-2025 : listé « à confirmer de nouveau »');
+      // Nouvelle confirmation du 17-03 admise (201), envoyée le même jour que celle du 31-03 : l'ordre de saisie la fait dernière.
+      const { res: nouvelle, tables, nouvelles: entrees } = await ecriture(() => confirmer(c.id, corpsConfirmation({ dateEnvoi: fr(b.jour), canal: 'COURRIEL' })), 201, 'retour au 17-03-2025 : nouvelle confirmation');
+      assert.deepEqual([tables, entrees], [[TABLE], []], 'seule la table des confirmations est écrite');
+      const z = nouvelle.body;
+      assert.deepEqual([z.dateFinAnnoncee, z.dateEnvoi, z.portee], ['2025-03-17', b.jour, PORTEE.enVigueur], 'nouvelle confirmation : le 17-03 annoncé de nouveau');
+      assert.deepEqual(await etat(c.id), { code: 'CONFIRMEE', libelle: LIBELLES.CONFIRMEE, alerte: null, dateFin: '2025-03-17' }, 'retour au 17-03-2025 : confirmée par la nouvelle confirmation');
+      assert.deepEqual((await lu(c.id)).confirmations.map((w) => [w.id, w.portee]), [[z.id, PORTEE.enVigueur], [y.id, PORTEE.remplacee], [x.id, PORTEE.remplacee]], 'les deux précédentes remplacées');
+      assert.equal(await ligneDe(c.id), null, 'plus listé');
+      await b.refuse(() => confirmer(c.id, corpsConfirmation({ dateEnvoi: fr(b.jour) })), 409, REFUS.dejaConfirmee, 'la dernière annonce déjà le 17-03-2025');
+    });
+
+    // R-1029-1, cas 2 de l'avis de l'expert-comptable sur la PR #1029 : 31-03 confirmé, corrigé en 15-03 confirmé, corrigé en
+    // 20-03. Le texte cite le 15-03, annoncé par la dernière confirmation, et non le 31-03. Écarte : la date la plus tardive parmi
+    // les confirmations valides (lecture du code d'avant l'avis : « la plus tardive » donnerait le 31-03) ; la plus ancienne ; une
+    // confirmation remplacée encore dite « Plus en vigueur » ou « En vigueur ».
+    test('dernière confirmation (R-1029-1, cas 2 de l’avis) : 31-03 confirmé, corrigé en 15-03 confirmé, corrigé en 20-03 — « À confirmer de nouveau », le texte cite le 15-03 (dernière confirmation), pas le 31-03 ; la plus ancienne « Remplacée par une confirmation plus récente »', async () => {
+      const c = await contrat({ genre: 'regime' });
+      await resilie(c.id, { dateEffet: '31-03-2025' });
+      const x = await confirme(c.id, { dateEnvoi: '12-02-2025' });
+      await b.ok(corriger(c.id, '15-03-2025'));
+      assert.deepEqual(await etat(c.id), { code: 'A_RENOUVELER', libelle: LIBELLES.A_RENOUVELER, alerte: TEXTES.renouveler('31-03-2025', '15-03-2025'), dateFin: '2025-03-15' }, '15-03 : à confirmer de nouveau, texte citant le 31-03');
+      const y = await confirme(c.id, { dateEnvoi: '14-02-2025', canal: 'COURRIEL' });
+      assert.equal((await etat(c.id)).code, 'CONFIRMEE', '15-03 confirmé');
+      await b.ok(corriger(c.id, '20-03-2025'));
+      const alerte = TEXTES.renouveler('15-03-2025', '20-03-2025');
+      assert.deepEqual(await etat(c.id), { code: 'A_RENOUVELER', libelle: LIBELLES.A_RENOUVELER, alerte, dateFin: '2025-03-20' }, '20-03 : le texte cite le 15-03 (dernière confirmation)');
+      assert.ok(!alerte.includes('31-03-2025'), 'le 31-03 n’est pas cité');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.dateFinAnnoncee, z.portee]), [
+        [y.id, '2025-03-15', PORTEE.corrigee], [x.id, '2025-03-31', PORTEE.remplacee],
+      ], 'portées : la dernière plus en vigueur, la plus ancienne remplacée');
+      assert.equal((await ligneDe(c.id))?.message, alerte, 'listé avec le texte citant le 15-03');
+      const z = await confirme(c.id, { dateEnvoi: '15-02-2025' });
+      assert.deepEqual([z.dateFinAnnoncee, (await etat(c.id)).code], ['2025-03-20', 'CONFIRMEE'], '20-03 confirmé');
+      assert.deepEqual((await lu(c.id)).confirmations.map((w) => w.portee), [PORTEE.enVigueur, PORTEE.remplacee, PORTEE.remplacee], 'une seule confirmation en vigueur');
+    });
+
+    // R-1029-1 : la dernière confirmation est la plus récente par sa date d'envoi, puis par sa saisie (date d'envoi égale), et non
+    // la dernière saisie. Réception le 10-02-2025, effet le 17-03-2025 ; X (17-03) envoyée le 20-02 ; correction au 31-03 ; Y
+    // (31-03) envoyée le 15-02, saisie après X mais envoyée avant : X reste la dernière ; W (31-03) envoyée le 21-02 la remplace ;
+    // correction au 17-03 ; V (17-03) envoyée aussi le 21-02, saisie après W : la saisie départage. Écarte : la dernière saisie
+    // (Y ferait « Confirmation notée ») ; la date d'envoi seule, l'égalité départagée par la saisie la plus ancienne (W resterait
+    // la dernière : « À confirmer de nouveau ») ; un ordre pris sur le dernier jour annoncé.
+    test('dernière confirmation (R-1029-1) : classée par date d’envoi, puis par saisie — une confirmation envoyée avant la dernière ne la remplace pas (« À confirmer de nouveau », texte inchangé, portée « Remplacée ») ; à date d’envoi égale, la dernière saisie fait foi', async () => {
+      const c = await contrat({ genre: 'particulier' });
+      await resilie(c.id);
+      const x = await confirme(c.id, { dateEnvoi: '20-02-2025' });
+      await b.ok(corriger(c.id, '31-03-2025'));
+      const alerteX = TEXTES.renouveler('17-03-2025', '31-03-2025');
+      assert.equal((await etat(c.id)).alerte, alerteX, 'correction au 31-03 : texte citant le 17-03');
+      // Y, envoyée le 15-02, avant X : admise (l'état n'est pas « Confirmation notée »), mais X reste la dernière.
+      const y = await confirme(c.id, { dateEnvoi: '15-02-2025', canal: 'COURRIEL' });
+      assert.equal(y.dateFinAnnoncee, '2025-03-31', 'Y annonce le 31-03');
+      assert.deepEqual(await etat(c.id), { code: 'A_RENOUVELER', libelle: LIBELLES.A_RENOUVELER, alerte: alerteX, dateFin: '2025-03-31' }, 'Y envoyée avant X : X reste la dernière');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.portee]), [[y.id, PORTEE.remplacee], [x.id, PORTEE.corrigee]], 'Y remplacée par X, plus récente par sa date d’envoi');
+      assert.equal((await ligneDe(c.id))?.statut, 'A_RENOUVELER', 'toujours listé');
+      // W, envoyée le 21-02 : la dernière.
+      const w = await confirme(c.id, { dateEnvoi: '21-02-2025' });
+      assert.deepEqual(await etat(c.id), { code: 'CONFIRMEE', libelle: LIBELLES.CONFIRMEE, alerte: null, dateFin: '2025-03-31' }, 'W envoyée après X : confirmée');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.portee]), [[w.id, PORTEE.enVigueur], [y.id, PORTEE.remplacee], [x.id, PORTEE.remplacee]], 'W en vigueur');
+      await b.refuse(() => confirmer(c.id, corpsConfirmation({ dateEnvoi: '10-02-2025' })), 409, REFUS.dejaConfirmee, 'W annonce déjà le 31-03 : refus, même daté avant elle');
+      // Correction au 17-03 ; V, envoyée le même jour que W et saisie après elle : la dernière.
+      await b.ok(corriger(c.id, '17-03-2025'));
+      assert.equal((await etat(c.id)).alerte, TEXTES.renouveler('31-03-2025', '17-03-2025'), 'retour au 17-03 : texte citant le 31-03 de W');
+      const v = await confirme(c.id, { dateEnvoi: '21-02-2025', canal: 'COURRIEL' });
+      assert.deepEqual(await etat(c.id), { code: 'CONFIRMEE', libelle: LIBELLES.CONFIRMEE, alerte: null, dateFin: '2025-03-17' }, 'V, même date d’envoi que W, saisie après : confirmée');
+      assert.deepEqual((await lu(c.id)).confirmations.map((z) => [z.id, z.portee]), [
+        [v.id, PORTEE.enVigueur], [w.id, PORTEE.remplacee], [y.id, PORTEE.remplacee], [x.id, PORTEE.remplacee],
+      ], 'V en vigueur, les autres remplacées');
+      assert.equal(await ligneDe(c.id), null, 'plus listé');
+    });
+
+    // R-1029-1, portée exposée : la réponse de la saisie rend la confirmation telle que la lecture la rend ensuite (convention du
+    // test « confirmation notée » : « confirmation lue telle que rendue à la saisie »). Une confirmation envoyée avant la dernière
+    // n'est pas la dernière : elle est « Remplacée par une confirmation plus récente » dès sa saisie. Écarte : une réponse « En
+    // vigueur » pour une confirmation que la lecture dit remplacée (portée calculée comme si la confirmation saisie était
+    // toujours la dernière).
+    test('portée rendue à la saisie (R-1029-1) : une confirmation envoyée avant la dernière est rendue « Remplacée par une confirmation plus récente », comme à la lecture', async () => {
+      const c = await contrat({ genre: 'particulier' });
+      await resilie(c.id);
+      await confirme(c.id, { dateEnvoi: '20-02-2025' });
+      await b.ok(corriger(c.id, '31-03-2025'));
+      const y = await confirme(c.id, { dateEnvoi: '15-02-2025' });
+      const lue = (await lu(c.id)).confirmations.find((z) => z.id === y.id);
+      assert.equal(lue?.portee, PORTEE.remplacee, 'lecture : remplacée par la confirmation envoyée le 20-02');
+      assert.deepEqual(y, lue, 'réponse de la saisie identique à la lecture');
     });
 
     // Réponse à la carte « Alerter aussi quand un client professionnel résilie sans confirmation notée ? » en attente : option
@@ -745,7 +857,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // civils diffèrent 22 heures sur 24 (de 12:00 à 10:00 UTC), et le jour de Wallis est alors refusé à Tahiti. Écarte : un
     // « aujourd'hui » pris en UTC, au fuseau du serveur ou à Paris, par l'API ou par le déclencheur (hors de 10:00 à 12:00 UTC, où
     // ces jours coïncident tous).
-    test('fuseau de la société : la date d’envoi de la confirmation est au plus tard aujourd’hui au fuseau de la société, pour l’API et pour la base (Wallis, Tahiti)', async () => {
+    test('fuseau de la société : la date d’envoi de la confirmation est au plus tard aujourd’hui au fuseau de la société, pour l’API et pour la base (Wallis, Tahiti) ; témoin de la base indépendant de l’heure du passage (Kiritimati et Pago Pago posés en base, T1 de l’audit des droits de #1029)', async () => {
       const c = await contrat({ genre: 'particulier' });
       await resilie(c.id);
       try {
@@ -759,6 +871,17 @@ if (!process.env.TEST_DATABASE_URL) {
           const x = await confirme(c.id, { dateEnvoi: fr(jour) });
           await b.ok(annulerConfirmation(c.id, x.id));
         }
+        // Témoin indépendant de l'heure du passage (audit droits et sécurité de #1029, mutant « aujourd'hui » de la base pris en
+        // UTC) : entre 10:00 et 12:00 UTC, Wallis et Tahiti ont le jour civil d'UTC et de Paris, et ne départagent rien. Deux fuseaux
+        // posés en base, hors de la liste de l'écran (UTC+14 et UTC−11), dont l'un au moins n'a, à tout instant, ni le jour d'UTC
+        // ni celui de Paris : la base doit lire le fuseau de la société.
+        for (const fuseau of ['Pacific/Kiritimati', 'Pacific/Pago_Pago']) {
+          await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = \'singleton\'', [fuseau]);
+          const jour = jourDans(fuseau);
+          assert.equal((await essaiRetour([insertion(c.id, { dateEnvoi: `'${lendemain(jour)}'` })])).erreur?.message, BASE.dateEnvoi, `${fuseau} (en base) : lendemain refusé`);
+          assert.equal((await essaiRetour([insertion(c.id, { dateEnvoi: `'${jour}'` })])).lignes?.length, 1, `${fuseau} (en base) : jour du fuseau admis`);
+        }
+        await b.sql.query('UPDATE "CompanySettings" SET "fuseauHoraire" = \'Pacific/Tahiti\' WHERE "id" = \'singleton\'');
         const wallis = jourDans('Pacific/Wallis');
         const tahiti = jourDans('Pacific/Tahiti');
         if (wallis !== tahiti) {
@@ -861,7 +984,8 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ==================================================================================================================
-    // Base : table ConfirmationResiliation (déclencheur proteger_confirmation_resiliation, CHECK, index unique partiel).
+    // Base : table ConfirmationResiliation (déclencheur proteger_confirmation_resiliation, CHECK ; plus d'index unique partiel
+    // depuis le commit 3e32040d, R-1029-1).
     // ==================================================================================================================
 
     // Écarte : un horodatage pris de l'écriture ; une confirmation créée annulée ; une confirmation qui ne copierait pas la
@@ -911,9 +1035,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Écarte : une confirmation modifiable en place (chaque colonne copiée ou saisie) ; une annulation qui changerait aussi une
     // autre colonne ; une annulation d'une confirmation annulée (motif écrasé) ; un retour de l'annulation ; un instant
-    // d'annulation pris de l'écriture ; une annulation incomplète (CHECK) ; une suppression ou un vidage admis ; un index unique qui
-    // compterait les confirmations annulées, ou n'empêcherait pas deux confirmations en vigueur.
-    test('base, ajout seul : toute modification autre que l’annulation motivée refusée (chaque colonne, annulation d’une annulée, retour de l’annulation) ; annulation admise, instant imposé ; CHECK de l’annulation ; DELETE et TRUNCATE refusés ; index unique partiel', async () => {
+    // d'annulation pris de l'écriture ; une annulation incomplète (CHECK) ; une suppression ou un vidage admis ; un déclencheur qui
+    // compterait les confirmations annulées, ou n'empêcherait pas une seconde confirmation du dernier jour que la dernière annonce.
+    test('base, ajout seul : toute modification autre que l’annulation motivée refusée (chaque colonne, annulation d’une annulée, retour de l’annulation) ; annulation admise, instant imposé ; CHECK de l’annulation ; DELETE et TRUNCATE refusés ; seconde confirmation du même dernier jour refusée par le déclencheur, admise après l’annulation de la première', async () => {
       const c = await contrat({ genre: 'particulier' });
       await resilie(c.id);
       const x = await confirme(c.id, { reference: 'REF-001' });
@@ -954,11 +1078,79 @@ if (!process.env.TEST_DATABASE_URL) {
       // Suppression et vidage refusés.
       assert.equal((await essaiRetour([[`DELETE FROM "${TABLE}" WHERE "id" = $1`, [x.id]]])).erreur?.message, BASE.suppression, 'DELETE');
       assert.equal((await essaiRetour([[`TRUNCATE "${TABLE}"`, []]])).erreur?.message, BASE.vidage, 'TRUNCATE');
-      // Index unique partiel : une seconde confirmation en vigueur refusée ; admise après l'annulation de la première.
+      // Déclencheur (R-1029-1, à la place de l'index unique partiel) : une seconde confirmation du même dernier jour refusée, la
+      // dernière l'annonçant déjà, même datée avant elle ; admise après l'annulation de la première.
       const doublon = await essaiRetour([insertion(c.id)]);
-      assert.deepEqual([doublon.erreur?.code, doublon.erreur?.constraint], ['23505', 'ConfirmationResiliation_en_vigueur_unique'], `doublon : ${JSON.stringify(doublon.erreur)}`);
+      assert.equal(doublon.erreur?.message, BASE.derniere, `doublon : ${JSON.stringify(doublon.erreur)}`);
       assert.equal((await essaiRetour([surX(annulation), insertion(c.id)])).lignes?.length, 1, 'après l’annulation : admise');
       assert.equal((await confirmationsEnBase(c.id)).length, 1, 'base inchangée (transactions annulées)');
+    });
+
+    // R-1029-1 (commit 3e32040d) : le déclencheur proteger_confirmation_resiliation refuse un ajout quand la dernière confirmation
+    // non annulée de la résiliation (par date d'envoi, puis par saisie) annonce déjà ce dernier jour, la ligne du contrat
+    // verrouillée (FOR UPDATE). Écarte : l'index unique d'avant l'avis (une confirmation plus ancienne du même jour refuserait
+    // l'ajout) ; un refus jugé sur la dernière saisie au lieu de la dernière envoyée, dans un sens ou dans l'autre ; un refus qui
+    // compterait une confirmation annulée ; un déclencheur sans verrou ou sans ce refus (deux ajouts simultanés, aucun ne voyant
+    // l'autre, passeraient tous deux).
+    test('base, dernière confirmation : ajout direct refusé quand la dernière (par date d’envoi, puis saisie) annonce déjà le dernier jour noté ; admis quand elle en annonce un autre, même si une plus ancienne l’annonce, et après son annulation ; deux ajouts simultanés, un seul passe (verrou du contrat)', async () => {
+      // A → B → A : X (17-03) envoyée le 12-02 ; correction au 31-03 ; Y (31-03) envoyée le 13-02 ; retour au 17-03.
+      const c = await contrat({ genre: 'particulier' });
+      await resilie(c.id);
+      await confirme(c.id);
+      assert.equal((await essaiRetour([insertion(c.id)])).erreur?.message, BASE.derniere, 'X annonce déjà le 17-03 : refusé');
+      await b.ok(corriger(c.id, '31-03-2025'));
+      assert.equal((await essaiRetour([insertion(c.id)])).lignes?.length, 1, 'correction au 31-03 : X, la dernière, annonce le 17-03 ; ajout du 31-03 admis');
+      await confirme(c.id, { dateEnvoi: '13-02-2025' });
+      assert.equal((await essaiRetour([insertion(c.id, { dateEnvoi: '\'2025-02-14\'' })])).erreur?.message, BASE.derniere, 'Y annonce déjà le 31-03 : refusé');
+      await b.ok(corriger(c.id, '17-03-2025'));
+      const retour = await essaiRetour([insertion(c.id)]);
+      assert.equal(retour.lignes?.length, 1, `retour au 17-03 : X l’annonce, mais la dernière (Y) annonce le 31-03 ; admis (${JSON.stringify(retour.erreur)})`);
+      // Dernière par date d'envoi et non par saisie : X (17-03) envoyée le 20-02, puis Y (31-03) envoyée le 15-02, saisie après X.
+      const d = await contrat({ genre: 'particulier' });
+      await resilie(d.id);
+      const x = await confirme(d.id, { dateEnvoi: '20-02-2025' });
+      await b.ok(corriger(d.id, '31-03-2025'));
+      await confirme(d.id, { dateEnvoi: '15-02-2025', canal: 'COURRIEL' });
+      assert.equal((await essaiRetour([insertion(d.id)])).lignes?.length, 1, 'la dernière envoyée (X) annonce le 17-03 : ajout du 31-03 admis, bien que la dernière saisie (Y) l’annonce');
+      await b.ok(corriger(d.id, '17-03-2025'));
+      assert.equal((await etat(d.id)).code, 'CONFIRMEE', 'retour au 17-03 : X, la dernière envoyée, l’annonce');
+      assert.equal((await essaiRetour([insertion(d.id)])).erreur?.message, BASE.derniere, 'X annonce déjà le 17-03 : refusé, bien que la dernière saisie (Y) annonce le 31-03');
+      await b.refuse(() => confirmer(d.id), 409, REFUS.dejaConfirmee, 'API : même refus');
+      // Annulation de X : la dernière non annulée est Y (31-03) ; l'ajout du 17-03 est admis.
+      assert.equal((await essaiRetour([surConfirmation(x.id), insertion(d.id)])).lignes?.length, 1, 'X annulée : la dernière (Y) annonce le 31-03 ; admis');
+      assert.equal((await confirmationsEnBase(d.id)).length, 2, 'base inchangée (transactions annulées)');
+
+      // Deux ajouts simultanés sur un contrat sans confirmation : le second attend le verrou du contrat, puis voit le premier.
+      const e = await contrat({ genre: 'particulier' });
+      await resilie(e.id);
+      const premier = await b.pool.connect();
+      const second = await b.pool.connect();
+      let enCours = null;
+      try {
+        await premier.query('BEGIN');
+        await second.query('BEGIN');
+        assert.equal((await premier.query(...insertion(e.id))).rows.length, 1, 'premier ajout');
+        const pid = (await second.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+        let fini = false;
+        enCours = second.query(...insertion(e.id, { canal: '\'COURRIEL\'' })).then((r) => ({ lignes: r.rows }), (erreur) => ({ erreur })).finally(() => { fini = true; });
+        let attente = false;
+        for (let essai = 0; essai < 100 && !fini && !attente; essai += 1) {
+          attente = (await b.sql.query('SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1', [pid])).rows[0]?.wait_event_type === 'Lock';
+          if (!attente) await new Promise((r) => setTimeout(r, 50));
+        }
+        assert.ok(attente && !fini, `le second ajout attend le verrou du contrat (terminé : ${fini})`);
+        await premier.query('COMMIT');
+        const resultat = await enCours;
+        assert.equal(resultat.erreur?.message, BASE.derniere, `le second ajout, après le premier : refusé (${JSON.stringify(resultat.lignes ?? resultat.erreur?.message)})`);
+      } finally {
+        await premier.query('ROLLBACK').catch(() => {});
+        await enCours?.catch(() => {});
+        await second.query('ROLLBACK').catch(() => {});
+        premier.release();
+        second.release();
+      }
+      assert.equal((await confirmationsEnBase(e.id)).length, 1, 'une seule confirmation');
+      assert.equal((await etat(e.id)).code, 'CONFIRMEE', 'confirmée par le premier ajout');
     });
   });
 }

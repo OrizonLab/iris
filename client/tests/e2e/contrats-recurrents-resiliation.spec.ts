@@ -79,9 +79,11 @@ test('résiliation notée : la fiche de l’assistante technique la montre en le
   await expect(page.getByRole('heading', { level: 1, name: contrat.libelle })).toBeVisible();
   const bloc = page.locator('div[aria-labelledby="titre-resiliation"]');
   await expect(page.getByRole('heading', { level: 2, name: 'Résiliation notée', exact: true })).toBeVisible();
+  // Canal juste après la date de réception (N2 du contrôle de cohérence de la PR #1029, commit 3e32040d).
   expect(await definitions(bloc)).toEqual([
-    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de réception de la résiliation', '10-02-2025'], ['Initiative', 'Le client'],
-    ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'],
+    ['Date d’effet (dernier jour du service, inclus)', '17-03-2025'], ['Date de réception de la résiliation', '10-02-2025'],
+    ['Reçue par', 'Lettre recommandée avec avis de réception (papier ou électronique)'], ['Initiative', 'Le client'],
+    ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
   ]);
   await expect(bloc).not.toContainText(/\d{4}-\d{2}-\d{2}|CLIENT|ORDINAIRE|LETTRE_RECOMMANDEE|null/);
   // Le contrat ne se modifie plus tant que la résiliation est notée : boutons « Modifier » et « Modifier l’augmentation

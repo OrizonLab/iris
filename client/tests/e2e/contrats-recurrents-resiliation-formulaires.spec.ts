@@ -78,7 +78,8 @@ const listeNature = (f: Locator) => f.getByRole('combobox', { name: 'Nature', ex
 // son intitulé suit l'initiative (reçue par la société quand le client résilie, envoyée par elle sinon).
 const listeCanalReception = (f: Locator) => f.getByRole('combobox', { name: 'Canal de réception de la résiliation', exact: true });
 const listeCanalEnvoi = (f: Locator) => f.getByRole('combobox', { name: 'Canal d’envoi de la résiliation au client', exact: true });
-const AVERTISSEMENT_CANAL_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation, alors que cette date fait courir le préavis. Gardez une preuve de la réception (accusé de réception, réponse du client).';
+// Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot (commit 3e32040d).
+const AVERTISSEMENT_CANAL_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation ; or Iris compte le préavis depuis cette date. Gardez une preuve de la réception (accusé de réception, réponse du client).';
 const optionsDe = (liste: Locator) => liste.locator('option').evaluateAll((l) => l.map((o) => (o.textContent || '').trim()));
 const avertissements = (page: Page) => page.getByRole('region', { name: 'Avertissements de la résiliation' });
 const blocResiliation = (page: Page) => page.locator('div[aria-labelledby="titre-resiliation"]');
@@ -240,9 +241,10 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     // Bloc « Résiliation notée », avec qui l'a notée et quand.
     const bloc = blocResiliation(page);
     await expect(page.getByRole('heading', { level: 2, name: 'Résiliation notée', exact: true })).toBeVisible();
+    // Canal juste après la date de réception (N2 du contrôle de cohérence de la PR #1029) ; libellé de N-1029-2 (commit 3e32040d).
     expect(await definitions(bloc)).toEqual([
-      ['Date d’effet (dernier jour du service, inclus)', fr(auPlusTot)], ['Date de réception de la résiliation', fr(aujourdhui)], ['Initiative', 'Le client'],
-      ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Reçue par', 'Remise en main propre'],
+      ['Date d’effet (dernier jour du service, inclus)', fr(auPlusTot)], ['Date de réception de la résiliation', fr(aujourdhui)],
+      ['Reçue par', 'Remise en main propre contre décharge'], ['Initiative', 'Le client'], ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
     ]);
     await expect(bloc).toContainText(new RegExp(`Notée le ${fr(aujourdhui)} \\d{2}:\\d{2} par ${assistante.name}`));
     await expect(bloc).not.toContainText(ISO_OU_CODE);
@@ -331,8 +333,8 @@ test.describe('contrats récurrents : formulaires de la résiliation et contrats
     // (`evaluateAll` n'attend pas) et avant de juger les boutons d'après la résiliation notée.
     await expect(blocResiliation(page)).toBeVisible();
     expect(await definitions(blocResiliation(page))).toEqual([
-      ['Date d’effet (dernier jour du service, inclus)', fr(hier)], ['Date de réception de la résiliation', fr(hier)], ['Initiative', 'La société'],
-      ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif], ['Envoyée par', 'Courriel'],
+      ['Date d’effet (dernier jour du service, inclus)', fr(hier)], ['Date de réception de la résiliation', fr(hier)], ['Envoyée par', 'Courriel'],
+      ['Initiative', 'La société'], ['Nature', 'Ordinaire, avec le préavis du contrat'], ['Motif', motif],
     ]);
     // Après l'effet (hier), l'annulation n'est plus proposée (le serveur la refuserait) ; la clôture l'est.
     await expect(bouton(page, 'Annuler la résiliation')).toHaveCount(0);
