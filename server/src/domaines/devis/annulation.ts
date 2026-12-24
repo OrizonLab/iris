@@ -4,6 +4,8 @@ import { INSTANTANE_CRENEAU, journaliserIntervention, retirerCreneauIntervention
 import { verrouillerIntervention } from '../interventions/comptesRendus';
 import { journaliserContrat, verrouillerContratMaintenance } from '../contrats/metier';
 import { journaliserChangementChantier } from '../chantiers/metier';
+import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerContratRecurrent } from '../contratsRecurrents/metier';
+import { contratAUneEcheanceFacturee, contratAUneFactureEngagementRestantVivante } from '../contratsRecurrents/facturation';
 import { DevisConflitError, DevisIntrouvableError, DevisSaisieError, devisInclude, verrouillerDevis } from './metier';
 import { journaliserStatutDevis } from './journal';
 
@@ -30,7 +32,15 @@ import { journaliserStatutDevis } from './journal';
 //  - les coûts des suites rattachées au chantier, qui entrent dans sa marge (#339), le disent commencé
 //    comme ses heures et ses achats (choix par défaut, à confirmer), ainsi que ceux de l'intervention
 //    issue du devis, rattachée au chantier quand le devis a ouvert les deux (rattachement.ts ; choix par
-//    défaut, à confirmer, ses coûts entrant dans la marge du chantier).
+//    défaut, à confirmer, ses coûts entrant dans la marge du chantier) ;
+//  - l'abonnement issu du devis (lot K-5a-2) passe ANNULE et l'écrit à son journal (action ANNULATION, motif de
+//    l'annulation du devis), comme depuis le registre ; il refuse l'annulation tant qu'une échéance facturée non
+//    annulée ou une facture de l'engagement restant vivante existe (réponse de Nelson du 24-12-2026, « Non, refusée
+//    tant qu'une facture vit », #1033 ; mêmes gardes que l'annulation directe), quand il est clôturé (un contrat terminé
+//    ne se modifie plus), et quand un contrat de maintenance qui ne vient pas de ce devis, actif ou suspendu, lui est
+//    rattaché (choix par défaut, à confirmer, comme l'annulation directe : seuls les contrats étrangers au devis restent
+//    en vie). Un contrat de maintenance issu du même devis et rattaché à l'abonnement est annulé avec lui, avant lui.
+//    Un abonnement déjà annulé depuis le registre est laissé tel quel.
 // Chaque intervention annulée l'est comme depuis sa fiche (changement de statut journalisé) : son
 // créneau est retiré du planning, projection et affectations SAV, sous son verrou déjà pris, et son
 // journal les garde dans l'« avant » (décision de Nelson du 24-10-2026, point 7). Les
@@ -40,8 +50,12 @@ import { journaliserStatutDevis } from './journal';
 // précèdent toute écriture.
 //
 // Ordre des verrous, toujours le même : le devis (comme la conversion, qui l'attend), puis les
-// interventions (SAV du devis, ses suites et visites du contrat, par identifiant croissant), puis le
-// contrat, enfin le chantier (FOR NO KEY UPDATE, le verrou que prenait sa mise à jour). C'est l'ordre
+// interventions (SAV du devis, ses suites et visites du contrat, par identifiant croissant), puis
+// l'abonnement (lot K-5a-2), puis le contrat de maintenance du devis et celui rattaché à l'abonnement (par
+// identifiant croissant), enfin le chantier (FOR NO KEY UPDATE, le verrou que prenait sa mise à jour).
+// L'abonnement passe avant les contrats de maintenance comme dans tous les parcours du registre
+// (contratsRecurrents/metier.ts, verrouillerContratRecurrent) ; aucun parcours du registre ni de la
+// facturation ne prend une intervention après un contrat récurrent. C'est l'ordre
 // des coûts SAV (intervention, puis contrat, puis affaire en partage, affaireSuite.ts) et de la création
 // d'une suite (intervention initiale, contrat, affaire) : l'intervention du devis et ses suites peuvent
 // être rattachées au chantier (rattachement.ts). Les interventions passent avant le contrat comme dans
@@ -75,17 +89,26 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
   if (!devis) throw new DevisIntrouvableError();
   if (devis.statut === 'ANNULE') throw new DevisSaisieError('Ce devis est déjà annulé.');
   const cible = (type: string) => devis.conversions.find(c => c.cibleType === type)?.cibleId ?? null;
-  const chantierId = cible('CHANTIER'), contratId = cible('CONTRAT'), interventionId = cible('INTERVENTION');
+  const chantierId = cible('CHANTIER'), contratId = cible('CONTRAT'), interventionId = cible('INTERVENTION'), abonnementId = cible('ABONNEMENT');
 
   const lireVisites = () => contratId
     ? tx.intervention.findMany({ where: { contratMaintenanceId: contratId }, select: { id: true, reference: true, statut: true }, orderBy: { id: 'asc' } })
     : Promise.resolve([]);
   const aVerrouiller = [...new Set([...(interventionId ? [interventionId] : []), ...(await lireSuites(tx, interventionId)).map(s => s.id), ...(await lireVisites()).map(v => v.id)])].sort();
   for (const id of aVerrouiller) await verrouillerIntervention(tx, id, 'FOR UPDATE');
+  // Abonnement, puis le contrat de maintenance qui lui est rattaché, relu sous son verrou (que prend aussi le rattachement).
+  let abonnement: Prisma.ContratRecurrentGetPayload<{ include: typeof CONTRAT_RECURRENT_INCLUDE }> | null = null;
+  if (abonnementId) {
+    await verrouillerContratRecurrent(tx, abonnementId);
+    abonnement = await tx.contratRecurrent.findUnique({ where: { id: abonnementId }, include: CONTRAT_RECURRENT_INCLUDE });
+  }
+  const rattacheId = abonnement?.contratMaintenance?.id ?? null;
+  for (const id of [...new Set([contratId, rattacheId].filter((id): id is string => !!id))].sort()) await verrouillerContratMaintenance(tx, id);
   let contrat: ContratMaintenance | null = null;
-  if (contratId) {
-    await verrouillerContratMaintenance(tx, contratId);
-    contrat = await tx.contratMaintenance.findUnique({ where: { id: contratId } });
+  if (contratId) contrat = await tx.contratMaintenance.findUnique({ where: { id: contratId } });
+  // L'« avant » du journal de l'abonnement porte le statut du contrat rattaché relu sous son verrou (comme l'annulation directe).
+  if (abonnement?.contratMaintenance) {
+    abonnement.contratMaintenance.statut = (await tx.contratMaintenance.findUniqueOrThrow({ where: { id: abonnement.contratMaintenance.id }, select: { statut: true } })).statut;
   }
   // Relu sous le verrou du chantier, que prend aussi l'encaissement (PATCH /api/chantiers/:id/encaisse).
   let chantierEncaisse = false;
@@ -140,6 +163,23 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
   if (visiteEnCours) {
     throw new DevisConflitError(`Annulation impossible : la visite ${visiteEnCours.reference} du contrat issu de ce devis est en cours. Terminez-la ou annulez-la d’abord depuis sa fiche.`);
   }
+  // Abonnement issu du devis (lot K-5a-2) : ses refus viennent après ceux des lignes déjà en place, dont les messages ne
+  // changent pas.
+  if (abonnement?.statut === 'TERMINE') {
+    throw new DevisConflitError(`Annulation impossible : l’abonnement « ${abonnement.libelle} » issu de ce devis est clôturé. Une affaire commencée ne s’annule pas.`);
+  }
+  if (abonnement?.statut === 'ACTIF') {
+    if (await contratAUneEcheanceFacturee(tx, abonnement.id)) {
+      throw new DevisConflitError(`Annulation impossible : l’abonnement « ${abonnement.libelle} » issu de ce devis a une facture d’échéance non annulée. Abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.`);
+    }
+    if (await contratAUneFactureEngagementRestantVivante(tx, abonnement.id)) {
+      throw new DevisConflitError(`Annulation impossible : l’abonnement « ${abonnement.libelle} » issu de ce devis a une facture de l’engagement restant non annulée. Abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.`);
+    }
+    const rattache = abonnement.contratMaintenance;
+    if (rattache && rattache.id !== contratId && ['ACTIF', 'SUSPENDU'].includes(rattache.statut)) {
+      throw new DevisConflitError(`Annulation impossible : le contrat de maintenance « ${rattache.titre} », qui ne vient pas de ce devis, est rattaché à son abonnement. Détachez-le ou clôturez-le d’abord.`);
+    }
+  }
   // Une affaire annulée ne peut pas être encaissée (décision de Nelson du 02-11-2026, #285) : un chantier
   // encaissé ne s'annule donc pas, ce qui lui retirerait le CA et la marge validés de son commercial. Ce
   // refus vient après tous les autres, dont les messages ne changent pas.
@@ -175,6 +215,14 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
     await journaliserContrat(tx, req, 'ANNULATION', maj, contrat, motifCible);
     contratAnnule = contrat.id;
   }
+  // L'abonnement après le contrat de maintenance du devis, qui peut lui être rattaché : un abonnement annulé ne garde
+  // rattaché qu'un contrat terminé ou annulé (comme l'annulation directe).
+  let abonnementAnnule: string | null = null;
+  if (abonnement?.statut === 'ACTIF') {
+    const annule = await tx.contratRecurrent.update({ where: { id: abonnement.id }, data: { statut: 'ANNULE' }, include: CONTRAT_RECURRENT_INCLUDE });
+    await journaliserContratRecurrent(tx, req, 'ANNULATION', abonnement.id, abonnement, annule, motifCible);
+    abonnementAnnule = abonnement.id;
+  }
   // Journal du cycle de vie du devis (./journal.ts), avec le motif de l'annulation.
   await journaliserStatutDevis(tx, req, devis.id, devis.statut, 'ANNULE', motif);
   const maj = await tx.devis.update({
@@ -182,5 +230,5 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
     data: { statut: 'ANNULE', annuleLe: maintenant, annuleParId: auteur.id, motifAnnulation: motif },
     include: devisInclude,
   });
-  return { devis: maj, chantierArchive: chantierId, contratAnnule, interventionsAnnulees };
+  return { devis: maj, chantierArchive: chantierId, contratAnnule, abonnementAnnule, interventionsAnnulees };
 }

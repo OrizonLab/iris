@@ -278,16 +278,16 @@ PATCH /api/devis/:id requireAuth#a7a161b93d66 > <anonymous>{permission="devis:wr
 PATCH /api/v1/devis/:id <anonymous>{scope="devis:write"}#4aeb6d464b38 > modifierDevis#eeff6597362a
 POST /api/devis/:id/revisions requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerRevision#bc8b7d0ba2d4
 POST /api/v1/devis/:id/revisions <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerRevision#bc8b7d0ba2d4
-POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#c2bb622473bf
+POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#f96a0e981ca3
 GET /api/devis/:id/document.pdf requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > imprimerDevis#1a5d3834cffa
 GET /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > lireEnvoisDevis#6c5946c461d1
 POST /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > envoyerDevis#fc8eeecb7ba0
 GET /api/devis/:id/journal-saisies requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > lireJournalDevis#660ed6e322ba
 PUT /api/devis/:id/statut requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > changerStatutDevis#b1756550a064
 PUT /api/v1/devis/:id/statut <anonymous>{scope="devis:write"}#4aeb6d464b38 > changerStatutDevis#b1756550a064
-POST /api/devis/:id/convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > convertirDevis#85595a9715fc
-POST /api/v1/devis/:id/convertir <anonymous>{scope="devis:write"}#4aeb6d464b38 > convertirDevis#85595a9715fc
-GET /api/devis/a-convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#ac4d56d0becc
+POST /api/devis/:id/convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > convertirDevis#e9a49d7fd7ff
+POST /api/v1/devis/:id/convertir <anonymous>{scope="devis:write"}#4aeb6d464b38 > convertirDevis#e9a49d7fd7ff
+GET /api/devis/a-convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#35771629e90c
 POST /api/devis/:id/acompte requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#14cfccb639e7
 POST /api/devis/:id/annulation requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4177370b8648
 POST /api/devis/:id/duplication requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#f896e253cc0b

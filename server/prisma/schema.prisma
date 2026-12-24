@@ -914,15 +914,17 @@ model DevisSignature {
 // de maintenance. Depuis le lot 4 suite (décisions de Nelson des 22 et 23-10-2026), une affaire
 // (dossier) se convertit au plus deux fois, en deux cibles de types différents, toutes deux depuis
 // le même devis : un type par dossier et par devis (contraintes uniques), et un rang 1 ou 2
-// unique par dossier, que la base borne (CHECK de la migration 20261023230000).
+// unique par dossier, que la base borne (CHECK de la migration 20261023230000). Depuis le lot K-5a-2
+// (décisions de Nelson du 24-12-2026, #1033), trois fois quand l'une des conversions est un abonnement :
+// rang 3 admis seulement dans ce cas (CHECK et déclencheur de la migration 20261224230000).
 model DevisConversion {
   id        String   @id @default(uuid())
   devisId   String
   dossierId String
   devis     Devis    @relation(fields: [devisId], references: [id], onDelete: Restrict)
-  cibleType String   // CHANTIER | INTERVENTION | CONTRAT
+  cibleType String   // CHANTIER | INTERVENTION | CONTRAT (contrat de maintenance) | ABONNEMENT (contrat récurrent, K-5a-2)
   cibleId   String
-  // Rang de la conversion dans son affaire : 1, puis 2. Une ligne écrite sans rang prend le rang 1,
+  // Rang de la conversion dans son affaire : 1, puis 2, puis 3 avec un abonnement. Une ligne écrite sans rang prend le rang 1,
   // qu'une seconde conversion du dossier ne peut plus prendre.
   rang      Int      @default(1)
   createdAt DateTime @default(now())
