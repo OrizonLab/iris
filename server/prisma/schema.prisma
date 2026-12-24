@@ -2337,8 +2337,8 @@ model InformationReconduction {
 // un consommateur ou non-professionnel quand la société contracte par voie électronique). Iris n'envoie rien : il note l'envoi
 // fait par la société, en ajout seul, avec annulation motivée (déclencheur en base). Liée à sa résiliation par l'instant de sa
 // saisie (resiliationNoteeLe copié) ; dateFinAnnoncee : dernier jour du service annoncé au client, copié de la date d'effet ;
-// après une correction de la date d'effet, la confirmation n'est plus en vigueur. Une seule confirmation non annulée par
-// résiliation et dernier jour annoncé (index unique partiel en base).
+// après une correction de la date d'effet, la confirmation n'est plus en vigueur. Seule la dernière confirmation non annulée de
+// la résiliation fait foi ; une nouvelle n'est refusée que si la dernière annonce déjà le dernier jour noté (déclencheur en base).
 model ConfirmationResiliation {
   id                 String           @id @default(uuid())
   contratRecurrentId String

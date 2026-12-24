@@ -65,7 +65,7 @@ export const LIBELLES_NATURE_RESILIATION: Record<NatureResiliation, string> = {
 export type CanalResiliation = 'LETTRE_RECOMMANDEE' | 'LETTRE_SIMPLE' | 'COURRIEL' | 'REMISE_EN_MAIN_PROPRE' | 'ACTE_COMMISSAIRE_JUSTICE' | 'RESILIATION_EN_LIGNE' | 'AUTRE';
 export const LIBELLES_CANAL_RESILIATION: Record<CanalResiliation, string> = {
   LETTRE_RECOMMANDEE: 'Lettre recommandée avec avis de réception (papier ou électronique)', LETTRE_SIMPLE: 'Lettre simple', COURRIEL: 'Courriel',
-  REMISE_EN_MAIN_PROPRE: 'Remise en main propre', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
+  REMISE_EN_MAIN_PROPRE: 'Remise en main propre contre décharge', ACTE_COMMISSAIRE_JUSTICE: 'Acte de commissaire de justice',
   RESILIATION_EN_LIGNE: 'Fonctionnalité de résiliation en ligne', AUTRE: 'Autre',
 };
 export const ORDRE_CANAUX_RESILIATION = Object.keys(LIBELLES_CANAL_RESILIATION) as CanalResiliation[];
@@ -81,10 +81,10 @@ export function lignesResiliation(c: ContratRecurrent): [string, string][] {
   if (!c.resiliationEffetLe) return [];
   return [
     ['Date d’effet (dernier jour du service, inclus)', jourDe(c.resiliationEffetLe)], ['Date de réception de la résiliation', jourDe(c.resiliationDemandeLe ?? '')],
+    ...canalEtEnvoi(c.resiliationInitiative, c.resiliationCanal, c.resiliationCanalPrecision, c.resiliationEnvoyeeLe),
     ['Initiative', c.resiliationInitiative ? LIBELLES_INITIATIVE_RESILIATION[c.resiliationInitiative] : '—'],
     ['Nature', c.resiliationNature ? LIBELLES_NATURE_RESILIATION[c.resiliationNature] : '—'], ['Motif', c.resiliationMotif ?? '—'],
     ...(c.resiliationJusquAuTerme && c.resiliationTermeLe ? [[LIBELLE_JUSQU_AU_TERME, `Oui, par une facture unique jusqu’au ${jourDe(c.resiliationTermeLe)}`] as [string, string]] : []),
-    ...canalEtEnvoi(c.resiliationInitiative, c.resiliationCanal, c.resiliationCanalPrecision, c.resiliationEnvoyeeLe).map((l) => l as [string, string]),
   ];
 }
 // Canal et date d'envoi (lot K-3b-3), absents pour une résiliation notée avant le lot.
@@ -580,7 +580,7 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
         ? [`Engagement restant facturé jusqu’au terme, le ${jourDe(texte(apres?.resiliationTermeLe))}, par une facture unique`] : [];
       const canal = canalEtEnvoi(apres?.resiliationInitiative, apres?.resiliationCanal, apres?.resiliationCanalPrecision, apres?.resiliationEnvoyeeLe)
         .map(([intitule, valeur]) => `${intitule} : ${valeur}`);
-      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, `Initiative : ${initiative} ; nature : ${nature}`, ...canal, ...terme];
+      return [`Résiliation reçue le ${jourDe(texte(apres?.resiliationDemandeLe))} ; dernier jour du service : ${jourDe(texte(apres?.resiliationEffetLe))}`, ...canal, `Initiative : ${initiative} ; nature : ${nature}`, ...terme];
     }
     case 'CORRECTION_RESILIATION': {
       // Lot K-3a-4 : la date d'effet (dernier jour du service) et, avec la facturation jusqu'au terme, le terme qui en découle.

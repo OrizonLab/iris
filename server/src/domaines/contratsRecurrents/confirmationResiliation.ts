@@ -16,8 +16,9 @@ import { consommateur, nomAuteur } from './reconduction';
 // ajout seul, avec annulation motivée, comme l'information avant reconduction (K-3b-2), et signale la confirmation manquante.
 // Avis de l'expert-comptable du 24-12-2026 sur le cadrage : textes de l'alerte avec la condition de l'article (R-K3b3-1) ;
 // la confirmation garde le dernier jour du service qu'elle annonçait et, après une correction de la date d'effet, n'est plus en
-// vigueur : l'alerte revient et une nouvelle confirmation se note (R-K3b3-2). Lien avec la résiliation : l'instant de sa saisie,
-// copié (B2 du contrôle du cadrage). Questions posées à Nelson le 24-12-2026, sans réponse à l'écriture du lot (options
+// vigueur : l'alerte revient et une nouvelle confirmation se note (R-K3b3-2). Seule la dernière confirmation notée fait foi, même
+// quand la date d'effet revient à une date déjà annoncée auparavant (R-1029-1 de l'avis sur la PR #1029). Lien avec la
+// résiliation : l'instant de sa saisie, copié (B2 du contrôle du cadrage). Questions posées à Nelson le 24-12-2026, sans réponse à l'écriture du lot (options
 // recommandées appliquées, choix par défaut, à confirmer) : confirmation notée pour toute résiliation du client, alerte
 // seulement pour un client consommateur ou non-professionnel (régime « Oui », ou client particulier : critère de
 // reconduction.ts, B1 du contrôle du cadrage) ; conservation « fin du contrat plus 5 ans » (aucune purge écrite : suppression
@@ -33,7 +34,7 @@ export const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
 export const REFUS_CONTRAT_ANNULE = 'Un contrat récurrent annulé ne reçoit pas de confirmation de résiliation.';
 export const REFUS_AUCUNE_RESILIATION = 'Aucune résiliation n’est notée sur ce contrat.';
 export const REFUS_RESILIATION_SOCIETE = 'La confirmation se note pour une résiliation à l’initiative du client ; ce contrat est résilié par la société.';
-export const REFUS_DEJA_CONFIRMEE = 'Une confirmation non annulée annonce déjà ce dernier jour du service : annulez-la d’abord si elle a été notée par erreur.';
+export const REFUS_DEJA_CONFIRMEE = 'La dernière confirmation notée annonce déjà ce dernier jour du service : annulez-la d’abord si elle a été notée par erreur.';
 export const REFUS_CANAL_CONFIRMATION = 'Choisissez le canal de la confirmation : lettre ou courriel.';
 export const REFUS_DATE_ENVOI_CONFIRMATION = 'La date d’envoi de la confirmation doit être valide au format JJ-MM-AAAA.';
 export const REFUS_REFERENCE_CONFIRMATION = 'La référence de la confirmation compte de 3 à 100 caractères, sans caractère de contrôle (ou laissez-la vide).';
@@ -63,7 +64,9 @@ type ConfirmationLue = Prisma.ConfirmationResiliationGetPayload<{ select: typeof
 
 export type ContratPourConfirmation = Pick<ContratLu, 'statut' | 'regimeConsommateur' | 'resiliationDemandeLe' | 'resiliationInitiative'
   | 'resiliationNature' | 'resiliationEffetLe' | 'resiliationNoteeLe'> & { client: { typeClient: string | null } };
-export type ConfirmationPourEtat = { resiliationNoteeLe: Date; dateFinAnnoncee: Date | string; motifAnnulation: string | null };
+export type ConfirmationPourEtat = {
+  id: string; resiliationNoteeLe: Date; dateFinAnnoncee: Date | string; dateEnvoi: Date | string; createdAt: Date; motifAnnulation: string | null;
+};
 export type CodeConfirmation = 'SANS_OBJET' | 'A_CONFIRMER' | 'A_RENOUVELER' | 'CONFIRMEE';
 
 const LIBELLES: Record<CodeConfirmation, string> = {
@@ -71,47 +74,58 @@ const LIBELLES: Record<CodeConfirmation, string> = {
 };
 
 // Textes de l'alerte (R-K3b3-1 de l'avis de l'expert-comptable sur le cadrage : condition de l'article L215-1-1 rappelée ; aucun
-// article pour la rétractation). Rédaction : choix par défaut, à confirmer par l'avis sur la PR.
+// article pour la rétractation), mot pour mot ceux de son avis sur la PR #1029 : N-1029-1 (texte A), N-1029-3 (rétractation),
+// R-1029-1 (à confirmer de nouveau).
 export function texteAlerteConfirmation(code: CodeConfirmation, nature: string | null, reception: string, fin: string, finAnnoncee: string | null): string | null {
   if (code === 'A_RENOUVELER' && finAnnoncee) {
-    return `Date d’effet corrigée : la confirmation notée annonçait le ${jourFr(finAnnoncee)} comme dernier jour du service ; le dernier jour noté est désormais le ${jourFr(fin)}. Informez le client de cette nouvelle date sur un support durable, puis notez la nouvelle confirmation.`;
+    return `Date d’effet corrigée : la dernière confirmation notée annonçait le ${jourFr(finAnnoncee)} comme dernier jour du service ; le dernier jour noté est désormais le ${jourFr(fin)}. Informez le client de cette nouvelle date sur un support durable, puis notez la nouvelle confirmation.`;
   }
   if (code !== 'A_CONFIRMER') return null;
   if (nature === 'RETRACTATION') {
-    return `Rétractation reçue le ${jourFr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Confirmez-lui la réception de sa rétractation, de préférence sur un support durable, puis notez la confirmation.`;
+    return `Rétractation reçue le ${jourFr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Confirmez-lui la réception de sa rétractation, de préférence sur un support durable ; s’il l’a remplie et transmise sur le site internet de la société, un accusé de réception lui est dû. Notez ensuite la confirmation.`;
   }
-  return `Résiliation reçue le ${jourFr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si la société propose de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans un délai raisonnable, de la date de fin du contrat (dernier jour du service : le ${jourFr(fin)}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`;
+  return `Résiliation reçue le ${jourFr(reception)} d’un client consommateur ou non-professionnel, sans confirmation notée. Si le contrat a été conclu par voie électronique, ou si, le jour de la résiliation, la société proposait aux consommateurs de conclure des contrats par voie électronique, confirmez au client la réception de sa résiliation et informez-le, sur un support durable et dans des délais raisonnables, de la date à laquelle le contrat prend fin (dernier jour du service : le ${jourFr(fin)}) et des effets de la résiliation (code de la consommation, art. L215-1-1). Notez ensuite la confirmation.`;
 }
 
-// État de la confirmation de la résiliation notée : sans objet (aucune résiliation, résiliation de la société, contrat annulé),
-// confirmée (une confirmation non annulée de cette résiliation annonce le dernier jour noté), à confirmer de nouveau (seules des
-// confirmations d'un autre dernier jour, avant une correction), à confirmer. Alerte : client consommateur ou non-professionnel.
+// Dernière confirmation notée de la résiliation en cours (non annulée, même instant de saisie de la résiliation), par date
+// d'envoi, puis par saisie (R-1029-1) ; null sans confirmation.
+function derniereConfirmation<T extends ConfirmationPourEtat>(c: Pick<ContratPourConfirmation, 'resiliationNoteeLe'>, confirmations: T[]): T | null {
+  if (!c.resiliationNoteeLe) return null;
+  const notee = c.resiliationNoteeLe.getTime();
+  const valides = confirmations.filter((x) => !x.motifAnnulation && x.resiliationNoteeLe.getTime() === notee);
+  const cle = (x: T) => `${jour(x.dateEnvoi)}|${x.createdAt.toISOString()}|${x.id}`;
+  return valides.sort((a, b) => (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : 0)).pop() ?? null;
+}
+
+// État de la confirmation de la résiliation notée (R-1029-1 : seule la dernière confirmation notée fait foi) : sans objet (aucune
+// résiliation, résiliation de la société, contrat annulé) ; confirmée (la dernière confirmation de cette résiliation annonce le
+// dernier jour noté) ; à confirmer de nouveau (elle en annonce un autre : la date d'effet a été corrigée depuis) ; à confirmer
+// (aucune confirmation). Alerte : client consommateur ou non-professionnel.
 export function etatConfirmation(c: ContratPourConfirmation, confirmations: ConfirmationPourEtat[]) {
   const sansObjet = { code: 'SANS_OBJET' as CodeConfirmation, libelle: LIBELLES.SANS_OBJET, alerte: null as string | null, dateFin: null as string | null };
   if (c.statut === 'ANNULE' || !c.resiliationEffetLe || !c.resiliationNoteeLe || !c.resiliationDemandeLe || c.resiliationInitiative !== 'CLIENT') return sansObjet;
   const fin = jour(c.resiliationEffetLe);
-  const notee = c.resiliationNoteeLe.getTime();
-  const valides = confirmations.filter((x) => !x.motifAnnulation && x.resiliationNoteeLe.getTime() === notee);
-  const enVigueur = valides.some((x) => jour(x.dateFinAnnoncee) === fin);
-  const precedente = valides.map((x) => jour(x.dateFinAnnoncee)).filter((d) => d !== fin).sort().pop() ?? null;
-  const code: CodeConfirmation = enVigueur ? 'CONFIRMEE' : precedente ? 'A_RENOUVELER' : 'A_CONFIRMER';
-  const alerte = consommateur(c) ? texteAlerteConfirmation(code, c.resiliationNature, jour(c.resiliationDemandeLe), fin, precedente) : null;
+  const derniere = derniereConfirmation(c, confirmations);
+  const annoncee = derniere ? jour(derniere.dateFinAnnoncee) : null;
+  const code: CodeConfirmation = !annoncee ? 'A_CONFIRMER' : annoncee === fin ? 'CONFIRMEE' : 'A_RENOUVELER';
+  const alerte = consommateur(c) ? texteAlerteConfirmation(code, c.resiliationNature, jour(c.resiliationDemandeLe), fin, annoncee) : null;
   return { code, libelle: LIBELLES[code], alerte, dateFin: fin };
 }
 
-// Portée d'une confirmation notée, au regard de la résiliation notée aujourd'hui.
-function portee(x: ConfirmationLue, c: Pick<ContratLu, 'resiliationNoteeLe' | 'resiliationEffetLe'>): string {
+// Portée d'une confirmation notée, au regard de la résiliation notée aujourd'hui et de la dernière confirmation (R-1029-1).
+function portee(x: ConfirmationLue, c: Pick<ContratLu, 'resiliationNoteeLe' | 'resiliationEffetLe'>, derniereId: string | null): string {
   if (x.motifAnnulation) return 'Annulée';
   if (!c.resiliationNoteeLe || x.resiliationNoteeLe.getTime() !== c.resiliationNoteeLe.getTime()) return 'Résiliation annulée ou notée de nouveau depuis';
+  if (x.id !== derniereId) return 'Remplacée par une confirmation plus récente';
   if (!c.resiliationEffetLe || jour(x.dateFinAnnoncee) !== jour(c.resiliationEffetLe)) return 'Plus en vigueur : date d’effet corrigée depuis';
   return 'En vigueur';
 }
 
 // Forme exposée : dates en AAAA-MM-JJ ; ni l'identifiant de l'auteur ni celui de l'auteur de l'annulation.
-function exposer(x: ConfirmationLue, c: Pick<ContratLu, 'resiliationNoteeLe' | 'resiliationEffetLe'>) {
+function exposer(x: ConfirmationLue, c: Pick<ContratLu, 'resiliationNoteeLe' | 'resiliationEffetLe'>, derniereId: string | null) {
   return {
     id: x.id, dateFinAnnoncee: jour(x.dateFinAnnoncee), dateEnvoi: jour(x.dateEnvoi), canal: x.canal, reference: x.reference, auteurNom: x.auteurNom,
-    createdAt: x.createdAt, portee: portee(x, c),
+    createdAt: x.createdAt, portee: portee(x, c, derniereId),
     annulation: x.motifAnnulation ? { motif: x.motifAnnulation, le: x.annuleeLe, parNom: x.annuleeParNom } : null,
   };
 }
@@ -156,7 +170,11 @@ export function enregistrerRoutesConfirmationResiliation(app: Express): void {
         const confirmations = await tx.confirmationResiliation.findMany({
           where: { contratRecurrentId: contrat.id }, select: CONFIRMATION_LUE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         });
-        return { aujourdhui: await aujourdhuiSociete(tx), etat: etatConfirmation(contrat, confirmations), confirmations: confirmations.map((x) => exposer(x, contrat)) };
+        const derniereId = derniereConfirmation(contrat, confirmations)?.id ?? null;
+        return {
+          aujourdhui: await aujourdhuiSociete(tx), etat: etatConfirmation(contrat, confirmations),
+          confirmations: confirmations.map((x) => exposer(x, contrat, derniereId)),
+        };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json(lu);
     } catch (error) {
@@ -167,7 +185,8 @@ export function enregistrerRoutesConfirmationResiliation(app: Express): void {
 
   // Confirmation notée : { dateEnvoi (JJ-MM-AAAA ou AAAA-MM-JJ), canal, reference? }. Elle copie l'instant de saisie de la
   // résiliation et son dernier jour du service. Refus : saisie invalide ou date hors bornes (400), contrat introuvable (404),
-  // contrat annulé, aucune résiliation, résiliation de la société, confirmation en vigueur déjà notée (409).
+  // contrat annulé, aucune résiliation, résiliation de la société, dernière confirmation qui annonce déjà le dernier jour noté
+  // (409 ; sous le verrou du contrat).
   app.post('/api/contrats-recurrents/:id/resiliation/confirmations', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     const corps = (req.body ?? {}) as Record<string, unknown>;
     const canal = typeof corps.canal === 'string' && (CANAUX_CONFIRMATION_RESILIATION as readonly string[]).includes(corps.canal) ? corps.canal as CanalConfirmation : null;
@@ -201,12 +220,11 @@ export function enregistrerRoutesConfirmationResiliation(app: Express): void {
           },
           select: CONFIRMATION_LUE,
         });
-        return exposer(confirmation, contrat);
+        return exposer(confirmation, contrat, confirmation.id);
       });
       return res.status(201).json(cree);
     } catch (error) {
       if (error instanceof Refus) return res.status(error.statut).json({ error: error.message });
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return res.status(409).json({ error: REFUS_DEJA_CONFIRMEE });
       return res.status(500).json({ error: 'Enregistrement de la confirmation de la résiliation impossible.' });
     }
   });
@@ -232,7 +250,7 @@ export function enregistrerRoutesConfirmationResiliation(app: Express): void {
           data: { motifAnnulation: motif, annuleeLe: new Date(), annuleeParId: req.user!.id, annuleeParNom: await nomAuteur(tx, req.user!) },
           select: CONFIRMATION_LUE,
         });
-        return exposer(maj, contrat);
+        return exposer(maj, contrat, null);
       });
       return res.json(annulee);
     } catch (error) {

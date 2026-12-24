@@ -116,7 +116,7 @@ export function NoterResiliation({ contrat, echeancier, aujourdhui, onFait, onFe
             {ORDRE_CANAUX_RESILIATION.map((c) => <option key={c} value={c}>{LIBELLES_CANAL_RESILIATION[c]}</option>)}
           </select>
         </label>
-        <label htmlFor={`${id}-envoi`} className="text-sm text-gray-700">Date d’envoi (facultative) (JJ-MM-AAAA)
+        <label htmlFor={`${id}-envoi`} className="text-sm text-gray-700">Date d’envoi, facultative (JJ-MM-AAAA)
           <input id={`${id}-envoi`} inputMode="numeric" className="form-input mt-1" value={saisie.dateEnvoi ?? ''}
             onChange={(e) => setSaisie({ ...saisie, dateEnvoi: e.target.value })} />
         </label>

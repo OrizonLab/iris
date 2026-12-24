@@ -21,9 +21,12 @@ export const REFUS_DATE_ENVOI_RESILIATION = 'La date d’envoi de la résiliatio
 export const REFUS_ENVOI_APRES_RECEPTION = 'La date d’envoi de la résiliation ne peut pas suivre sa date de réception.';
 
 // Moyens qui, à eux seuls, ne prouvent pas la date de réception par le client (choix par défaut, à confirmer : la lettre
-// recommandée avec avis de réception, l'acte de commissaire de justice et la remise en main propre, contre décharge, la prouvent).
+// recommandée avec avis de réception, l'acte de commissaire de justice et la remise en main propre contre décharge la prouvent ;
+// libellé de l'écran « Remise en main propre contre décharge », N-1029-2 de l'avis sur la PR #1029).
 const CANAUX_SANS_PREUVE_DE_RECEPTION: readonly CanalResiliation[] = ['LETTRE_SIMPLE', 'COURRIEL', 'RESILIATION_EN_LIGNE', 'AUTRE'];
-export const AVERTISSEMENT_CANAL_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation, alors que cette date fait courir le préavis. Gardez une preuve de la réception (accusé de réception, réponse du client).';
+// Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot (Iris compte le préavis depuis la réception ;
+// la règle de droit reste à vérifier, V-1029-1).
+export const AVERTISSEMENT_CANAL_SANS_PREUVE = 'La société résilie par un moyen qui ne prouve pas, à lui seul, la date à laquelle le client a reçu la résiliation ; or Iris compte le préavis depuis cette date. Gardez une preuve de la réception (accusé de réception, réponse du client).';
 
 export type CanalSaisi = { canal: CanalResiliation; precision: string | null; dateEnvoi: string | null };
 

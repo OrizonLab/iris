@@ -71,9 +71,11 @@ END $$;
 --    canal (lettre ou courriel : supports durables, N-K3b3-2 de l'avis), référence facultative, auteur ; en ajout seul, avec
 --    annulation motivée, comme l'information avant reconduction (K-3b-2). Liée à sa résiliation par l'instant de sa saisie
 --    (B2 du contrôle du cadrage) ; elle garde le dernier jour du service qu'elle annonçait (R-K3b3-2) : après une correction de
---    la date d'effet, elle n'est plus en vigueur et une nouvelle confirmation se note. Une seule confirmation non annulée par
---    résiliation et par dernier jour annoncé ; seulement pour une résiliation à l'initiative du client, envoyée au plus tôt le
---    jour de sa réception et au plus tard aujourd'hui (fuseau de la société).
+--    la date d'effet, elle n'est plus en vigueur et une nouvelle confirmation se note. Seule la dernière confirmation non annulée
+--    de la résiliation (par date d'envoi, puis par saisie) fait foi, même quand la date d'effet revient à une date déjà
+--    annoncée (R-1029-1 de l'avis sur la PR #1029) : une nouvelle confirmation est refusée seulement si la dernière annonce déjà
+--    le dernier jour noté. Seulement pour une résiliation à l'initiative du client, envoyée au plus tôt le jour de sa réception
+--    et au plus tard aujourd'hui (fuseau de la société).
 CREATE TABLE "ConfirmationResiliation" (
     "id" TEXT NOT NULL,
     "contratRecurrentId" TEXT NOT NULL,
@@ -102,19 +104,19 @@ CREATE TABLE "ConfirmationResiliation" (
 );
 
 CREATE INDEX "ConfirmationResiliation_contratRecurrentId_idx" ON "ConfirmationResiliation"("contratRecurrentId");
-CREATE UNIQUE INDEX "ConfirmationResiliation_en_vigueur_unique" ON "ConfirmationResiliation"("contratRecurrentId", "resiliationNoteeLe", "dateFinAnnoncee")
-  WHERE "motifAnnulation" IS NULL;
 
 ALTER TABLE "ConfirmationResiliation" ADD CONSTRAINT "ConfirmationResiliation_contratRecurrentId_fkey" FOREIGN KEY ("contratRecurrentId") REFERENCES "ContratRecurrent"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- Ajout : horodatage imposé ; aucune annulation à la création ; la résiliation notée du contrat est celle que la confirmation
--- copie (même instant de saisie, même dernier jour du service), à l'initiative du client ; date d'envoi entre la réception de la
--- résiliation et le jour civil de la société. Modification : la seule annulation d'une confirmation qui ne l'est pas, instant
+-- copie (même instant de saisie, même dernier jour du service), à l'initiative du client ; la dernière confirmation non annulée
+-- de cette résiliation n'annonce pas déjà ce dernier jour (la ligne du contrat est verrouillée : deux ajouts simultanés ne
+-- passent pas tous deux) ; date d'envoi entre la réception de la résiliation et le jour civil de la société. Modification : la seule annulation d'une confirmation qui ne l'est pas, instant
 -- imposé. Suppression : refusée tant qu'aucune purge n'est écrite.
 CREATE FUNCTION proteger_confirmation_resiliation() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   fuseau text;
   contrat RECORD;
+  derniere date;
 BEGIN
   IF TG_OP = 'INSERT' THEN
     NEW."createdAt" := clock_timestamp();
@@ -122,11 +124,17 @@ BEGIN
       RAISE EXCEPTION 'Confirmation de résiliation : une confirmation est notée sans annulation ; l''annulation est une modification à part.';
     END IF;
     SELECT "resiliationNoteeLe", "resiliationEffetLe", "resiliationDemandeLe", "resiliationInitiative" INTO contrat
-      FROM "ContratRecurrent" WHERE "id" = NEW."contratRecurrentId";
+      FROM "ContratRecurrent" WHERE "id" = NEW."contratRecurrentId" FOR UPDATE;
     IF contrat."resiliationNoteeLe" IS DISTINCT FROM NEW."resiliationNoteeLe"
        OR contrat."resiliationEffetLe"::date IS DISTINCT FROM NEW."dateFinAnnoncee"
        OR contrat."resiliationInitiative" IS DISTINCT FROM 'CLIENT' THEN
       RAISE EXCEPTION 'Confirmation de résiliation : elle porte sur la résiliation notée du contrat, à l''initiative du client, et en copie le dernier jour du service.';
+    END IF;
+    SELECT "dateFinAnnoncee" INTO derniere FROM "ConfirmationResiliation"
+      WHERE "contratRecurrentId" = NEW."contratRecurrentId" AND "resiliationNoteeLe" = NEW."resiliationNoteeLe" AND "motifAnnulation" IS NULL
+      ORDER BY "dateEnvoi" DESC, "createdAt" DESC, "id" COLLATE "C" DESC LIMIT 1;
+    IF FOUND AND derniere = NEW."dateFinAnnoncee" THEN
+      RAISE EXCEPTION 'Confirmation de résiliation : la dernière confirmation notée annonce déjà ce dernier jour du service.';
     END IF;
     SELECT NULLIF(btrim("fuseauHoraire"), '') INTO fuseau FROM "CompanySettings" WHERE "id" = 'singleton';
     IF NEW."dateEnvoi" < contrat."resiliationDemandeLe"::date

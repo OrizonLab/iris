@@ -32,7 +32,8 @@ export const saisieConfirmationProposee = (e: EtatConfirmations, statutContrat: 
 export const tonEtatConfirmation = (code: CodeConfirmation) =>
   code === 'CONFIRMEE' ? 'text-emerald-700' : code === 'SANS_OBJET' ? 'text-gray-600' : 'text-amber-800';
 
-export const AIDE_CONFIRMATION = 'Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi. La confirmation garde le dernier jour du service qu’elle annonce : si la date d’effet est corrigée, une nouvelle confirmation se note.';
+// Texte de R-1029-1 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot.
+export const AIDE_CONFIRMATION = 'Iris n’envoie rien : confirmez au client, hors d’Iris, la réception de sa résiliation, le dernier jour du service et les effets de la résiliation, par lettre ou par courriel, puis notez l’envoi. Seule la dernière confirmation notée fait foi : si la date d’effet est corrigée, une nouvelle confirmation se note, même pour une date déjà annoncée auparavant.';
 
 export type SaisieConfirmation = { dateEnvoi: string; canal: CanalConfirmationResiliation | ''; reference: string };
 export const REFERENCE_CONFIRMATION_MIN = 3;

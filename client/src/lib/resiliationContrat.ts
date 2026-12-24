@@ -145,7 +145,8 @@ export const CANAL_PRECISION_MIN = 3;
 export const CANAL_PRECISION_MAX = 100;
 export const intituleCanalSaisie = (initiative: InitiativeResiliation | '') =>
   initiative === 'SOCIETE' ? 'Canal d’envoi de la résiliation au client' : 'Canal de réception de la résiliation';
-export const AIDE_DATE_ENVOI = 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : le préavis court depuis la réception.';
+// Texte de R-1029-2 de l'avis de l'expert-comptable sur la PR #1029, mot pour mot.
+export const AIDE_DATE_ENVOI = 'Facultative : date d’envoi du courrier (cachet de la poste, date du courriel), au plus tard sa réception. Elle ne change aucun calcul : Iris compte le préavis depuis la date de réception.';
 // Contrôle de la saisie avant envoi (message, ou null si elle est complète) ; le serveur juge les règles de dates.
 export function erreurSaisieResiliation(s: SaisieResiliation, natures: NatureResiliation[]): string | null {
   if (!s.initiative) return 'Indiquez qui résilie : le client ou la société.';
