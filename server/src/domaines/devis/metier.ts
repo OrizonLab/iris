@@ -9,6 +9,7 @@ import { estTauxTvaFrancais, REFUS_TAUX_TVA } from '../../commun/tva';
 import { getCompanySettings } from '../administration/metier';
 import { type CatalogueFamily, catalogueFamily } from '../catalogue/metier';
 import { type SaisieTempsPasse, drapeauDevisTempsPasse, lireLigneTempsPasse, resoudreLigneTempsPasse, REFUS_NATURE_LIGNE_EXISTANTE, REFUS_PRIX_ACHAT_TEMPS_PASSE, TempsPasseSaisieError } from './tempsPasse';
+import { type ConditionsPrixAbonnement, type LignePrixAbonnement, prixAbonnementDevis } from './abonnementCalcul';
 import { type SaisieForfait, estLigneForfait, lireLigneForfait, resoudreLigneForfait, ForfaitSaisieError, REFUS_NATURE_LIGNE_FORFAIT, REFUS_PRIX_ACHAT_FORFAIT } from './forfaitMainOeuvre';
 
 // Référence d'affaire portée par le chantier : celle du devis Iris dont il est issu
@@ -96,7 +97,10 @@ export function budgetsConversionDevis(devis: { totalHt: unknown; lignes: LigneB
 export function devisPayload(body: Record<string, unknown>) {
   const clientId = String(body.clientId || '').trim(), objet = String(body.objet || '').trim();
   const lignes = Array.isArray(body.lignes) ? body.lignes : [];
-  if (!clientId || !objet || objet.length > 300 || !lignes.length) throw new DevisSaisieError('Client, objet et au moins une ligne sont requis.');
+  // Un devis qui envoie un abonnement (lot K-5a-1, ./abonnement.ts) peut ne porter aucune ligne à prix unique : un devis
+  // d'abonnement seul (choix par défaut, à confirmer). Son total est alors nul et il n'exige pas d'acompte.
+  const avecAbonnement = !!body.abonnement && typeof body.abonnement === 'object' && !Array.isArray(body.abonnement);
+  if (!clientId || !objet || objet.length > 300 || (!lignes.length && !avecAbonnement)) throw new DevisSaisieError('Client, objet et au moins une ligne sont requis.');
   // Marqueur du devis au temps passé : absent, un PATCH garde celui du devis (cf. modifierDevis).
   const auTempsPasse = drapeauDevisTempsPasse(body.auTempsPasse);
   const references: ReferenceLigneDevis[] = [];
@@ -184,14 +188,19 @@ export function heuresPrevuesLignes(lignes: { nature: string; quantite: Prisma.D
 }
 
 // Retire le prix d'achat prévu de toutes les lignes d'un devis, ou d'une liste de devis, et y ajoute
-// le total de ses heures prévues.
+// le total de ses heures prévues. L'abonnement du devis (lot K-5a-1) reçoit les prix de chaque ligne et ses totaux par mois
+// et par période (./abonnementCalcul.ts), ceux du PDF.
 export function devisPourLecteur<T>(req: express.Request, valeur: T): T {
   const voitPrixAchat = voitPrixAchatDevis(req);
   const lire = (devis: unknown): unknown => {
     if (!devis || typeof devis !== 'object' || !Array.isArray((devis as { lignes?: unknown }).lignes)) return devis;
     const lignes = (devis as { lignes: Record<string, unknown>[] }).lignes;
     const heuresPrevues = heuresPrevuesLignes(lignes as { nature: string; quantite: number; minutesPrevuesUnite: number | null }[]).toNumber();
-    return { ...(devis as object), heuresPrevues, ...(voitPrixAchat ? {} : { lignes: lignes.map(({ prixAchatUnitaireHt: _masque, ...ligne }) => ligne) }) };
+    const abonnement = (devis as { abonnement?: (ConditionsPrixAbonnement & { lignes: LignePrixAbonnement[] }) | null }).abonnement;
+    return {
+      ...(devis as object), heuresPrevues, ...(voitPrixAchat ? {} : { lignes: lignes.map(({ prixAchatUnitaireHt: _masque, ...ligne }) => ligne) }),
+      ...(abonnement ? { abonnement: (() => { const prix = prixAbonnementDevis(abonnement); return { ...abonnement, lignes: prix.lignes, totaux: { mensuel: prix.mensuel, periode: prix.periode } }; })() } : {}),
+    };
   };
   return (Array.isArray(valeur) ? valeur.map(lire) : lire(valeur)) as T;
 }
@@ -277,7 +286,9 @@ export async function resoudreLignesDevis(
 // lit pas ainsi l'adresse d'un client, que seul le scope « clients:read » lui ouvre.
 const SIGNATURE_DEVIS_EXPOSEE = { id: true, devisId: true, enregistreParId: true, signataire: true, empreinte: true, signeLe: true } as const;
 // Les conversions du devis (lot 4 suite : deux au plus, de types différents), dans leur ordre.
-export const devisInclude = { lignes: { orderBy: { ordre: 'asc' as const } }, client: true, conversions: { orderBy: { rang: 'asc' as const } }, signature: { select: SIGNATURE_DEVIS_EXPOSEE } };
+// L'abonnement du devis (lot K-5a-1), avec ses lignes dans leur ordre.
+export const abonnementDevisInclude = { include: { lignes: { orderBy: { ordre: 'asc' as const } } } };
+export const devisInclude = { lignes: { orderBy: { ordre: 'asc' as const } }, client: true, conversions: { orderBy: { rang: 'asc' as const } }, signature: { select: SIGNATURE_DEVIS_EXPOSEE }, abonnement: abonnementDevisInclude };
 function montantDevisFige(value: Prisma.Decimal | number | string | null, decimales: number): string | null {
   return value === null ? null : new Prisma.Decimal(value).toFixed(decimales);
 }

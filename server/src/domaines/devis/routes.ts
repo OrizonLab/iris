@@ -24,9 +24,10 @@ import { sanitizeTypes, refusTitulaire, refusCommercial } from '../chantiers/met
 import { voitRentabilite } from '../chantiers/droits';
 import { SaisieInterventionInvalide, creerInterventionNumerotee, estEncadrementCoutIntervention, exposerIntervention, lireDetailsIntervention } from '../interventions/metier';
 import { SaisieContratInvalide, creerContratMaintenance, lireSaisieContrat } from '../contrats/metier';
+import { SaisieContratRecurrentInvalide } from '../contratsRecurrents/metier';
 import {
   DevisSaisieError, DevisConflitError, DevisDroitError, DevisIntrouvableError, lireTauxAcompteSaisi, lireAcompteExigeSaisi, devisPayload, NATURE_DEVIS_PAR_FAMILLE, devisPourLecteur, resoudreLignesDevis,
-  devisInclude, contenuDevisSigne, copieLigneDevis, verrouillerDevis, acompteDevisPayload, nouveauNumeroDevis, totauxDevis,
+  devisInclude, abonnementDevisInclude, copieLigneDevis, verrouillerDevis, acompteDevisPayload, nouveauNumeroDevis, totauxDevis,
   heuresPrevuesLignes, PLAFOND_HEURES_PREVUES, budgetsConversionDevis, refusClientDesactive, clientDuDevisActif,
 } from './metier';
 import {
@@ -34,6 +35,7 @@ import {
   dureeTempsPasse, type ReglagesTempsPasseDevis,
 } from './tempsPasse';
 import { ForfaitSaisieError, exigerForfaitHorsTempsPasse } from './forfaitMainOeuvre';
+import { contenuDevisEtAbonnementSigne, copieAbonnementDevis, ecrireAbonnementDevis, exigerAbonnementCopiable, exigerAcompteSurPrixUniques, lireAbonnementDevis } from './abonnement';
 import { annulerDevisEnCascade } from './annulation';
 import { chantierPourInterventionDuDevis, rattacherInterventionDuDevis } from './rattachement';
 import { DEVIS_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvois, propositionDestinataire, repondreEnvoi, texteEnvoiDevis } from '../documents/envois';
@@ -45,7 +47,8 @@ import { REFUS_CLE_STATUT_DEVIS, estCleIntegration, journaliserStatutDevis, lire
 
 function devisErreur(res: express.Response, error: unknown) {
   if (error instanceof DevisIntrouvableError) return res.status(404).json({ error: error.message });
-  if (error instanceof DevisSaisieError || error instanceof TempsPasseSaisieError || error instanceof ForfaitSaisieError) return res.status(400).json({ error: error.message });
+  // SaisieContratRecurrentInvalide : conditions et lignes de l'abonnement du devis, lues comme celles d'un contrat (./abonnement.ts).
+  if (error instanceof DevisSaisieError || error instanceof TempsPasseSaisieError || error instanceof ForfaitSaisieError || error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
   if (error instanceof DevisConflitError || error instanceof TempsPasseConflitError) return res.status(409).json({ error: error.message });
   if (error instanceof DevisDroitError) return res.status(403).json({ error: error.message });
   if (error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError) return res.status(409).json({ error: error.message });
@@ -92,9 +95,18 @@ const creerDevis: express.RequestHandler = async (req, res) => { try {
   exigerLigneAuPas(payload, reglagesTempsPasse);
   const lignes = await resoudreLignesDevis(prisma, payload, [], ecritPrixAchatDevis(req));
   const totaux = totauxDevis(lignes);
-  const { acompteExige, tauxAcompte } = acompteDevisPayload(body, (await getParametres()).tauxAcompteDefaut);
+  const parametres = await getParametres();
+  const { acompteExige, tauxAcompte } = acompteDevisPayload(body, parametres.tauxAcompteDefaut);
+  // Abonnement du devis (lot K-5a-1, ./abonnement.ts) : lu et contrôlé avant la numérotation ; sa copie du catalogue est
+  // résolue dans la transaction de création.
+  const abonnement = lireAbonnementDevis(body, parametres, !!(req as ApiRequest).apiKey);
+  exigerAcompteSurPrixUniques(lignes.length, acompteExige);
   const numero = await nouveauNumeroDevis();
-  const devis = await transactionVerifiee(tx => tx.devis.create({ data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse, lignes: { create: lignes } }, include: devisInclude }));
+  const devis = await transactionVerifiee(async tx => {
+    const cree = await tx.devis.create({ data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse, lignes: { create: lignes } } });
+    await ecrireAbonnementDevis(tx, cree.id, abonnement, null);
+    return tx.devis.findUniqueOrThrow({ where: { id: cree.id }, include: devisInclude });
+  });
   res.status(201).json(devisPourLecteur(req, decimalToNumber(devis)));
 } catch (error) { devisErreur(res, error); } };
 const listerDevis: express.RequestHandler = async (req, res) => { try { res.json(devisPourLecteur(req, decimalToNumber(await prisma.devis.findMany({ include: devisInclude, orderBy: { createdAt: 'desc' } })))); } catch (error) { devisErreur(res, error); } };
@@ -107,10 +119,13 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
   // connexion du pool (#240, #250). Fenêtre de lecture : un changement de ce taux entre cette lecture et la
   // transaction n'est pas vu par la modification en cours ; un taux déjà exigé est gardé, et les réglages du temps
   // passé, eux, sont lus sous le verrou.
-  const { tauxAcompteDefaut } = await getParametres();
+  const parametres = await getParametres();
+  const { tauxAcompteDefaut } = parametres;
+  // Abonnement du devis (lot K-5a-1) : sans la clé, celui en place est gardé ; null le retire ; sinon il est remplacé.
+  const abonnement = lireAbonnementDevis(body, parametres, !!(req as ApiRequest).apiKey);
   const devis = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
-    const precedent = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { signature: true, conversions: true, lignes: true } });
+    const precedent = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { signature: true, conversions: true, lignes: true, abonnement: abonnementDevisInclude } });
     if (precedent.signature) throw new DevisConflitError('Ce devis est signé : créez une nouvelle révision brouillon pour le modifier.');
     if (precedent.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être modifié.');
     if (!['BROUILLON', 'ENVOYE'].includes(precedent.statut)) throw new DevisConflitError('Seuls les devis brouillon ou envoyés, non signés, peuvent être modifiés.');
@@ -131,11 +146,14 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
     exigerLigneAuPas(payload, reglagesTempsPasse);
     const acompte = acompteDevisPayload(body, tauxAcompteDefaut, precedent);
     const lignes = await resoudreLignesDevis(tx, payload, precedent.lignes, ecritPrixAchatDevis(req));
-    return tx.devis.update({
+    exigerAcompteSurPrixUniques(lignes.length, acompte.acompteExige);
+    await tx.devis.update({
       where: { id: precedent.id },
       data: { clientId: payload.clientId, objet: payload.objet, ...totauxDevis(lignes), ...acompte, auTempsPasse, ...reglagesTempsPasse,
-        lignes: { deleteMany: {}, create: lignes } }, include: devisInclude,
+        lignes: { deleteMany: {}, create: lignes } },
     });
+    await ecrireAbonnementDevis(tx, precedent.id, abonnement, precedent.abonnement);
+    return tx.devis.findUniqueOrThrow({ where: { id: precedent.id }, include: devisInclude });
   });
   res.json(devisPourLecteur(req, decimalToNumber(devis)));
 } catch (error) { devisErreur(res, error); } };
@@ -161,6 +179,8 @@ const creerRevision: express.RequestHandler = async (req, res) => { try {
       acompteRecuLe: precedent.acompteRecuLe, acompteMontant: precedent.acompteMontant,
       acompteReference: precedent.acompteReference, acompteConstateParId: precedent.acompteConstateParId,
       lignes: { create: precedent.lignes.map(copieLigneDevis) },
+      // Son abonnement aussi (lot K-5a-1), à l'identique.
+      abonnement: copieAbonnementDevis(precedent.abonnement),
     }, include: devisInclude });
   });
   res.status(201).json(devisPourLecteur(req, decimalToNumber(devis)));
@@ -170,12 +190,13 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
   if (signataire.length < 2 || signataire.length > 200 || req.body?.confirme !== true) throw new DevisSaisieError('Le signataire et sa confirmation explicite sont obligatoires.');
   const signature = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
-    const devis = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true } });
+    const devis = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true, abonnement: abonnementDevisInclude } });
     if (devis.signature) throw new DevisConflitError('Ce devis est déjà signé.');
     if (devis.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être signé.');
     if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') throw new DevisConflitError('Ce devis ne peut plus être signé dans son état actuel.');
     if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('il ne peut pas être signé'));
-    const empreinte = crypto.createHash('sha256').update(JSON.stringify(contenuDevisSigne(devis)), 'utf8').digest('hex');
+    // L'abonnement du devis entre dans le contenu signé quand il en porte un (lot K-5a-1, ./abonnement.ts).
+    const empreinte = crypto.createHash('sha256').update(JSON.stringify(contenuDevisEtAbonnementSigne(devis)), 'utf8').digest('hex');
     // Lot 6a-2 : le devis signé, figé, s'imprimera depuis ces copies, et non depuis la société et
     // la fiche client vivantes. Sans identité complète, la signature est refusée sans rien écrire.
     const identiteEmetteurId = await figerIdentiteEmetteur(tx, 'd’enregistrer la signature d’un devis');
@@ -662,12 +683,13 @@ export function enregistrerRoutesDevis(app: Express): void {
   // TVA française (commun/tva.ts) : un duplicata est une saisie nouvelle ; une ligne copiée d'un autre taux,
   // saisie avant le lot « TVA française », la refuse de même (409), sans consommer de numéro.
   app.post('/api/devis/:id/duplication', requireAuth, requirePermission('devis:write'), async (req, res) => { try {
-    const apercu = await prisma.devis.findUnique({ where: { id: paramId(req) }, select: { id: true, auTempsPasse: true, client: { select: { actif: true } }, lignes: { select: { quantite: true, tempsPasse: true, tauxTva: true } } } });
+    const apercu = await prisma.devis.findUnique({ where: { id: paramId(req) }, select: { id: true, auTempsPasse: true, client: { select: { actif: true } }, lignes: { select: { quantite: true, tempsPasse: true, tauxTva: true } }, abonnement: abonnementDevisInclude } });
     if (!apercu) return void res.status(404).json({ error: 'Devis introuvable.' });
     // Un duplicata est un devis nouveau : pas pour un client désactivé (#438 ; choix par défaut, à confirmer), refusé
     // avant la numérotation pour ne consommer aucun numéro.
     if (!apercu.client.actif) throw new DevisConflitError(REFUS_DEVIS_CLIENT_DESACTIVE);
-    const { tauxAcompteDefaut, pasTempsPasseMinutes, tempsMinimumMinutes } = await getParametres();
+    const parametres = await getParametres();
+    const { tauxAcompteDefaut, pasTempsPasseMinutes, tempsMinimumMinutes } = parametres;
     const reglagesDuJour = () => reglagesTempsPasseDeLaSociete({ pasTempsPasseMinutes, tempsMinimumMinutes });
     // Ligne au temps passé copiée : elle doit suivre le minimum et le pas du jour, que la copie fige.
     const exigerLigneCopiee = (ligne: { quantite: unknown } | undefined, reglages: ReglagesTempsPasseDevis) => {
@@ -684,6 +706,8 @@ export function enregistrerRoutesDevis(app: Express): void {
     };
     exigerTauxCopies(apercu.lignes);
     if (apercu.auTempsPasse) exigerLigneCopiee(apercu.lignes.find((ligne) => ligne.tempsPasse), reglagesDuJour());
+    // Abonnement copié (lot K-5a-1) : ses conditions suivent les bornes du jour (./abonnement.ts).
+    exigerAbonnementCopiable(apercu.abonnement, parametres);
     const numero = await nouveauNumeroDevis();
     const duplicata = await transactionVerifiee(async tx => {
       if (!await verrouillerDevis(tx, paramId(req))) return null;
@@ -691,6 +715,7 @@ export function enregistrerRoutesDevis(app: Express): void {
       const reglagesTempsPasse: ReglagesTempsPasseDevis = source.auTempsPasse ? reglagesDuJour() : { pasTempsPasseMinutes: null, tempsMinimumMinutes: null };
       exigerTauxCopies(source.lignes);
       if (source.auTempsPasse) exigerLigneCopiee(source.lignes.find((ligne) => ligne.tempsPasse), reglagesTempsPasse);
+      exigerAbonnementCopiable(source.abonnement, parametres);
       return tx.devis.create({
         data: {
           dossierId: crypto.randomUUID(), numero, version: 1,
@@ -702,6 +727,7 @@ export function enregistrerRoutesDevis(app: Express): void {
           ...reglagesTempsPasse,
           origineDevisId: source.id,
           lignes: { create: source.lignes.map(copieLigneDevis) },
+          abonnement: copieAbonnementDevis(source.abonnement),
         },
         include: devisInclude,
       });
