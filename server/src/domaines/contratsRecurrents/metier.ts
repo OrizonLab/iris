@@ -166,14 +166,23 @@ export function lireTauxRemise(value: unknown): number | null {
 // refusé.
 // Options du cycle de vie (lot K-3a-1) : le préavis est exigé ; avec une reconduction tacite, sa durée l'est aussi, et elle est
 // refusée sans. Le régime du client se lit dans la route, une fois le client trouvé (`lireRegimeConsommateur`).
-export function lireSaisieCreation(body: Record<string, unknown>, reglages: Bornes & RemisesSociete & { tauxAugmentationAbonnements: number }) {
-  const bornes = reglages;
+export function lireSaisieCreation(body: Record<string, unknown>, reglages: ReglagesOptionsContrat) {
   const type = String(body.type ?? '');
   if (!(TYPES_CONTRAT_RECURRENT as readonly string[]).includes(type)) throw new SaisieContratRecurrentInvalide('Le type du contrat doit être « Abonnement » ou « Maintenance ».');
   const libelle = lireLibelle(body.libelle);
   const dateDebut = dateIsoStricte(body.dateDebut);
   if (!dateDebut) throw new SaisieContratRecurrentInvalide('La date de début doit être valide au format JJ-MM-AAAA.');
   const dateSignature = lireDateSignature(body.dateSignature);
+  return { type, libelle, dateDebut, dateSignature, ...lireOptionsContrat(body, type, reglages) };
+}
+
+// Options de facturation et du cycle de vie d'un contrat d'un type donné, lues comme à sa création (ci-dessus) : périodicité,
+// terme, engagement, reconduction et sa durée, préavis, remise pour paiement d'avance et taux d'augmentation. Aussi lues
+// pour l'abonnement porté par un devis (lot K-5a-1, devis/abonnement.ts ; réponse de Nelson du 24-12-2026, « Tout sur le
+// devis, signé »), avec les mêmes refus et les mêmes valeurs préremplies.
+export type ReglagesOptionsContrat = Bornes & RemisesSociete & { tauxAugmentationAbonnements: number };
+export function lireOptionsContrat(body: Record<string, unknown>, type: string, reglages: ReglagesOptionsContrat) {
+  const bornes = reglages;
   const periodiciteFacturationMois = lirePeriodicite(body.periodiciteFacturationMois);
   const terme = lireTerme(body.terme);
   if (!aLaCle(body, 'dureeEngagementMois')) throw new SaisieContratRecurrentInvalide('Indiquez la durée d’engagement, ou aucune pour un contrat sans engagement.');
@@ -210,10 +219,7 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Born
   } else if (body.tauxAugmentation !== undefined && body.tauxAugmentation !== null && !(typeof body.tauxAugmentation === 'string' && body.tauxAugmentation.trim() === '')) {
     throw new SaisieContratRecurrentInvalide(REFUS_TAUX_AUGMENTATION_MAINTENANCE);
   }
-  return {
-    type, libelle, dateDebut, dateSignature, periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise, tauxAugmentation,
-    dureeReconductionMois, preavisMois,
-  };
+  return { periodiciteFacturationMois, terme, dureeEngagementMois, reconductionTacite, tauxRemise, tauxAugmentation, dureeReconductionMois, preavisMois };
 }
 
 // Ce qui reste figé après la création (déclencheur contrat_recurrent_fige) : une demande qui le touche est

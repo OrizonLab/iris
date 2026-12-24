@@ -15,6 +15,8 @@ import { rendreDocumentDevisPdf } from './document';
 export async function lireDevisPdf(tx: Prisma.TransactionClient, id: string) {
   const devis = await tx.devis.findUnique({ where: { id }, include: {
     lignes: { orderBy: { ordre: 'asc' } },
+    // Abonnement du devis (lot K-5a-1), imprimé à part des prix uniques (./document.ts).
+    abonnement: { include: { lignes: { orderBy: { ordre: 'asc' } } } },
     signature: { include: { identiteEmetteur: { include: { logo: { select: { contenu: true } } } } } },
     client: { select: { raisonSociale: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1 } } },
   } });

@@ -64,6 +64,15 @@ const refuser = (message: string): never => { throw new SaisieContratRecurrentIn
 // sont facultatifs. Saisies décimales : règle commune (#394), aux échelles des colonnes (quantité au millième, prix au
 // centime). Les règles qui dépendent du contrat (type, remise, périodicité) sont vérifiées par `creerLignes`.
 export function lireLigne(valeur: unknown): LigneSaisie {
+  const { item, ligne } = lireLigneSansDate(valeur);
+  const dateDebut = dateIsoStricte(item.dateDebut) ?? refuser('La date de début d’une ligne doit être valide au format JJ-MM-AAAA.');
+  return { ...ligne, dateDebut };
+}
+
+// La même saisie, sans la date de début : celle d'une ligne de l'abonnement porté par un devis (lot K-5a-1,
+// devis/abonnement.ts), qui commence avec l'abonnement. La date d'une ligne de contrat se lit après ses autres champs.
+export type LigneSaisieSansDate = Omit<LigneSaisie, 'dateDebut'>;
+export function lireLigneSansDate(valeur: unknown): { item: Record<string, unknown>; ligne: LigneSaisieSansDate } {
   const item = (valeur && typeof valeur === 'object' && !Array.isArray(valeur) ? valeur : null) as Record<string, unknown> | null;
   if (!item) return refuser('Ligne de contrat invalide.');
   const designation = texteSansControle(item.designation, 1, 500)
@@ -90,7 +99,6 @@ export function lireLigne(valeur: unknown): LigneSaisie {
   if (!vide(item.unite)) {
     unite = texteSansControle(item.unite, 1, 40) ?? refuser('L’unité d’une ligne contient au plus 40 caractères, sans caractère de contrôle.');
   }
-  const dateDebut = dateIsoStricte(item.dateDebut) ?? refuser('La date de début d’une ligne doit être valide au format JJ-MM-AAAA.');
   let catalogue: LigneSaisie['catalogue'] = null;
   const familleEnvoyee = item.catalogueFamille !== undefined && item.catalogueFamille !== null;
   const idEnvoye = item.catalogueId !== undefined && item.catalogueId !== null;
@@ -101,7 +109,7 @@ export function lireLigne(valeur: unknown): LigneSaisie {
     if (NATURE_DE_FAMILLE[famille!] !== nature) refuser('La nature de la ligne ne correspond pas à la fiche du catalogue.');
     catalogue = { famille: famille!, id };
   }
-  return { designation, nature, quantite, prixUnitaireHt: prixUnitaireHt!, periodePrix, prixPeriodeHt, tauxTva: tauxTva!, unite, dateDebut, catalogue };
+  return { item, ligne: { designation, nature, quantite, prixUnitaireHt: prixUnitaireHt!, periodePrix, prixPeriodeHt, tauxTva: tauxTva!, unite, catalogue } };
 }
 
 // Lignes envoyées à la création d'un contrat : facultatives (un contrat sans ligne reste valide).
@@ -116,8 +124,10 @@ export function lireLignesCreation(valeur: unknown): LigneSaisie[] {
 // de la période ; prix annuel refusé s'il rendait négative la régularisation d'une année entièrement couverte ; quantité
 // entière sur une ligne de maintenance à prix mensuel (RC-6 A).
 type ContratDeLigne = { id: string; dateDebut: Date; type: string; terme: string; periodiciteFacturationMois: number };
+// Aussi vérifiées pour une ligne de l'abonnement porté par un devis (lot K-5a-1), d'après les conditions du devis.
+export type ConditionsDeLigne = Pick<ContratDeLigne, 'type' | 'terme' | 'periodiciteFacturationMois'>;
 const montantLisible = (centimes: bigint) => `${(Number(centimes) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-function verifierLigneDuContrat(ligne: LigneSaisie, contrat: ContratDeLigne): void {
+export function verifierLigneDuContrat(ligne: LigneSaisieSansDate, contrat: ConditionsDeLigne): void {
   if (contrat.type === 'ABONNEMENT' && ligne.periodePrix !== 'MOIS') refuser(REFUS_PRIX_ABONNEMENT_MENSUEL);
   if (contrat.type === 'MAINTENANCE' && ligne.periodePrix === 'MOIS' && !Number.isInteger(ligne.quantite)) refuser(REFUS_QUANTITE_ENTIERE_MENSUEL);
   if (ligne.prixPeriodeHt !== null) {
@@ -138,6 +148,18 @@ function verifierLigneDuContrat(ligne: LigneSaisie, contrat: ContratDeLigne): vo
 // sous contrat : le choix de l'un d'eux serait une règle de montant non décidée ; confirmé par Nelson le 29-11-2026,
 // « Main d'oeuvre du catalogue : refusé sur une ligne de contrat »).
 // L'ordre suit le dernier de ce contrat.
+// Référence recopiée d'une fiche du catalogue reprise par une ligne, ou null pour une ligne saisie : la fiche doit exister,
+// être active et ne pas être une main d'œuvre. Aussi pour une ligne de l'abonnement porté par un devis (lot K-5a-1).
+export async function referenceCatalogueLigne(tx: Prisma.TransactionClient, catalogue: LigneSaisie['catalogue']): Promise<string | null> {
+  if (!catalogue) return null;
+  const prestation = catalogue.famille === 'prestations';
+  const delegues = { prestations: tx.cataloguePrestation, articles: tx.catalogueArticle, equipements: tx.catalogueEquipement };
+  const fiche = await (delegues[catalogue.famille] as unknown as { findUnique: (args: unknown) => Promise<{ reference: string; actif: boolean; estMainOeuvre?: boolean } | null> })
+    .findUnique({ where: { id: catalogue.id }, select: { reference: true, actif: true, ...(prestation ? { estMainOeuvre: true } : {}) } });
+  if (!fiche || !fiche.actif) refuser('Fiche catalogue introuvable ou désactivée.');
+  if (fiche!.estMainOeuvre) refuser('Une main d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.');
+  return fiche!.reference;
+}
 export async function creerLignes(tx: Prisma.TransactionClient, contrat: ContratDeLigne, lignes: LigneSaisie[], auteurId: string) {
   const derniere = await tx.contratRecurrentLigne.findFirst({ where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'desc' }, select: { ordre: true } });
   let ordre = derniere ? derniere.ordre + 1 : 0;
@@ -145,16 +167,7 @@ export async function creerLignes(tx: Prisma.TransactionClient, contrat: Contrat
   for (const ligne of lignes) {
     if (new Date(ligne.dateDebut).getTime() < contrat.dateDebut.getTime()) refuser('Une ligne ne commence pas avant le contrat.');
     verifierLigneDuContrat(ligne, contrat);
-    let reference: string | null = null;
-    if (ligne.catalogue) {
-      const prestation = ligne.catalogue.famille === 'prestations';
-      const delegues = { prestations: tx.cataloguePrestation, articles: tx.catalogueArticle, equipements: tx.catalogueEquipement };
-      const fiche = await (delegues[ligne.catalogue.famille] as unknown as { findUnique: (args: unknown) => Promise<{ reference: string; actif: boolean; estMainOeuvre?: boolean } | null> })
-        .findUnique({ where: { id: ligne.catalogue.id }, select: { reference: true, actif: true, ...(prestation ? { estMainOeuvre: true } : {}) } });
-      if (!fiche || !fiche.actif) refuser('Fiche catalogue introuvable ou désactivée.');
-      if (fiche!.estMainOeuvre) refuser('Une main d’œuvre du catalogue ne se reprend pas sur une ligne de contrat récurrent.');
-      reference = fiche!.reference;
-    }
+    const reference = await referenceCatalogueLigne(tx, ligne.catalogue);
     creees.push(await tx.contratRecurrentLigne.create({ data: {
       contratRecurrentId: contrat.id, ordre, designation: ligne.designation, nature: ligne.nature, quantite: ligne.quantite,
       prixUnitaireHt: ligne.prixUnitaireHt, periodePrix: ligne.periodePrix, prixPeriodeHt: ligne.prixPeriodeHt, tauxTva: ligne.tauxTva, unite: ligne.unite,
