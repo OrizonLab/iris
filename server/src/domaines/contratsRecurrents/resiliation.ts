@@ -16,6 +16,7 @@ import { echeancesFigees } from './facturation';
 import { facturesVisibles } from '../factures/droits';
 import { dateEffetAuPlusTot } from './preavis';
 import { avertissementResiliationInformation, envoisPourStatut } from './reconduction';
+import { REFUS_ENVOI_APRES_RECEPTION, avertissementCanal, lireCanalResiliation } from './canalResiliation';
 
 // Résiliation d'un contrat récurrent (lot K-3a-2a ; issue #995). Réponses de Nelson du 22-12-2026 (cartes de K-3) : « Oui,
 // motifs légaux compris », « Au jour près », « Oui, la date d'effet arrête tout », « Avant l'effet, accord noté », « À la
@@ -151,10 +152,11 @@ export async function avertissementMaintenance(tx: Parameters<typeof verrouiller
 }
 
 export function enregistrerRoutesResiliation(app: Express): void {
-  // Noter une résiliation : contrat actif sans résiliation notée, à tout moment, même après une facture. Refus : saisie invalide
-  // (400), contrat introuvable (404), contrat terminé ou annulé, résiliation déjà notée, préavis non renseigné (409). Réponse :
+  // Noter une résiliation : contrat actif sans résiliation notée, à tout moment, même après une facture. Corps : dateDemande,
+  // initiative, nature, dateEffet, jusquAuTerme?, motif, canal (lot K-3b-3), canalPrecision (canal « autre »), dateEnvoi?.
+  // Refus : saisie invalide (400), contrat introuvable (404), contrat terminé ou annulé, résiliation déjà notée, préavis non renseigné (409). Réponse :
   // le contrat, avec ses avertissements (contrat de maintenance rattaché, périodes déjà facturées au-delà de la date d'effet,
-  // résiliation par la société d'un contrat de consommateur sans préavis).
+  // résiliation par la société d'un contrat de consommateur sans préavis, ou par un moyen qui ne prouve pas la réception).
   app.post('/api/contrats-recurrents/:id/resiliation', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
@@ -172,6 +174,10 @@ export function enregistrerRoutesResiliation(app: Express): void {
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
       if (initiative === 'SOCIETE' && nature !== 'ORDINAIRE') return res.status(400).json({ error: REFUS_MOTIF_LEGAL_SOCIETE });
       if (jusquAuTerme && (initiative !== 'CLIENT' || nature !== 'ORDINAIRE')) return res.status(400).json({ error: REFUS_JUSQU_AU_TERME_NATURE });
+      // Canal, sa précision et date d'envoi facultative (lot K-3b-3) ; l'envoi ne suit pas la réception.
+      const canal = lireCanalResiliation(body);
+      if ('refus' in canal) return res.status(400).json({ error: canal.refus });
+      if (canal.dateEnvoi && canal.dateEnvoi > dateDemande) return res.status(400).json({ error: REFUS_ENVOI_APRES_RECEPTION });
       const resultat = await transactionVerifiee(async (tx) => {
         await verrouillerContratRecurrent(tx, paramId(req));
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
@@ -213,6 +219,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
             resiliationDemandeLe: enDate(dateDemande), resiliationInitiative: initiative, resiliationNature: nature, resiliationEffetLe: enDate(dateEffet),
             resiliationMotif: motif, resiliationNoteeParId: req.user!.id, resiliationNoteeLe: new Date(),
             resiliationJusquAuTerme: jusquAuTerme, resiliationTermeLe: termeJusquAuTerme ? enDate(termeJusquAuTerme.terme) : null,
+            resiliationCanal: canal.canal, resiliationCanalPrecision: canal.precision, resiliationEnvoyeeLe: canal.dateEnvoi ? enDate(canal.dateEnvoi) : null,
           },
           include: CONTRAT_RECURRENT_INCLUDE,
         });
@@ -222,6 +229,8 @@ export function enregistrerRoutesResiliation(app: Express): void {
         if (maintenance) avertissements.push(maintenance);
         avertissements.push(...await avertissementsDeLaDateEffet(tx, contrat.id, dateEffet, termeJusquAuTerme));
         if (nature === 'RETRACTATION' && !consommateur) avertissements.push(AVERTISSEMENT_RETRACTATION_PROFESSIONNEL);
+        const sansPreuve = avertissementCanal(initiative, canal.canal);
+        if (sansPreuve) avertissements.push(sansPreuve);
         // Information avant reconduction (lot K-3b-2 ; N-K3b2-1 de l'avis de l'expert-comptable du 23-12-2026, texte T-N1).
         const information = avertissementResiliationInformation({ ...contrat, client: { typeClient } }, nature, dateDemande, await envoisPourStatut(tx, contrat.id));
         if (information) avertissements.push(information);
@@ -299,7 +308,7 @@ export function enregistrerRoutesResiliation(app: Express): void {
           data: {
             resiliationDemandeLe: null, resiliationInitiative: null, resiliationNature: null, resiliationEffetLe: null,
             resiliationMotif: null, resiliationNoteeParId: null, resiliationNoteeLe: null, resiliationJusquAuTerme: false, resiliationTermeLe: null,
-            resiliationCorrigeeLe: null, resiliationCorrigeeParId: null,
+            resiliationCorrigeeLe: null, resiliationCorrigeeParId: null, resiliationCanal: null, resiliationCanalPrecision: null, resiliationEnvoyeeLe: null,
           },
           include: CONTRAT_RECURRENT_INCLUDE,
         });

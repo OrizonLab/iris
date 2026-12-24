@@ -105,6 +105,10 @@ GET /api/contrats-recurrents/reconductions requireAuth#a7a161b93d66 > requireGes
 GET /api/contrats-recurrents/:id/reconduction requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#4a5c5da438a3
 POST /api/contrats-recurrents/:id/reconduction/envois requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#b8757c0eea2b
 POST /api/contrats-recurrents/:id/reconduction/envois/:envoiId/annulation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#25bedd64d2fe
+GET /api/contrats-recurrents/resiliations-a-confirmer requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#348d8dbddb48
+GET /api/contrats-recurrents/:id/resiliation/confirmations requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#f22edfbf4a22
+POST /api/contrats-recurrents/:id/resiliation/confirmations requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#0acf106c6aec
+POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e09552ebe0a8
 GET /api/contrats-recurrents/:id requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#0b578ad97986
 GET /api/contrats-recurrents/:id/echeancier requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#520d388dba0b
 GET /api/contrats-recurrents/:id/journal-saisies requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e524e4339e28
@@ -118,8 +122,8 @@ POST /api/contrats-recurrents/:id/lignes requireAuth#a7a161b93d66 > requireGesti
 POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#5a6d5898c151
 GET /api/contrats-recurrents/:id/echeances/:periodeDebut/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#37889e451d74
 POST /api/contrats-recurrents/:id/echeances/:periodeDebut/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5e2609bd2ca2
-POST /api/contrats-recurrents/:id/resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#4950f1e6eae9
-POST /api/contrats-recurrents/:id/resiliation/annulation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#ba767e793b4d
+POST /api/contrats-recurrents/:id/resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#b03b7ed4b9b2
+POST /api/contrats-recurrents/:id/resiliation/annulation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#10b8ec38abb7
 POST /api/contrats-recurrents/:id/resiliation/correction requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#88cbbd3a07bc
 GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#3b946b9d6d8b
 POST /api/contrats-recurrents/:id/engagement-restant/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#659410653fb2

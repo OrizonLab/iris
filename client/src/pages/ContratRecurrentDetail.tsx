@@ -12,6 +12,7 @@ import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
 import { AnnulerResiliation, AvertissementsResiliation, CorrigerDateEffet, NoterResiliation } from '../components/ResiliationContrat';
 import { InformationReconduction } from '../components/InformationReconduction';
+import { ConfirmationResiliation } from '../components/ConfirmationResiliation';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { annulationProposee, correctionNotee, correctionProposee, LIBELLE_BOUTON_CORRECTION, notationResiliation } from '../lib/resiliationContrat';
 import {
@@ -153,6 +154,7 @@ export default function ContratRecurrentDetail() {
     <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
       contratId={contrat.id} peutFacturer={peutFacturer} contratActif={actif} onModifie={() => void charger()} />
     <InformationReconduction contratId={contrat.id} actif={actif} version={version} />
+    <ConfirmationResiliation contratId={contrat.id} statutContrat={contrat.statut} version={version} />
     <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
