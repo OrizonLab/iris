@@ -26,12 +26,18 @@ const REFUS_NUMERO_DOSSIER = 'Le numéro de dossier chez le financeur est obliga
 const REFUS_LOYER = 'Le loyer indicatif doit être un montant HT strictement positif, au centime, ou vide.';
 const REFUS_PERIODICITE = 'Choisissez la périodicité des loyers : mensuelle, trimestrielle, semestrielle ou annuelle.';
 const REFUS_TERME = 'Choisissez le terme des loyers : à échoir ou échu.';
-export const REFUS_FINANCEUR_FIGE = 'Le financeur d’une location financée est figé : annulez-la et créez-en une nouvelle.';
+// Envoyé à la modification de tout contrat (la route ne lit pas encore son type) : vaut pour une location et pour les autres types.
+export const REFUS_FINANCEUR_FIGE = 'Le financeur ne se modifie pas : celui d’une location financée est figé (annulez-la et créez-en une nouvelle), et les autres contrats n’en ont pas.';
+export const REFUS_CHAMPS_LOCATION = 'Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.';
+export const REFUS_LOYER_EXIGE = 'La périodicité des loyers change : indiquez aussi le loyer indicatif de la nouvelle période (vide s’il n’est pas connu).';
+// Champs propres à une location financée : refusés, avec une valeur, à la création d'un autre type.
+export const CHAMPS_PROPRES_LOCATION = ['financeurId', 'numeroDossier', 'loyerHt'] as const;
 export const REFUS_DOSSIER_EN_DOUBLE = 'Ce numéro de dossier est déjà celui d’une autre location de ce financeur (hors location annulée).';
 
 // Options qu'une location n'a pas : refusées si elles sont envoyées avec une valeur (une reconduction « non », envoyée par un
 // formulaire commun, est admise : c'est celle d'une location).
 const CLES_HORS_LOCATION = ['reconductionTacite', 'dureeReconductionMois', 'preavisMois', 'regimeConsommateur', 'tauxRemise', 'tauxAugmentation'] as const;
+export const champVide = (value: unknown): boolean => vide(value);
 const vide = (value: unknown) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 const aLaCle = (body: Record<string, unknown>, cle: string) => Object.prototype.hasOwnProperty.call(body, cle);
 

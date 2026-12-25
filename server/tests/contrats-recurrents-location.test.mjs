@@ -33,6 +33,12 @@
 //    annulation ;
 //  - gardes de la base, en SQL direct : déclencheurs et contraintes de la migration 20261225200000_location_financee.
 //
+// Lot K-6b (écrans ; points N-2, N-3 et N-5 de l'issue de suivi #1051), dernier bloc du fichier : date de fin d'une location dans la
+// liste du registre et dans la réponse de la modification (null pour un autre type) ; loyer exigé quand la périodicité d'une
+// location change alors qu'un loyer est en place (REFUS_LOYER_EXIGE, choix par défaut, le plus restrictif, à confirmer) ; financeur,
+// numéro de dossier ou loyer non vides refusés à la création d'un abonnement ou d'une maintenance (REFUS_CHAMPS_LOCATION) ; refus du
+// financeur à la modification reformulé pour tout type (REFUS_FINANCEUR_FIGE).
+//
 // Montants : le loyer est indicatif (Iris ne le facture pas et n'en tire aucun total, Q-K6-1 et Q-K6-2) ; seul compte qu'il soit
 // gardé tel que saisi, au centime, sans arrondi ni conversion. Chaque valeur éprouvée écarte une lecture nommée au test.
 import assert from 'node:assert/strict';
@@ -41,8 +47,9 @@ import test, { describe } from 'node:test';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, banc, fr, jourSociete } from './aides/facture-echeance.mjs';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
+import { avecOptionsCycleDeVie } from './aides/options-cycle-de-vie.mjs';
 
-const TITRE = 'Lot K-6a : référentiel des financeurs et location financée (réponses de Nelson du 25-12-2026 à Q-K6-1 à Q-K6-5) — financeurs, création et modification d’une location, gardes de l’API et de la base';
+const TITRE = 'Lots K-6a et K-6b : référentiel des financeurs et location financée (réponses de Nelson du 25-12-2026 à Q-K6-1 à Q-K6-5) — financeurs, création et modification d’une location, gardes de l’API et de la base ; date de fin dans la liste et la modification, loyer exigé avec une périodicité changée, champs de la location refusés à un autre type';
 
 // Messages exacts (apostrophe typographique), relevés dans le code du lot (contratsRecurrents/financeurs.ts, location.ts, routes.ts)
 // et dans le code existant qu'il réemploie.
@@ -80,13 +87,21 @@ const REFUS = {
   dateSignature: 'La date de signature doit être valide au format JJ-MM-AAAA, ou vide.',
   dossierEnDouble: 'Ce numéro de dossier est déjà celui d’une autre location de ce financeur (hors location annulée).',
   // Modification.
-  financeurFige: 'Le financeur d’une location financée est figé : annulez-la et créez-en une nouvelle.',
+  // Lot K-6b (N-5 de #1051) : le refus du financeur, envoyé à la modification de tout contrat, vaut aussi pour un abonnement et une
+  // maintenance, qui n'en ont pas (message d'avant K-6b : « Le financeur d’une location financée est figé : annulez-la et créez-en
+  // une nouvelle. », inexact pour un autre type).
+  financeurFige: 'Le financeur ne se modifie pas : celui d’une location financée est figé (annulez-la et créez-en une nouvelle), et les autres contrats n’en ont pas.',
   figes: 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.',
   tauxParSaRoute: 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.',
   inchange: 'Le contrat est inchangé.',
   motif: 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.',
   terminal: 'Un contrat récurrent terminé ou annulé ne se modifie plus.',
-  dossierHorsLocation: 'Le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.',
+  // Lot K-6b (N-5 de #1051) : même refus à la création et à la modification d'un abonnement ou d'une maintenance, qui nomme aussi le
+  // financeur (message d'avant K-6b, à la modification seule : « Le numéro de dossier et le loyer indicatif ne concernent qu’une
+  // location financée. »).
+  champsLocation: 'Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.',
+  // Lot K-6b (N-3 de #1051 ; choix par défaut, le plus restrictif, à confirmer) : le loyer indicatif est celui d'une période.
+  loyerExige: 'La périodicité des loyers change : indiquez aussi le loyer indicatif de la nouvelle période (vide s’il n’est pas connu).',
   // Gardes de l'API.
   echeancier: 'Une location financée n’a pas d’échéancier dans Iris : les loyers sont facturés par le financeur.',
   facture: 'Une location financée ne se facture pas depuis son contrat : les loyers sont facturés par le financeur. Le matériel se facture au financeur par une facture hors affaire.',
@@ -695,7 +710,10 @@ if (!process.env.TEST_DATABASE_URL) {
         ['AD', { dateSignature: '22-12-2026' }, { dateSignature: '2026-12-22' }],
         ['AD-COM', { numeroDossier: `  ${nouveauNumero}  ` }, { numeroDossier: nouveauNumero }],
         ['DIR', { loyerHt: '1500,05' }, { loyerHt: '1500.05' }],
-        ['AT', { periodiciteFacturationMois: '12' }, { periodiciteFacturationMois: 12 }],
+        // Lot K-6b (N-3 de #1051) : un loyer étant en place (1 500,05 € par trimestre), la périodicité ne change plus sans lui ; il
+        // est envoyé avec elle. 5 800,10 € par an : ni le loyer gardé (1 500,05), ni converti au rapport des périodicités
+        // (1 500,05 × 4 = 6 000,20).
+        ['AT', { periodiciteFacturationMois: '12', loyerHt: '5800,10' }, { periodiciteFacturationMois: 12, loyerHt: '5800.10' }],
         ['AT2', { terme: 'ECHU' }, { terme: 'ECHU' }],
         ['AT', { dureeEngagementMois: 48 }, { dureeEngagementMois: 48 }],
         ['SA', { loyerHt: '' }, { loyerHt: null }],
@@ -712,7 +730,9 @@ if (!process.env.TEST_DATABASE_URL) {
         const e = nouvelles[0];
         assert.deepEqual([e.action, e.cible, e.contratRecurrentId, e.auteurId, e.auteurNom, e.motif], ['MODIFICATION', 'CONTRAT_RECURRENT', c.id, auteur(code).id, auteur(code).name, motif], `${code} : entrée`);
         assert.deepEqual(e.avant, avant, `${code} : l’avant est le contrat lu avant`);
-        assert.deepEqual(e.apres, json(res.body), `${code} : l’après est le contrat rendu`);
+        // Lot K-6b (N-2 de #1051) : la réponse porte en plus la date de fin, calculée à la lecture, que le journal ne garde pas.
+        assert.deepEqual(e.apres, commeAuJournal(json(res.body)), `${code} : l’après est le contrat rendu, sans sa date de fin calculée`);
+        assert.equal(res.body.dateFinLocation, (await fiche(c.id)).dateFinLocation, `${code} : la réponse porte la date de fin de la fiche`);
         assert.deepEqual(res.body.financeur, { id: f.id, actif: true, client: { id: f.clientId, raisonSociale: f.client.raisonSociale } }, `${code} : financeur inchangé`);
       }
       const lue = await fiche(c.id);
@@ -761,8 +781,8 @@ if (!process.env.TEST_DATABASE_URL) {
       for (const type of ['ABONNEMENT', 'MAINTENANCE']) {
         const contrat = await b.creerContrat({ type, dateDebut: '01-01-2027' });
         for (const [quoi, corps, message] of [
-          ['numéro de dossier', { numeroDossier: 'TEST-DOS-1' }, REFUS.dossierHorsLocation], ['loyer', { loyerHt: '100' }, REFUS.dossierHorsLocation],
-          ['loyer vide', { loyerHt: '' }, REFUS.dossierHorsLocation], ['libellé et numéro', { libelle: 'TEST Libellé', numeroDossier: 'TEST-DOS-2' }, REFUS.dossierHorsLocation],
+          ['numéro de dossier', { numeroDossier: 'TEST-DOS-1' }, REFUS.champsLocation], ['loyer', { loyerHt: '100' }, REFUS.champsLocation],
+          ['loyer vide', { loyerHt: '' }, REFUS.champsLocation], ['libellé et numéro', { libelle: 'TEST Libellé', numeroDossier: 'TEST-DOS-2' }, REFUS.champsLocation],
           ['financeur', { financeurId: (await commun()).id }, REFUS.financeurFige],
         ]) await b.refuse(() => modifier(contrat.id, { ...corps, motif: 'TEST modification refusée' }), 400, message, `${type} : ${quoi}`);
       }
@@ -998,6 +1018,160 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(await erreurSql([inserer('Financeur', { id: randomUUID(), clientId: sansContrat.clientId, updatedAt: new Date().toISOString() })]), ['23505', 'Financeur_clientId_key'], 'deux financeurs pour une fiche');
       assert.deepEqual(await erreurSql([inserer('Financeur', { id: randomUUID(), clientId: randomUUID(), updatedAt: new Date().toISOString() })]), ['23503', 'Financeur_clientId_fkey'], 'fiche client inexistante');
       assert.deepEqual(await erreurSql([['DELETE FROM "Client" WHERE "id" = $1', [sansContrat.clientId]]]), ['23503', 'Financeur_clientId_fkey'], 'fiche client d’un financeur supprimée');
+    });
+
+    // ==================================================================================================================
+    // Lot K-6b (écrans de la location financée), côté serveur : points N-2, N-3 et N-5 de l'issue de suivi #1051 (remarques
+    // non bloquantes de l'audit de #1050, « À traiter avec K-6b »).
+    // ==================================================================================================================
+
+    // N-2 de #1051 : « le PATCH d'une location ne rend pas dateFinLocation, que rendent POST et GET /:id (la liste non plus) ».
+    // Le registre de l'écran (ligne « Début : … · Fin : … », lib/financeurs.ts) lit la date de fin dans la liste. Date de fin :
+    // veille de l'anniversaire (finEngagement, comme la fiche). Écarte : une liste sans la clé (l'écran n'afficherait aucune fin) ;
+    // une date de la liste autre que celle de la fiche (second calcul) ; le jour anniversaire (2028-02-29 pour 13 mois depuis le
+    // 31-01-2027, au lieu de 2028-02-28) ; une date de fin rendue pour un autre type (la fin d'engagement d'un abonnement engagé
+    // 24 mois depuis le 01-01-2027, 2028-12-31, au lieu de null) ; une liste qui écrirait ; une liste restée sur l'ancienne durée.
+    test('liste du registre (lot K-6b, N-2 de #1051) : chaque compte admis lit la date de fin d’une location (veille de l’anniversaire), celle de sa fiche, et la liste est la fiche sans ses lignes ; null, clé présente, pour un abonnement engagé et pour une maintenance ; la liste suit une durée modifiée ; aucune écriture', async () => {
+      const f = await commun();
+      const location = await creerLocation(f.id, { dateDebut: '31-01-2027', dureeEngagementMois: 13 });
+      const abonnementEngage = await b.creerContrat({ dateDebut: '01-01-2027', dureeEngagementMois: 24, reconductionTacite: false });
+      const maintenance = await b.creerContrat({ type: 'MAINTENANCE', dateDebut: '01-01-2027' });
+      assert.equal(abonnementEngage.dureeEngagementMois, 24, 'témoin : abonnement engagé');
+      for (const code of ADMIS) {
+        const liste = await b.sansEcriture(() => b.appeler('get', '/contrats-recurrents', undefined, b.par(code)), 200, `${code} : liste`);
+        const lue = liste.find((c) => c.id === location.id);
+        assert.equal(lue.dateFinLocation, '2028-02-28', `${code} : date de fin de la location dans la liste`);
+        assert.deepEqual(lue, sans(await fiche(location.id, b.par(code)), ['lignes']), `${code} : la liste est la fiche sans ses lignes, date de fin comprise`);
+        for (const [quoi, autre] of [['abonnement engagé', abonnementEngage], ['maintenance', maintenance]]) {
+          const l = liste.find((c) => c.id === autre.id);
+          assert.ok(Object.prototype.hasOwnProperty.call(l, 'dateFinLocation'), `${code} : ${quoi}, clé présente`);
+          assert.equal(l.dateFinLocation, null, `${code} : ${quoi}, aucune date de fin de location`);
+        }
+      }
+      await b.ok(modifier(location.id, { dureeEngagementMois: 24, motif: 'TEST K-6b durée allongée' }, b.par('AT')));
+      const apres = await b.ok(b.appeler('get', '/contrats-recurrents', undefined, b.par('AT2')));
+      assert.equal(apres.find((c) => c.id === location.id).dateFinLocation, '2029-01-30', 'la liste suit la durée modifiée (31-01-2027 + 24 mois, veille)');
+    });
+
+    // N-2 de #1051 : la réponse du PATCH porte la date de fin, comme POST et GET /:id. Écarte : une réponse sans la clé ; une date
+    // calculée sur la durée d'avant la modification (2030-01-30 pour 36 mois au lieu de 2028-02-28 pour 13) ; le jour anniversaire ;
+    // une date absente quand un autre champ que la durée change ; une réponse qui différerait de la fiche relue (hors lignes) ; une
+    // date de fin rendue pour un abonnement engagé ou une maintenance.
+    test('modification (lot K-6b, N-2 de #1051) : la réponse du PATCH porte la date de fin d’une location, recalculée quand la durée change et rendue quand un autre champ change, égale à la fiche relue sans ses lignes ; null, clé présente, pour un abonnement engagé et une maintenance', async () => {
+      const f = await commun();
+      const c = await creerLocation(f.id, { dateDebut: '31-01-2027', dureeEngagementMois: 36 });
+      assert.equal(c.dateFinLocation, '2030-01-30', 'témoin : 31-01-2027 + 36 mois, veille');
+      for (const [code, corps, fin] of [
+        ['AD', { dureeEngagementMois: 13 }, '2028-02-28'],
+        ['AT', { libelle: `TEST Location renommée K-6b ${b.suffixe()}` }, '2028-02-28'],
+        ['AT2', { dureeEngagementMois: '24' }, '2029-01-30'],
+        ['DIR', { numeroDossier: `TEST-K6B-${b.suffixe()}`, loyerHt: '99,99' }, '2029-01-30'],
+      ]) {
+        const res = await b.ok(modifier(c.id, { ...corps, motif: `TEST K-6b réponse du PATCH par ${code}` }, b.par(code)));
+        assert.equal(res.dateFinLocation, fin, `${code} : date de fin de la réponse`);
+        assert.deepEqual(res, sans(await fiche(c.id, b.par(code)), ['lignes']), `${code} : la réponse est la fiche relue, sans ses lignes`);
+      }
+      for (const [quoi, contrat] of [
+        ['abonnement engagé', await b.creerContrat({ dateDebut: '01-01-2027', dureeEngagementMois: 24, reconductionTacite: false })],
+        ['maintenance', await b.creerContrat({ type: 'MAINTENANCE', dateDebut: '01-01-2027' })],
+      ]) {
+        const res = await b.ok(b.modifierContrat(contrat.id, { libelle: `TEST ${quoi} renommé K-6b ${b.suffixe()}` }, b.par('AT')));
+        assert.ok(Object.prototype.hasOwnProperty.call(res, 'dateFinLocation'), `${quoi} : clé présente`);
+        assert.equal(res.dateFinLocation, null, `${quoi} : aucune date de fin de location`);
+      }
+    });
+
+    // N-3 de #1051 (montants N1) : « le loyer indicatif est donné par période ; changer la seule périodicité garde le loyer, dont le
+    // sens change en silence ». Correctif retenu (choix par défaut, le plus restrictif, à confirmer) : refus de l'API si la
+    // périodicité change sans le loyer, alors qu'un loyer est en place. Écarte : une périodicité changée seule admise (1 234,56 € par
+    // trimestre deviendrait 1 234,56 € par mois ou par an sans que personne ne l'ait dit) ; une périodicité en texte qui passerait ;
+    // un refus évité en changeant un autre champ en même temps ; un refus qui écrirait ; un refus réservé à un type de compte ; la
+    // même périodicité renvoyée prise pour un changement (refus du loyer au lieu de « inchangé », ou refus d'un autre champ changé).
+    test('location : la périodicité changée sans le loyer alors qu’un loyer est en place est refusée 400 « La périodicité des loyers change : indiquez aussi le loyer… », sans rien écrire, pour chaque compte admis, seule ou avec un autre champ ; la même périodicité renvoyée n’est pas un changement', async () => {
+      const f = await commun();
+      const c = await creerLocation(f.id, { loyerHt: '1234,56', periodiciteFacturationMois: 3, terme: 'A_ECHOIR' });
+      const motif = 'TEST K-6b périodicité sans le loyer';
+      for (const code of ADMIS) {
+        for (const [quoi, corps] of [
+          ['mensuelle', { periodiciteFacturationMois: 1 }], ['annuelle, en texte', { periodiciteFacturationMois: '12' }],
+          ['semestrielle avec le libellé', { periodiciteFacturationMois: 6, libelle: 'TEST Libellé changé K-6b' }],
+          ['annuelle avec la durée et le terme', { periodiciteFacturationMois: 12, dureeEngagementMois: 48, terme: 'ECHU' }],
+        ]) await b.refuse(() => modifier(c.id, { ...corps, motif }, b.par(code)), 400, REFUS.loyerExige, `${code} : ${quoi}`);
+      }
+      await b.refuse(() => modifier(c.id, { periodiciteFacturationMois: '3', motif }), 409, REFUS.inchange, 'même périodicité renvoyée seule : inchangé');
+      const ligneAvant = await contratEnBase(c.id);
+      const maj = await b.ok(modifier(c.id, { periodiciteFacturationMois: 3, terme: 'ECHU', motif: 'TEST K-6b même périodicité, autre terme' }, b.par('AT')));
+      assert.deepEqual([maj.periodiciteFacturationMois, maj.terme, maj.loyerHt], [3, 'ECHU', 1234.56], 'même périodicité renvoyée avec un autre champ : admise sans le loyer');
+      assert.deepEqual(await contratEnBase(c.id), { ...ligneAvant, terme: 'ECHU' }, 'seul le terme change, le loyer reste 1 234,56');
+    });
+
+    // N-3 de #1051 : admis si le loyer est envoyé (valeur ou vide), ou si aucun loyer n'est en place. Montant (règle 2) : le loyer
+    // gardé est celui envoyé, au centime, jamais calculé. Chaque attendu écarte :
+    //  - trimestre → année avec 5 000 € : un loyer converti au rapport des périodicités (1 234,56 × 4 = 4 938,24) ou gardé
+    //    (1 234,56) ;
+    //  - trimestre → mois avec le même loyer (1 234,56) : un loyer converti au mois (1 234,56 / 3 = 411,52) ; un loyer égal à
+    //    l'ancien tenu pour « non envoyé » (refus) ;
+    //  - trimestre → semestre avec un loyer vide, puis trimestre → année avec null : « vide » tenu pour « non envoyé » (refus), lu
+    //    comme zéro (refusé par la base) ou ignoré (1 234,56 gardé) ;
+    //  - location sans loyer, mois → année sans le loyer : un refus étendu aux locations sans loyer (rien ne change de sens).
+    // Écarte aussi : une entrée MODIFICATION muette sur le loyer ou la périodicité ; une autre table écrite ; une réponse sans la
+    // date de fin.
+    test('location : la périodicité change avec le loyer envoyé (autre valeur, même valeur, vide ou null), ou sans loyer quand aucun n’est en place : 200, loyer gardé tel qu’envoyé, jamais converti ; entrée MODIFICATION (avant et après : périodicité et loyer) ; seuls le contrat et le journal écrits', async () => {
+      const f = await commun();
+      for (const [code, depart, corps, attendu, loyerRendu] of [
+        ['SA', { loyerHt: '1234,56' }, { periodiciteFacturationMois: 12, loyerHt: '5000' }, { periodiciteFacturationMois: 12, loyerHt: '5000.00' }, 5000],
+        ['AD', { loyerHt: '1234,56' }, { periodiciteFacturationMois: '1', loyerHt: '1234,56' }, { periodiciteFacturationMois: 1, loyerHt: '1234.56' }, 1234.56],
+        ['AT', { loyerHt: '1234,56' }, { periodiciteFacturationMois: 6, loyerHt: '' }, { periodiciteFacturationMois: 6, loyerHt: null }, null],
+        ['AT2', { loyerHt: '1234,56' }, { periodiciteFacturationMois: 12, loyerHt: null }, { periodiciteFacturationMois: 12, loyerHt: null }, null],
+        ['DIR', { loyerHt: '', periodiciteFacturationMois: 1 }, { periodiciteFacturationMois: 12 }, { periodiciteFacturationMois: 12, loyerHt: null }, null],
+      ]) {
+        const c = await creerLocation(f.id, { periodiciteFacturationMois: 3, ...depart });
+        const ligneAvant = await contratEnBase(c.id);
+        const avant = commeAuJournal(await fiche(c.id));
+        const motif = `TEST K-6b périodicité et loyer par ${code}`;
+        const { res, tables, nouvelles } = await ecriture(() => modifier(c.id, { ...corps, motif }, b.par(code)), 200, `${code} : ${JSON.stringify(corps)}`);
+        assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${code} : seuls le contrat et le journal sont écrits`);
+        assert.deepEqual(await contratEnBase(c.id), { ...ligneAvant, ...attendu }, `${code} : périodicité et loyer en base`);
+        assert.deepEqual([res.body.periodiciteFacturationMois, res.body.loyerHt, res.body.dateFinLocation], [attendu.periodiciteFacturationMois, loyerRendu, '2030-01-14'], `${code} : réponse`);
+        assert.equal(nouvelles.length, 1, `${code} : une seule entrée`);
+        const e = nouvelles[0];
+        assert.deepEqual([e.action, e.motif, e.auteurId], ['MODIFICATION', motif, auteur(code).id], `${code} : entrée`);
+        assert.deepEqual(e.avant, avant, `${code} : l’avant est le contrat lu avant`);
+        assert.deepEqual([e.avant.periodiciteFacturationMois, e.avant.loyerHt, e.apres.periodiciteFacturationMois, e.apres.loyerHt], [ligneAvant.periodiciteFacturationMois, depart.loyerHt ? 1234.56 : null, attendu.periodiciteFacturationMois, loyerRendu], `${code} : périodicité et loyer, avant et après`);
+        assert.deepEqual(e.apres, commeAuJournal(json(res.body)), `${code} : l’après est le contrat rendu, sans sa date de fin calculée`);
+      }
+    });
+
+    // N-5 de #1051 (montants N3, cohérence N8) : « la création d'un abonnement ou d'une maintenance ignore financeurId,
+    // numeroDossier et loyerHt en silence, que la modification refuse (400) ». Correctif : même refus 400 à la création, champs vides
+    // admis (un formulaire commun peut les envoyer vides). Écarte : une valeur ignorée en silence (201, rien gardé, l'utilisateur
+    // croirait avoir saisi un loyer) ; un financeur inconnu rendu 404 (le refus porte sur le type, avant le financeur) ; zéro tenu pour
+    // vide ; un nombre admis là où une chaîne est refusée ; un refus qui écrirait ; un refus réservé à un type de compte ; une
+    // chaîne d'espaces ou un null refusés ; un champ vide gardé autrement que null.
+    test('création d’un abonnement ou d’une maintenance avec un financeur, un numéro de dossier ou un loyer indicatif non vides : 400 « Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée. », sans rien écrire, par l’administration et l’assistante technique ; vides (absents, null, chaîne vide ou faite d’espaces) admis, rien n’est gardé', async () => {
+      const f = await commun();
+      for (const type of ['ABONNEMENT', 'MAINTENANCE']) {
+        const corps = (extra) => avecOptionsCycleDeVie({
+          clientId: b.client.id, type, libelle: `TEST ${type} K-6b ${b.suffixe()}`, dateDebut: '01-01-2027', periodiciteFacturationMois: 1, terme: 'A_ECHOIR',
+          dureeEngagementMois: null, tauxRemise: null, lignes: [], ...extra,
+        }, b.client.typeClient);
+        for (const [quoi, extra] of [
+          ['financeur', { financeurId: f.id }], ['financeur inconnu', { financeurId: randomUUID() }], ['numéro de dossier', { numeroDossier: 'TEST-DOS-K6B' }],
+          ['loyer « 100 »', { loyerHt: '100' }], ['loyer 100', { loyerHt: 100 }], ['loyer 0', { loyerHt: 0 }], ['loyer « 0,00 »', { loyerHt: '0,00' }],
+          ['numéro seul, autres vides', { financeurId: '', numeroDossier: 'X', loyerHt: null }],
+          ['les trois', { financeurId: f.id, numeroDossier: 'TEST-DOS-K6B-2', loyerHt: '1234,56' }],
+        ]) {
+          for (const code of ['SA', 'AD', 'AT']) await b.refuse(() => creer(corps(extra), b.par(code)), 400, REFUS.champsLocation, `${type}, ${code} : ${quoi}`);
+        }
+        for (const [code, extra] of [
+          ['AD', {}], ['AT', { financeurId: null, numeroDossier: null, loyerHt: null }], ['SA', { financeurId: '', numeroDossier: '   ', loyerHt: '' }], ['AT2', { financeurId: '  ', numeroDossier: '', loyerHt: ' ' }],
+        ]) {
+          const c = await b.ok(creer(corps(extra), b.par(code)), 201);
+          assert.deepEqual([c.type, c.financeurId, c.financeur, c.numeroDossier, c.loyerHt, c.dateFinLocation], [type, null, null, null, null, null], `${type}, ${code} : ${JSON.stringify(extra)}, réponse`);
+          const enBase = await contratEnBase(c.id);
+          assert.deepEqual([enBase.type, enBase.financeurId, enBase.numeroDossier, enBase.loyerHt], [type, null, null, null], `${type}, ${code} : rien n’est gardé`);
+        }
+      }
     });
   });
 }

@@ -13,7 +13,8 @@ import { valeurSaisie } from './mainOeuvre';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
 import type { FactureDeLaPeriode, FactureDeLEcheance, StatutFacturation } from './factureEcheance';
 
-export type TypeContratRecurrent = 'ABONNEMENT' | 'MAINTENANCE';
+// LOCATION : location financée (lot K-6a ; écrans K-6b, lib/financeurs.ts), sans ligne, échéancier ni facture.
+export type TypeContratRecurrent = 'ABONNEMENT' | 'MAINTENANCE' | 'LOCATION';
 export type StatutContratRecurrent = 'ACTIF' | 'TERMINE' | 'ANNULE';
 export type TermeContrat = 'ECHU' | 'A_ECHOIR';
 export type PeriodePrix = 'MOIS' | 'AN';
@@ -48,6 +49,10 @@ export type ContratRecurrent = {
   // Canal de la résiliation (lot K-3b-3) : vide pour une résiliation notée avant le lot ; précision pour « autre » ; date d'envoi
   // facultative.
   resiliationCanal?: CanalResiliation | null; resiliationCanalPrecision?: string | null; resiliationEnvoyeeLe?: string | null;
+  // Location financée (lot K-6a) : financeur (avec la raison sociale de sa fiche client), numéro de dossier, loyer HT indicatif
+  // par période et date de fin rendue par le serveur ; null ou absents pour un autre type.
+  financeurId?: string | null; financeur?: { id: string; actif: boolean; client: { id: string; raisonSociale: string } } | null;
+  numeroDossier?: string | null; loyerHt?: number | null; dateFinLocation?: string | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
 
@@ -149,7 +154,7 @@ export type EntreeJournalContrat = {
 
 // Libellés : mêmes mots que les messages du serveur (« Abonnement » ou « Maintenance », « mensuelle, trimestrielle,
 // semestrielle ou annuelle », « à échoir ou échu », « par mois ou par an », « prestation ou article »).
-export const LIBELLES_TYPE: Record<TypeContratRecurrent, string> = { ABONNEMENT: 'Abonnement', MAINTENANCE: 'Maintenance' };
+export const LIBELLES_TYPE: Record<TypeContratRecurrent, string> = { ABONNEMENT: 'Abonnement', MAINTENANCE: 'Maintenance', LOCATION: 'Location financée' };
 export const LIBELLES_STATUT: Record<StatutContratRecurrent, string> = { ACTIF: 'Actif', TERMINE: 'Terminé', ANNULE: 'Annulé' };
 export const LIBELLES_PERIODICITE: Record<number, string> = { 1: 'Mensuelle', 3: 'Trimestrielle', 6: 'Semestrielle', 12: 'Annuelle' };
 export const LIBELLES_TERME: Record<TermeContrat, string> = { A_ECHOIR: 'À échoir', ECHU: 'Échu' };
@@ -520,6 +525,8 @@ function valeurOption(cle: string, v: unknown): string {
     case 'preavisMois': return Number(v) === 0 ? 'Aucun préavis' : `${Number(v)} mois`;
     case 'dureeReconductionMois': return `${Number(v)} mois`;
     case 'regimeConsommateur': return v === true ? 'Oui' : 'Non';
+    // Location financée (lot K-6b) : loyer HT indicatif.
+    case 'loyerHt': return fmtEuroCentime(Number(v));
     default: return String(v);
   }
 }
@@ -527,6 +534,12 @@ const LIBELLES_OPTION: Record<string, string> = {
   libelle: 'Libellé', dateSignature: 'Date de signature', periodiciteFacturationMois: 'Périodicité de facturation',
   terme: 'Terme', dureeEngagementMois: 'Engagement', reconductionTacite: 'Reconduction tacite', tauxRemise: LIBELLE_REMISE,
   dureeReconductionMois: LIBELLE_DUREE_RECONDUCTION, preavisMois: LIBELLE_PREAVIS, regimeConsommateur: LIBELLE_REGIME,
+  // Location financée (lot K-6b).
+  numeroDossier: 'Numéro de dossier', loyerHt: 'Loyer indicatif HT',
+};
+// Une location financée nomme ces options comme sa fiche (lot K-6b) : la même notion porte le même nom à l'écran et dans l'historique.
+const LIBELLES_OPTION_LOCATION: Record<string, string> = {
+  ...LIBELLES_OPTION, periodiciteFacturationMois: 'Périodicité des loyers', terme: 'Terme des loyers', dureeEngagementMois: 'Durée de la location',
 };
 
 function ligneLisible(l: Instantane): string {
@@ -548,15 +561,22 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
   const apres = objet(e.apres);
   switch (e.action) {
     case 'CREATION': {
+      // Location financée (lot K-6b) : financeur et numéro de dossier, sans ligne.
+      if (apres?.type === 'LOCATION') {
+        const financeur = texte(objet(objet(apres?.financeur)?.client)?.raisonSociale);
+        return [`Location financée « ${texte(apres?.libelle)} » créée${financeur ? `, financeur ${financeur}` : ''}, dossier n° ${texte(apres?.numeroDossier)}.`];
+      }
       const lignes = Array.isArray(apres?.lignes) ? (apres!.lignes as unknown[]).length : 0;
       return [`Contrat « ${texte(apres?.libelle)} » créé${lignes ? `, avec ${lignes} ligne${lignes > 1 ? 's' : ''}` : ', sans ligne'}.`];
     }
-    case 'MODIFICATION':
-      return Object.keys(LIBELLES_OPTION)
+    case 'MODIFICATION': {
+      const libelles = apres?.type === 'LOCATION' ? LIBELLES_OPTION_LOCATION : LIBELLES_OPTION;
+      return Object.keys(libelles)
         .filter((cle) => avant && apres && JSON.stringify(avant[cle] ?? null) !== JSON.stringify(apres[cle] ?? null))
         .map((cle) => cle === 'dureeEngagementMois' && (apres![cle] === null || avant![cle] === null)
-          ? `${LIBELLES_OPTION[cle]} : ${avant![cle] === null ? 'Sans engagement' : valeurOption(cle, avant![cle])} → ${apres![cle] === null ? 'Sans engagement' : valeurOption(cle, apres![cle])}`
-          : `${LIBELLES_OPTION[cle]} : ${valeurOption(cle, avant![cle])} → ${valeurOption(cle, apres![cle])}`);
+          ? `${libelles[cle]} : ${avant![cle] === null ? 'Sans engagement' : valeurOption(cle, avant![cle])} → ${apres![cle] === null ? 'Sans engagement' : valeurOption(cle, apres![cle])}`
+          : `${libelles[cle]} : ${valeurOption(cle, avant![cle])} → ${valeurOption(cle, apres![cle])}`);
+    }
     case 'CLOTURE':
     case 'ANNULATION':
       return [`Statut : ${LIBELLES_STATUT[avant?.statut as StatutContratRecurrent] ?? '—'} → ${LIBELLES_STATUT[apres?.statut as StatutContratRecurrent] ?? '—'}`];

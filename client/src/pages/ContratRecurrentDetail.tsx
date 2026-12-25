@@ -5,6 +5,8 @@ import { useCurrentUser } from '../roles';
 import { gereLesFactures } from '../lib/droits';
 import { DialogueMotif } from '../components/DialogueMotif';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
+import { FormulaireLocation } from '../components/FormulaireLocation';
+import { lignesFicheLocation } from '../lib/financeurs';
 import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
 import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
@@ -38,6 +40,9 @@ import {
 // Information avant reconduction (K-3b-2, L215-1) : section propre, relue avec la fiche (InformationReconduction).
 // Correction motivée de la date d'effet (K-3a-4) : « Corriger la date d’effet » quand « Annuler » ne l'est plus (date notée
 // passée) ; « Date d’effet corrigée le … par … (motif : …) » lu dans l'historique ; avertissements titrés pour la correction.
+// Location financée (K-6b) : financeur, dossier, date de fin et loyer indicatif ; ni lignes, ni échéancier (non demandé au
+// serveur, qui le refuse), ni résiliation, ni augmentation, ni reconduction, ni maintenance rattachée ; modification
+// (FormulaireLocation), clôture et annulation motivées.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -62,10 +67,9 @@ export default function ContratRecurrentDetail() {
 
   const charger = useCallback(async () => {
     try {
-      const [reponseFiche, reponseJournal, reponseEcheancier] = await Promise.all([
+      const [reponseFiche, reponseJournal] = await Promise.all([
         apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}`),
         apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/journal-saisies`),
-        apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/echeancier`),
       ]);
       const fiche = await reponseFiche.json().catch(() => null);
       if (!reponseFiche.ok) throw new Error(fiche?.error || 'Lecture du contrat récurrent impossible.');
@@ -73,10 +77,18 @@ export default function ContratRecurrentDetail() {
       setContrat(fiche as ContratRecurrent);
       setJournal(reponseJournal.ok ? entrees as EntreeJournalContrat[] : []);
       setErreurJournal(reponseJournal.ok ? '' : (entrees?.error || 'Lecture de l’historique impossible.'));
-      const calcul = await reponseEcheancier.json().catch(() => null);
-      setEcheancier(reponseEcheancier.ok ? calcul as Echeancier : null);
-      setErreurEcheancier(reponseEcheancier.ok ? '' : (calcul?.error || 'Calcul de l’échéancier impossible.'));
-      setAujourdhui(typeof calcul?.aujourdhui === 'string' ? calcul.aujourdhui : undefined);
+      // Une location financée n'a pas d'échéancier (refus du serveur) : il n'est pas demandé.
+      if ((fiche as ContratRecurrent).type === 'LOCATION') {
+        setEcheancier(null);
+        setErreurEcheancier('');
+        setAujourdhui(undefined);
+      } else {
+        const reponseEcheancier = await apiFetch(`/contrats-recurrents/${encodeURIComponent(id)}/echeancier`);
+        const calcul = await reponseEcheancier.json().catch(() => null);
+        setEcheancier(reponseEcheancier.ok ? calcul as Echeancier : null);
+        setErreurEcheancier(reponseEcheancier.ok ? '' : (calcul?.error || 'Calcul de l’échéancier impossible.'));
+        setAujourdhui(typeof calcul?.aujourdhui === 'string' ? calcul.aujourdhui : undefined);
+      }
       setVersion((v) => v + 1);
       setErreur('');
     } catch (e) {
@@ -91,11 +103,12 @@ export default function ContratRecurrentDetail() {
   if (!contrat) return <div className="space-y-3"><p role="alert" className="text-red-700">{erreur || 'Contrat récurrent introuvable.'}</p><Link to="/contrats-recurrents" className="underline">Retour aux contrats récurrents</Link></div>;
 
   const actif = contratActif(contrat);
+  const location = contrat.type === 'LOCATION';
   const resilie = resiliationNotee(contrat);
   const formulaireOuvert = edition || editionAugmentation || formulaireResiliation !== null;
   const notation = resilie ? notationResiliation(journal, fuseau) : null;
   const correction = resilie ? correctionNotee(journal, fuseau, contrat) : null;
-  const options: [string, string][] = [
+  const options: [string, string][] = location ? lignesFicheLocation(contrat) : [
     ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
     ['Périodicité de facturation', libellePeriodicite(contrat.periodiciteFacturationMois)], ['Terme', LIBELLES_TERME[contrat.terme]],
@@ -126,7 +139,13 @@ export default function ContratRecurrentDetail() {
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
         {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
-      {actif && !formulaireOuvert && <div className="flex flex-wrap gap-2">
+      {location && <p className="text-sm text-gray-600 m-0">Les loyers sont facturés au client par le financeur : cette location n’a ni lignes de prix, ni échéancier, ni facture dans Iris.</p>}
+      {actif && !formulaireOuvert && location && <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
+      </div>}
+      {actif && !formulaireOuvert && !location && <div className="flex flex-wrap gap-2">
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
         {contrat.type === 'ABONNEMENT' && !resilie
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
@@ -148,18 +167,23 @@ export default function ContratRecurrentDetail() {
       onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}
     {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
       onFait={() => { setEditionAugmentation(false); void charger(); }} />}
-    {edition && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
-    <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
-      aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
-    <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
-      contratId={contrat.id} peutFacturer={peutFacturer} contratActif={actif} onModifie={() => void charger()} />
-    <InformationReconduction contratId={contrat.id} actif={actif} version={version} />
-    <ConfirmationResiliation contratId={contrat.id} statutContrat={contrat.statut} version={version} />
-    <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
+    {edition && location && <FormulaireLocation contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
+    {edition && !location && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
+    {!location && <>
+      <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
+        aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
+      <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
+        contratId={contrat.id} peutFacturer={peutFacturer} contratActif={actif} onModifie={() => void charger()} />
+      <InformationReconduction contratId={contrat.id} actif={actif} version={version} />
+      <ConfirmationResiliation contratId={contrat.id} statutContrat={contrat.statut} version={version} />
+      <RattachementMaintenance contrat={contrat} onModifie={() => void charger()} />
+    </>}
     {erreurJournal ? <p role="alert" className="text-red-700">{erreurJournal}</p> : <HistoriqueContratRecurrent entrees={journal} />}
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
-      aide={dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true
+      aide={location
+        ? (dialogue === 'TERMINE' ? 'Le contrat passera « Terminé » et ne se modifiera plus.' : 'Le contrat passera « Annulé » et ne se modifiera plus ; son numéro de dossier pourra resservir pour une autre location du même financeur.')
+        : dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant doit être émise (sauf s’il n’y a rien à facturer jusqu’au terme), et aucune facture ne doit couvrir un jour après le terme de l’engagement. Ses lignes encore ouvertes prendront pour date de fin le terme (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : dialogue === 'TERMINE' && resilie
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'

@@ -34,7 +34,7 @@ import {
   REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
 } from './augmentation';
 import {
-  CHAMPS_MODIFIABLES_LOCATION, REFUS_DOSSIER_EN_DOUBLE, REFUS_ECHEANCIER_LOCATION, REFUS_FINANCEUR_FIGE, REFUS_HORS_LOCATION,
+  CHAMPS_MODIFIABLES_LOCATION, CHAMPS_PROPRES_LOCATION, REFUS_CHAMPS_LOCATION, REFUS_DOSSIER_EN_DOUBLE, REFUS_LOYER_EXIGE, champVide, REFUS_ECHEANCIER_LOCATION, REFUS_FINANCEUR_FIGE, REFUS_HORS_LOCATION,
   REFUS_RATTACHEMENT_LOCATION, TYPE_LOCATION, dateFinLocation, estDoublonDossier, estLocation, lireModificationLocation,
   lireSaisieLocation, modificationLocationSansEffet,
 } from './location';
@@ -76,7 +76,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   app.get('/api/contrats-recurrents', requireAuth, requireGestionContratsRecurrents, async (_req, res) => {
     try {
       const contrats = await prisma.contratRecurrent.findMany({ include: CONTRAT_RECURRENT_INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
-      res.json(decimalToNumber(contrats));
+      // Date de fin d'une location financée (lot K-6b ; N-2 de #1051), comme la fiche ; null pour un autre type.
+      res.json(decimalToNumber(contrats.map((c) => ({ ...c, dateFinLocation: dateFinLocation(c) }))));
     } catch (error) {
       res.status(500).json({ error: 'Lecture des contrats récurrents impossible.' });
     }
@@ -183,6 +184,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, fiche);
           return { contrat: fiche };
         }
+        // Champs propres à une location financée envoyés pour un autre type : refusés en clair (N-5 de #1051), comme à la modification.
+        if (CHAMPS_PROPRES_LOCATION.some((champ) => !champVide(body[champ]))) return refus(400, REFUS_CHAMPS_LOCATION);
         const saisie = lireSaisieCreation(body, decimalToNumber(reglages));
         const lignes = lireLignesCreation(body.lignes);
         const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true, typeClient: true } });
@@ -249,12 +252,18 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (estLocation(contrat)) {
           const donneesLocation = lireModificationLocation(body, bornes);
           if (modificationLocationSansEffet(donneesLocation, contrat)) return refus(409, 'Le contrat est inchangé.');
+          // Le loyer indicatif est celui d'une période : une périodicité changée sans lui changerait son sens en silence (N-3 de
+          // #1051 ; choix par défaut, le plus restrictif, à confirmer). Le loyer est alors exigé, vide s'il n'est pas connu.
+          if (donneesLocation.periodiciteFacturationMois !== undefined && donneesLocation.periodiciteFacturationMois !== contrat.periodiciteFacturationMois
+            && contrat.loyerHt !== null && !Object.prototype.hasOwnProperty.call(body, 'loyerHt')) {
+            return refus(400, REFUS_LOYER_EXIGE);
+          }
           const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donneesLocation, include: CONTRAT_RECURRENT_INCLUDE });
           await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
           return { contrat: maj };
         }
         if (CHAMPS_MODIFIABLES_LOCATION.some((champ) => !(CHAMPS_MODIFIABLES as readonly string[]).includes(champ) && Object.prototype.hasOwnProperty.call(body, champ))) {
-          return refus(400, 'Le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.');
+          return refus(400, REFUS_CHAMPS_LOCATION);
         }
         // Type du client, pour relire un régime envoyé (lot K-3a-1 : imposé pour un particulier).
         const typeClient = Object.prototype.hasOwnProperty.call(body, 'regimeConsommateur')
@@ -279,7 +288,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         return { contrat: maj };
       });
       if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
-      res.json(decimalToNumber(resultat.contrat));
+      res.json(decimalToNumber({ ...resultat.contrat, dateFinLocation: dateFinLocation(resultat.contrat) }));
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
       if (estDoublonDossier(error)) return res.status(409).json({ error: REFUS_DOSSIER_EN_DOUBLE });
