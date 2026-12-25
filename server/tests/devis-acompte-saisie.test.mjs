@@ -140,7 +140,8 @@ const REFUS = {
   gestionContrats: 'La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique.',
   sessionSeule: 'Une intervention ou un contrat ne se crée depuis un devis que dans une session de l’application.',
   // Contrat (rang 1) puis intervention (rang 2) : les conversions sont nommées dans leur ordre.
-  deuxConversions: 'Ce devis a déjà créé son contrat et son intervention : une affaire se convertit au plus deux fois.',
+  // Message de la limite changé par le lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033, « Oui, trois avec un abonnement »).
+  deuxConversions: 'Ce devis a déjà créé son contrat et son intervention : une affaire se convertit au plus deux fois, ou trois quand l’une des conversions est un abonnement.',
   // Lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026 ; choix par défaut, le plus restrictif, à
   // confirmer) : une clé d'intégration ne change plus le statut d'un devis, refusée avant toute validation.
   cleStatut: 'Une clé d’intégration ne change pas le statut d’un devis : le journal des devis exige un compte auteur. Réservé aux porteurs du droit d’écrire les devis, en session.',

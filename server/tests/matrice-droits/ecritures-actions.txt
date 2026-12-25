@@ -145,12 +145,15 @@ AC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 AC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+AC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 AC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+AC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 AC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -431,12 +434,15 @@ AD | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AD | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+AD | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 AD | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -717,12 +723,15 @@ AD-COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-clien
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD-COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AD-COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+AD-COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+AD-COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 AD-COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -1003,12 +1012,15 @@ AT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 400 « Seul un devis accepté peut être converti. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 AT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+AT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 AT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -1289,12 +1301,15 @@ COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-a
 COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1575,12 +1590,15 @@ CPT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-a
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CPT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+CPT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+CPT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 CPT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1861,12 +1879,15 @@ CPT-FINANCE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CPT-FINANCE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+CPT-FINANCE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+CPT-FINANCE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -2147,12 +2168,15 @@ CT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 CT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+CT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+CT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+CT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -2433,12 +2457,15 @@ CT-N1 | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+CT-N1 | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+CT-N1 | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+CT-N1 | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -2719,12 +2746,15 @@ DC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 DC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 DC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+DC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 DC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+DC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 DC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -3005,12 +3035,15 @@ DIR | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-a
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 DIR | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 DIR | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 400 « Seul un devis accepté peut être converti. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+DIR | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 DIR | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -3291,12 +3324,15 @@ RESP | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+RESP | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+RESP | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+RESP | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -3577,12 +3613,15 @@ RESP-SANS-BRANCHE | POST /api/clients/:clientId/equipements/:id/archiver | equip
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -3863,12 +3902,15 @@ SA | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-ac
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 SA | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 SA | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 400 « Seul un devis accepté peut être converti. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 400 « Seul un devis accepté peut être converti. » inchangé
 SA | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+SA | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 SA | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 SA | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 SA | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -4149,12 +4191,15 @@ TECH | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-
 TECH | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+TECH | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+TECH | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+TECH | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -4435,12 +4480,15 @@ TECH-SANS-FICHE | POST /api/clients/:clientId/equipements/:id/archiver | equipem
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
+TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-brouillon | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-converti | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé

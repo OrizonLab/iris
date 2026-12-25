@@ -378,6 +378,9 @@ const CORPS_DROITS = {
     { nom: 'cible=CHANTIER', corps: () => ({ cible: 'CHANTIER' }) },
     { nom: 'cible=INTERVENTION', corps: () => ({ cible: 'INTERVENTION' }) },
     { nom: 'cible=CONTRAT', corps: () => ({ cible: 'CONTRAT', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }) },
+    // Lot K-5a-2 (choix par défaut C1, à confirmer) : la conversion en abonnement, réservée en session à l'administration et à
+    // l'assistante technique (gereLesContratsRecurrents). Les devis du jeu ne portent pas d'abonnement.
+    { nom: 'cible=ABONNEMENT', corps: () => ({ cible: 'ABONNEMENT', regimeConsommateur: false }) },
   ],
   'POST /api/devis/:id/duplication': () => [{ nom: 'sans corps', corps: () => ({}) }],
   // Lot devis (#252 N3, #426 pour le devis) : la révision d'un devis inexistant répond 404, et non plus 400 ; le droit
@@ -1019,6 +1022,27 @@ if (!TEST_DATABASE_URL) {
       assert.equal(reponse('COM', 'cible=INTERVENTION'), '403 « Création réservée à l’encadrement SAV. » inchangé');
       assert.equal(reponse('COM', 'cible=CONTRAT'), '403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé');
       assert.equal(reponse('COM', 'cible=CHANTIER'), CHANTIER_REFUSE);
+    });
+
+    // Lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033 ; droits : choix par défaut C1, à confirmer) : sur le devis à
+    // l'acompte attendu, qui ne porte pas d'abonnement, l'administration et l'assistante technique passent les droits et sont
+    // refusées par le devis (400, inchangé) ; les autres porteurs du droit devis reçoivent 403 « réservée » ; sans le droit
+    // devis, 403 « Permission requise ». Lectures écartées : l'abonnement ouvert à tout porteur du droit devis ; l'acompte qui
+    // retiendrait l'abonnement (400 « L’acompte exigé… »).
+    testPrepare('conversion en abonnement (lot K-5a-2) : l’administration et l’assistante technique passent les droits (400 « ne porte pas d’abonnement »), les autres porteurs du droit devis 403 « réservée », sans le droit devis 403', () => {
+      const reponse = (compte) => {
+        const debut = [compte, ROUTE_CONVERSION, 'devis-acompte-attendu', `${CONTEXTE_DEFAUT}, corps cible=ABONNEMENT`].join(SEPARATEUR) + SEPARATEUR;
+        const trouvees = lignes.filter((l) => l.startsWith(debut));
+        assert.equal(trouvees.length, 1, `ligne attendue : ${debut}`);
+        return trouvees[0].slice(debut.length);
+      };
+      for (const compte of ['AT', ...ADMINISTRATION]) {
+        assert.equal(reponse(compte), '400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé', `${compte} : abonnement`);
+      }
+      for (const compte of ['COM', 'DC', 'AC', 'CPT', 'CPT-FINANCE']) {
+        assert.equal(reponse(compte), '403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé', `${compte} : abonnement`);
+      }
+      for (const compte of ['CT', 'CT-N1', 'RESP', 'RESP-SANS-BRANCHE', 'TECH', 'TECH-SANS-FICHE']) assert.equal(reponse(compte), '403 « Permission requise : devis:write » inchangé', `${compte} : abonnement`);
     });
 
     // Avenant, ligne D1a-5b : « champs ignorés en silence (état de la base inchangé) » ; étude préalable, §1.7, bloc S :

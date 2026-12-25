@@ -66,10 +66,12 @@ export type ConditionsImprimables = {
 // (blocCivil ; NK-05 en mensuel, réponse « 6, C » du 28-11-2026 au-delà) ; période incomplète au prorata des jours couverts,
 // mois par mois (fractionMensuelle : du 15 au 31 mars, 17/31 d'un mois), appliqué au prix de la période (remise ou prix
 // saisi compris). Remise (R-1034-1) : jamais attribuée à une ligne dont le prix de période est fixé, qui imprime la sienne.
+// Date de début (lot K-5a-2 ; avis de l'expert-comptable sur #1040, R-1040-1) : écrite comme ferme, puisque la conversion
+// n'admet qu'elle (réponse de Nelson du 25-12-2026 à R-1034-3, « Date de début obligatoire », pour un particulier).
 export function conditionsAbonnementImprimees(abonnement: ConditionsImprimables): string[] {
   const periodicite = abonnement.periodiciteFacturationMois;
   const conditions = [`Facturation ${LIBELLES_PERIODICITE_ABONNEMENT[periodicite] ?? mois(periodicite)}, ${LIBELLES_TERME_ABONNEMENT[abonnement.terme] ?? abonnement.terme}.`];
-  if (abonnement.dateDebutPrevue) conditions.push(`Date de début prévue : ${abonnement.dateDebutPrevue.toISOString().slice(0, 10).split('-').reverse().join('-')}.`);
+  if (abonnement.dateDebutPrevue) conditions.push(`Début de l’abonnement : le ${abonnement.dateDebutPrevue.toISOString().slice(0, 10).split('-').reverse().join('-')}.`);
   if (abonnement.dureeEngagementMois === null) conditions.push('Sans engagement de durée.');
   else {
     conditions.push(`Engagement : ${mois(abonnement.dureeEngagementMois)} à compter de la date de début de l’abonnement.`);

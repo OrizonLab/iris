@@ -1,6 +1,6 @@
 import type express from 'express';
 import { transactionVerifiee } from '../../db';
-import { coutPrevuSuitRentabilite, gereLesChantiersEnCours, gereLesContrats } from '../../droits/roles';
+import { coutPrevuSuitRentabilite, gereLesChantiersEnCours, gereLesContrats, gereLesContratsRecurrents } from '../../droits/roles';
 import { voitPrixAchatDevis } from '../../droits/visibilite';
 import type { AuthRequest } from '../../http/auth';
 import type { ApiRequest } from '../../http/cles-api';
@@ -13,12 +13,14 @@ import { sanitizeTypes, refusTitulaire, refusCommercial } from '../chantiers/met
 import { voitRentabilite } from '../chantiers/droits';
 import { SaisieInterventionInvalide, creerInterventionNumerotee, estEncadrementCoutIntervention, exposerIntervention, lireDetailsIntervention } from '../interventions/metier';
 import { SaisieContratInvalide, creerContratMaintenance, lireSaisieContrat } from '../contrats/metier';
+import { SaisieContratRecurrentInvalide } from '../contratsRecurrents/metier';
 import {
   DevisSaisieError, DevisConflitError, DevisIntrouvableError, verrouillerDevis, heuresPrevuesLignes, PLAFOND_HEURES_PREVUES, budgetsConversionDevis,
-  refusClientDesactive, clientDuDevisActif,
+  refusClientDesactive, clientDuDevisActif, abonnementDevisInclude,
 } from './metier';
 import { chantierPourInterventionDuDevis, rattacherInterventionDuDevis } from './rattachement';
 import { devisErreur } from './erreurs';
+import { CHAMPS_SIGNES_ABONNEMENT, REFUS_CHAMPS_SIGNES_ABONNEMENT, creerAbonnementDuDevis } from './conversionAbonnement';
 
 // Conversion d'un devis (POST /api/devis/:id/convertir et /api/v1/devis/:id/convertir), sortie de ./routes.ts sans
 // changement de comportement (règle permanente 2 : fichiers de taille raisonnable), avant d'y ajouter l'abonnement (K-5a-2).
@@ -35,10 +37,18 @@ import { devisErreur } from './erreurs';
 // refusés (409) : une cible déjà créée par le devis, une troisième conversion, un dossier dont une
 // autre version est déjà convertie, une référence d'affaire portée par un autre chantier que celui
 // du devis. Le verrou du devis fait passer l'une après l'autre deux conversions du même devis ; les
-// contraintes de DevisConversion (un type par dossier et par devis, rang 1 ou 2 unique par
-// dossier) restent le filet. Les combinaisons avec un abonnement viendront avec le lot qui créera
-// les abonnements (prévu). Chantier + intervention : l'intervention et ses suites sont rattachées au
-// chantier, dans les deux ordres (décision de Nelson du 27-10-2026 à 21:41 UTC, rattachement.ts).
+// contraintes de DevisConversion (un type par dossier et par devis, rang unique par dossier) restent
+// le filet. Chantier + intervention : l'intervention et ses suites sont rattachées au chantier, dans les
+// deux ordres (décision de Nelson du 27-10-2026 à 21:41 UTC, rattachement.ts).
+//
+// Depuis le lot K-5a-2 (décisions de Nelson du 24-12-2026, issue #1033 : « Oui, comme les autres paires », « Oui, trois
+// avec un abonnement »), la cible ABONNEMENT crée un contrat récurrent d'abonnement qui recopie l'abonnement signé du devis
+// (./conversionAbonnement.ts). Une affaire se convertit alors au plus trois fois quand l'une des conversions est un
+// abonnement, deux fois sinon, jamais deux fois dans le même type (lecture retenue). L'abonnement ne se crée que d'un devis
+// qui en porte un, depuis une session de la gestion du registre des contrats récurrents (cf. gereLesContratsRecurrents :
+// administration et assistante technique, comme sa création directe), sans attendre l'acompte, qui ne porte que sur les
+// prix uniques. Un devis qui ne porte que son abonnement (aucune ligne à prix unique) n'ouvre pas de chantier, dont le
+// budget vendu serait nul (choix par défaut, à confirmer) ; il peut créer une intervention ou un contrat de maintenance.
 //
 // L'intervention et le contrat ne se créent que depuis une session : l'encadrement SAV pour
 // l'intervention, la gestion des contrats (administration et assistante technique, cf. gereLesContrats)
@@ -49,22 +59,28 @@ import { devisErreur } from './erreurs';
 // l'administration ou d'une assistante technique (cf. gereLesChantiersEnCours). Sans eux, c'est la
 // conversion de l'écran Devis, et le chantier s'attribue ensuite depuis sa fiche.
 const CHAMPS_OUVERTURE_CHANTIER = ['responsableId', 'commercialId', 'types', 'dateDebut'];
-// Limite décidée par Nelson, gardée dans le code et bornée en base (rang 1 ou 2), dans la ligne de
-// la règle C-16 (un chantier par affaire) de la proposition de paramétrage.
+// Limites décidées par Nelson, gardées dans le code et bornées en base (rang 1 à 3, le troisième avec un abonnement), dans
+// la ligne de la règle C-16 (un chantier par affaire) de la proposition de paramétrage.
 export const CONVERSIONS_PAR_AFFAIRE = 2;
-type CibleConversion = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT';
-const CIBLES_CONVERSION: CibleConversion[] = ['CHANTIER', 'INTERVENTION', 'CONTRAT'];
+export const CONVERSIONS_AVEC_ABONNEMENT = 3;
+// Limite d'une affaire au vu des types de ses conversions, existantes et demandée.
+export const limiteConversions = (cibles: string[]): number => cibles.includes('ABONNEMENT') ? CONVERSIONS_AVEC_ABONNEMENT : CONVERSIONS_PAR_AFFAIRE;
+type CibleConversion = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT' | 'ABONNEMENT';
+const CIBLES_CONVERSION: CibleConversion[] = ['CHANTIER', 'INTERVENTION', 'CONTRAT', 'ABONNEMENT'];
 const LIBELLES_CIBLE: Record<CibleConversion, { ouvrir: string; pasEncore: string; pas: string; dossier: string; dejaCree: string }> = {
   CHANTIER: { ouvrir: 'ouvrir de chantier', pasEncore: 'le chantier ne peut pas encore être ouvert', pas: 'le chantier ne peut pas être ouvert', dossier: 'son chantier', dejaCree: 'Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier.' },
   INTERVENTION: { ouvrir: 'créer d’intervention', pasEncore: 'l’intervention ne peut pas encore être créée', pas: 'l’intervention ne peut pas être créée', dossier: 'son intervention', dejaCree: 'Ce devis a déjà créé son intervention : chaque affaire n’en crée qu’une.' },
   CONTRAT: { ouvrir: 'créer de contrat', pasEncore: 'le contrat ne peut pas encore être créé', pas: 'le contrat ne peut pas être créé', dossier: 'son contrat', dejaCree: 'Ce devis a déjà créé son contrat : chaque affaire n’en crée qu’un.' },
+  ABONNEMENT: { ouvrir: 'créer d’abonnement', pasEncore: 'l’abonnement ne peut pas encore être créé', pas: 'l’abonnement ne peut pas être créé', dossier: 'son abonnement', dejaCree: 'Ce devis a déjà créé son abonnement : chaque affaire n’en crée qu’un.' },
 };
 const cibleConnue = (valeur: string): CibleConversion => (CIBLES_CONVERSION as string[]).includes(valeur) ? valeur as CibleConversion : 'CHANTIER';
 // Refus d'une nouvelle conversion du devis, au vu de celles qu'il a déjà (dans leur ordre), ou null.
 function refusDejaConverti(existantes: { cibleType: string }[], cible: CibleConversion): string | null {
   if (existantes.some(c => c.cibleType === cible)) return LIBELLES_CIBLE[cible].dejaCree;
-  if (existantes.length >= CONVERSIONS_PAR_AFFAIRE) {
-    return `Ce devis a déjà créé ${existantes.map(c => LIBELLES_CIBLE[cibleConnue(c.cibleType)].dossier).join(' et ')} : une affaire se convertit au plus deux fois.`;
+  if (existantes.length >= limiteConversions([...existantes.map(c => c.cibleType), cible])) {
+    const dossiers = existantes.map(c => LIBELLES_CIBLE[cibleConnue(c.cibleType)].dossier);
+    const liste = `${dossiers.slice(0, -1).join(', ')} et ${dossiers[dossiers.length - 1]}`;
+    return `Ce devis a déjà créé ${liste} : une affaire se convertit au plus deux fois, ou trois quand l’une des conversions est un abonnement.`;
   }
   return null;
 }
@@ -105,6 +121,12 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
   if (cible === 'CHANTIER' && CHAMPS_OUVERTURE_CHANTIER.some(cle => cle in body) && ((req as ApiRequest).apiKey || !gereLesChantiersEnCours(auteur?.role))) {
     return void res.status(403).json({ error: 'Seules l’administration et l’assistante technique choisissent le titulaire, le commercial, les types et la date de début à l’ouverture du chantier ; ils se modifient ensuite depuis sa fiche.' });
   }
+  if (cible === 'ABONNEMENT') {
+    // Abonnement (lot K-5a-2) : comme sa création directe, en session de la gestion du registre (cf. gereLesContratsRecurrents).
+    if ((req as ApiRequest).apiKey || !auteur) return void res.status(403).json({ error: 'Un abonnement ne se crée depuis un devis que dans une session de l’application.' });
+    if (!gereLesContratsRecurrents(auteur.role)) return void res.status(403).json({ error: 'La création d’un abonnement est réservée à l’administration et à l’assistante technique.' });
+    if (CHAMPS_SIGNES_ABONNEMENT.some(cle => cle in body)) throw new DevisSaisieError(REFUS_CHAMPS_SIGNES_ABONNEMENT);
+  }
   if (cible !== 'CHANTIER') {
     if ((req as ApiRequest).apiKey || !auteur) return void res.status(403).json({ error: 'Une intervention ou un contrat ne se crée depuis un devis que dans une session de l’application.' });
     if (cible === 'INTERVENTION' && !estEncadrementCoutIntervention(auteur.role)) return void res.status(403).json({ error: 'Création réservée à l’encadrement SAV.' });
@@ -126,7 +148,7 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
     // converti »), au lieu de tomber, selon le moment, sur le contrôle du dossier ou de la
     // référence avec un message inexact.
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
-    const devis = await tx.devis.findUnique({ where: { id: paramId(req) }, include: { client: true, conversions: { orderBy: { rang: 'asc' } }, signature: true, lignes: true } });
+    const devis = await tx.devis.findUnique({ where: { id: paramId(req) }, include: { client: true, conversions: { orderBy: { rang: 'asc' } }, signature: true, lignes: true, abonnement: abonnementDevisInclude } });
     if (!devis) throw new DevisIntrouvableError();
     if (devis.statut === 'ANNULE') throw new DevisSaisieError(`Ce devis est annulé : il ne peut plus ${libelles.ouvrir}.`);
     const versionPlusRecente = await tx.devis.findFirst({ where: { dossierId: devis.dossierId, version: { gt: devis.version }, statut: { not: 'ANNULE' } }, select: { id: true } });
@@ -142,6 +164,8 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
     // chantier tant que sa réception n'a pas été constatée. Le statut peut être manipulé,
     // pas ce fait. Il ne vaut que pour le chantier (décision de Nelson du 17-11-2026).
     if (cible === 'CHANTIER' && devis.acompteExige && !devis.acompteRecuLe) throw new DevisSaisieError(`L’acompte exigé par ce devis n’a pas été constaté : ${libelles.pas}.`);
+    // Devis d'abonnement seul (lot K-5a-2, choix par défaut, à confirmer) : pas de chantier, dont le budget vendu serait nul.
+    if (cible === 'CHANTIER' && !devis.lignes.length) throw new DevisSaisieError('Ce devis ne porte que son abonnement, sans prix unique : il n’ouvre pas de chantier.');
     // Une autre version du dossier a déjà été convertie, puis a pu être annulée avec ce qu'elle a
     // créé : les conversions d'une affaire partent toutes du même devis. Sa reprise passe par la
     // duplication du devis, qui crée une nouvelle affaire (cf. POST /api/devis/:id/duplication).
@@ -168,6 +192,11 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
     // Un client désactivé n'ouvre plus de dossier : ni intervention ni contrat, comme leur création directe, ni chantier
     // depuis la décision de Nelson du 04-12-2026 (« A refusé … avant de pouvoir passer en chantier »).
     if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive(libelles.pas));
+    if (cible === 'ABONNEMENT') {
+      const abonnement = await creerAbonnementDuDevis(tx, req as AuthRequest, devis, body, motif);
+      await tx.devisConversion.create({ data: { ...conversion, cibleType: 'ABONNEMENT', cibleId: abonnement.id } });
+      return abonnement;
+    }
     if (cible !== 'CHANTIER') {
       const titre = typeof body.titre === 'string' && body.titre.trim() ? body.titre.trim() : devis.objet;
       if (cible === 'INTERVENTION') {
@@ -212,7 +241,7 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
   res.status(201).json('coutMaterielPrevu' in lu && !coutPrevuVisible ? { ...lu, coutMaterielPrevu: null } : lu);
 } catch (error) {
   // Défense en profondeur : les contraintes uniques de DevisConversion (un type par dossier et par
-  // devis, rang 1 ou 2 unique par dossier). Les verrous du devis (conversion, révision, annulation)
+  // devis, rang unique par dossier). Les verrous du devis (conversion, révision, annulation)
   // les rendent inatteignables en fonctionnement normal : deux conversions du même devis passent
   // l'une après l'autre, et une autre version du dossier ne se convertit qu'une fois la conversion
   // précédente visible, que le contrôle du dossier refuse. Si le filet servait malgré tout, la
@@ -222,5 +251,6 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
   }
   if (error instanceof SaisieInterventionInvalide) return void res.status(error.status).json({ error: error.message });
   if (error instanceof SaisieContratInvalide) return void res.status(400).json({ error: error.message });
+  if (error instanceof SaisieContratRecurrentInvalide) return void res.status(400).json({ error: error.message });
   devisErreur(res, error);
 } };

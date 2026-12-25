@@ -138,6 +138,7 @@ AC | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archiv
 AC | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 AC | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 AC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+AC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -442,6 +443,7 @@ AD | POST /api/devis/:id/annulation | devis-acompte-attendu | défaut, corps mot
 AD | POST /api/devis/:id/annulation | devis-brouillon | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
 AD | POST /api/devis/:id/annulation | devis-converti | défaut, corps motif | 409 « Annulation impossible : ce chantier porte déjà 1 pointage(s) d’heures et 1 achat(s). Une affaire commencée ne s’annule pas. » inchangé
 AD | POST /api/devis/:id/annulation | devis-signe | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
+AD | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AD | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -805,6 +807,7 @@ AD-COM | POST /api/devis/:id/annulation | devis-acompte-attendu | défaut, corps
 AD-COM | POST /api/devis/:id/annulation | devis-brouillon | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/annulation | devis-converti | défaut, corps motif | 409 « Annulation impossible : ce chantier porte déjà 1 pointage(s) d’heures et 1 achat(s). Une affaire commencée ne s’annule pas. » inchangé
 AD-COM | POST /api/devis/:id/annulation | devis-signe | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
+AD-COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AD-COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -1116,6 +1119,7 @@ AT | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId
 AT | POST /api/contrats-recurrents/:id/resiliation/confirmations/:confirmationId/annulation | contrat-recurrent-actif | défaut, corps motif | 404 « Confirmation introuvable. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-actif | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 409 « Aucune résiliation n’est notée sur ce contrat. » inchangé
 AT | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurrent-resilie-passe | défaut, corps date d’effet corrigée dix jours avant ce jour, motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 AT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -1296,6 +1300,7 @@ COM | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archi
 COM | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 COM | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1474,6 +1479,7 @@ CPT | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archi
 CPT | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 CPT | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1653,6 +1659,7 @@ CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-suite-af
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-affaire-annulee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CPT-FINANCE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -1857,24 +1864,31 @@ CT | POST /api/devis | clientId=client-actif | droit devis, corps client, objet 
 CT | POST /api/devis | clientId=client-actif | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CT | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 CT | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=INTERVENTION | 400 « Seul un devis accepté peut être converti. » inchangé
+CT | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+CT | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+CT | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
+CT | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -2113,6 +2127,7 @@ CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suit
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+CT-N1 | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -2356,6 +2371,7 @@ DC | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit cha
 DC | POST /api/achats/:id/restaurer | achat-chantier-dc | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 DC | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 DC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+DC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 DC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -2660,6 +2676,7 @@ DIR | POST /api/devis/:id/annulation | devis-acompte-attendu | défaut, corps mo
 DIR | POST /api/devis/:id/annulation | devis-brouillon | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
 DIR | POST /api/devis/:id/annulation | devis-converti | défaut, corps motif | 409 « Annulation impossible : ce chantier porte déjà 1 pointage(s) d’heures et 1 achat(s). Une affaire commencée ne s’annule pas. » inchangé
 DIR | POST /api/devis/:id/annulation | devis-signe | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
+DIR | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 DIR | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 DIR | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -2944,24 +2961,31 @@ RESP | POST /api/devis | clientId=client-actif | droit devis, corps client, obje
 RESP | POST /api/devis | clientId=client-actif | droit devis:write, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 RESP | POST /api/devis | clientId=client-desactive | droit devis, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
 RESP | POST /api/devis | clientId=client-desactive | droit devis:write, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
+RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=CHANTIER | 400 « Seul un devis accepté peut être converti. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-brouillon | droit devis:write, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=CHANTIER | 409 « Ce devis a déjà été converti : chaque affaire n’ouvre qu’un seul chantier. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-converti | droit devis:write, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
+RESP | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=ABONNEMENT | 403 « La création d’un abonnement est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion)
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=CONTRAT | 403 « La création d’un contrat de maintenance est réservée à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis/:id/convertir | devis-signe | droit devis:write, corps cible=INTERVENTION | 403 « Création réservée à l’encadrement SAV. » inchangé
@@ -3211,6 +3235,7 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-r
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -3508,6 +3533,7 @@ SA | POST /api/devis/:id/annulation | devis-acompte-attendu | défaut, corps mot
 SA | POST /api/devis/:id/annulation | devis-brouillon | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
 SA | POST /api/devis/:id/annulation | devis-converti | défaut, corps motif | 409 « Annulation impossible : ce chantier porte déjà 1 pointage(s) d’heures et 1 achat(s). Une affaire commencée ne s’annule pas. » inchangé
 SA | POST /api/devis/:id/annulation | devis-signe | défaut, corps motif | 200 écrit (Devis,JournalSaisieChantier)
+SA | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 400 « Ce devis ne porte pas d’abonnement : il ne peut pas en créer. » inchangé
 SA | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 400 « L’acompte exigé par ce devis n’a pas été constaté : le chantier ne peut pas être ouvert. » inchangé
 SA | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier)
 SA | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention)
@@ -3765,6 +3791,7 @@ TECH | PATCH /api/interventions/:id/couts/:type/:coutId | heures-suite-affaire-c
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-affaire-annulee | défaut, corps montantHT et motif | 403 « Accès non autorisé. » inchangé
 TECH | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 403 « Accès non autorisé. » inchangé
 TECH | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé
@@ -3899,6 +3926,7 @@ TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | heures-suit
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-affaire-annulee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
+TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CHANTIER | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=CONTRAT | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=INTERVENTION | 403 « Permission requise : devis:write » inchangé

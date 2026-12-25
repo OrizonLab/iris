@@ -9,7 +9,7 @@ import type { ApiRequest } from '../../http/cles-api';
 import { requireAdmin } from '../../http/gardes';
 import { paramId } from '../../http/requete';
 import { routeMixte } from '../../http/routes-mixtes';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, dateIsoStricte } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateIsoStricte } from '../../commun/dates';
 import { decimalToNumber } from '../../commun/montants';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { estTauxTvaFrancais } from '../../commun/tva';
@@ -36,7 +36,7 @@ import { produirePdf, repondrePdf } from '../documents/productionPdf';
 import { lireDevisPdf, rendreFichierDevisPdf } from './productionPdf';
 import { envoiDevis } from './envois';
 import { REFUS_CLE_STATUT_DEVIS, estCleIntegration, journaliserStatutDevis, lireJournalDevis } from './journal';
-import { CONVERSIONS_PAR_AFFAIRE, convertirDevis } from './conversion';
+import { convertirDevis, limiteConversions } from './conversion';
 import { devisErreur } from './erreurs';
 
 // La quantité de la ligne au temps passé suit le minimum et le pas que le devis fige (./tempsPasse.ts).
@@ -178,6 +178,11 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     if (devis.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être signé.');
     if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') throw new DevisConflitError('Ce devis ne peut plus être signé dans son état actuel.');
     if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('il ne peut pas être signé'));
+    // Début de l'abonnement d'un particulier (lot K-5a-2 ; avis de l'expert-comptable sur #1034, R-1034-3) : le devis le date
+    // avant sa signature (réponse de Nelson du 25-12-2026, 00:31:52 UTC, « Date de début obligatoire »).
+    if (devis.abonnement && !devis.abonnement.dateDebutPrevue && (await tx.client.findUnique({ where: { id: devis.clientId }, select: { typeClient: true } }))?.typeClient === 'PARTICULIER') {
+      throw new DevisSaisieError('Pour un client particulier, indiquez la date de début de l’abonnement avant de faire signer le devis.');
+    }
     // L'abonnement du devis entre dans le contenu signé quand il en porte un (lot K-5a-1, ./abonnement.ts).
     const empreinte = crypto.createHash('sha256').update(JSON.stringify(contenuDevisEtAbonnementSigne(devis)), 'utf8').digest('hex');
     // Lot 6a-2 : le devis signé, figé, s'imprimera depuis ces copies, et non depuis la société et
@@ -190,6 +195,14 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     const { raisonSociale, siteFacturation } = await exigerIdentiteClient(tx, devis.clientId, 'd’enregistrer la signature d’un devis');
     // Le fuseau, qui date le devis imprimé, est lu sous le verrou partagé de la société pris ci-dessus.
     const { fuseauHoraire } = await tx.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
+    // Une date de début passée ne se signe pas (avis de l'expert-comptable sur #1040, V-1040-1) : des périodes antérieures à
+    // l'accord du client deviendraient facturables dès la conversion. Comparée au jour civil de la société, dans ce fuseau.
+    // Option recommandée de la question posée à Nelson le 25-12-2026, appliquée en attendant sa réponse (choix par défaut, à
+    // confirmer). Un refus annule la transaction, copies des identités comprises.
+    const debutAbonnement = devis.abonnement?.dateDebutPrevue?.toISOString().slice(0, 10);
+    if (debutAbonnement && debutAbonnement < aujourdHuiEntreprise(fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) {
+      throw new DevisSaisieError(`La date de début de l’abonnement, le ${debutAbonnement.split('-').reverse().join('-')}, est passée : modifiez-la avant de faire signer le devis.`);
+    }
     const auteur = (req as AuthRequest).user;
     if (!auteur) throw new DevisConflitError('Une session humaine active est obligatoire pour signer un devis.');
     await journaliserStatutDevis(tx, req as AuthRequest, devis.id, devis.statut, 'ACCEPTE');
@@ -351,14 +364,14 @@ export function enregistrerRoutesDevis(app: Express): void {
 
   // Devis qui peuvent ouvrir leur chantier : mêmes conditions que la conversion ci-dessus (accepté,
   // signé, acompte constaté s'il est exigé, dernière version non annulée de son dossier, pas encore
-  // de chantier ni deux conversions, aucune autre version du dossier convertie, référence d'affaire
-  // portée par aucun chantier). Un devis déjà converti en intervention ou en contrat y reste, pour
-  // sa seconde conversion (lot 4 suite). Ils alimentent le formulaire « Ouvrir le chantier d'une
-  // affaire » de l'Administration. Réservé à l'interface, comme le formulaire. Un devis d'un client désactivé n'y figure
+  // de chantier ni deux conversions, ou trois avec un abonnement, aucune autre version du dossier convertie,
+  // référence d'affaire portée par aucun chantier, au moins une ligne à prix unique). Un devis déjà converti en
+  // intervention, en contrat ou en abonnement y reste, pour une conversion de plus (lot 4 suite, lot K-5a-2).
+  // Ils alimentent le formulaire « Ouvrir le chantier d'une affaire » de l'Administration. Réservé à l'interface, comme le formulaire. Un devis d'un client désactivé n'y figure
   // pas : sa conversion est refusée (décision de Nelson du 04-12-2026).
   app.get('/api/devis/a-convertir', requireAuth, requirePermission('devis:read'), requirePermission('devis:write'), async (_req, res) => { try {
     const candidats = await prisma.devis.findMany({
-      where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }], client: { actif: true } },
+      where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }], client: { actif: true }, lignes: { some: {} } },
       select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } } },
       orderBy: { createdAt: 'desc' },
     });
@@ -366,13 +379,13 @@ export function enregistrerRoutesDevis(app: Express): void {
       by: ['dossierId'], where: { dossierId: { in: candidats.map(d => d.dossierId) }, statut: { not: 'ANNULE' } }, _max: { version: true },
     });
     const derniere = new Map(versions.map(v => [v.dossierId, v._max.version]));
-    const conversionsDuDossier = new Map<string, { devisId: string }[]>();
-    for (const c of await prisma.devisConversion.findMany({ where: { dossierId: { in: candidats.map(d => d.dossierId) } }, select: { dossierId: true, devisId: true } })) {
+    const conversionsDuDossier = new Map<string, { devisId: string; cibleType: string }[]>();
+    for (const c of await prisma.devisConversion.findMany({ where: { dossierId: { in: candidats.map(d => d.dossierId) } }, select: { dossierId: true, devisId: true, cibleType: true } })) {
       conversionsDuDossier.set(c.dossierId, [...(conversionsDuDossier.get(c.dossierId) ?? []), c]);
     }
     const encoreConvertible = (d: { id: string; dossierId: string }) => {
       const conversions = conversionsDuDossier.get(d.dossierId) ?? [];
-      return conversions.length < CONVERSIONS_PAR_AFFAIRE && conversions.every(c => c.devisId === d.id);
+      return conversions.length < limiteConversions([...conversions.map(c => c.cibleType), 'CHANTIER']) && conversions.every(c => c.devisId === d.id);
     };
     const referencesPrises = new Set((await prisma.chantier.findMany({
       where: { numeroDevis: { in: candidats.map(d => d.numero) } }, select: { numeroDevis: true },

@@ -704,6 +704,9 @@ if (!TEST_DATABASE_URL) {
         ['devis-signe-prix-achat', 'corps cible=CHANTIER', () => ({ cible: 'CHANTIER' }), 201, { genre: 'conversion', attendu: MONTANTS.conversion }],
         ['devis-signe-prix-achat', 'corps cible=INTERVENTION', () => ({ cible: 'INTERVENTION' }), 403, null],
         ['devis-signe-prix-achat', 'corps cible=CONTRAT', () => ({ cible: 'CONTRAT' }), 403, null],
+        // Lot K-5a-2 (choix par défaut C1, à confirmer) : un abonnement ne se crée pas par clé, quel que soit le devis (403 avant
+        // toute lecture, rien d'écrit).
+        ['devis-signe-prix-achat', 'corps cible=ABONNEMENT', () => ({ cible: 'ABONNEMENT' }), 403, null],
         ['devis-signe-prix-achat', 'corps cible=CHANTIER et titulaire', () => ({ cible: 'CHANTIER', responsableId: comptes.CT.id }), 403, null],
         ['devis-signe-prix-achat', 'corps cible=CHANTIER et date de début', () => ({ cible: 'CHANTIER', dateDebut: d.aujourdhui }), 403, null],
         ['devis-signe', 'corps cible=CHANTIER', () => ({ cible: 'CHANTIER' }), 201, { genre: 'conversion', attendu: MONTANTS.conversionSigne }],
@@ -975,6 +978,8 @@ if (!TEST_DATABASE_URL) {
       }
       const REFUS = {
         'conversion en intervention ou en contrat': [/^POST \/api\/v1\/devis\/:id\/convertir$/, /cible=(INTERVENTION|CONTRAT)$/, '403 « Une intervention ou un contrat ne se crée depuis un devis que dans une session de l’application. » inchangé'],
+        // Lot K-5a-2 : conversion en abonnement refusée à une clé, avec et sans finances:read.
+        'conversion en abonnement': [/^POST \/api\/v1\/devis\/:id\/convertir$/, /cible=ABONNEMENT$/, '403 « Un abonnement ne se crée depuis un devis que dans une session de l’application. » inchangé ; aucune entrée'],
         'main d’œuvre existante, corps ordinaire': [/^PUT \/api\/v1\/catalogue\/:family\/:id$/, /^défaut, corps prestation ordinaire$/, '403 « Une clé d’intégration ne crée, ne modifie, ne désactive ni ne réactive une main d’œuvre, et ne fait pas passer une prestation en main d’œuvre ou l’inverse : réservé à l’administration, en session. » inchangé', 'main-oeuvre-catalogue'],
         'main d’œuvre existante, désactivation': [/^DELETE \/api\/v1\/catalogue\/:family\/:id$/, /^défaut$/, '403 « Une clé d’intégration ne crée, ne modifie, ne désactive ni ne réactive une main d’œuvre, et ne fait pas passer une prestation en main d’œuvre ou l’inverse : réservé à l’administration, en session. » inchangé', 'main-oeuvre-catalogue'],
         'corps de main d’œuvre': [/^(POST|PUT) \/api\/v1\/catalogue\/:family(\/:id)?$/, /corps main d’œuvre$/, '403 « Une clé d’intégration ne crée, ne modifie, ne désactive ni ne réactive une main d’œuvre, et ne fait pas passer une prestation en main d’œuvre ou l’inverse : réservé à l’administration, en session. » inchangé'],

@@ -229,7 +229,8 @@ if (!TEST_DATABASE_URL) {
       return ok(appeler('post', `/devis/${devisId}/convertir`, { cible: 'INTERVENTION' }), 201);
     };
     // Affaire ouverte par la conversion d'un devis signé (seule porte d'ouverture d'un chantier), titulaire CT, commercial
-    // COM ; `conversions` : la liste des cibles, dans l'ordre (une affaire se convertit au plus deux fois).
+    // COM ; `conversions` : la liste des cibles, dans l'ordre (une affaire se convertit au plus deux fois, ou trois avec un
+    // abonnement, lot K-5a-2).
     const affaire = async (libelle, { conversions = ['CHANTIER'], revision = false } = {}) => {
       const devis = await creerDevis(libelle, { revision });
       const ids = {};

@@ -16,8 +16,9 @@ import { DevisConflitError, DevisDroitError, DevisSaisieError, contenuDevisSigne
 // Les conditions et les lignes se lisent et se contrôlent comme à la création d'un contrat récurrent d'abonnement
 // (contratsRecurrents/metier.ts, lireOptionsContrat ; contratsRecurrents/lignes.ts, lireLigneSansDate et
 // verifierLigneDuContrat), avec les mêmes messages et les mêmes valeurs préremplies (remise de la société pour la
-// périodicité, taux d'augmentation de la société), sans les dates propres au contrat. Seule une date de début prévue,
-// facultative et indicative, s'y ajoute.
+// périodicité, taux d'augmentation de la société), sans les dates propres au contrat. Seule une date de début s'y ajoute,
+// facultative à la saisie ; elle est exigée à la signature pour un client particulier et ne peut pas précéder la signature
+// (lot K-5a-2, ./routes.ts), puis la conversion la reprend telle quelle (./conversionAbonnement.ts).
 //
 // Droits (choix par défaut, à confirmer) : ceux des lignes du devis (« devis:write ») en session ; une clé d'intégration ne
 // l'écrit pas (le plus restrictif ; contrôle de cohérence avant le code, B5), et le lit comme le reste du devis.

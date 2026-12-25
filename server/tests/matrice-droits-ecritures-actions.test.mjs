@@ -185,12 +185,15 @@ const CORPS = {
   // données : la ligne enregistre le refus de garde (403), de périmètre ou d'existence (404), sans écriture ; l'annulation
   // admise est éprouvée par factures-transmissions.test.mjs.
   'POST /api/factures/:id/transmissions/:transmissionId/annulation': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST annulation par la matrice des écritures' }) }],
-  // Conversion d'un devis : chacune des trois cibles, sans champ d'ouverture du chantier (titulaire, commercial,
-  // types, date), ni coût d'achat prévu.
+  // Conversion d'un devis : chacune des quatre cibles, sans champ d'ouverture du chantier (titulaire, commercial,
+  // types, date), ni coût d'achat prévu. Lot K-5a-2 (#1033) : la cible ABONNEMENT s'ajoute ; aucun devis du jeu de
+  // données ne porte d'abonnement, la ligne enregistre donc le refus de rôle (403) ou l'absence d'abonnement (400), sans
+  // écriture. La conversion admise est éprouvée par devis-conversion-abonnement.test.mjs.
   'POST /api/devis/:id/convertir': (_cible, d) => [
     { nom: 'cible=CHANTIER', corps: () => ({ cible: 'CHANTIER' }) },
     { nom: 'cible=INTERVENTION', corps: () => ({ cible: 'INTERVENTION' }) },
     { nom: 'cible=CONTRAT', corps: () => ({ cible: 'CONTRAT', periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: d.aujourdhui }) },
+    { nom: 'cible=ABONNEMENT', corps: () => ({ cible: 'ABONNEMENT', regimeConsommateur: false }) },
   ],
 };
 
