@@ -13,7 +13,7 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //
 // Parcours critique (émission des factures, droits, journal), dans Chromium. Le parcours ne dépend pas du jour où il tourne
 // (consigne de Claude Code) : il part de « tous les jours ouvrés, aucun jour férié », puis rend non ouvré le jour de la semaine
-// d'aujourd'hui (jour civil de la société, dateDuJour) et retient deux jours fériés à date fixe (1er janvier et 25 décembre),
+// d'aujourd'hui (jour civil de la société, dateDuJour) et retient deux jours fériés à date fixe (1er janvier et 25 décembre ; 14 juillet et 15 août quand l'un des deux est aujourd'hui),
 // dont il déduit lui-même le prochain jour ouvré. Il ne lance aucun passage qui émette : le seul passage demandé l'est un jour
 // non ouvré, et refusé.
 // Étapes :
@@ -23,7 +23,7 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  2. « Modifier les jours ouvrés… » : sept jours cochés, treize jours fériés décochés, note des jours fériés (jour férié
 //     travaillé à décocher, jours fériés non proposés) ; sans aucun jour, « Enregistrer les jours ouvrés » est inactif ; rien
 //     n'est enregistré avant de cliquer ;
-//  3. le jour d'aujourd'hui décoché, le 1er janvier et le 25 décembre cochés, « Enregistrer les jours ouvrés » : « Calendrier de
+//  3. le jour d'aujourd'hui décoché, les deux jours fériés à date fixe cochés, « Enregistrer les jours ouvrés » : « Calendrier de
 //     la société enregistré. », le texte du calendrier relu, la note « Aujourd’hui n’est pas un jour ouvré : la facturation
 //     automatique n’émet aucune facture avant le JJ-MM-AAAA. », « Lancer la facturation maintenant » grisé ; l'API rend le même
 //     calendrier et refuse le passage (409) sans rien écrire ;
@@ -86,14 +86,22 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
   const [jj, mm, aaaa] = aujourdhui.split('-').map(Number);
   const jourSemaine = ((new Date(Date.UTC(aaaa, mm - 1, jj)).getUTCDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
   const ouvres = TOUS_LES_JOURS.filter((j) => j !== jourSemaine);
-  // Prochain jour ouvré : le premier jour après aujourd'hui d'un autre jour de la semaine, hors 1er janvier et 25 décembre
+  // Deux jours fériés à date fixe, dont aucun n'est aujourd'hui : le 1er janvier et le 25 décembre, sinon (ces deux jours-là)
+  // le 14 juillet et le 15 août ; un jour férié retenu aujourd'hui laisserait le jour non ouvré à l'étape 5 (audit des droits
+  // de #1040 : échec de la CI du 25-12-2026). Ordre du calendrier, celui que l'API enregistre et que l'écran affiche.
+  const FERIES = ['01-01', '25-12'].includes(aujourdhui.slice(0, 5))
+    ? [{ ecran: '14 juillet', code: 'FETE_NATIONALE', jjmm: '14-07' }, { ecran: '15 août', code: 'ASSOMPTION', jjmm: '15-08' }]
+    : [{ ecran: '1er janvier', code: 'JOUR_DE_L_AN', jjmm: '01-01' }, { ecran: '25 décembre', code: 'NOEL', jjmm: '25-12' }];
+  const codesFeries = FERIES.map((f) => f.code);
+  const libelleFeries = `${FERIES[0].ecran} et ${FERIES[1].ecran}`;
+  // Prochain jour ouvré : le premier jour après aujourd'hui d'un autre jour de la semaine, hors ces deux jours fériés
   // (le 24-12, le 25 est férié ; le 31-12, le 01-01 l'est). Lecture écartée : le lendemain, toujours.
   let prochain = '';
   for (let n = 1; !prochain; n += 1) {
     const d = new Date(Date.UTC(aaaa, mm - 1, jj + n));
     const iso = ((d.getUTCDay() + 6) % 7) + 1;
     const jjmm = enJour(d).slice(0, 5);
-    if (iso !== jourSemaine && jjmm !== '01-01' && jjmm !== '25-12') prochain = enJour(d);
+    if (iso !== jourSemaine && !FERIES.some((f) => f.jjmm === jjmm)) prochain = enJour(d);
   }
 
   // --- État partagé, lu puis préparé ---
@@ -133,8 +141,8 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     // Au moins un jour ouvré (REFUS_JOURS_OUVRES côté serveur) : l'écran ne propose pas d'enregistrer une semaine vide.
     await expect(enregistrer).toBeDisabled();
     for (const j of ouvres) await semaine.getByRole('checkbox', { name: JOURS[j - 1], exact: true }).check();
-    await feries.getByRole('checkbox', { name: '25 décembre', exact: true }).check();
-    await feries.getByRole('checkbox', { name: '1er janvier', exact: true }).check();
+    await feries.getByRole('checkbox', { name: FERIES[1].ecran, exact: true }).check();
+    await feries.getByRole('checkbox', { name: FERIES[0].ecran, exact: true }).check();
     expect(reglages, 'rien n’est enregistré avant « Enregistrer les jours ouvrés »').toEqual([]);
 
     // 3. Enregistrement : un seul PUT, du calendrier seul ; l'écran relu ; jour non ouvré : note et bouton grisé.
@@ -145,9 +153,9 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     const corps = JSON.parse(reglages[0]) as Calendrier;
     expect(Object.keys(corps).sort()).toEqual(['joursFeries', 'joursOuvres']);
     expect([...corps.joursOuvres].sort((a, b) => a - b)).toEqual(ouvres);
-    expect([...corps.joursFeries].sort()).toEqual(['JOUR_DE_L_AN', 'NOEL']);
+    expect([...corps.joursFeries].sort()).toEqual([...codesFeries].sort());
     await expect(zone.getByRole('status')).toHaveText('Calendrier de la société enregistré.');
-    const texteRegle = texteCalendrier(SIX_JOURS[jourSemaine], '1er janvier et 25 décembre');
+    const texteRegle = texteCalendrier(SIX_JOURS[jourSemaine], libelleFeries);
     await expect(zone.getByText(texteRegle, { exact: true })).toBeVisible();
     await expect(zone.getByRole('group', { name: 'Jours de la semaine ouvrés' })).toHaveCount(0);
     await expect(zone.getByText(noteJourNonOuvre(prochain), { exact: true })).toBeVisible();
@@ -155,9 +163,9 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     // Le serveur garde le calendrier trié (jours de la semaine dans l'ordre, jours fériés dans l'ordre de la liste) et le rend
     // dans l'état, avec le jour non ouvré et le prochain jour ouvré.
     const parametres = await lire<Calendrier>('/parametres');
-    expect([parametres.joursOuvres, parametres.joursFeries]).toEqual([ouvres, ['JOUR_DE_L_AN', 'NOEL']]);
+    expect([parametres.joursOuvres, parametres.joursFeries]).toEqual([ouvres, codesFeries]);
     const etat = await lire<Etat>('/contrats-recurrents/facturation-automatique');
-    expect([etat.jourOuvre, etat.prochainJourOuvre, etat.calendrier]).toEqual([false, isoDe(prochain), { joursOuvres: ouvres, joursFeries: ['JOUR_DE_L_AN', 'NOEL'] }]);
+    expect([etat.jourOuvre, etat.prochainJourOuvre, etat.calendrier]).toEqual([false, isoDe(prochain), { joursOuvres: ouvres, joursFeries: codesFeries }]);
     // Passage lancé à la main un jour non ouvré : refusé (409), sans passage consigné ni facture.
     const idsFactures = async () => (await lire<{ id: string }[]>('/factures')).map((f) => f.id).sort();
     const facturesAvant = await idsFactures();
@@ -182,7 +190,7 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     expect((await passageAssistante.json() as { error: string }).error).toBe(refusJourNonOuvre(aujourdhui, prochain));
     const reglageAssistante = await request.put(`${api}/parametres`, { headers: { Authorization: `Bearer ${jetonAssistante}` }, data: { joursOuvres: TOUS_LES_JOURS, joursFeries: [] } });
     expect(reglageAssistante.status(), await reglageAssistante.text()).toBe(403);
-    expect((await lire<Etat>('/contrats-recurrents/facturation-automatique', jetonAssistante)).calendrier).toEqual({ joursOuvres: ouvres, joursFeries: ['JOUR_DE_L_AN', 'NOEL'] });
+    expect((await lire<Etat>('/contrats-recurrents/facturation-automatique', jetonAssistante)).calendrier).toEqual({ joursOuvres: ouvres, joursFeries: codesFeries });
     expect((await lire<Etat>('/contrats-recurrents/facturation-automatique')).derniereExecution?.id ?? null).toBe(etat.derniereExecution?.id ?? null);
 
     // 5. L'administration recoche le jour : la note disparaît, le bouton revient (le grisé venait du jour non ouvré).
@@ -192,7 +200,7 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     const retour = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/parametres');
     await section(page).getByRole('button', { name: 'Enregistrer les jours ouvrés', exact: true }).click();
     expect((await retour).status()).toBe(200);
-    await expect(section(page).getByText(texteCalendrier('tous les jours', '1er janvier et 25 décembre'), { exact: true })).toBeVisible();
+    await expect(section(page).getByText(texteCalendrier('tous les jours', libelleFeries), { exact: true })).toBeVisible();
     await expect(section(page).getByText(/^Aujourd’hui n’est pas un jour ouvré/)).toHaveCount(0);
     await expect(section(page).getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeEnabled();
     // Journal d'administration : les deux changements, les plus récents du calendrier, en français (libellés de l'écran),
@@ -209,10 +217,10 @@ test('jours ouvrés : l’administration règle le calendrier de la société (j
     await expect(precedente.locator('td:nth-child(6)')).toContainText('Jours ouvrés : tous les jours');
     await expect(precedente.locator('td:nth-child(6)')).toContainText('Jours fériés retenus : aucun');
     await expect(precedente.locator('td:nth-child(7)')).toContainText(`Jours ouvrés : ${SIX_JOURS[jourSemaine]}`);
-    await expect(precedente.locator('td:nth-child(7)')).toContainText('Jours fériés retenus : 1er janvier et 25 décembre');
+    await expect(precedente.locator('td:nth-child(7)')).toContainText(`Jours fériés retenus : ${libelleFeries}`);
     await expect(tableau).not.toContainText('joursOuvres');
     await expect(tableau).not.toContainText('joursFeries');
-    await expect(tableau).not.toContainText('JOUR_DE_L_AN');
+    await expect(tableau).not.toContainText(codesFeries[0]);
   } finally {
     // 6. État partagé rétabli : calendrier et réglage d'origine.
     const calendrier = await request.put(`${api}/parametres`, { headers, data: { joursOuvres: origine.joursOuvres, joursFeries: origine.joursFeries } });
