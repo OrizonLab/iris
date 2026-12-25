@@ -181,6 +181,7 @@ AC | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 AC | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AC | GET /api/devis/a-convertir | — | défaut | 200
 AC | GET /api/devis/catalogue | — | défaut | 200
+AC | GET /api/devis/taux-abonnement | — | défaut | 200
 AC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1100,6 +1101,7 @@ AD | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 AD | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AD | GET /api/devis/a-convertir | — | défaut | 200
 AD | GET /api/devis/catalogue | — | défaut | 200
+AD | GET /api/devis/taux-abonnement | — | défaut | 200
 AD | GET /api/facturation/prete-a-facturer | — | défaut | 200
 AD | GET /api/factures | — | défaut | 200
 AD | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
@@ -2019,6 +2021,7 @@ AD-COM | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 AD-COM | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AD-COM | GET /api/devis/a-convertir | — | défaut | 200
 AD-COM | GET /api/devis/catalogue | — | défaut | 200
+AD-COM | GET /api/devis/taux-abonnement | — | défaut | 200
 AD-COM | GET /api/facturation/prete-a-facturer | — | défaut | 200
 AD-COM | GET /api/factures | — | défaut | 200
 AD-COM | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
@@ -2827,6 +2830,7 @@ ANONYME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Authentifica
 ANONYME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/a-convertir | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/devis/catalogue | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/devis/taux-abonnement | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Authentification requise »
@@ -3196,6 +3200,7 @@ AT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 AT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 AT | GET /api/devis/a-convertir | — | défaut | 200
 AT | GET /api/devis/catalogue | — | défaut | 200
+AT | GET /api/devis/taux-abonnement | — | défaut | 200
 AT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/factures | — | défaut | 200
 AT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 404 « Facture introuvable. »
@@ -4115,6 +4120,7 @@ COM | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 COM | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 COM | GET /api/devis/a-convertir | — | défaut | 200
 COM | GET /api/devis/catalogue | — | défaut | 200
+COM | GET /api/devis/taux-abonnement | — | défaut | 200
 COM | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5034,6 +5040,7 @@ CPT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 CPT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 CPT | GET /api/devis/a-convertir | — | défaut | 200
 CPT | GET /api/devis/catalogue | — | défaut | 200
+CPT | GET /api/devis/taux-abonnement | — | défaut | 200
 CPT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5953,6 +5960,7 @@ CPT-FINANCE | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 CPT-FINANCE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 CPT-FINANCE | GET /api/devis/a-convertir | — | défaut | 200
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | 200
+CPT-FINANCE | GET /api/devis/taux-abonnement | — | défaut | 200
 CPT-FINANCE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6872,6 +6880,7 @@ CT | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permiss
 CT | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 CT | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+CT | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 CT | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7791,6 +7800,7 @@ CT-N1 | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Perm
 CT-N1 | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 CT-N1 | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+CT-N1 | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 CT-N1 | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8710,6 +8720,7 @@ DC | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 DC | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 DC | GET /api/devis/a-convertir | — | défaut | 200
 DC | GET /api/devis/catalogue | — | défaut | 200
+DC | GET /api/devis/taux-abonnement | — | défaut | 200
 DC | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9518,6 +9529,7 @@ DESACTIVE | GET /api/devis/:id/envois | inexistant | défaut | 401 COMPTE_DESACT
 DESACTIVE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/a-convertir | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/devis/catalogue | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/devis/taux-abonnement | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/facturation/prete-a-facturer | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9887,6 +9899,7 @@ DIR | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 DIR | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 DIR | GET /api/devis/a-convertir | — | défaut | 200
 DIR | GET /api/devis/catalogue | — | défaut | 200
+DIR | GET /api/devis/taux-abonnement | — | défaut | 200
 DIR | GET /api/facturation/prete-a-facturer | — | défaut | 200
 DIR | GET /api/factures | — | défaut | 200
 DIR | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
@@ -10695,6 +10708,7 @@ JETON-INVALIDE | GET /api/devis/:id/envois | inexistant | défaut | 401 « Sessi
 JETON-INVALIDE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/a-convertir | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/devis/taux-abonnement | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -11068,6 +11082,7 @@ RESP | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permi
 RESP | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 RESP | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+RESP | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 RESP | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -11987,6 +12002,7 @@ RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | devis-signe | défaut |
 RESP-SANS-BRANCHE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 RESP-SANS-BRANCHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+RESP-SANS-BRANCHE | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 RESP-SANS-BRANCHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12906,6 +12922,7 @@ SA | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 200
 SA | GET /api/devis/:id/journal-saisies | inexistant | défaut | 404 « Devis introuvable. »
 SA | GET /api/devis/a-convertir | — | défaut | 200
 SA | GET /api/devis/catalogue | — | défaut | 200
+SA | GET /api/devis/taux-abonnement | — | défaut | 200
 SA | GET /api/facturation/prete-a-facturer | — | défaut | 200
 SA | GET /api/factures | — | défaut | 200
 SA | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. »
@@ -13714,6 +13731,7 @@ SUPPRIME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte intr
 SUPPRIME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/devis/taux-abonnement | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13972,6 +13990,7 @@ SYSTEME | GET /api/devis/:id/envois | inexistant | défaut | 401 « Compte intro
 SYSTEME | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/a-convertir | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/devis/catalogue | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/devis/taux-abonnement | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14341,6 +14360,7 @@ TECH | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 403 « Permi
 TECH | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 TECH | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+TECH | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 TECH | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -15260,6 +15280,7 @@ TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | devis-signe | défaut | 4
 TECH-SANS-FICHE | GET /api/devis/:id/journal-saisies | inexistant | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/a-convertir | — | défaut | 403 « Permission requise : devis:read »
 TECH-SANS-FICHE | GET /api/devis/catalogue | — | défaut | 403 « Permission requise : devis:write »
+TECH-SANS-FICHE | GET /api/devis/taux-abonnement | — | défaut | 403 « Permission requise : devis:write »
 TECH-SANS-FICHE | GET /api/facturation/prete-a-facturer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/factures | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

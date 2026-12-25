@@ -1080,6 +1080,7 @@ CLE-TOUS-SCOPES | GET /api/devis/:id/envois | inexistant | défaut | 401 « Sess
 CLE-TOUS-SCOPES | GET /api/devis/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/a-convertir | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/devis/catalogue | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/devis/taux-abonnement | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/facturation/prete-a-facturer | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
