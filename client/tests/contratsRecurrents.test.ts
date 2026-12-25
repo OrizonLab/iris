@@ -58,6 +58,9 @@ const source = (relatif: string) => readFileSync(path.join(racineServeur, relati
 const METIER = source('src/domaines/contratsRecurrents/metier.ts');
 const RESILIATION = source('src/domaines/contratsRecurrents/resiliation.ts');
 const LIGNES = source('src/domaines/contratsRecurrents/lignes.ts');
+// Lot K-6b : le type LOCATION est saisi par sa propre branche du serveur (location.ts, TYPE_LOCATION), hors de
+// TYPES_CONTRAT_RECURRENT.
+const LOCATION = source('src/domaines/contratsRecurrents/location.ts');
 const MIGRATION = source('prisma/migrations/20261128120000_contrats_recurrents_registre/migration.sql');
 const SCHEMA = source('prisma/schema.prisma');
 // Valeurs d'une liste « export const NOM = [...] as const; » : chaînes entre apostrophes ou nombres.
@@ -75,8 +78,14 @@ const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 // « Oui, motifs légaux compris », « Avant l'effet, accord noté ») : onzième et douzième, RESILIATION, « Résiliation notée », et
 // ANNULATION_RESILIATION, « Annulation de la résiliation ». Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction
 // motivée » ; N7 du contrôle du cadrage) : treizième, CORRECTION_RESILIATION, « Correction de la date d’effet de la résiliation ».
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, treize actions du journal, statuts du contrat de maintenance), chacune en français', () => {
-  const types = listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT');
+// Lot K-6b (N-1 de l'issue #1051 : « LIBELLES_TYPE (client) et TYPES_CONTRAT_RECURRENT (serveur) ignorent LOCATION ; le test
+// « exactement les valeurs du serveur » ne la voit pas ») : les types sont ceux de TYPES_CONTRAT_RECURRENT et TYPE_LOCATION, et
+// LOCATION se lit « Location financée » (choix par défaut 2 de #1049, à confirmer). Lecture écartée : une location affichée au
+// registre sans type (LIBELLES_TYPE.LOCATION absent).
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, location financée comprise, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, treize actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+  const typeLocation = LOCATION.match(/export const TYPE_LOCATION = '([A-Z_]+)';/);
+  assert.ok(typeLocation, 'TYPE_LOCATION relevé dans les sources du serveur');
+  const types = [...listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT'), typeLocation[1]];
   const periodicites = listeDuServeur(METIER, 'PERIODICITES_FACTURATION_MOIS');
   const termes = listeDuServeur(METIER, 'TERMES_CONTRAT_RECURRENT');
   const periodesPrix = listeDuServeur(LIGNES, 'PERIODES_PRIX');
@@ -100,7 +109,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
-  assert.deepEqual(LIBELLES_TYPE, { ABONNEMENT: 'Abonnement', MAINTENANCE: 'Maintenance' });
+  assert.deepEqual(LIBELLES_TYPE, { ABONNEMENT: 'Abonnement', MAINTENANCE: 'Maintenance', LOCATION: 'Location financée' });
   assert.deepEqual(LIBELLES_STATUT, { ACTIF: 'Actif', TERMINE: 'Terminé', ANNULE: 'Annulé' });
   assert.deepEqual(LIBELLES_PERIODICITE, { 1: 'Mensuelle', 3: 'Trimestrielle', 6: 'Semestrielle', 12: 'Annuelle' });
   assert.deepEqual(LIBELLES_TERME, { A_ECHOIR: 'À échoir', ECHU: 'Échu' });
@@ -122,8 +131,8 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   // Mêmes mots que les refus du serveur, qui nomment les choix possibles.
   const minuscule = (texte: string) => texte.toLocaleLowerCase('fr-FR');
   // Lot K-6a (côté serveur) : le refus du type nomme aussi la location financée, saisie par sa propre branche du serveur (hors
-  // de TYPES_CONTRAT_RECURRENT) ; son libellé à l'écran viendra avec l'écran de la location, d'où le texte du serveur ici.
-  assert.ok(METIER.includes(`« ${LIBELLES_TYPE.ABONNEMENT} », « ${LIBELLES_TYPE.MAINTENANCE} » ou « Location financée »`), 'refus du type');
+  // de TYPES_CONTRAT_RECURRENT). Lot K-6b : son libellé à l'écran est le mot du refus.
+  assert.ok(METIER.includes(`« ${LIBELLES_TYPE.ABONNEMENT} », « ${LIBELLES_TYPE.MAINTENANCE} » ou « ${LIBELLES_TYPE.LOCATION} »`), 'refus du type');
   assert.ok(METIER.includes(`${[1, 3, 6].map((m) => minuscule(LIBELLES_PERIODICITE[m])).join(', ')} ou ${minuscule(LIBELLES_PERIODICITE[12])}`), 'refus de la périodicité');
   assert.ok(METIER.includes(`${minuscule(LIBELLES_TERME.A_ECHOIR)} ou ${minuscule(LIBELLES_TERME.ECHU)}`), 'refus du terme');
   assert.ok(LIGNES.includes(`${LIBELLES_PERIODE_PRIX.MOIS} ou ${LIBELLES_PERIODE_PRIX.AN}`), 'refus de la base du prix');
@@ -709,10 +718,13 @@ test('résiliation, fiche : resiliationNotee selon la date d’effet ; lignesRes
 // (« Clôturez d'abord les lignes ») servie à un contrat résilié ; un sigle ou un code dans le texte.
 // Depuis K-3a-3b (cadrage, périmètre 7), sur instruction de Claude Code : une troisième aide, propre à un contrat résilié avec la
 // facturation jusqu'au terme (test suivant) ; l'aide d'un contrat résilié sans ce choix reste celle-ci, mot pour mot.
+// Depuis K-6b (location financée), sur instruction de Claude Code (tests existants touchés par le lot) : une quatrième aide, celle
+// d'une location financée, sans ligne ni facture ni résiliation (test « location financée : aides de la clôture et de
+// l'annulation » plus bas) ; les trois autres restent mot pour mot.
 test('aide de la clôture d’un contrat résilié : date d’effet atteinte, aucune facture au-delà, lignes ouvertes closes à la date d’effet ou à la veille de leur début, ligne déjà clôturée inchangée, contrat de maintenance d’abord ; en français, sans sigle', () => {
   const textes = textesDEcran('pages/ContratRecurrentDetail.tsx');
   const aides = textes.filter((t) => t.startsWith('Le contrat passera « Terminé »'));
-  assert.equal(aides.length, 3, `trois aides de clôture (contrat résilié avec ou sans la facturation jusqu’au terme, contrat non résilié) : ${aides.join(' | ')}`);
+  assert.equal(aides.length, 4, `quatre aides de clôture (contrat résilié avec ou sans la facturation jusqu’au terme, contrat non résilié, location financée) : ${aides.join(' | ')}`);
   const [resilie] = aides.filter((t) => t.includes('date d’effet de la résiliation') && !t.includes('engagement restant'));
   assert.equal(resilie, 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, et aucune facture ne doit couvrir un jour après elle. Ses lignes encore ouvertes prendront pour date de fin la date d’effet (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.');
   assert.ok(!resilie.includes('Clôturez d’abord') && !resilie.includes('toutes ses lignes doivent avoir une date de fin'), 'pas l’aide d’un contrat non résilié');
@@ -731,7 +743,8 @@ test('aide de la clôture d’un contrat résilié jusqu’au terme : facture de
   assert.deepEqual(aides, ['Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant doit être émise (sauf s’il n’y a rien à facturer jusqu’au terme), et aucune facture ne doit couvrir un jour après le terme de l’engagement. Ses lignes encore ouvertes prendront pour date de fin le terme (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.']);
   assert.doesNotMatch(aides[0], /(?<!\p{L})\p{Lu}{2,}(?!\p{L})/u, 'aucun sigle');
   const page = readFileSync(path.join(SOURCES_CLIENT, 'pages/ContratRecurrentDetail.tsx'), 'utf8').replace(/\s+/g, ' ');
-  assert.ok(page.includes("aide={dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant"), 'aide servie à un contrat résilié avec le choix noté seulement, avant celle d’un contrat résilié');
+  // Depuis K-6b : l'aide d'une location financée passe d'abord (une location n'a pas de résiliation) ; la suite est inchangée.
+  assert.ok(page.includes(": dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant"), 'aide servie à un contrat résilié avec le choix noté seulement, avant celle d’un contrat résilié');
   // Le serveur refuse bien la clôture sur un brouillon en cours et sur un engagement restant non nul jamais facturé.
   const engagement = source('src/domaines/contratsRecurrents/engagementRestant.ts');
   assert.ok(engagement.includes('Le brouillon de la facture de l’engagement restant est en cours : émettez-le ou abandonnez-le avant de clôturer le contrat.'));

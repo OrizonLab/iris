@@ -14,7 +14,7 @@ import { useCompanyTimezone } from '../companyTimezoneContext';
 import { FILTRE_RESILIES_A_CLOTURER, ligneResiliationListe, resilieACloturer } from '../lib/resiliationContrat';
 import { isAdminRole, useCurrentRole } from '../roles';
 import {
-  jourDe, libelleEngagement, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TYPE, type ContratRecurrent, type StatutContratRecurrent,
+  jourDe, libelleEngagement, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TYPE, type ContratRecurrent, type StatutContratRecurrent, type TypeContratRecurrent,
 } from '../lib/contratsRecurrents';
 
 // ---------------------------------------------------------------------------
@@ -28,7 +28,8 @@ import {
 // d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »). Depuis K-3b-2 : un lien
 // mène aux reconductions à informer (L215-1). Depuis K-3b-3 : les résiliations à confirmer d'un client consommateur ou
 // non-professionnel (L215-1-1) s'affichent en tête du registre. Depuis K-6b : « Nouvelle location financée » (FormulaireLocation),
-// la location dans la liste (financeur, dossier, début et fin, sans facturation) et la section des financeurs.
+// la location dans la liste (financeur, dossier, début et fin, sans facturation), un filtre par type, réglé au départ
+// sur « Tous les types » (choix par défaut, à confirmer), et la section des financeurs.
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -38,6 +39,7 @@ export default function ContratsRecurrents() {
   const [erreur, setErreur] = useState('');
   const [filtre, setFiltre] = useState<StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | ''>('');
   const fuseau = useCompanyTimezone();
+  const [filtreType, setFiltreType] = useState<TypeContratRecurrent | ''>('');
   const [formulaireOuvert, setFormulaireOuvert] = useState<'CONTRAT' | 'LOCATION' | null>(null);
 
   const charger = useCallback(async () => {
@@ -57,8 +59,9 @@ export default function ContratsRecurrents() {
   useEffect(() => { void charger(); }, [charger]);
 
   const aujourdhui = jourCivilEntrepriseIso(fuseau);
-  const visibles = filtre === FILTRE_RESILIES_A_CLOTURER ? contrats.filter((c) => resilieACloturer(c, aujourdhui))
+  const parStatut = filtre === FILTRE_RESILIES_A_CLOTURER ? contrats.filter((c) => resilieACloturer(c, aujourdhui))
     : filtre ? contrats.filter((c) => c.statut === filtre) : contrats;
+  const visibles = filtreType ? parStatut.filter((c) => c.type === filtreType) : parStatut;
 
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -74,13 +77,21 @@ export default function ContratsRecurrents() {
     <ResiliationsAConfirmer />
     {formulaireOuvert === 'CONTRAT' && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(null)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
     {formulaireOuvert === 'LOCATION' && <FormulaireLocation onAnnuler={() => setFormulaireOuvert(null)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
-    <label className="text-sm text-gray-700 flex items-center gap-2">Statut
-      <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | '')}>
-        <option value="">Tous les statuts</option>
-        {Object.entries(LIBELLES_STATUT).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
-        <option value={FILTRE_RESILIES_A_CLOTURER}>Résiliés à clôturer</option>
-      </select>
-    </label>
+    <div className="flex flex-wrap gap-4">
+      <label className="text-sm text-gray-700 flex items-center gap-2">Statut
+        <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | '')}>
+          <option value="">Tous les statuts</option>
+          {Object.entries(LIBELLES_STATUT).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+          <option value={FILTRE_RESILIES_A_CLOTURER}>Résiliés à clôturer</option>
+        </select>
+      </label>
+      <label className="text-sm text-gray-700 flex items-center gap-2">Type
+        <select className="form-input w-auto" value={filtreType} onChange={(e) => setFiltreType(e.target.value as TypeContratRecurrent | '')}>
+          <option value="">Tous les types</option>
+          {Object.entries(LIBELLES_TYPE).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+        </select>
+      </label>
+    </div>
     {erreur && <p role="alert" className="text-red-700">{erreur}</p>}
     {chargement ? <p className="text-gray-500">Chargement…</p> : visibles.length === 0
       ? <div className="rounded-xl border border-dashed p-10 text-center text-gray-500"><CalendarRange className="mx-auto mb-3" />Aucun contrat récurrent.</div>

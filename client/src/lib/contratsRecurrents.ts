@@ -537,6 +537,10 @@ const LIBELLES_OPTION: Record<string, string> = {
   // Location financée (lot K-6b).
   numeroDossier: 'Numéro de dossier', loyerHt: 'Loyer indicatif HT',
 };
+// Une location financée nomme ces options comme sa fiche (lot K-6b) : la même notion porte le même nom à l'écran et dans l'historique.
+const LIBELLES_OPTION_LOCATION: Record<string, string> = {
+  ...LIBELLES_OPTION, periodiciteFacturationMois: 'Périodicité des loyers', terme: 'Terme des loyers', dureeEngagementMois: 'Durée de la location',
+};
 
 function ligneLisible(l: Instantane): string {
   if (!l) return '';
@@ -565,12 +569,14 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       const lignes = Array.isArray(apres?.lignes) ? (apres!.lignes as unknown[]).length : 0;
       return [`Contrat « ${texte(apres?.libelle)} » créé${lignes ? `, avec ${lignes} ligne${lignes > 1 ? 's' : ''}` : ', sans ligne'}.`];
     }
-    case 'MODIFICATION':
-      return Object.keys(LIBELLES_OPTION)
+    case 'MODIFICATION': {
+      const libelles = apres?.type === 'LOCATION' ? LIBELLES_OPTION_LOCATION : LIBELLES_OPTION;
+      return Object.keys(libelles)
         .filter((cle) => avant && apres && JSON.stringify(avant[cle] ?? null) !== JSON.stringify(apres[cle] ?? null))
         .map((cle) => cle === 'dureeEngagementMois' && (apres![cle] === null || avant![cle] === null)
-          ? `${LIBELLES_OPTION[cle]} : ${avant![cle] === null ? 'Sans engagement' : valeurOption(cle, avant![cle])} → ${apres![cle] === null ? 'Sans engagement' : valeurOption(cle, apres![cle])}`
-          : `${LIBELLES_OPTION[cle]} : ${valeurOption(cle, avant![cle])} → ${valeurOption(cle, apres![cle])}`);
+          ? `${libelles[cle]} : ${avant![cle] === null ? 'Sans engagement' : valeurOption(cle, avant![cle])} → ${apres![cle] === null ? 'Sans engagement' : valeurOption(cle, apres![cle])}`
+          : `${libelles[cle]} : ${valeurOption(cle, avant![cle])} → ${valeurOption(cle, apres![cle])}`);
+    }
     case 'CLOTURE':
     case 'ANNULATION':
       return [`Statut : ${LIBELLES_STATUT[avant?.statut as StatutContratRecurrent] ?? '—'} → ${LIBELLES_STATUT[apres?.statut as StatutContratRecurrent] ?? '—'}`];

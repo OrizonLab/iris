@@ -117,7 +117,11 @@ const FUSEAU = 'Europe/Paris';
 // éprouvés par contrats-recurrents-location.test.mjs.
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
-// Fiche sans la date de fin d'une location (lot K-6a), une fois vérifié qu'elle est null : le journal et la liste ne la portent pas.
+// Lot K-6b (N-2 de l'issue #1051) : un contrat de la liste et la réponse de la modification portent aussi la date de fin d'une
+// location (null pour un autre type), sans les lignes.
+const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
+// Fiche sans la date de fin d'une location (lot K-6a), une fois vérifié qu'elle est null : le journal ne la porte pas (depuis K-6b,
+// la liste et la réponse de la modification la portent).
 const sansFinLocation = (fiche) => {
   assert.equal(fiche.dateFinLocation, null, 'hors location : aucune date de fin de location');
   return Object.fromEntries(Object.entries(fiche).filter(([cle]) => cle !== 'dateFinLocation'));
@@ -1044,8 +1048,9 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([fiche.lignes[0].quantite, fiche.lignes[0].prixUnitaireHt, fiche.lignes[0].tauxTva], [1.25, 19.99, 20], `${compte} : valeurs posées`);
         const liste = await ok(appeler('get', '/contrats-recurrents', undefined, auth));
         const lu = liste.find((c) => c.id === contrat.id);
-        assert.deepEqual(trie(Object.keys(lu)), CLES_CONTRAT, `${compte} : la liste ne porte pas les lignes`);
-        assert.deepEqual(lu, sans(sansFinLocation(fiche), ['lignes']), `${compte} : la liste est la fiche sans ses lignes (ni, depuis K-6a, la date de fin d’une location)`);
+        assert.deepEqual(trie(Object.keys(lu)), CLES_LISTE, `${compte} : la liste ne porte pas les lignes (lot K-6b : elle porte la date de fin d’une location)`);
+        assert.equal(lu.dateFinLocation, null, `${compte} : hors location, aucune date de fin de location dans la liste`);
+        assert.deepEqual(lu, sans(fiche, ['lignes']), `${compte} : la liste est la fiche sans ses lignes`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${contrat.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['CLOTURE_LIGNE', 'AJOUT_LIGNE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
       }
@@ -1062,7 +1067,8 @@ if (!TEST_DATABASE_URL) {
       const avant = json(await ligneEnBase(ligne.id));
       const { res, tables, nouvelles } = await ecritureAdmise(() => modifier(contrat.id, { libelle: `TEST Libellé modifié ${suffixe()}`, motif: 'TEST modification avec des lignes' }, comptes.AT.auth), 200, 'modification');
       assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier']);
-      assert.deepEqual(trie(Object.keys(res.body)), CLES_CONTRAT, 'réponse sans lignes');
+      assert.deepEqual(trie(Object.keys(res.body)), CLES_LISTE, 'réponse sans lignes (lot K-6b : avec la date de fin d’une location)');
+      assert.equal(res.body.dateFinLocation, null, 'hors location, aucune date de fin de location dans la réponse');
       assert.deepEqual([trie(Object.keys(nouvelles[0].avant)), trie(Object.keys(nouvelles[0].apres))], [CLES_CONTRAT, CLES_CONTRAT], 'avant et après sans lignes');
       assert.deepEqual(json(await ligneEnBase(ligne.id)), avant, 'ligne inchangée');
     });

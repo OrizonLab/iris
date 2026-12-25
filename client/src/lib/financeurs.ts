@@ -5,7 +5,7 @@
 // affiche ses refus. Types, libellés et corps des requêtes, sans import d'api.ts, pour être testés sous tsx --test.
 import { fmtEuroCentime } from './formats';
 import { valeurSaisie } from './mainOeuvre';
-import { jourDe, libellePeriodicite, LIBELLES_TERME, saisieDe, type ContratRecurrent, type TermeContrat } from './contratsRecurrents';
+import { jourDe, libellePeriodicite, LIBELLES_STATUT, LIBELLES_TERME, saisieDe, type ContratRecurrent, type TermeContrat } from './contratsRecurrents';
 
 export type Financeur = {
   id: string; clientId: string; actif: boolean; createdAt: string; updatedAt: string;
@@ -82,7 +82,7 @@ export const nomFinanceur = (contrat: Pick<ContratRecurrent, 'financeur'>): stri
 // Lignes de la fiche d'une location : terme, valeur.
 export function lignesFicheLocation(contrat: ContratRecurrent): [string, string][] {
   return [
-    ['Client', contrat.client.raisonSociale], ['Type', LIBELLE_LOCATION],
+    ['Client', contrat.client.raisonSociale], ['Type', LIBELLE_LOCATION], ['Statut', LIBELLES_STATUT[contrat.statut]],
     [LIBELLE_FINANCEUR, `${nomFinanceur(contrat)}${contrat.financeur && !contrat.financeur.actif ? ' (désactivé)' : ''}`],
     [LIBELLE_NUMERO_DOSSIER, contrat.numeroDossier ?? '—'],
     ['Date de début', jourDe(contrat.dateDebut)], [LIBELLE_DATE_FIN, jourDe(contrat.dateFinLocation) || '—'],

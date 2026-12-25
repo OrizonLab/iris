@@ -95,8 +95,9 @@ const NOMS_TYPES: Record<string, string> = {
   PRIME_COMMERCIAL: 'prime mensuelle d’un commercial', SOCIETE: 'identité et exercice comptable de la société', CLE_INTEGRATION: 'clés d’intégration',
   PARTAGE_PLANNING: 'partage public du planning', CONSERVATION_JOURNAL: 'conservation du journal', MAIN_OEUVRE: 'mains d’œuvre', INTERVENANT: 'fiche intervenant',
   GEL_CONSERVATION: 'gel en cas de litige',
-  // Lot K-6a : financeurs d'une location financée (type FINANCEUR), dernier type du serveur, parmi les autres entrées.
-  FINANCEUR: 'financeurs des locations',
+  // Lot K-6a : financeurs d'une location financée (type FINANCEUR), dernier type du serveur, parmi les autres entrées. Lot K-6b
+  // (N-4 de l'issue #1051, écart E9 du lexique) : « financeurs des locations financées ».
+  FINANCEUR: 'financeurs des locations financées',
 };
 const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
 const ans = (n: number) => EN_LETTRES[n] ?? `${n} ans`;

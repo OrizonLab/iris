@@ -37,6 +37,9 @@
 // hors location ; calculée à la lecture, ni en base ni au journal) ; « LOCATION » n'est plus refusé par
 // ContratRecurrent_type_check (une location sans financeur l'est par ContratRecurrent_location_check, éprouvée dans le
 // fichier du lot), ni par la validation du type à la création : un type inconnu les remplace.
+// Lot K-6b (N-2 de l'issue #1051) : la liste et la réponse de la modification portent aussi `dateFinLocation` (null hors
+// location), comme la fiche. Adaptations seules faites ici : clés d'un contrat de la liste et de la réponse de la modification,
+// qui porte cette clé, null, que l'entrée MODIFICATION ne garde pas.
 //
 // Lot K-1a-3 (écran du registre ; #710, N1 ; consigne des tests de K-1a-3, point 2 ; choix par défaut, le plus restrictif,
 // à confirmer) : la clôture et l'annulation d'un contrat récurrent sont refusées (409) tant qu'un contrat de maintenance
@@ -127,6 +130,9 @@ const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', '
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix. Lot K-6a : et la
 // date de fin d'une location (null pour un autre type), calculée à la lecture.
 const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
+// Lot K-6b (N-2 de #1051) : un contrat de la liste et la réponse de la modification portent la date de fin d'une location (null
+// pour un autre type), sans les lignes.
+const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
 // Fiche sans ce que le journal ne garde pas (lot K-6a : la date de fin d'une location, calculée à la lecture), une fois
 // vérifié qu'elle est null (aucune location dans ce fichier).
 const sansFinLocation = (fiche) => {
@@ -643,7 +649,8 @@ if (!TEST_DATABASE_URL) {
         const ids = liste.map((c) => c.id);
         assert.ok(ids.indexOf(second.id) >= 0 && ids.indexOf(second.id) < ids.indexOf(premier.id), `${compte} : du plus récent au plus ancien`);
         const lu = liste.find((c) => c.id === second.id);
-        assert.deepEqual(trie(Object.keys(lu)), CLES_CONTRAT, `${compte} : clés d’un contrat de la liste`);
+        assert.deepEqual(trie(Object.keys(lu)), CLES_LISTE, `${compte} : clés d’un contrat de la liste (lot K-6b : date de fin d’une location comprise)`);
+        assert.equal(lu.dateFinLocation, null, `${compte} : hors location, aucune date de fin de location dans la liste`);
         assert.deepEqual(lu.client, { id: client.id, raisonSociale: client.raisonSociale }, `${compte} : client`);
         assert.deepEqual(lu.contratMaintenance, { id: maintenance.id, titre: maintenance.titre, statut: 'ACTIF' }, `${compte} : contrat de maintenance rattaché`);
         assert.equal(liste.find((c) => c.id === premier.id).contratMaintenance, null, `${compte} : premier contrat sans rattachement`);
@@ -651,7 +658,7 @@ if (!TEST_DATABASE_URL) {
         // Lot K-1a-2 : la fiche porte en plus les lignes de prix (aucune ici), que la liste ne porte pas.
         assert.deepEqual(trie(Object.keys(fiche)), CLES_FICHE, `${compte} : clés de la fiche`);
         assert.deepEqual(fiche.lignes, [], `${compte} : aucune ligne de prix`);
-        assert.deepEqual(sans(sansFinLocation(fiche), ['lignes']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (et, depuis K-6a, la date de fin d’une location)`);
+        assert.deepEqual(sans(fiche, ['lignes']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (depuis K-6b, la date de fin d’une location est dans les deux)`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${second.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['MODIFICATION', 'RATTACHEMENT_MAINTENANCE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
         assert.ok(journal.every((e) => e.cible === 'CONTRAT_RECURRENT' && e.contratRecurrentId === second.id && e.cibleId === second.id), `${compte} : seules les entrées du contrat`);
@@ -701,9 +708,12 @@ if (!TEST_DATABASE_URL) {
         const relu = json(await ligneContrat(contrat.id));
         assert.deepEqual(sans(relu, ['updatedAt']), sans({ ...ligneAvant, ...attendu }, ['updatedAt']), `${compte} : seul le champ envoyé change`);
         assert.equal(res.body.financeur, null, `${compte} : hors location, aucun financeur (lot K-6a)`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'financeur']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
+        // Lot K-6b (N-2 de #1051) : la réponse porte la date de fin d'une location, null ici, que la ligne en base et le journal
+        // n'ont pas.
+        assert.deepEqual(trie(Object.keys(res.body)), CLES_LISTE, `${compte} : clés de la réponse`);
+        assert.deepEqual(sans(sansFinLocation(res.body), ['client', 'contratMaintenance', 'financeur']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée`);
-        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, 'MODIFICATION', auteur, avant, res.body, motif), `${compte} : entrée de modification`);
+        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, 'MODIFICATION', auteur, avant, sansFinLocation(res.body), motif), `${compte} : entrée de modification`);
         assert.deepEqual(trie(Object.keys(nouvelles[0].avant)), CLES_CONTRAT, `${compte} : l’avant a la forme du contrat rendu`);
         assert.deepEqual([nouvelles[0].avant.client, nouvelles[0].avant.contratMaintenance], [{ id: client.id, raisonSociale: client.raisonSociale }, { id: maintenance.id, titre: maintenance.titre, statut: 'ACTIF' }], `${compte} : l’avant porte le client et le contrat de maintenance rattaché`);
         assert.deepEqual(sans(nouvelles[0].avant, ['updatedAt', ...Object.keys(attendu)]), sans(nouvelles[0].apres, ['updatedAt', ...Object.keys(attendu)]), `${compte} : avant et après ne diffèrent que du champ envoyé et de la version`);

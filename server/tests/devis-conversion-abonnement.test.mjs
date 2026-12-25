@@ -787,7 +787,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(journal.map((e) => e.action), ['CREATION', 'ANNULATION']);
       const entree = journal.at(-1);
       assert.deepEqual([entree.motif, entree.auteurId, entree.avant.statut, entree.apres.statut], [`Annulation du devis ${devis.numero} (version 1) : TEST Le client renonce`, b.comptes.AD.id, 'ACTIF', 'ANNULE'], 'entrée ANNULATION');
-      assert.deepEqual({ ...entree.avant, updatedAt: undefined }, { ...JSON.parse(JSON.stringify(lu)), updatedAt: undefined }, 'avant : le contrat sous la forme du registre');
+      // Lot K-6b (N-2 de #1051) : la liste porte la date de fin d'une location (null pour un abonnement), calculée à la lecture, que
+      // le journal ne garde pas.
+      assert.equal(lu.dateFinLocation, null, 'liste : un abonnement n’a pas de date de fin de location');
+      assert.deepEqual({ ...entree.avant, updatedAt: undefined }, { ...JSON.parse(JSON.stringify(Object.fromEntries(Object.entries(lu).filter(([cle]) => cle !== 'dateFinLocation')))), updatedAt: undefined }, 'avant : le contrat sous la forme du registre');
       await b.refuse(() => b.creer(contrat.id, DEBUT, { totalHtAttendu: 100 }), 409, REFUS.contratAnnuleFacture, 'facture d’un abonnement annulé');
     });
 
