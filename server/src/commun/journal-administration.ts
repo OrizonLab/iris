@@ -19,8 +19,9 @@ export function valeurJournal(value: unknown): Record<string, unknown> {
 // vente ; INTERVENANT : rattachement d'une fiche intervenant à une main d'œuvre (lot « main
 // d'œuvre au catalogue »). GEL_CONSERVATION : pose et levée d'un gel en cas de litige (lot C-b des durées de conservation),
 // entrées réservées au super administrateur (reserveSuperAdmin), gardées comme les données sans lien comptable et tant que
-// le client est gelé (TYPE_JOURNAL_TRACE_GEL, plus bas).
-export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT', 'GEL_CONSERVATION'] as const;
+// le client est gelé (TYPE_JOURNAL_TRACE_GEL, plus bas). FINANCEUR : ajout, désactivation et réactivation d'un financeur d'une location
+// financée (lot K-6a, contratsRecurrents/financeurs.ts), gardées comme les autres entrées (aucun prix facturé n'en dépend).
+export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT', 'GEL_CONSERVATION', 'FINANCEUR'] as const;
 export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[number];
 
 // Types qui tracent un référentiel de facturation, gardés dix ans quelle que soit la durée réglée

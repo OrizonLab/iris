@@ -33,6 +33,12 @@ import { enregistrerRoutesConfirmationResiliation } from './confirmationResiliat
 import {
   REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_INCHANGE, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation,
 } from './augmentation';
+import {
+  CHAMPS_MODIFIABLES_LOCATION, REFUS_DOSSIER_EN_DOUBLE, REFUS_ECHEANCIER_LOCATION, REFUS_FINANCEUR_FIGE, REFUS_HORS_LOCATION,
+  REFUS_RATTACHEMENT_LOCATION, TYPE_LOCATION, dateFinLocation, estDoublonDossier, estLocation, lireModificationLocation,
+  lireSaisieLocation, modificationLocationSansEffet,
+} from './location';
+import { enregistrerRoutesFinanceurs, financeurPourLocation } from './financeurs';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -110,7 +116,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     try {
       const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
       if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
-      res.json(decimalToNumber(ficheAvecPrixAffiches(contrat)));
+      // Location financée (lot K-6a) : date de fin, dernier jour de sa durée ; null pour un autre type.
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat) }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }
@@ -128,12 +135,15 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const resultat = await transactionVerifiee(async (tx) => {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } } } });
         if (!contrat) return null;
+        // Location financée (lot K-6a) : pas d'échéancier, les loyers sont facturés par le financeur.
+        if (estLocation(contrat)) return { location: true as const };
         aujourdhui = await aujourdhuiSociete(tx);
         // Depuis K-4b : lignes comprises les augmentations dues de l'année, et ce que l'écran en dit (avecAugmentationsDues).
         const { contrat: avecAugmentations, augmentation } = await avecAugmentationsDues(tx, contrat, aujourdhui);
         return { ...(await echeancierAvecFacturation(tx, avecAugmentations, aujourdhui, req.user?.role)), augmentation };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       if (!resultat) return res.status(404).json({ error: REFUS_INTROUVABLE });
+      if ('location' in resultat) return res.status(409).json({ error: REFUS_ECHEANCIER_LOCATION });
       res.json(decimalToNumber({ aujourdhui, ...resultat }));
     } catch (error) {
       // Le jour de l'entreprise accompagne le refus : la fiche dit encore « À venir » d'une ligne qui n'a pas commencé.
@@ -161,6 +171,18 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       await getParametres();
       const resultat = await transactionVerifiee(async (tx) => {
         const reglages = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: REGLAGES_CREATION });
+        // Location financée (lot K-6a ; location.ts et financeurs.ts) : saisie, client et financeur lus à part.
+        if (body.type === TYPE_LOCATION) {
+          const saisie = lireSaisieLocation(body, reglages);
+          const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true, typeClient: true } });
+          if (!client) return refus(404, 'Client introuvable.');
+          const financeur = await financeurPourLocation(tx, body.financeurId, client);
+          if ('refus' in financeur) return refus(financeur.refus.statut, financeur.refus.message);
+          const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, financeurId: financeur.id, createdById: req.user!.id } });
+          const fiche = await tx.contratRecurrent.findUniqueOrThrow({ where: { id: cree.id }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
+          await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, fiche);
+          return { contrat: fiche };
+        }
         const saisie = lireSaisieCreation(body, decimalToNumber(reglages));
         const lignes = lireLignesCreation(body.lignes);
         const client = await tx.client.findFirst({ where: { id: String(body.clientId || ''), actif: true }, select: { id: true, typeClient: true } });
@@ -176,9 +198,10 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         return { contrat: fiche };
       });
       if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
-      res.status(201).json(decimalToNumber(ficheAvecPrixAffiches(resultat.contrat)));
+      res.status(201).json(decimalToNumber({ ...ficheAvecPrixAffiches(resultat.contrat), dateFinLocation: dateFinLocation(resultat.contrat) }));
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      if (estDoublonDossier(error)) return res.status(409).json({ error: REFUS_DOSSIER_EN_DOUBLE });
       res.status(500).json({ error: 'Création du contrat récurrent impossible.' });
     }
   });
@@ -196,11 +219,12 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   app.patch('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const body = (req.body || {}) as Record<string, unknown>;
+      if (Object.prototype.hasOwnProperty.call(body, 'financeurId')) return res.status(400).json({ error: REFUS_FINANCEUR_FIGE });
       if (CHAMPS_FIGES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) return res.status(400).json({ error: REFUS_FIGES });
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
       if (Object.prototype.hasOwnProperty.call(body, 'lignes')) return res.status(400).json({ error: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.' });
       if (Object.prototype.hasOwnProperty.call(body, 'tauxAugmentation')) return res.status(400).json({ error: REFUS_TAUX_PAR_SA_ROUTE });
-      if (!CHAMPS_MODIFIABLES.some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
+      if (![...CHAMPS_MODIFIABLES, ...CHAMPS_MODIFIABLES_LOCATION].some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
         return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
       }
       const motif = motifContratValide(body.motif);
@@ -220,6 +244,18 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           return refus(409, 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.');
         }
         const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
+        // Location financée (lot K-6a) : libellé, date de signature, numéro de dossier, loyer, périodicité, terme et durée
+        // (location.ts) ; ni ligne, ni facture, ni résiliation ne la figent (elle n'en a pas).
+        if (estLocation(contrat)) {
+          const donneesLocation = lireModificationLocation(body, bornes);
+          if (modificationLocationSansEffet(donneesLocation, contrat)) return refus(409, 'Le contrat est inchangé.');
+          const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donneesLocation, include: CONTRAT_RECURRENT_INCLUDE });
+          await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
+          return { contrat: maj };
+        }
+        if (CHAMPS_MODIFIABLES_LOCATION.some((champ) => !(CHAMPS_MODIFIABLES as readonly string[]).includes(champ) && Object.prototype.hasOwnProperty.call(body, champ))) {
+          return refus(400, 'Le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.');
+        }
         // Type du client, pour relire un régime envoyé (lot K-3a-1 : imposé pour un particulier).
         const typeClient = Object.prototype.hasOwnProperty.call(body, 'regimeConsommateur')
           ? (await tx.client.findUniqueOrThrow({ where: { id: contrat.clientId }, select: { typeClient: true } })).typeClient : null;
@@ -246,6 +282,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       res.json(decimalToNumber(resultat.contrat));
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      if (estDoublonDossier(error)) return res.status(409).json({ error: REFUS_DOSSIER_EN_DOUBLE });
       res.status(500).json({ error: 'Modification du contrat récurrent impossible.' });
     }
   });
@@ -269,6 +306,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
+        if (estLocation(contrat)) return refus(409, REFUS_HORS_LOCATION);
         if (contrat.type !== 'ABONNEMENT') return refus(409, REFUS_TAUX_AUGMENTATION_MAINTENANCE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
         // Résiliation notée : prix gelé, le taux ne se modifie plus non plus (comme les options ; choix par défaut, à confirmer).
@@ -406,6 +444,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { contratMaintenance: { select: { id: true } } } });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        if (estLocation(contrat)) return refus(409, REFUS_RATTACHEMENT_LOCATION);
         await verrouillerContratMaintenance(tx, contratMaintenanceId);
         const maintenance = await tx.contratMaintenance.findUnique({ where: { id: contratMaintenanceId } });
         if (!maintenance) return refus(404, 'Contrat de maintenance introuvable.');
@@ -459,6 +498,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
     }
   });
 
+  // Référentiel des financeurs d'une location financée (lot K-6a, cf. financeurs.ts).
+  enregistrerRoutesFinanceurs(app);
   // Lignes de prix (lot K-1a-2, cf. lignes.ts).
   enregistrerRoutesLignesContratsRecurrents(app);
   enregistrerRoutesFacturationEcheances(app);
