@@ -24,8 +24,9 @@ import {
 // ligne (prix mensuel de base, prix de la période, équivalent par mois) et sa remise : affichage seul, le serveur
 // recalcule à l'enregistrement et fait foi.
 // ---------------------------------------------------------------------------
-export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte }: {
-  ligne: LigneSaisie; onChange: (ligne: LigneSaisie) => void; onRetirer?: () => void; contexte?: ContexteLigne;
+// Ligne d'abonnement d'un devis (lot K-5b, `sansDate`) : sans date de début, que la conversion fixe pour tout le contrat.
+export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte, sansDate = false }: {
+  ligne: LigneSaisie; onChange: (ligne: LigneSaisie) => void; onRetirer?: () => void; contexte?: ContexteLigne; sansDate?: boolean;
 }) {
   const idBase = useId();
   const [recherche, setRecherche] = useState('');
@@ -112,9 +113,9 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte }: {
         <label className="text-sm text-gray-700">Taux de TVA (%)
           <input required inputMode="decimal" pattern={MOTIF_TVA_DEVIS} title={TITRE_TVA_DEVIS} className="form-input mt-1" value={ligne.tauxTva} onChange={(e) => champ('tauxTva', e.target.value)} />
         </label>
-        <label className="text-sm text-gray-700">Date de début (JJ-MM-AAAA)
+        {!sansDate && <label className="text-sm text-gray-700">Date de début (JJ-MM-AAAA)
           <input required inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={ligne.dateDebut} onChange={(e) => champ('dateDebut', e.target.value)} />
-        </label>
+        </label>}
       </div>
       {apercu && <div className="rounded border border-gray-100 bg-gray-50 p-2 text-sm text-gray-700" aria-live="polite">
         <p className="m-0">Prix mensuel de base : {fmtEuroCentime(apercu.prixMensuelBase)} · Prix de la période : {fmtEuroCentime(apercu.prixPeriode)} · Équivalent par mois : {fmtEuroCentime(apercu.equivalentMensuel)} · Remise : {remiseLisible(apercu.remiseAffichee)}</p>

@@ -310,6 +310,24 @@ export function enregistrerRoutesDevis(app: Express): void {
   // pour le choix du forfait et du tarif ; jamais ses heures par jour, que le serveur copie seul en
   // minutes prévues. `mainOeuvre=1` ne propose que les mains d'œuvre actives (prestations), toutes, sans
   // la limite de 50 fiches : l'écran du devis les liste sans recherche (choix par défaut, à confirmer).
+  // Taux préremplis de l'abonnement d'un devis (lot K-5b) : la saisie d'un devis propose la remise pour paiement d'avance de
+  // la périodicité et l'augmentation annuelle de la société, comme la création d'un contrat récurrent, dont la route des
+  // remises (GET /api/contrats-recurrents/remises) est réservée à la gestion des contrats récurrents. Mêmes quatre taux, à qui
+  // écrit les devis, en session seulement (aucune route /api/v1) ; le choix 4 de K-5a-1 (#1034) les rend déjà lisibles par
+  // « devis:write » une fois le devis enregistré (choix par défaut, à confirmer). Lecture seule.
+  app.get('/api/devis/taux-abonnement', requireAuth, requirePermission('devis:write'), async (_req, res) => {
+    try {
+      const parametres = await getParametres();
+      res.json({
+        tauxRemiseTrimestrielle: parametres.tauxRemiseTrimestrielle ?? null,
+        tauxRemiseSemestrielle: parametres.tauxRemiseSemestrielle ?? null,
+        tauxRemiseAnnuelle: parametres.tauxRemiseAnnuelle ?? null,
+        tauxAugmentationAbonnements: parametres.tauxAugmentationAbonnements,
+      });
+    } catch {
+      res.status(500).json({ error: 'Lecture des taux de l’abonnement impossible.' });
+    }
+  });
   app.get('/api/devis/catalogue', requireAuth, requirePermission('devis:write'), async (req, res) => {
     try {
       const recherche = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
