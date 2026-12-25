@@ -40,6 +40,7 @@ import { randomUUID } from 'node:crypto';
 import test, { describe } from 'node:test';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, banc, fr, jourSociete } from './aides/facture-echeance.mjs';
+import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 
 const TITRE = 'Lot K-6a : référentiel des financeurs et location financée (réponses de Nelson du 25-12-2026 à Q-K6-1 à Q-K6-5) — financeurs, création et modification d’une location, gardes de l’API et de la base';
 
@@ -397,6 +398,34 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.ok(activer(f.id, { actif: true }, b.par('AT')))).actif, true, 'réactivation une fois la fiche réactivée');
     });
 
+    // Audit des droits de #1050 (T1) : deux désactivations simultanées du même financeur. Le verrou de la ligne (SELECT … FOR UPDATE de
+    // PATCH /api/financeurs/:id) les sérialise : la première écrit, la seconde relit « désactivé » et répond « inchangé ». Le verrou est
+    // tenu par le test jusqu'à ce que les deux attendent : leur ordre ne dépend pas de la charge. Écarte : une route sans verrou (les
+    // deux liraient « actif » et écriraient chacune une entrée DESACTIVATION, la seconde avec un « avant » faux).
+    test('concurrence : deux désactivations simultanées du même financeur, sérialisées par le verrou de sa ligne : 200 puis 409 « inchangé », une seule entrée au journal', async () => {
+      const f = await nouveauFinanceur('concurrence de l’activation');
+      const entrees = async () => (await b.sql.query(`SELECT "action" FROM "JournalAdministration" WHERE "type" = 'FINANCEUR' AND "cibleId" = $1 ORDER BY "createdAt", "id"`, [f.id])).rows.map((e) => e.action);
+      assert.deepEqual(await entrees(), ['CREATION']);
+      const tenue = await tenirVerrou(b.prisma, (tx) => tx.$queryRaw`SELECT 1 FROM "Financeur" WHERE "id" = ${f.id} FOR UPDATE`, { contexte: 'verrou du financeur tenu par le test' });
+      let reponses;
+      try {
+        const lancer = (code) => activer(f.id, { actif: false }, b.par(code)).then((r) => r);
+        const premiere = lancer('AD');
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 1 }), 'la première demande attend le verrou du financeur');
+        const seconde = lancer('AT');
+        assert.ok(await attendreArbre(b.sql, tenue.pid, { auMoins: 2 }), 'la seconde demande attend aussi');
+        tenue.liberer();
+        await tenue.fin;
+        reponses = await Promise.all([premiere, seconde]);
+      } finally {
+        tenue.liberer();
+        await tenue.fin.catch(() => {});
+      }
+      assert.deepEqual(reponses.map((r) => [r.status, r.body.error ?? r.body.actif]), [[200, false], [409, REFUS.financeurInchange]], JSON.stringify(reponses.map((r) => r.body)));
+      assert.deepEqual(await entrees(), ['CREATION', 'DESACTIVATION'], 'une seule entrée DESACTIVATION');
+      assert.equal((await financeurEnBase(f.id)).actif, false);
+    });
+
     // ==================================================================================================================
     // Location financée : création (Q-K6-2, « L'essentiel du contrat » ; choix par défaut 4 à 7).
     // ==================================================================================================================
@@ -503,6 +532,21 @@ if (!process.env.TEST_DATABASE_URL) {
     // remise, ni augmentation (NK-16), ni ligne de prix. Écarte : une option envoyée avec une valeur ignorée en silence (elle serait
     // perdue sans que l'utilisateur le sache) ou acceptée ; zéro et « non » tenus pour vides (seule la reconduction « non », celle
     // d'une location, est admise) ; des lignes acceptées ou ignorées.
+    // Audit des droits de #1050 (T2) : choix par défaut 3, « Une fiche passée en particulier ne finance plus de nouvelle location »
+    // (financeurPourLocation, commit faea0643). Écarte : un financeur dont la fiche client est passée en particulier après son ajout qui
+    // recevrait encore une location (l'ajout refuse un particulier, la création ne relisait que l'activation) ; un refus qui écrirait
+    // quand même. Témoin : la fiche revenue à un type d'entreprise finance de nouveau.
+    test('création refusée 409 sans rien écrire quand la fiche client du financeur est passée en particulier après son ajout ; admise de nouveau une fois la fiche revenue en entreprise', async () => {
+      const f = await nouveauFinanceur('devenu particulier');
+      const typeAvant = (await b.sql.query('SELECT "typeClient" FROM "Client" WHERE "id" = $1', [f.clientId])).rows[0].typeClient;
+      await b.ok(b.appeler('put', `/clients/${f.clientId}`, { typeClient: 'PARTICULIER', siren: null, tvaIntra: null }));
+      assert.equal((await b.sql.query('SELECT "typeClient" FROM "Client" WHERE "id" = $1', [f.clientId])).rows[0].typeClient, 'PARTICULIER', 'fiche passée en particulier');
+      assert.equal((await financeurEnBase(f.id)).actif, true, 'financeur toujours actif');
+      await b.refuse(() => creer(corpsLocation(f.id)), 409, REFUS.particulierFinanceur, 'fiche du financeur passée en particulier');
+      await b.ok(b.appeler('put', `/clients/${f.clientId}`, { typeClient: typeAvant }));
+      assert.equal((await creerLocation(f.id)).financeurId, f.id, 'témoin : fiche revenue en entreprise');
+    });
+
     test('création refusée 400 sans rien écrire : options d’un abonnement envoyées avec une valeur (préavis 0 ou 3, durée de reconduction, régime oui ou non, remise 0 ou 5, taux d’augmentation 0 ou 2, reconduction tacite oui ou « true »), lignes non vides', async () => {
       const f = await commun();
       for (const [quoi, extra, message] of [
