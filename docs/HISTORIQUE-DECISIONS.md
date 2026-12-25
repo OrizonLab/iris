@@ -17438,7 +17438,9 @@ Heures UTC. Cartes rédigées par Claude Code ; réponses de Nelson mot pour mot
 | 15:29:43 | « Déduire un avoir déjà émis sur la facture quand on crédite la part après la résiliation ? » | « Seulement ceux que je désigne » | déjà codé par [#1012](https://github.com/OrizonLab/iris/pull/1012) ; le choix par défaut devient une décision |
 | 15:30:01 | « Appliquer la remise pour paiement d'avance à l'engagement restant facturé jusqu'au terme ? » | « Oui, au même taux » | **implémenté** ([#1016](https://github.com/OrizonLab/iris/pull/1016)) |
 
-## Question posée à Nelson sur K-3 le 23-12-2026 vers 17:48 UTC, sans réponse
+<a id="question-posée-à-nelson-sur-k-3-le-23-12-2026-vers-1748-utc-sans-réponse"></a>
+
+## Question posée à Nelson sur K-3 le 23-12-2026 vers 17:48 UTC (répondue le 24-12-2026)
 
 Répondue le 24-12-2026 à 16:04:42 UTC : [décisions](#décisions-du-24-12-2026-après-midi-et-soir-sur-les-cartes-de-k-3-et-le-lot-k-5).
 
@@ -17473,7 +17475,9 @@ K-3a-4 (lot (k), hors pilote), correction motivée de la date d'effet d'une rés
 - Suivi : [#1024](https://github.com/OrizonLab/iris/issues/1024), dont la question de la date corrigée future (choix 1), à porter à Nelson.
 - **K-3** ([#995](https://github.com/OrizonLab/iris/issues/995), ouverte ; [état](https://github.com/OrizonLab/iris/issues/995#issuecomment-8010317468)) : **partiel** ; vérification de « Non, perdue pour l'année » et K-3b-3 **prévus** ; suspension reportée.
 
-## Question posée à Nelson sur K-3 le 23-12-2026 vers 19:28 UTC, sans réponse
+<a id="question-posée-à-nelson-sur-k-3-le-23-12-2026-vers-1928-utc-sans-réponse"></a>
+
+## Question posée à Nelson sur K-3 le 23-12-2026 vers 19:28 UTC (répondue le 24-12-2026)
 
 Répondue le 24-12-2026 à 16:04:58 UTC : [décisions](#décisions-du-24-12-2026-après-midi-et-soir-sur-les-cartes-de-k-3-et-le-lot-k-5). Carte rédigée par Claude Code, consignée sur #995 ([commentaire 8010317468](https://github.com/OrizonLab/iris/issues/995#issuecomment-8010317468)).
 
@@ -17504,7 +17508,9 @@ K-3 (lot (k), hors pilote). Passation précédente : [#1025](https://github.com/
   - Choix par défaut, à confirmer (corps de #1029) : libellés des canaux, des états et de l'aide ; canaux « qui ne prouvent pas la réception » (lettre simple, courriel, résiliation en ligne, autre) ; confirmation possible sur un contrat terminé ; aucune entrée au journal du contrat pour une confirmation ; rédaction des textes d'alerte.
   - Suivi : [#1030](https://github.com/OrizonLab/iris/issues/1030). [État sur #995](https://github.com/OrizonLab/iris/issues/995#issuecomment-8031957486).
 
-## Questions posées à Nelson sur K-3 le 24-12-2026, sans réponse
+<a id="questions-posées-à-nelson-sur-k-3-le-24-12-2026-sans-réponse"></a>
+
+## Questions posées à Nelson sur K-3 le 24-12-2026 (répondues le 24-12-2026)
 
 Répondues le 24-12-2026 entre 16:05:37 et 16:06:09 UTC : [décisions](#décisions-du-24-12-2026-après-midi-et-soir-sur-les-cartes-de-k-3-et-le-lot-k-5). Cartes rédigées par Claude Code.
 
@@ -17568,9 +17574,11 @@ K-5, cartes consignées dans [#1033](https://github.com/OrizonLab/iris/issues/10
 | 19:19:39 | « Comment un devis doit-il porter un abonnement ? » | « Tout sur le devis, signé » | **implémenté** (#1034) |
 | 19:19:44 | « Annuler un devis dont l'abonnement a déjà une facture ? » | « Non, refusée tant qu'une facture vit » | K-5a-2, **prévu** |
 
-## Question posée à Nelson sur K-5 le 24-12-2026 vers 22:00 UTC, sans réponse
+<a id="question-posée-à-nelson-sur-k-5-le-24-12-2026-vers-2200-utc-sans-réponse"></a>
 
-Aucune réponse n'est présumée. Carte rédigée par Claude Code (réserve R-1034-3 de l'`expert-comptable` ; [état de #1033](https://github.com/OrizonLab/iris/issues/1033#issuecomment-8047525102)).
+## Question posée à Nelson sur K-5 le 24-12-2026 vers 22:00 UTC (répondue le 25-12-2026)
+
+Répondue le 25-12-2026 à 00:31:52 UTC : [décision](#décision-du-25-12-2026-sur-la-date-de-début-dun-abonnement-k-5). Carte rédigée par Claude Code (réserve R-1034-3 de l'`expert-comptable` ; [état de #1033](https://github.com/OrizonLab/iris/issues/1033#issuecomment-8047525102)).
 
 - « Pour un particulier, que doit dire le devis sur le début de l'abonnement ? » : « Date de début obligatoire » (recommandée) / « Un délai après la signature » / « Début à la signature ».
 
@@ -17633,3 +17641,51 @@ Chaque élément est copié mot pour mot de la passation à `3c112dc4` (lignes r
 - Section 5, ligne « V-1029-3 » : «     - **V-1029-3** (à vérifier) : art. L221-21 (rétractation transmise en ligne) ; »
 - Section 5, ligne « V-1029-4 » : «     - **V-1029-4** (à vérifier, juriste) : RGPD et durée de conservation de la trace des confirmations. »
 - Section 5, ligne « au juriste » : «   - **au juriste ou au délégué à la protection des données** : R-C2 à R-C6 (#953) ; **RC-962-2** (durée du compte rendu non signé d'une intervention non facturée) ; **RC-964-2** (usage du gel, accès aux données gelées, information de la personne avant la levée d'un gel posé à sa demande, RGPD art. 18, 3, contenu du motif) ; **durée de la trace d'un gel**, décidée par Nelson le 21-12-2026 et implémentée par #969, à valider avec R-C3 ; **N-962-6, N-962-9 et le supplément de 0 à 10 ans** (conséquence de C4, chaînes jamais closes : [#963](https://github.com/OrizonLab/iris/issues/963)) ; la liste de la page [`CONSERVATION-DONNEES.md`](CONSERVATION-DONNEES.md#ce-que-la-société-fait-valider-avant-la-mise-en-service) fait référence ; registre et information des salariés et des clients (point 16 de l'avis, QN-C7 A) ; R-C3 : plafond de cinq ans confirmé par Nelson le 19-12-2026, validation d'un juriste à obtenir ; »
+
+## Lot du 25-12-2026 : #1038, #1041 et #1040
+
+Passation précédente : [#1036](https://github.com/OrizonLab/iris/pull/1036). K-5a-2 (lot (k), hors pilote) : **implémenté** (serveur), **non validé comptablement** (avis favorable sous réserves), **non validé pour mise en service**. K-5 reste **partiel** : K-5b (écrans) **prévu**.
+
+- [#1038](https://github.com/OrizonLab/iris/pull/1038) : conversion d'un devis sortie de `devis/routes.ts` (`devis/conversion.ts`, `devis/erreurs.ts`), sans changement de comportement. Fusion `131aaeb` (tête `28a3d966`, « CI — synthèse » `success`), 24-12-2026 à 23:03:09 UTC. Audits : [vérifications](https://github.com/OrizonLab/iris/pull/1038#issuecomment-8048959969), `controleur-coherence` et `auditeur-droits-securite` fusionnables. Suivi : [#1039](https://github.com/OrizonLab/iris/issues/1039).
+- [#1041](https://github.com/OrizonLab/iris/pull/1041) (test E2E seul, aucun code applicatif) : le parcours `contrats-recurrents-jours-ouvres.spec.ts` retenait le 1er janvier et le 25 décembre comme jours fériés et échouait chaque année ces deux jours-là ; il y retient désormais le 14 juillet et le 15 août. Fusion `ad3cb1c` (tête `34b4df0f`, « CI — synthèse » `success`), 25-12-2026 à 01:28:35 UTC. Audit : [`auditeur-droits-securite`](https://github.com/OrizonLab/iris/pull/1041#issuecomment-8051676881), fusionnable.
+- [#1040](https://github.com/OrizonLab/iris/pull/1040), **K-5a-2** : un devis signé avec abonnement se convertit en contrat récurrent d'abonnement, qui recopie ses conditions et ses lignes signées ; trois conversions au plus quand l'une est un abonnement ; l'annulation du devis annule l'abonnement, refusée tant qu'une facture vit ; à la signature, date de début exigée pour un particulier et date passée refusée pour tout client ; lien et annonce à l'écran, sans nouveau bouton ; une migration. Aucune variable d'environnement. Fusion `d1861d8` (tête `341342ad`, « CI — synthèse » `success`), 25-12-2026 à 01:45:26 UTC.
+  - Audits : [premier passage](https://github.com/OrizonLab/iris/pull/1040#issuecomment-8052184287) sur `1cac9fcf` (`auditeur-montants` et `controleur-coherence` non fusionnables, C1 ; `auditeur-droits-securite` sans R ni C sur le diff ; CI rouge, corrigée par #1041) ; [vérifications](https://github.com/OrizonLab/iris/pull/1040#issuecomment-8052517580) sur `341342ad` : les trois fusionnables (C2 du contrôle de cohérence corrigée dans le corps de la PR, sans push).
+  - Avis de l'`expert-comptable` : [sur `1cac9fcf`](https://github.com/OrizonLab/iris/pull/1040#issuecomment-8052188134), favorable sous réserves (R-1040-1, V-1040-1, V-1040-2) ; [nouvel avis](https://github.com/OrizonLab/iris/pull/1040#issuecomment-8052417627) sur `341342ad`, **favorable sous réserves**, aucune réserve propre à la PR : R-1040-1 levée, V-1040-1 levé en droit (choix de Nelson attendu), R-1034-3 réduite à V-1040-2 ; réserves héritées : R-K5-1 en partie, R-K5-4 (4e point), R-K5-5, V-1034-1, V-K5-1 à V-K5-7. Ce n'est pas « validé comptablement ».
+  - Écarts à la réserve R-K5-4 déclarés dans le corps de la PR (régime du client saisi à la conversion ; modification après la conversion sans accord du client noté), qui conclut : « R-K5-4 reste donc ouverte après ce lot. » Le nouvel avis garde ouvert son 4e point.
+  - Choix par défaut, à confirmer : 1 à 6 et 8 du corps de la PR (le 7 est la décision du 25-12-2026).
+  - Suivi : [#1042](https://github.com/OrizonLab/iris/issues/1042). État : [#1033](https://github.com/OrizonLab/iris/issues/1033#issuecomment-8052415186), [#1035](https://github.com/OrizonLab/iris/issues/1035#issuecomment-8052415567) (N-A, N-G, N-I restent ouverts).
+
+## Décision du 25-12-2026 sur la date de début d'un abonnement (K-5)
+
+Heure UTC. Carte rédigée par Claude Code (réserve R-1034-3 de l'`expert-comptable`) ; réponse de Nelson mot pour mot, telle que consignée sur [#1033](https://github.com/OrizonLab/iris/issues/1033#issuecomment-8052415186).
+
+| Heure | Carte | Réponse | Suite |
+|---|---|---|---|
+| 00:31:52 | « Pour un particulier, que doit dire le devis sur le début de l'abonnement ? » (options : « Date de début obligatoire », recommandée ; « Un délai après la signature » ; « Début à la signature ») | « Date de début obligatoire » | **implémenté** ([#1040](https://github.com/OrizonLab/iris/pull/1040)) ; change le choix 3 de K-5a-1 (#1034, date de début facultative) pour un client particulier |
+
+## Question posée à Nelson sur K-5 le 25-12-2026, sans réponse
+
+Aucune réponse n'est présumée. Carte posée à 00:57:45 UTC, rédigée par Claude Code (V-1040-1 de l'avis de l'`expert-comptable`), consignée sur [#1033](https://github.com/OrizonLab/iris/issues/1033#issuecomment-8052415186).
+
+- « Refuser qu'un devis signé fasse commencer l'abonnement avant sa signature ? » : « Oui, refusée à la signature » (recommandée) / « Admise avec un avertissement » / « Non, admise telle que signée ».
+
+L'option recommandée est appliquée par [#1040](https://github.com/OrizonLab/iris/pull/1040) en attendant la réponse (refus, pour tout client, d'une date de début antérieure au jour civil de la société). Si Nelson retient une autre option : petit lot et nouvel avis.
+
+## Textes retirés de la passation du 25-12-2026 (copiés)
+
+Chaque élément est copié mot pour mot de la passation à `d1861d85` (lignes remplacées par une version mise à jour) ; les liens `#…` d'une même page de la passation y sont écrits `ROADMAP-PASSATION.md#…`, sans autre changement.
+
+- Point de reprise, ligne « État » : « - **État** : `main` à `3c112dc4` (fusion de #1034, 24-12-2026 à 21:57:44 UTC ; « CI — synthèse » `success` sur sa tête `4a30ca95`), après la passation de [#1031](https://github.com/OrizonLab/iris/pull/1031). Fusionnée depuis elle : [#1034](https://github.com/OrizonLab/iris/pull/1034) (**K-5a-1**, abonnement porté par un devis, **implémenté** ; avis de l'`expert-comptable` favorable sous réserves, donc **non validé comptablement** ; **non validé pour mise en service**). K-5 est **partiel**. [Historique](HISTORIQUE-DECISIONS.md#lot-du-24-12-2026-soir--1034). »
+- Point de reprise, ligne « PR ouvertes » : « - **PR ouvertes** : aucune (relevé vers 21:59 UTC), hors la PR documentaire de cette passation. Suivis récents : [#1035](https://github.com/OrizonLab/iris/issues/1035) (#1034), [#1030](https://github.com/OrizonLab/iris/issues/1030) (#1029), [#1024](https://github.com/OrizonLab/iris/issues/1024), [#1019](https://github.com/OrizonLab/iris/issues/1019), [#1020](https://github.com/OrizonLab/iris/issues/1020), [#1017](https://github.com/OrizonLab/iris/issues/1017) et les précédents (étiquette `suivi-audit`) ; test instable : [#983](https://github.com/OrizonLab/iris/issues/983) ; contrôle hebdomadaire du 21-12-2026 : [#968](https://github.com/OrizonLab/iris/issues/968). Ouvertes aussi : [#1033](https://github.com/OrizonLab/iris/issues/1033) (cadrage de K-5), [#995](https://github.com/OrizonLab/iris/issues/995) (K-3, suspension reportée) et [#953](https://github.com/OrizonLab/iris/issues/953) (**QN-C6**, R-C2 à R-C6, juriste). »
+- Point de reprise, ligne « Issues ouvertes » : « - **Issues ouvertes** : 240 dont 229 `suivi-audit` au relevé du 24-12-2026 (vers 21:59 UTC, recherche de l'API REST). »
+- Point de reprise, ligne « Lot en cours » : « - **Lot en cours** : **K-5, devis converti en abonnement** (choix de Nelson du 24-12-2026). **Prochaine action : K-5a-2** (serveur) : conversion d'un devis en contrat récurrent d'abonnement, recopie sans changement de ce qui est signé (R-K5-4), trois conversions avec un abonnement, annulation du devis refusée tant qu'une facture vit, gardes du registre ; **extraire d'abord la conversion** de `server/src/domaines/devis/routes.ts` (739 lignes) ; puis **K-5b** (écrans). Contrôle hebdomadaire du `controleur-coherence` **la semaine du 28-12-2026**. `server/tests/README.md` dépasse 60 Ko (61,9 Ko, [#1030](https://github.com/OrizonLab/iris/issues/1030)). Questions ouvertes : [section 3](ROADMAP-PASSATION.md#3-questions-ouvertes-pour-nelson). »
+- Point de reprise, ligne « Réponses de Nelson récentes » : « - **Réponses de Nelson récentes** (mot pour mot dans l'historique) : [cartes de K-3 et lot K-5, 24-12-2026](HISTORIQUE-DECISIONS.md#décisions-du-24-12-2026-après-midi-et-soir-sur-les-cartes-de-k-3-et-le-lot-k-5) ; [préavis, avoirs antérieurs et remise, 23-12-2026](HISTORIQUE-DECISIONS.md#décisions-du-23-12-2026-après-midi-sur-le-préavis-les-avoirs-antérieurs-et-la-remise-k-3) ; [sept cartes de K-3](HISTORIQUE-DECISIONS.md#décisions-du-23-12-2026-sur-le-cycle-de-vie-k-3-réponses-aux-cartes) ; plus anciennes : sections « Décisions du … » de l'historique. »
+- Section 1, introduction : « Statuts au 24-12-2026. « Implémenté » veut dire fusionné et testé ; aucun lot n'est « validé pour mise en service », sauf les deux lots nommés en section 5. Détail de chaque domaine : [archive, section 1](PASSATION-ARCHIVE-2026-12-13.md#1-état-actuel-par-domaine) (puce du même nom). »
+- Section 1, ligne « Devis et affaire » : « - **Devis et affaire** : partiel (journal du cycle de vie #934, conversion, acompte et annulation en cascade ; devis au temps passé **validé pour mise en service par Nelson le 26-10-2026**, section 5 ; abonnement porté par un devis, serveur et PDF, #1034, **non validé** ; restent : sa conversion et ses écrans, paiement ou rapprochement de l'acompte). »
+- Section 1, ligne « Abonnements et contrats récurrents » : « - **Abonnements et contrats récurrents (lot (k))** : partiel, hors pilote. Implémentés : K-1a-1 à K-1a-4, K-1b-1, K-1b-3, CR-S1 à CR-S3, **K-4**, **K-2**, **K-3** (sous-lots prévus, suspension reportée) et **K-5a-1** (#1034) ; **K-5 partiel** : K-5a-2 et K-5b **prévus**, ainsi que le reste du lot (k). Aucun de ces lots de montants n'est validé comptablement ni pour mise en service. »
+- Section 2, ligne « (k) » : « - **(k) Abonnements et locations** : **partiel** (section 1) ; K-2, K-3 (suspension reportée) et K-4 implémentés ; **K-5 partiel** (K-5a-1 fait, [#1033](https://github.com/OrizonLab/iris/issues/1033)) ; le reste du cadrage [Abonnements et locations cible](ABONNEMENTS-LOCATIONS-CIBLE.md) **prévu**. »
+- Section 3, carte du début d'un abonnement : « - **Début d'un abonnement pour un particulier** (carte du 24-12-2026 vers 22:00 UTC, sans réponse ; réserve R-1034-3, section 5), « Pour un particulier, que doit dire le devis sur le début de l'abonnement ? » : « Date de début obligatoire » (recommandée) ; « Un délai après la signature » ; « Début à la signature » ([carte](HISTORIQUE-DECISIONS.md#question-posée-à-nelson-sur-k-5-le-24-12-2026-vers-2200-utc-sans-réponse)). »
+- Section 3, ligne « K-5, à présenter » : « - **K-5, à présenter avec K-5a-2, pas encore posées** (#1033, #1035) : devis d'abonnement seul converti aujourd'hui en chantier à budget nul (N-B) ; qui fixe remise, hausse et engagement (N-D) ; remise non imprimée et ligne ajoutée plus tard (N-E) ; confirmation des textes imprimés (choix 9, N-O). »
+- Section 4, ligne « K-5a-1 » : « - **K-5a-1 (#1034), neuf choix** : 1 droits (`devis:write` en session, clé 403, lecture `devis:read`) ; 2 devis d'abonnement seul admis, sans acompte ; 3 date de début facultative (carte en section 3) ; 4 remise et hausse préremplies puis figées, lisibles par `devis:write` et `devis:read` ; 5 duplication aux bornes du jour, révision identique ; 6 copie du catalogue gardée ; 7 devis d'abonnement seul modifié en renvoyant son abonnement ; 8 temps passé admis, au moins une ligne, prix par mois ; 9 rédaction des conditions imprimées, à confirmer et à relire par le juriste ([corps](https://github.com/OrizonLab/iris/pull/1034)). **Lecture retenue des trois conversions** (« Oui, trois avec un abonnement ») : trois au plus quand l'une est un abonnement, deux sinon, jamais deux du même type. »
+- Section 5, ligne « Avis de l'`expert-comptable` » : « - **Avis de l'`expert-comptable`** (QC1 A du 06-12-2026 : seul un avis favorable sans réserve vaut validation) : **#930** et **#932** **validés comptablement** (avis du 16-12-2026), non validés pour mise en service. Tous les autres avis rendus (#809, montants de #790 à #1029, cadrages de K-3 et de K-5, #1034) sont **« favorable sous réserves »** : **aucun de ces lots n'est validé comptablement**. Sans montant ni avis propre : #934, #938, #940, #950, #958, #961, #962, #964, #969, #974, #1002, #1018, #1027. »
+- Section 5, ligne « K-5a-1 » : «   - **K-5a-1, #1034** ([nouvel avis](https://github.com/OrizonLab/iris/pull/1034#issuecomment-8047505033), 24-12-2026) : **favorable sous réserves**, R-1034-1, R-1034-2, V-1034-2 et R-K5-2 levées. Avant la mise en service : **R-1034-3** (date ou délai de début pour un particulier, question posée, section 3) ; **V-1034-1** (L112-4 à relire, Légifrance bloqué) ; **R-K5-1** en partie ; **R-K5-4** (attend K-5a-2) ; **R-K5-5** ; **V-K5-1 à V-K5-7** ; textes imprimés à confirmer. Suivi : [#1035](https://github.com/OrizonLab/iris/issues/1035). »
