@@ -344,9 +344,13 @@ export function prixPeriodeAEnvoyer(l: Pick<LigneSaisie, 'prixUnitaireHt' | 'pri
 // Aperçu des trois chiffres d'une ligne d'abonnement « par mois » en cours de saisie, et de sa remise : même calcul et même
 // arrondi que le serveur (remise.ts, `prixAffichesLigne`), affichage seul ; le serveur recalcule et fait foi. null tant
 // qu'une saisie manque ou est invalide. `horsBornes` : le prix saisi dépasse le prix mensuel × le nombre de mois (le
-// serveur le refusera).
+// serveur le refusera). `prixEnvoye` : règle du prix de la période envoyé, celle de l'écran qui envoie la ligne (par défaut
+// `prixPeriodeAEnvoyer` ; l'abonnement d'un devis renvoie aussi le prix enregistré d'une ligne gardée, lot K-5b) : l'aperçu
+// chiffre le prix que le serveur recevra.
 export type ApercuPrixLigne = { prixMensuelBase: number; prixPeriode: number; equivalentMensuel: number; remiseAffichee: number | null; horsBornes: boolean };
-export function apercuPrixLigne(l: Pick<LigneSaisie, 'quantite' | 'prixUnitaireHt' | 'prixPeriodeHt'>, contexte: ContexteLigne): ApercuPrixLigne | null {
+export function apercuPrixLigne<L extends Pick<LigneSaisie, 'quantite' | 'prixUnitaireHt' | 'prixPeriodeHt'>>(
+  l: L, contexte: ContexteLigne, prixEnvoye: (l: L, contexte: ContexteLigne) => string | null = prixPeriodeAEnvoyer,
+): ApercuPrixLigne | null {
   const q = entierSaisi(l.quantite, 3);
   const u = entierSaisi(l.prixUnitaireHt, 2);
   const mois = Number(contexte.periodiciteFacturationMois);
@@ -355,7 +359,7 @@ export function apercuPrixLigne(l: Pick<LigneSaisie, 'quantite' | 'prixUnitaireH
   const remisable = contratRemisable(contexte);
   const t = !remisable || contexte.tauxRemise === null || String(contexte.tauxRemise).trim() === '' ? 0n : entierSaisi(contexte.tauxRemise, 2);
   if (t === null || t >= 10000n) return null;
-  const envoye = prixPeriodeAEnvoyer(l, contexte);
+  const envoye = prixEnvoye(l, contexte);
   const saisi = envoye === null ? null : entierSaisi(envoye, 2);
   if (envoye !== null && saisi === null) return null;
   const prixPeriode = saisi !== null ? arrondiCentimes(q * saisi, 1000n)

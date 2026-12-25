@@ -117,6 +117,7 @@ AC | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | p
 AC | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=absent
 AC | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=absent
 AC | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+AC | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AC | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 AC | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 AC | GET /api/heures | — | défaut | éléments [] | (aucun)
@@ -764,6 +765,7 @@ AD | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | p
 AD | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=présent
 AD | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=présent
 AD | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+AD | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD | GET /api/facturation/prete-a-facturer | — | défaut | clés . | controles, pret
 AD | GET /api/facturation/prete-a-facturer | — | défaut | clés .controles[] | bloquant, cle, detail, libelle, pret, route
 AD | GET /api/factures | — | défaut | clés [] | annee, avoirs, categorieOperation, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenanceId, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, ecrituresScellees, emisLe, engagementRestant, estAvoirAnnulation, factureOrigine, factureOrigineId, id, identiteEmetteurId, interventionId, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, lignes, mentionEngagementRestant, mentionRegularisation, mentionsLegalesVersion, mentionsLegalesVersionId, montantAvoirs, montantRegle, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, resteDu, signalFactureElectronique, signalLieuTravaux, signalTypePays, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt, ventilationTva
@@ -1965,6 +1967,7 @@ AD-COM | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice
 AD-COM | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=présent
 AD-COM | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=présent
 AD-COM | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+AD-COM | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AD-COM | GET /api/facturation/prete-a-facturer | — | défaut | clés . | controles, pret
 AD-COM | GET /api/facturation/prete-a-facturer | — | défaut | clés .controles[] | bloquant, cle, detail, libelle, pret, route
 AD-COM | GET /api/factures | — | défaut | clés [] | annee, avoirs, categorieOperation, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenanceId, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, ecrituresScellees, emisLe, engagementRestant, estAvoirAnnulation, factureOrigine, factureOrigineId, id, identiteEmetteurId, interventionId, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, lignes, mentionEngagementRestant, mentionRegularisation, mentionsLegalesVersion, mentionsLegalesVersionId, montantAvoirs, montantRegle, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, resteDu, signalFactureElectronique, signalLieuTravaux, signalTypePays, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt, ventilationTva
@@ -3072,6 +3075,7 @@ AT | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | p
 AT | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=présent
 AT | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=présent
 AT | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+AT | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 AT | GET /api/factures | — | défaut | clés [] | annee, avoirs, categorieOperation, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenanceId, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, ecrituresScellees, emisLe, engagementRestant, estAvoirAnnulation, factureOrigine, factureOrigineId, id, identiteEmetteurId, interventionId, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, lignes, mentionEngagementRestant, mentionRegularisation, mentionsLegalesVersion, mentionsLegalesVersionId, montantAvoirs, montantRegle, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, resteDu, signalFactureElectronique, signalLieuTravaux, signalTypePays, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt, ventilationTva
 AT | GET /api/factures | — | défaut | clés [].avoirs[] | estAvoirAnnulation, id, lignes, numero, statut, type, ventilationTva
 AT | GET /api/factures | — | défaut | clés [].avoirs[].lignes[] | tauxTva, totalHt
@@ -3876,6 +3880,7 @@ COM | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | 
 COM | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=absent
 COM | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=absent
 COM | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+COM | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 COM | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 COM | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 COM | GET /api/heures | — | défaut | éléments [] | (aucun)
@@ -4018,6 +4023,7 @@ CPT | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | 
 CPT | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=absent
 CPT | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=absent
 CPT | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+CPT | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 CPT | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 CPT | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 CPT | GET /api/heures | — | défaut | éléments [] | (aucun)
@@ -4131,6 +4137,7 @@ CPT-FINANCE | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-ma
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=absent
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=absent
 CPT-FINANCE | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+CPT-FINANCE | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 CPT-FINANCE | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 CPT-FINANCE | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 CPT-FINANCE | GET /api/heures | — | défaut | éléments [] | (aucun)
@@ -4647,6 +4654,7 @@ DC | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | p
 DC | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=absent
 DC | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=absent
 DC | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+DC | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 DC | GET /api/fournisseurs | — | défaut | clés [] | contact, createdAt, id, nom, updatedAt
 DC | GET /api/fournisseurs | — | défaut | éléments [] | fournisseur
 DC | GET /api/heures | — | défaut | éléments [] | (aucun)
@@ -5308,6 +5316,7 @@ DIR | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | 
 DIR | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=présent
 DIR | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=présent
 DIR | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+DIR | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 DIR | GET /api/facturation/prete-a-facturer | — | défaut | clés . | controles, pret
 DIR | GET /api/facturation/prete-a-facturer | — | défaut | clés .controles[] | bloquant, cle, detail, libelle, pret, route
 DIR | GET /api/factures | — | défaut | clés [] | annee, avoirs, categorieOperation, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenanceId, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, ecrituresScellees, emisLe, engagementRestant, estAvoirAnnulation, factureOrigine, factureOrigineId, id, identiteEmetteurId, interventionId, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, lignes, mentionEngagementRestant, mentionRegularisation, mentionsLegalesVersion, mentionsLegalesVersionId, montantAvoirs, montantRegle, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, resteDu, signalFactureElectronique, signalLieuTravaux, signalTypePays, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt, ventilationTva
@@ -6806,6 +6815,7 @@ SA | GET /api/devis/catalogue | — | défaut | montants main-oeuvre-matrice | p
 SA | GET /api/devis/catalogue | — | défaut | montants modele-equipement | prixAchatHt=présent
 SA | GET /api/devis/catalogue | — | défaut | montants prestation-catalogue | prixAchatHt=présent
 SA | GET /api/devis/catalogue | — | défaut | éléments [] | main-oeuvre-matrice, modele-equipement, prestation-catalogue
+SA | GET /api/devis/taux-abonnement | — | défaut | clés . | tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle
 SA | GET /api/facturation/prete-a-facturer | — | défaut | clés . | controles, pret
 SA | GET /api/facturation/prete-a-facturer | — | défaut | clés .controles[] | bloquant, cle, detail, libelle, pret, route
 SA | GET /api/factures | — | défaut | clés [] | annee, avoirs, categorieOperation, chantierId, cleEnvoi, client, clientAdresse, clientAdresseFacturationElectronique, clientId, clientRaisonSociale, clientSiren, clientSiret, clientSiteAdresse, clientSiteCodePays, clientSiteCodePostal, clientSiteComplementAdresse, clientSiteVille, clientTvaIntra, clientTypeClient, contratMaintenanceId, contratRecurrentId, createdAt, createdById, creeParType, dateEcheance, dateEmission, datePrestation, echeanceDebut, ecrituresScellees, emisLe, engagementRestant, estAvoirAnnulation, factureOrigine, factureOrigineId, id, identiteEmetteurId, interventionId, lieuExecutionAdresse, lieuExecutionCodePays, lieuExecutionCodePostal, lieuExecutionComplementAdresse, lieuExecutionTexte, lieuExecutionVille, lignes, mentionEngagementRestant, mentionRegularisation, mentionsLegalesVersion, mentionsLegalesVersionId, montantAvoirs, montantRegle, motifHorsAffaire, numero, optionDebitsEmission, origine, paiementBic, paiementIban, paiementMoyenAttendu, periodeDebut, periodeFin, referenceAchat, resteDu, signalFactureElectronique, signalLieuTravaux, signalTypePays, statut, tempsPasse, totalHt, totalTtc, totalTva, type, updatedAt, ventilationTva

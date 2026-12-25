@@ -31,6 +31,7 @@ CT | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut | �
 CT | devis:write | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 CT | devis:write | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 CT | devis:write | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
+CT | devis:write | GET /api/devis/taux-abonnement | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 CT | devis:write | POST /api/devis/:id/envois | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:write » → 400
 CT | devis:write | POST /api/devis/:id/envois | devis-converti | défaut | entrée | 403 « Permission requise : devis:write » → 400
 CT | devis:write | POST /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:write » → 400
@@ -65,6 +66,7 @@ CT | droit devis | GET /api/devis/a-convertir | — | défaut | éléments [] | 
 CT | droit devis | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 CT | droit devis | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 CT | droit devis | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
+CT | droit devis | GET /api/devis/taux-abonnement | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 CT | droit devis | POST /api/devis/:id/envois | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:write » → 400
 CT | droit devis | POST /api/devis/:id/envois | devis-converti | défaut | entrée | 403 « Permission requise : devis:write » → 400
 CT | droit devis | POST /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:write » → 400
@@ -111,6 +113,7 @@ RESP | devis:read | GET /api/devis/:id/journal-saisies | devis-signe | défaut |
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 RESP | devis:write | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
+RESP | devis:write | GET /api/devis/taux-abonnement | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 RESP | devis:write | POST /api/devis/:id/envois | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:write » → 400
 RESP | devis:write | POST /api/devis/:id/envois | devis-converti | défaut | entrée | 403 « Permission requise : devis:write » → 400
 RESP | devis:write | POST /api/devis/:id/envois | devis-signe | défaut | entrée | 403 « Permission requise : devis:write » → 400
@@ -157,6 +160,7 @@ RESP | droit devis | GET /api/devis/a-convertir | — | défaut | éléments [] 
 RESP | droit devis | GET /api/devis/catalogue | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 RESP | droit devis | GET /api/devis/catalogue | — | défaut | montants | + prixAchatHt=absent
 RESP | droit devis | GET /api/devis/catalogue | — | défaut | éléments [] | + main-oeuvre-matrice, modele-equipement, prestation-catalogue
+RESP | droit devis | GET /api/devis/taux-abonnement | — | défaut | entrée | 403 « Permission requise : devis:write » → 200
 RESP | droit devis | GET /api/interventions/:id/envois | intervention-affectee-tech | défaut | entrée | 403 « Permission requise : clients:read » → 200
 RESP | droit devis | GET /api/interventions/:id/envois | intervention-affectee-tech | défaut | éléments .envois[] | + (aucun)
 RESP | droit devis | POST /api/devis/:id/envois | devis-brouillon | défaut | entrée | 403 « Permission requise : devis:write » → 400

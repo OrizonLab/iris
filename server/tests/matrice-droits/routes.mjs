@@ -399,6 +399,11 @@ export const ROUTES_SESSION = {
   'PUT /api/catalogue/:family/:id': A('fiche-catalogue'),
   'DELETE /api/catalogue/:family/:id': B('fiche-catalogue'),
   'GET /api/devis/catalogue': L(),
+  // Taux préremplis de l'abonnement d'un devis (lot K-5b ; cadrage, section 1, choix par défaut, à confirmer) : les quatre taux
+  // de GET /api/contrats-recurrents/remises, lus sans paramètre sous requirePermission('devis:write'), en session seulement
+  // (aucune route /api/v1), déclarée avant /:id ; aucun contrôle de droit ni de périmètre après la garde. Ses valeurs, ses droits
+  // et sa lecture sans écriture sont éprouvés par devis-taux-abonnement.test.mjs.
+  'GET /api/devis/taux-abonnement': L(),
   'GET /api/devis': L(),
   'POST /api/devis': A(null, VAD),
   'PATCH /api/devis/:id': A('devis', VAD),

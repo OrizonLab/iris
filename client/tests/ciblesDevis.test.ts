@@ -41,10 +41,12 @@ test('chaque cible a sa ligne, avant et après l’annulation du devis', () => {
 
 // Lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033 : « Oui, trois avec un abonnement », conséquence affichée :
 // « Installation, maintenance et abonnement peuvent naître du même devis, jamais deux du même type. ») : un devis converti en
-// abonnement (cible ABONNEMENT, créée par l'API) se convertit au plus trois fois ; sans abonnement, deux. La cible ABONNEMENT
-// elle-même n'est pas proposée par l'écran (son bouton viendra avec K-5b). Lectures écartées : la limite de deux gardée avec
-// un abonnement ; la limite de trois sans abonnement ; l'abonnement proposé comme cible ; un abonnement compté comme une cible
-// de l'écran (un type de moins proposé).
+// abonnement (cible ABONNEMENT) se convertit au plus trois fois ; sans abonnement, deux. ciblesEncorePossibles ne rend que les
+// trois types sans condition (chantier, intervention, contrat) : depuis le lot K-5b, la cible ABONNEMENT est ajoutée par
+// ciblesProposees, et seulement quand le devis porte un abonnement (bloc K-5b, en fin de fichier). Lectures écartées : la limite
+// de deux gardée avec un abonnement ; la limite de trois sans abonnement ; l'abonnement rendu par ciblesEncorePossibles, qui ne
+// sait pas si le devis en porte un (il serait proposé pour tout devis) ; un abonnement compté comme un type d'écran (un type de
+// moins proposé).
 test('avec un abonnement, trois conversions au plus : les types d’écran non créés restent proposés jusqu’à la troisième', () => {
   assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT')]), ['CHANTIER', 'INTERVENTION', 'CONTRAT']);
   assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT'), conversion('CHANTIER', 2)]), ['INTERVENTION', 'CONTRAT']);
@@ -53,7 +55,7 @@ test('avec un abonnement, trois conversions au plus : les types d’écran non c
   assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT'), conversion('CHANTIER', 2), conversion('CONTRAT', 3)]), []);
 });
 
-test('sans abonnement, deux conversions au plus, et la cible ABONNEMENT n’est jamais proposée par l’écran', () => {
+test('sans abonnement, deux conversions au plus ; les cibles encore possibles ne comptent jamais l’abonnement, que seul un devis qui en porte un propose (ciblesProposees)', () => {
   assert.deepEqual(ciblesEncorePossibles([conversion('CONTRAT'), conversion('INTERVENTION', 2)]), []);
   assert.deepEqual(ciblesEncorePossibles([conversion('CHANTIER')]), ['INTERVENTION', 'CONTRAT']);
   for (const conversions of [[], [conversion('CHANTIER')], [conversion('ABONNEMENT')]]) {
@@ -165,4 +167,72 @@ test('devis d’abonnement seul : le chantier n’est pas proposé, l’interven
   const base = { statut: 'ACCEPTE', signature: {}, acompteExige: false, acompteRecuLe: null, conversions: [] };
   assert.deepEqual(ciblesProposees({ ...base, lignes: [] }, true), ['INTERVENTION', 'CONTRAT']);
   assert.deepEqual(ciblesProposees({ ...base, lignes: [{}] }, true), ['CHANTIER', 'INTERVENTION', 'CONTRAT']);
+});
+
+// Lot K-5b (cadrage, section 4, « Conversion en abonnement » : « `client/src/lib/ciblesDevis.ts` : cible `ABONNEMENT` proposée
+// seulement si le devis porte un abonnement, devis accepté ou en attente d'acompte (comme l'intervention et le contrat) ; limite
+// de trois inchangée. ») ; décisions de Nelson du 24-12-2026 (#1033) : « Oui, trois avec un abonnement » (« Installation,
+// maintenance et abonnement peuvent naître du même devis, jamais deux du même type. »). Lecture retenue des trois conversions
+// (passation, section 4, K-5a-1) : trois au plus quand l'une est un abonnement, deux sinon ; l'abonnement peut donc être la
+// troisième. L'ordre des boutons n'est pas fixé par le cadrage : les cibles sont comparées triées.
+const trie = (cibles: readonly string[]) => [...cibles].sort();
+// Abonnement tel que GET /api/devis le rend (seule sa présence compte ici).
+const ABONNEMENT_LU = { id: 'abonnement-1', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', lignes: [{ id: 'ligne-1' }] };
+const devisAbonnement = (extra: Record<string, unknown> = {}) => ({
+  statut: 'ACCEPTE', signature: { signataire: 'Client' }, acompteExige: false, acompteRecuLe: null, conversions: [] as ConversionEnregistreeTest[],
+  lignes: [{}], abonnement: ABONNEMENT_LU, ...extra,
+}) as unknown as DevisAConvertir;
+type ConversionEnregistreeTest = { cibleType: string; cibleId: string; rang: number };
+const proposees = (devis: DevisAConvertir, derniereVersion = true) => trie(ciblesProposees(devis, derniereVersion) as string[]);
+
+// Écarte : l'abonnement proposé sans abonnement porté (le serveur refuse « Ce devis ne porte pas d’abonnement : il ne peut pas en
+// créer. ») ; l'abonnement proposé avec un abonnement nul.
+test('un devis signé qui porte un abonnement propose aussi l’abonnement ; sans abonnement (absent ou null), jamais', () => {
+  assert.deepEqual(proposees(devisAbonnement()), trie(['CHANTIER', 'INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+  assert.deepEqual(proposees(devisAbonnement({ abonnement: null })), trie(['CHANTIER', 'INTERVENTION', 'CONTRAT']));
+  const { abonnement: _sans, ...sansCle } = devisAbonnement() as unknown as Record<string, unknown>;
+  assert.deepEqual(proposees(sansCle as unknown as DevisAConvertir), trie(['CHANTIER', 'INTERVENTION', 'CONTRAT']));
+});
+
+// Comme l'intervention et le contrat : l'acompte ne bloque que le chantier (décision de Nelson du 17-11-2026). Écarte l'abonnement
+// traité comme le chantier (non proposé en attente d'acompte ou avant la constatation).
+test('abonnement porté : proposé en attente d’acompte et avant la constatation de l’acompte, comme l’intervention et le contrat', () => {
+  assert.deepEqual(proposees(devisAbonnement({ acompteExige: true })), trie(['INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+  assert.deepEqual(proposees(devisAbonnement({ statut: 'EN_ATTENTE_ACOMPTE', acompteExige: true })), trie(['INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+  assert.deepEqual(proposees(devisAbonnement({ acompteExige: true, acompteRecuLe: '2026-12-24T00:00:00.000Z' })), trie(['CHANTIER', 'INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+});
+
+// Devis d'abonnement seul (aucune ligne à prix unique, devis-conversion-abonnement.test.mjs, règle 3) : le chantier n'est pas
+// proposé (refusé par le serveur), l'abonnement l'est.
+test('devis d’abonnement seul : l’abonnement, l’intervention et le contrat sont proposés, pas le chantier', () => {
+  assert.deepEqual(proposees(devisAbonnement({ lignes: [] })), trie(['INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+});
+
+// Écarte l'abonnement proposé sans signature, hors de la dernière version, ou dans un autre statut que « accepté » ou « en
+// attente d'acompte » (le serveur refuse « Seul un devis accepté peut être converti. »).
+test('abonnement porté : rien n’est proposé sans signature, hors de la dernière version, ni en brouillon, envoyé, refusé ou annulé', () => {
+  assert.deepEqual(proposees(devisAbonnement({ signature: null })), []);
+  assert.deepEqual(proposees(devisAbonnement(), false), []);
+  assert.deepEqual(proposees(devisAbonnement({ statut: 'EN_ATTENTE_ACOMPTE', acompteExige: true }), false), []);
+  for (const statut of ['BROUILLON', 'ENVOYE', 'REFUSE', 'ANNULE']) {
+    assert.deepEqual(proposees(devisAbonnement({ statut })), [], statut);
+    assert.deepEqual(proposees(devisAbonnement({ statut, lignes: [] })), [], `${statut}, abonnement seul`);
+  }
+});
+
+// Limite de trois inchangée, abonnement en premier, en deuxième ou en troisième ; jamais deux du même type. Écarte : l'abonnement
+// reproposé après sa conversion ; la limite de deux appliquée avant l'abonnement (rien proposé après le chantier et le contrat,
+// alors que l'abonnement peut être la troisième) ; une troisième conversion sans abonnement (l'intervention proposée après le
+// chantier et le contrat, à côté de l'abonnement) ; une quatrième conversion.
+test('abonnement porté, limite de trois : l’abonnement reste proposé jusqu’à la troisième conversion, jamais deux fois ; après deux conversions sans abonnement, seul l’abonnement', () => {
+  const avec = (...types: string[]) => devisAbonnement({ conversions: types.map((cibleType, i) => conversion(cibleType, i + 1)) });
+  assert.deepEqual(proposees(avec('ABONNEMENT')), trie(['CHANTIER', 'INTERVENTION', 'CONTRAT']));
+  assert.deepEqual(proposees(avec('CHANTIER')), trie(['INTERVENTION', 'CONTRAT', 'ABONNEMENT']));
+  assert.deepEqual(proposees(avec('CHANTIER', 'CONTRAT')), ['ABONNEMENT']);
+  assert.deepEqual(proposees(avec('INTERVENTION', 'CHANTIER')), ['ABONNEMENT']);
+  assert.deepEqual(proposees(avec('CHANTIER', 'ABONNEMENT')), trie(['INTERVENTION', 'CONTRAT']));
+  assert.deepEqual(proposees(avec('ABONNEMENT', 'INTERVENTION', 'CONTRAT')), []);
+  assert.deepEqual(proposees(avec('CHANTIER', 'CONTRAT', 'ABONNEMENT')), []);
+  // Sans abonnement porté, la limite de deux reste : rien après deux conversions.
+  assert.deepEqual(proposees(devisAbonnement({ abonnement: null, conversions: [conversion('CHANTIER'), conversion('CONTRAT', 2)] })), []);
 });

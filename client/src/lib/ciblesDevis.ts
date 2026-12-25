@@ -2,9 +2,9 @@
 // en deux cibles de types différents parmi chantier, intervention et contrat de maintenance, et son
 // annulation annule ce qu'il a créé. Le serveur en reste juge ; l'écran n'en tire que les boutons
 // à proposer et les textes à afficher. Depuis le lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033), un devis
-// peut aussi créer un abonnement (cible ABONNEMENT, créée par l'API ; son bouton viendra avec les écrans de K-5b), et
+// peut aussi créer un abonnement (cible ABONNEMENT, proposée par l'écran depuis le lot K-5b quand le devis en porte un), et
 // se convertit alors au plus trois fois.
-export type CibleDevis = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT';
+export type CibleDevis = 'CHANTIER' | 'INTERVENTION' | 'CONTRAT' | 'ABONNEMENT';
 export type ConversionEnregistree = { cibleType: string; cibleId: string; rang: number };
 
 const CIBLES: CibleDevis[] = ['CHANTIER', 'INTERVENTION', 'CONTRAT'];
@@ -25,15 +25,23 @@ export type DevisAConvertir = {
   conversions: ConversionEnregistree[];
   // Lignes à prix unique : un devis qui ne porte que son abonnement n'ouvre pas de chantier (lot K-5a-2, comme le serveur).
   lignes?: unknown[];
+  // Abonnement porté par le devis (lot K-5a-1) : seul un devis qui en porte un crée un abonnement.
+  abonnement?: object | null;
 };
+
+// Abonnement encore possible (lot K-5b) : le devis en porte un, ne l'a pas déjà créé et compte moins de trois conversions
+// (l'abonnement peut être la troisième, « Oui, trois avec un abonnement », décision de Nelson du 24-12-2026).
+const abonnementEncorePossible = (devis: DevisAConvertir) =>
+  !!devis.abonnement && !devis.conversions.some(c => c.cibleType === 'ABONNEMENT') && devis.conversions.length < CONVERSIONS_AVEC_ABONNEMENT;
 
 // Cibles proposées pour un devis signé, dernière version non annulée de son dossier, parmi celles encore
 // possibles. L'acompte ne bloque que le chantier (décision de Nelson du 17-11-2026, « L'acompte ne
-// bloque que le chantier ») : l'intervention et le contrat se créent depuis un devis accepté ou en attente
-// de son acompte ; le chantier, depuis un devis accepté dont l'acompte n'est pas exigé ou a été constaté.
+// bloque que le chantier ») : l'intervention, le contrat et l'abonnement se créent depuis un devis accepté ou en
+// attente de son acompte ; le chantier, depuis un devis accepté dont l'acompte n'est pas exigé ou a été constaté.
 export function ciblesProposees(devis: DevisAConvertir, derniereVersion: boolean): CibleDevis[] {
   if (!devis.signature || !derniereVersion) return [];
-  return ciblesEncorePossibles(devis.conversions).filter(cible => cible === 'CHANTIER'
+  const possibles: CibleDevis[] = [...ciblesEncorePossibles(devis.conversions), ...(abonnementEncorePossible(devis) ? ['ABONNEMENT' as const] : [])];
+  return possibles.filter(cible => cible === 'CHANTIER'
     ? devis.statut === 'ACCEPTE' && (!devis.acompteExige || !!devis.acompteRecuLe) && (devis.lignes === undefined || devis.lignes.length > 0)
     : devis.statut === 'ACCEPTE' || devis.statut === 'EN_ATTENTE_ACOMPTE');
 }

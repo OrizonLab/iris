@@ -676,6 +676,13 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // et le PDF de la facture. Lecture écartée : le centime en devise de la liste des factures (FacturesListe.tsx : une espace
   // insécable avant « € »), qui ferait différer l'aperçu du PDF.
   ['components/PreparationFactureEngagementRestant.tsx', 'forme des documents'],
+  // Lot K-5b (écrans de l'abonnement porté par un devis ; cadrage, section 3, « Liste des devis » : « Abonnement trimestriel à
+  // échoir : 205,69 € TTC par trimestre (174,34 € HT) · début le 01-03-2027 », montants du serveur, `totaux.periode`) : le résumé
+  // de l'abonnement dans la liste des devis (abonnementDevis.ts, resumeAbonnementDevis), à la forme des documents
+  // (fmtMontantDocument), comme les totaux du devis sur la même ligne de la liste (pages/Devis.tsx, plus haut) et le PDF du devis.
+  // Lecture écartée : le centime en devise de l'aperçu d'une ligne de contrat (lib/contratsRecurrents.ts : une espace insécable
+  // avant « € »), qui ferait différer le résumé des totaux voisins.
+  ['lib/abonnementDevis.ts', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

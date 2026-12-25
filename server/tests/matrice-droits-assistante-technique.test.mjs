@@ -175,6 +175,11 @@ for (const route of ROUTES_COMME_AD_K4A) ROUTES_COMME_AD.add(route);
 // « 10.A » du 28-11-2026) : la liste des augmentations annuelles à venir des abonnements, lue par AT comme par l'administration.
 const ROUTES_COMME_AD_K4B = ['GET /api/contrats-recurrents/augmentations'];
 for (const route of ROUTES_COMME_AD_K4B) ROUTES_COMME_AD.add(route);
+// Lot K-5b (cadrage, section 1, « Droits : les six rôles `devis:write` (…, assistante technique) : 200 » ; choix par défaut, à
+// confirmer) : les taux préremplis de l'abonnement d'un devis, lus avec le droit devis, que l'assistante technique porte par son
+// type depuis AT-2a (réponse 3 du 06-11-2026, « Tous, contrats compris »), comme GET /api/devis/catalogue (plus haut).
+const ROUTES_COMME_AD_K5B = ['GET /api/devis/taux-abonnement'];
+for (const route of ROUTES_COMME_AD_K5B) ROUTES_COMME_AD.add(route);
 // Lot K-3a-2a (réponses de Nelson du 22-12-2026 aux cartes de K-3, issue #995 ; mêmes droits que le registre, réponse « 10.A »
 // du 28-11-2026) : noter une résiliation d'un contrat récurrent et l'annuler, par AT comme par l'administration.
 const ROUTES_COMME_AD_K3A2A = ['POST /api/contrats-recurrents/:id/resiliation', 'POST /api/contrats-recurrents/:id/resiliation/annulation'];
