@@ -3,6 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarRange, FilePlus2 } from 'lucide-react';
 import { apiFetch } from '../api';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
+import { FormulaireLocation } from '../components/FormulaireLocation';
+import { Financeurs } from '../components/Financeurs';
+import { ligneListeLocation } from '../lib/financeurs';
 import { FacturationAutomatique } from '../components/FacturationAutomatique';
 import { ResiliationsAConfirmer } from '../components/ResiliationsAConfirmer';
 import { gereLesFactures } from '../lib/droits';
@@ -24,7 +27,8 @@ import {
 // d'effet d'une résiliation notée s'affiche sous le contrat, et le filtre propose « Résiliés à clôturer » (contrat actif, date
 // d'effet au plus tard aujourd'hui, jour civil de l'entreprise ; carte du choix 5, réponse « À la main »). Depuis K-3b-2 : un lien
 // mène aux reconductions à informer (L215-1). Depuis K-3b-3 : les résiliations à confirmer d'un client consommateur ou
-// non-professionnel (L215-1-1) s'affichent en tête du registre.
+// non-professionnel (L215-1-1) s'affichent en tête du registre. Depuis K-6b : « Nouvelle location financée » (FormulaireLocation),
+// la location dans la liste (financeur, dossier, début et fin, sans facturation) et la section des financeurs.
 // ---------------------------------------------------------------------------
 export default function ContratsRecurrents() {
   const navigate = useNavigate();
@@ -34,7 +38,7 @@ export default function ContratsRecurrents() {
   const [erreur, setErreur] = useState('');
   const [filtre, setFiltre] = useState<StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | ''>('');
   const fuseau = useCompanyTimezone();
-  const [formulaireOuvert, setFormulaireOuvert] = useState(false);
+  const [formulaireOuvert, setFormulaireOuvert] = useState<'CONTRAT' | 'LOCATION' | null>(null);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -59,15 +63,17 @@ export default function ContratsRecurrents() {
   return <div className="space-y-6 min-w-0">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div><h1 className="text-2xl font-bold text-gray-900">Contrats récurrents</h1>
-        <p className="text-gray-600">Abonnements et maintenances au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché.</p></div>
+        <p className="text-gray-600">Abonnements et maintenances au forfait : options, lignes de prix et contrat de maintenance (visites) rattaché ; locations financées par un financeur.</p></div>
       <div className="flex flex-wrap gap-2">
         <Link to="/contrats-recurrents/augmentations" className="btn btn-secondary">Augmentations à venir</Link>
         <Link to="/contrats-recurrents/reconductions" className="btn btn-secondary">Reconductions à informer</Link>
-        <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert(true)}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
+        <button className="btn btn-secondary" onClick={() => setFormulaireOuvert('LOCATION')}>Nouvelle location financée</button>
+        <button className="btn btn-primary flex items-center gap-2" onClick={() => setFormulaireOuvert('CONTRAT')}><FilePlus2 size={18} /> Nouveau contrat récurrent</button>
       </div>
     </div>
     <ResiliationsAConfirmer />
-    {formulaireOuvert && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(false)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
+    {formulaireOuvert === 'CONTRAT' && <FormulaireContratRecurrent onAnnuler={() => setFormulaireOuvert(null)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
+    {formulaireOuvert === 'LOCATION' && <FormulaireLocation onAnnuler={() => setFormulaireOuvert(null)} onFait={(c) => navigate(`/contrats-recurrents/${encodeURIComponent(c.id)}`)} />}
     <label className="text-sm text-gray-700 flex items-center gap-2">Statut
       <select className="form-input w-auto" value={filtre} onChange={(e) => setFiltre(e.target.value as StatutContratRecurrent | typeof FILTRE_RESILIES_A_CLOTURER | '')}>
         <option value="">Tous les statuts</option>
@@ -84,13 +90,16 @@ export default function ContratsRecurrents() {
             <div className="min-w-0">
               <h2 className="font-semibold text-gray-900 m-0"><Link to={`/contrats-recurrents/${encodeURIComponent(c.id)}`} className="hover:underline">{c.libelle}</Link></h2>
               <p className="mt-1 text-sm text-gray-600">{c.client.raisonSociale} · {LIBELLES_TYPE[c.type]}</p>
-              <p className="mt-1 text-sm text-gray-500">Début : {jourDe(c.dateDebut)} · Facturation {libellePeriodicite(c.periodiciteFacturationMois).toLowerCase()} · {libelleEngagement(c)}</p>
+              {c.type === 'LOCATION'
+                ? <p className="mt-1 text-sm text-gray-500">{ligneListeLocation(c)}</p>
+                : <p className="mt-1 text-sm text-gray-500">Début : {jourDe(c.dateDebut)} · Facturation {libellePeriodicite(c.periodiciteFacturationMois).toLowerCase()} · {libelleEngagement(c)}</p>}
               {c.contratMaintenance && <p className="mt-1 text-sm text-gray-500">Contrat de maintenance rattaché : {c.contratMaintenance.titre}</p>}
               {ligneResiliationListe(c) && <p className="mt-1 text-sm text-amber-800">{ligneResiliationListe(c)}</p>}
             </div>
             <span className={`self-start rounded-full px-3 py-1 text-sm font-medium ${c.statut === 'ACTIF' ? 'bg-emerald-50 text-emerald-700' : c.statut === 'ANNULE' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{LIBELLES_STATUT[c.statut]}</span>
           </div>
         </article>))}</div>}
+    <Financeurs />
     {gereLesFactures(role) && <FacturationAutomatique regleActivation={isAdminRole(role)} lancePassage />}
   </div>;
 }

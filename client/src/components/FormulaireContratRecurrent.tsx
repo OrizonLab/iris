@@ -169,7 +169,8 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           <label className="text-sm text-gray-700">Type
             <select required className="form-input mt-1" value={type} onChange={(e) => changerType(e.target.value as TypeContratRecurrent | '')}>
               <option value="">Choisir…</option>
-              {Object.entries(LIBELLES_TYPE).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
+              {/* La location financée a son propre formulaire (FormulaireLocation, lot K-6b). */}
+              {Object.entries(LIBELLES_TYPE).filter(([code]) => code !== 'LOCATION').map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
             </select>
           </label>
           <label className="text-sm text-gray-700">Date de début (JJ-MM-AAAA)
