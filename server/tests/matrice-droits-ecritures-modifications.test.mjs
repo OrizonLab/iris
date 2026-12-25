@@ -310,6 +310,10 @@ const CORPS = {
   // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
   'POST /api/contrats-recurrents/:id/lignes': (_cible, d) => [{ nom: 'ligne libre et motif', corps: () => ({ designation: 'TEST Ligne ajoutée par la matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: d.aujourdhui, motif: motif('ajout d’une ligne') }) }],
   'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': (_cible, d) => [{ nom: 'date de fin et motif', corps: () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }) }],
+  // --- Référentiel des financeurs (lot K-6a ; issue #1049, choix par défaut 1 à 4, à confirmer) : ajout de la fiche de
+  // client-actif, qui n'est pas financeur (écrit) ; désactivation de financeur-actif (écrit), seule clé admise ---
+  'POST /api/financeurs': (_cible, d) => [{ nom: 'fiche client-actif', corps: () => ({ clientId: d.clientActif }) }],
+  'PATCH /api/financeurs/:id': () => [{ nom: 'actif=non', corps: () => ({ actif: false }) }],
   // --- Comptabilité (paramètres fixes cle=CLIENT, taux=20 ; versions relues en base avant la matrice) ---
   'POST /api/comptabilite/comptes': () => [{ nom: 'compte de fournisseurs', corps: () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice', nature: 'PASSIF' }) }],
   'PATCH /api/comptabilite/comptes/:id': (_cible, d) => [{ nom: 'libellé, motif et version', corps: () => ({ libelle: 'TEST Clients matrice renommé', motif: motif('renommage'), expectedUpdatedAt: d.compta.compteClientsMaj }) }],
@@ -816,11 +820,12 @@ if (!TEST_DATABASE_URL) {
     // l'envoi noté de l'information avant reconduction et son annulation (99, dont 87 jouées) ; lot K-3a-3a : la création de la
     // facture de l'engagement restant jusqu'au terme, réservée à 5d (100, dont 87 jouées) ; lot K-3a-4 : la correction motivée
     // de la date d'effet d'une résiliation notée (101, dont 88 jouées) ; lot K-3b-3 : la confirmation notée de la résiliation et
-    // son annulation (103, dont 90 jouées).
-    testPrepare('périmètre : les 103 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 103, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // son annulation (103, dont 90 jouées) ; lot K-6a : l'ajout d'un financeur et sa désactivation ou réactivation (105, dont 92
+    // jouées).
+    testPrepare('périmètre : les 105 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 105, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 90, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 92, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

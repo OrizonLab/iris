@@ -358,6 +358,7 @@ AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, cor
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | PATCH /api/financeurs/:id | financeur-actif | défaut, corps actif=non | 200 écrit (Financeur,JournalAdministration)
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -455,6 +456,7 @@ AD | POST /api/devis/:id/signature | devis-acompte-attendu | défaut, corps sign
 AD | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier)
 AD | POST /api/devis/:id/signature | devis-converti | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
 AD | POST /api/devis/:id/signature | devis-signe | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
+AD | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration)
 AD | POST /api/fournisseurs | — | défaut, corps nom | 200 écrit (Fournisseur)
 AD | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD | POST /api/heures/:id/restaurer | heure-chantier-autre | défaut, corps motif de restauration | 409 « Ce pointage est déjà actif. » inchangé
@@ -722,6 +724,7 @@ AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut,
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | PATCH /api/financeurs/:id | financeur-actif | défaut, corps actif=non | 200 écrit (Financeur,JournalAdministration)
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AD-COM | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -819,6 +822,7 @@ AD-COM | POST /api/devis/:id/signature | devis-acompte-attendu | défaut, corps 
 AD-COM | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier)
 AD-COM | POST /api/devis/:id/signature | devis-converti | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
 AD-COM | POST /api/devis/:id/signature | devis-signe | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
+AD-COM | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration)
 AD-COM | POST /api/fournisseurs | — | défaut, corps nom | 200 écrit (Fournisseur)
 AD-COM | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 écrit (JournalSaisieChantier,PointageHeure)
 AD-COM | POST /api/heures/:id/restaurer | heure-chantier-autre | défaut, corps motif de restauration | 409 « Ce pointage est déjà actif. » inchangé
@@ -1066,6 +1070,7 @@ AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, cor
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | PATCH /api/financeurs/:id | financeur-actif | défaut, corps actif=non | 200 écrit (Financeur,JournalAdministration)
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 AT | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -1131,6 +1136,7 @@ AT | POST /api/devis/:id/signature | devis-acompte-attendu | défaut, corps sign
 AT | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier)
 AT | POST /api/devis/:id/signature | devis-converti | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
 AT | POST /api/devis/:id/signature | devis-signe | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
+AT | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration)
 AT | POST /api/fournisseurs | — | défaut, corps nom | 200 écrit (Fournisseur)
 AT | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | droit chantiers:archive, corps motif de restauration | 200 écrit (JournalSaisieChantier,PointageHeure)
 AT | POST /api/heures/:id/restaurer | heure-chantier-autre | droit chantiers:archive, corps motif de restauration | 409 « Ce pointage est déjà actif. » inchangé
@@ -2591,6 +2597,7 @@ DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, co
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | PATCH /api/financeurs/:id | financeur-actif | défaut, corps actif=non | 200 écrit (Financeur,JournalAdministration)
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 DIR | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -2688,6 +2695,7 @@ DIR | POST /api/devis/:id/signature | devis-acompte-attendu | défaut, corps sig
 DIR | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier)
 DIR | POST /api/devis/:id/signature | devis-converti | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
 DIR | POST /api/devis/:id/signature | devis-signe | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
+DIR | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration)
 DIR | POST /api/fournisseurs | — | défaut, corps nom | 200 écrit (Fournisseur)
 DIR | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 écrit (JournalSaisieChantier,PointageHeure)
 DIR | POST /api/heures/:id/restaurer | heure-chantier-autre | défaut, corps motif de restauration | 409 « Ce pointage est déjà actif. » inchangé
@@ -3447,6 +3455,7 @@ SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, cor
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut, corps taux et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | PATCH /api/financeurs/:id | financeur-actif | défaut, corps actif=non | 200 écrit (Financeur,JournalAdministration)
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-archivee-chantier-ct | défaut, corps commentaire, heures et motif | 409 « Un pointage archivé ne peut plus être corrigé. » inchangé
 SA | PATCH /api/heures/:id | heure-chantier-autre | défaut, corps chantierId=chantier-autre et motif | 200 écrit (JournalSaisieChantier,PointageHeure) ; chantier du pointage inchangé
@@ -3545,6 +3554,7 @@ SA | POST /api/devis/:id/signature | devis-acompte-attendu | défaut, corps sign
 SA | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier)
 SA | POST /api/devis/:id/signature | devis-converti | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
 SA | POST /api/devis/:id/signature | devis-signe | défaut, corps signataire et confirmation | 409 « Ce devis est déjà signé. » inchangé
+SA | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration)
 SA | POST /api/fournisseurs | — | défaut, corps nom | 200 écrit (Fournisseur)
 SA | POST /api/heures/:id/restaurer | heure-archivee-chantier-ct | défaut, corps motif de restauration | 200 écrit (JournalSaisieChantier,PointageHeure)
 SA | POST /api/heures/:id/restaurer | heure-chantier-autre | défaut, corps motif de restauration | 409 « Ce pointage est déjà actif. » inchangé

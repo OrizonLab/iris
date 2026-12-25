@@ -107,7 +107,10 @@ const RESIL = ['resiliationDemandeLe', 'resiliationInitiative', 'resiliationNatu
 const CORRECTION = ['resiliationCorrigeeLe', 'resiliationCorrigeeParId'];
 // Lot K-3b-3 : canal, précision et date d'envoi de la résiliation, gardés par la correction (contrats-recurrents-confirmation-resiliation.test.mjs).
 const CANAL = ['resiliationCanal', 'resiliationCanalPrecision', 'resiliationEnvoyeeLe'];
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
+// Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
+// autre type (contrats-recurrents-location.test.mjs).
+const LOCATION = ['financeur', 'financeurId', 'numeroDossier', 'loyerHt'];
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', ...LOCATION, 'id', 'libelle',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, ...CORRECTION, ...CANAL, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));

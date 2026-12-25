@@ -308,7 +308,10 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(fk.map((r) => r.confdeltype), ['r'], 'ON DELETE RESTRICT');
       const { rows: declencheurs } = await b.sql.query(`SELECT t.tgname::text AS nom, f.proname::text AS fonction, t.tgenabled::text AS etat FROM pg_trigger t
         JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc f ON f.oid = t.tgfoid WHERE NOT t.tgisinternal AND c.relname = $1 ORDER BY 1`, [TABLE]);
+      // Lot K-6a (migration 20261225200000_location_financee) : une location financée n'a pas d'information avant reconduction,
+      // refusée à l'insertion (déclencheur éprouvé en SQL direct par contrats-recurrents-location.test.mjs).
       assert.deepEqual(declencheurs.map((d) => [d.nom, d.fonction, d.etat]), [
+        ['information_reconduction_location', 'garder_information_reconduction_location', 'O'],
         ['information_reconduction_protegee', 'proteger_information_reconduction', 'O'],
         ['information_reconduction_sans_vidage', 'refuser_vidage_journal_conserve', 'O'],
       ]);

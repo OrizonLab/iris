@@ -112,8 +112,16 @@ const FUSEAU = 'Europe/Paris';
 // la date d'effet, null sans correction, éprouvés par contrats-recurrents-correction-resiliation.test.mjs.
 // Lot K-3b-3 : le canal de la résiliation, sa précision et sa date d'envoi (`resiliationCanal`, `resiliationCanalPrecision`,
 // `resiliationEnvoyeeLe`), null sans résiliation, éprouvés par contrats-recurrents-confirmation-resiliation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
-const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
+// Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
+// autre type, et, sur la fiche, la date de fin d'une location (null ici, calculée à la lecture et absente du journal) ;
+// éprouvés par contrats-recurrents-location.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
+// Fiche sans la date de fin d'une location (lot K-6a), une fois vérifié qu'elle est null : le journal et la liste ne la portent pas.
+const sansFinLocation = (fiche) => {
+  assert.equal(fiche.dateFinLocation, null, 'hors location : aucune date de fin de location');
+  return Object.fromEntries(Object.entries(fiche).filter(([cle]) => cle !== 'dateFinLocation'));
+};
 // Clés exactes d'une ligne : aucun total, aucun montant dérivé, aucun prix d'achat (cadrage v2, Q7 et N12).
 // Correctif du 05-12-2026 : prix d'une période saisi à la main (`prixPeriodeHt`), facultatif.
 const CLES_LIGNE = ['catalogueFamille', 'catalogueId', 'contratRecurrentId', 'createdAt', 'createdById', 'dateDebut', 'dateFin', 'designation', 'id', 'nature', 'ordre', 'periodePrix', 'prixPeriodeHt', 'prixUnitaireHt', 'quantite', 'reference', 'tauxTva', 'unite'];
@@ -707,7 +715,7 @@ if (!TEST_DATABASE_URL) {
           for (const [cle, valeur] of Object.entries(attendu)) assert.deepEqual(ligne[cle], valeur, `${compte}, ligne ${j} : ${cle}`);
         }
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée, aucune AJOUT_LIGNE`);
-        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, sansChiffres(res.body), null), `${compte} : entrée CREATION, lignes comprises, sans les chiffres affichés`);
+        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, sansFinLocation(sansChiffres(res.body)), null), `${compte} : entrée CREATION, lignes comprises, sans les chiffres affichés`);
         assert.equal(nouvelles[0].apres.lignes.length, listes[i].length, `${compte} : les lignes dans l’après`);
       }
       // Valeurs exactes de la première liste, relues en texte décimal : un prix annuel n'est ni converti ni divisé.
@@ -1037,7 +1045,7 @@ if (!TEST_DATABASE_URL) {
         const liste = await ok(appeler('get', '/contrats-recurrents', undefined, auth));
         const lu = liste.find((c) => c.id === contrat.id);
         assert.deepEqual(trie(Object.keys(lu)), CLES_CONTRAT, `${compte} : la liste ne porte pas les lignes`);
-        assert.deepEqual(lu, sans(fiche, ['lignes']), `${compte} : la liste est la fiche sans ses lignes`);
+        assert.deepEqual(lu, sans(sansFinLocation(fiche), ['lignes']), `${compte} : la liste est la fiche sans ses lignes (ni, depuis K-6a, la date de fin d’une location)`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${contrat.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['CLOTURE_LIGNE', 'AJOUT_LIGNE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
       }

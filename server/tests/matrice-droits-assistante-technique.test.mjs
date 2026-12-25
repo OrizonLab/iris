@@ -95,6 +95,8 @@ const INDIVIDUELS = ['individuels.txt', 'individuels-sans-gain.txt'];
 // Références où les lectures (GET) nomment l'entrée de journal lue (« … par X ← X route … ») : la lecture d'une entrée
 // par AT est comparée à celle d'AD, qui lit toutes les entrées.
 const LECTURES_DES_JOURNAUX = ['journaux.txt', 'factures.txt', 'montants.txt'];
+// Lectures du journal des paramètres et des droits (requireAdmin), refusées à AT comme à CT (lot K-6a, règle nommée dans regle()).
+const ROUTES_JOURNAL_ADMINISTRATION = ['GET /api/journal-administration', 'GET /api/journal-administration/export.csv'];
 // Références où un compte refusé à l'entrée d'une route n'est pas rejoué (cadrage de D1a-5b et suivants) : AT n'y a pas de
 // ligne sur une route de REFUS, là où CT en a.
 const SANS_REFUS_REJOUES = ['ecritures-modifications.txt', 'montants.txt', 'journaux.txt', 'factures.txt'];
@@ -230,6 +232,11 @@ for (const route of ROUTES_COMME_AD_JOURNAL_CLIENTS) ROUTES_COMME_AD.add(route);
 // et les listes officielles restent à l'administration (requireAdmin) : AT y suit la règle de CT, refus de l'administration.
 const ROUTES_COMME_AD_FE2B1 = ['GET /api/cas-tva-zero/actifs'];
 for (const route of ROUTES_COMME_AD_FE2B1) ROUTES_COMME_AD.add(route);
+// Lot K-6a (réponses de Nelson du 25-12-2026 à Q-K6-1 à Q-K6-5 ; issue #1049, choix par défaut 4, à confirmer) : le référentiel
+// des financeurs d'une location financée, lu, complété, désactivé et réactivé sous la garde du registre des contrats récurrents
+// (requireGestionContratsRecurrents), donc par AT comme par l'administration.
+const ROUTES_COMME_AD_K6A = ['GET /api/financeurs', 'POST /api/financeurs', 'PATCH /api/financeurs/:id'];
+for (const route of ROUTES_COMME_AD_K6A) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];
@@ -513,6 +520,12 @@ function regle(fichier, cle, lignes) {
     return { modele: 'AD', attendu: ad };
   }
   if (/^droit chantiers:write/.test(contexte ?? '') && !route.startsWith('GET ')) return { modele: 'nommé', attendu: undefined };
+  // Lot K-6a : le journal des paramètres et des droits (GET /api/journal-administration et son export) reste à l'administration
+  // (requireAdmin). L'assistante technique, autrice d'une entrée FINANCEUR par le référentiel des financeurs (garde du registre
+  // des contrats récurrents), y reçoit le refus de CT, et non la lecture d'AD : règle nommée, limitée à ces deux routes.
+  if (LECTURES_DES_JOURNAUX.includes(fichier) && ROUTES_JOURNAL_ADMINISTRATION.includes(route)) {
+    return { modele: 'CT', attendu: lignes.CT.get(cle), absentAdmis: true };
+  }
   // Lectures des entrées de journal : comme AD, qui lit toutes les entrées.
   if (LECTURES_DES_JOURNAUX.includes(fichier) && route.startsWith('GET ')) {
     return { modele: 'AD', attendu: lignes.AD.get(cle), absentAdmis: true };

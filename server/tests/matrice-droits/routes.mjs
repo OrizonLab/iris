@@ -270,6 +270,15 @@ export const ROUTES_SESSION = {
   // contrats-recurrents-engagement-restant.test.mjs.
   'GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture': L('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/engagement-restant/facture': A('contrat-recurrent'),
+  // Référentiel des financeurs d'une location financée (lot K-6a ; réponses de Nelson du 25-12-2026 à Q-K6-1 à Q-K6-5, issue
+  // #1049, choix par défaut 1 à 4, à confirmer) : garde requireGestionContratsRecurrents (administration et assistante technique),
+  // en session seulement, aucune route /api/v1 ; aucun contrôle de droit ni de périmètre après la garde. Écritures (a) : un corps
+  // vide est refusé avant toute écriture (ajout : 400, fiche client requise ; modification : 400, activation requise, avant le 404
+  // d'un financeur inexistant). Cible de la modification : la famille financeur de donnees.mjs. Leurs réponses, leurs refus et
+  // leurs entrées au journal sont éprouvés par contrats-recurrents-location.test.mjs.
+  'GET /api/financeurs': L(),
+  'POST /api/financeurs': A(),
+  'PATCH /api/financeurs/:id': A('financeur'),
   // --- Interventions SAV ---
   'POST /api/interventions': A(),
   'GET /api/interventions': L(),

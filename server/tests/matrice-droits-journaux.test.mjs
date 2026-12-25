@@ -803,6 +803,14 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PUT /api/clients/:id', 'client-desactive', 'défaut, corps actif=oui', () => ({ actif: true }), { source: 'nouvelle' });
       }
 
+      // Référentiel des financeurs (lot K-6a ; issue #1049, choix par défaut 2 et 4, à confirmer) : ajout et désactivation, au
+      // journal des paramètres et des droits (domaine REGLAGES, type FINANCEUR), au nom de leur auteur ; joués par
+      // l'administration et l'assistante technique (garde du registre des contrats récurrents). Corps de 5b.
+      for (const compte of [SA, 'AD', 'DIR', 'AT']) {
+        ajouter(compte, 'POST /api/financeurs', SANS_CIBLE, 'défaut, corps fiche client-actif', () => ({ clientId: d.clientActif }));
+        ajouter(compte, 'PATCH /api/financeurs/:id', 'financeur-actif', 'défaut, corps actif=non', () => ({ actif: false }));
+      }
+
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.
       for (const compte of [SA, 'AD', 'DIR']) {

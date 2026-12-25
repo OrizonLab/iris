@@ -72,13 +72,13 @@ FOR EACH ROW EXECUTE FUNCTION figer_financeur_contrat_recurrent();
 CREATE FUNCTION refuser_si_location(contrat_id TEXT, objet TEXT) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   IF contrat_id IS NOT NULL AND EXISTS (SELECT 1 FROM "ContratRecurrent" WHERE "id" = contrat_id AND "type" = 'LOCATION') THEN
-    RAISE EXCEPTION 'Location financée : elle n''a pas de %.', objet USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'Location financée : elle n''a pas %.', objet USING ERRCODE = 'check_violation';
   END IF;
 END $$;
 
 CREATE FUNCTION garder_ligne_location() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM refuser_si_location(NEW."contratRecurrentId", 'ligne de prix');
+  PERFORM refuser_si_location(NEW."contratRecurrentId", 'de ligne de prix');
   RETURN NEW;
 END $$;
 CREATE TRIGGER ligne_contrat_recurrent_location BEFORE INSERT OR UPDATE OF "contratRecurrentId" ON "ContratRecurrentLigne"
@@ -86,7 +86,7 @@ FOR EACH ROW EXECUTE FUNCTION garder_ligne_location();
 
 CREATE FUNCTION garder_facture_location() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM refuser_si_location(NEW."contratRecurrentId", 'facture : les loyers sont facturés par le financeur');
+  PERFORM refuser_si_location(NEW."contratRecurrentId", 'de facture : les loyers sont facturés par le financeur');
   RETURN NEW;
 END $$;
 CREATE TRIGGER facture_contrat_recurrent_location BEFORE INSERT OR UPDATE OF "contratRecurrentId" ON "Facture"
@@ -94,7 +94,7 @@ FOR EACH ROW EXECUTE FUNCTION garder_facture_location();
 
 CREATE FUNCTION garder_maintenance_location() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM refuser_si_location(NEW."contratRecurrentId", 'contrat de maintenance rattaché');
+  PERFORM refuser_si_location(NEW."contratRecurrentId", 'de contrat de maintenance rattaché');
   RETURN NEW;
 END $$;
 CREATE TRIGGER contrat_maintenance_location BEFORE INSERT OR UPDATE OF "contratRecurrentId" ON "ContratMaintenance"
@@ -102,7 +102,7 @@ FOR EACH ROW EXECUTE FUNCTION garder_maintenance_location();
 
 CREATE FUNCTION garder_information_reconduction_location() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM refuser_si_location(NEW."contratRecurrentId", 'information avant reconduction');
+  PERFORM refuser_si_location(NEW."contratRecurrentId", 'd''information avant reconduction');
   RETURN NEW;
 END $$;
 CREATE TRIGGER information_reconduction_location BEFORE INSERT ON "InformationReconduction"

@@ -355,6 +355,14 @@ export const FAMILLES = {
     libelle: 'gel en cas de litige',
     cibles: [C('gel-client-desactive', 'gel posé sur le client désactivé'), C(INEXISTANT, 'identifiant absent')],
   },
+  // Lot K-6a : un financeur actif, posé en base par le jeu de données (référentiel vide à l'installation ; aucune entrée au
+  // journal d'administration, que les lectures du journal ne voient donc pas), sur la fiche de client-desactive, désactivée après
+  // son ajout : sa désactivation reste admise, et la fiche de client-actif, qui n'est pas financeur, sert au corps valide de
+  // l'ajout (matrices des modifications et des journaux).
+  financeur: {
+    libelle: 'financeur',
+    cibles: [C('financeur-actif', 'financeur actif sur la fiche de client-desactive (désactivée après son ajout), sans contrat'), C(INEXISTANT, 'identifiant absent')],
+  },
   'ligne-facture': {
     libelle: 'ligne de facture : couple pièce et ligne',
     cibles: [
@@ -715,6 +723,9 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('cas-tva-zero', 'cas-tva-zero-actif', { id: casTvaZero.id, version: casTvaZero.updatedAt.toISOString() });
   const correspondance = await prisma.correspondanceUnite.create({ data: { unite: 'TEST heure matrice', uniteCode: 'HUR' }, select: { id: true } });
   fixer('correspondance-unite', 'correspondance-unite', { id: correspondance.id });
+  // Lot K-6a : financeur posé en base sur la fiche de client-desactive, encore active ici (désactivée plus bas, en dernier).
+  const financeur = await prisma.financeur.create({ data: { clientId: clientDesactive.id }, select: { id: true } });
+  fixer('financeur', 'financeur-actif', { id: financeur.id });
 
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);
@@ -781,6 +792,10 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
   assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: comptes.CT.id } })).responsableHierarchiqueId, comptes['CT-N1'].id, 'CT rattaché à CT-N1');
   assert.equal((await prisma.intervenant.findUniqueOrThrow({ where: { id: intervenants.ficheTech } })).userId, comptes.TECH.id, 'fiche du technicien reliée');
   assert.equal(await prisma.intervenant.count({ where: { userId: comptes['TECH-SANS-FICHE'].id } }), 0, 'TECH-SANS-FICHE sans fiche');
+  // Lot K-6a : financeur-actif, actif, sans contrat, sur la fiche de client-desactive, désactivée ; seul financeur du jeu.
+  const financeur = await prisma.financeur.findUniqueOrThrow({ where: { id: ids('financeur', 'financeur-actif').id }, select: { actif: true, clientId: true, client: { select: { actif: true } }, _count: { select: { contratsRecurrents: true } } } });
+  assert.deepEqual(financeur, { actif: true, clientId: ids('client', 'client-desactive').id, client: { actif: false }, _count: { contratsRecurrents: 0 } }, 'faits de financeur-actif');
+  assert.equal(await prisma.financeur.count(), 1, 'un seul financeur dans le jeu');
   const intervention = async (nom) => prisma.intervention.findUniqueOrThrow({
     where: { id: ids('intervention', nom).id },
     select: { statut: true, chantierId: true, createdById: true, contratMaintenanceId: true, affectations: { select: { intervenantId: true } } },

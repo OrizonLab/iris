@@ -33,6 +33,9 @@ test('les autres champs du journal se lisent en clair, le type de compte sous so
   assert.equal(lisible('MESSAGERIE', 'nom'), 'MESSAGERIE');
   assert.equal(lisible('MICROSOFT_365'), 'MICROSOFT_365');
   assert.equal(CHAMPS_JOURNAL.role, 'Type de compte');
+  // Lot K-6a : l'ajout d'un financeur journalise sa fiche client (financeurs.ts, apres.client) et son activation.
+  assert.equal(CHAMPS_JOURNAL.client, 'Fiche client');
+  assert.equal(CHAMPS_JOURNAL.actif, 'Actif');
   assert.equal(CHAMPS_JOURNAL.joursSansSaisie, 'Jours sans saisie');
   assert.equal(CHAMPS_JOURNAL.prixVenteHt, 'Prix de vente HT à l’heure, hors contrat');
 });

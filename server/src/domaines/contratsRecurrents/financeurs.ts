@@ -42,10 +42,12 @@ export async function financeurPourLocation(
     return refus(409, 'La location financée à un particulier n’est pas encore prise en charge dans Iris.');
   }
   if (typeof financeurId !== 'string' || !financeurId) return refus(400, 'Choisissez le financeur de la location.');
-  const financeur = await tx.financeur.findUnique({ where: { id: financeurId }, include: { client: { select: { actif: true } } } });
+  const financeur = await tx.financeur.findUnique({ where: { id: financeurId }, include: { client: { select: { actif: true, typeClient: true } } } });
   if (!financeur) return refus(404, REFUS_INTROUVABLE);
   if (!financeur.actif) return refus(409, 'Ce financeur est désactivé : il ne reçoit plus de nouvelle location.');
   if (!financeur.client.actif) return refus(409, 'La fiche client de ce financeur est désactivée.');
+  // Fiche client passée en particulier depuis l'ajout du financeur : elle ne finance plus de nouvelle location.
+  if (financeur.client.typeClient === TYPE_CLIENT_PARTICULIER) return refus(409, REFUS_PARTICULIER_FINANCEUR);
   if (financeur.clientId === locataire.id) return refus(409, 'Le client locataire et le financeur doivent être deux fiches client différentes.');
   return { id: financeur.id };
 }

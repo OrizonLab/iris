@@ -30,6 +30,14 @@
 // (vides ici), comme l'« après » de l'entrée CREATION ; la liste et les entrées MODIFICATION, CLOTURE et ANNULATION ne
 // les portent pas (cadrage K-1a-2, v2, N6). Seules ces adaptations sont faites ici.
 //
+// Lot K-6a (location financée ; réponses de Nelson du 25-12-2026 aux questions Q-K6-1 à Q-K6-5, issue #1049) : le type
+// LOCATION entre au registre, éprouvé par contrats-recurrents-location.test.mjs. Adaptations seules faites ici : le message
+// du type invalide nomme « Location financée » ; un contrat porte quatre clés de plus (`financeur`, `financeurId`,
+// `numeroDossier`, `loyerHt`, toutes null hors location), et la fiche et la réponse de la création, `dateFinLocation` (null
+// hors location ; calculée à la lecture, ni en base ni au journal) ; « LOCATION » n'est plus refusé par
+// ContratRecurrent_type_check (une location sans financeur l'est par ContratRecurrent_location_check, éprouvée dans le
+// fichier du lot), ni par la validation du type à la création : un type inconnu les remplace.
+//
 // Lot K-1a-3 (écran du registre ; #710, N1 ; consigne des tests de K-1a-3, point 2 ; choix par défaut, le plus restrictif,
 // à confirmer) : la clôture et l'annulation d'un contrat récurrent sont refusées (409) tant qu'un contrat de maintenance
 // actif ou suspendu lui est rattaché ; un contrat de maintenance terminé, ou annulé avec son devis, reste rattaché comme
@@ -70,7 +78,8 @@ const REFUS = {
   perime: 'Le contrat a été modifié depuis l’ouverture de l’éditeur : actualisez la fiche.',
   inchange: 'Le contrat est inchangé.',
   statutInvalide: 'Statut de contrat récurrent invalide : terminé ou annulé.',
-  type: 'Le type du contrat doit être « Abonnement » ou « Maintenance ».',
+  // Lot K-6a : le type LOCATION (location financée) s'ajoute aux deux autres.
+  type: 'Le type du contrat doit être « Abonnement », « Maintenance » ou « Location financée ».',
   libelle: 'Le libellé du contrat doit contenir entre 3 et 200 caractères, sans caractère de contrôle.',
   dateDebut: 'La date de début doit être valide au format JJ-MM-AAAA.',
   dateSignature: 'La date de signature doit être valide au format JJ-MM-AAAA, ou vide.',
@@ -112,9 +121,18 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // contrats-recurrents-correction-resiliation.test.mjs.
 // Lot K-3b-3 : le canal de la résiliation, sa précision et sa date d'envoi (`resiliationCanal`, `resiliationCanalPrecision`,
 // `resiliationEnvoyeeLe`), null sans résiliation, éprouvés par contrats-recurrents-confirmation-resiliation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
-// Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix.
-const CLES_FICHE = [...CLES_CONTRAT, 'lignes'].sort();
+// Lot K-6a : le financeur (avec la raison sociale de sa fiche client), son identifiant, le numéro de dossier et le loyer
+// indicatif d'une location financée, null pour un autre type, éprouvés par contrats-recurrents-location.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix. Lot K-6a : et la
+// date de fin d'une location (null pour un autre type), calculée à la lecture.
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
+// Fiche sans ce que le journal ne garde pas (lot K-6a : la date de fin d'une location, calculée à la lecture), une fois
+// vérifié qu'elle est null (aucune location dans ce fichier).
+const sansFinLocation = (fiche) => {
+  assert.equal(fiche.dateFinLocation, null, 'hors location : aucune date de fin de location');
+  return Object.fromEntries(Object.entries(fiche).filter(([cle]) => cle !== 'dateFinLocation'));
+};
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const trie = (liste) => [...liste].sort();
 
@@ -195,7 +213,8 @@ if (!TEST_DATABASE_URL) {
     const ficheContrat = async (id) => {
       const fiche = await ok(appeler('get', `/contrats-recurrents/${id}`));
       assert.ok(Array.isArray(fiche.lignes), `fiche ${id} : lignes de prix en liste`);
-      return sans(fiche, ['lignes']);
+      // Lot K-6a : ni la date de fin d'une location (null ici), que ces entrées ne portent pas.
+      return sans(sansFinLocation(fiche), ['lignes']);
     };
 
     // Un refus : statut et message attendus, empreinte de toute la base inchangée.
@@ -464,11 +483,13 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(res.body.lignes, [], `${compte} : aucune ligne de prix`);
         assert.deepEqual(res.body.client, { id: client.id, raisonSociale: client.raisonSociale }, `${compte} : client de la réponse`);
         assert.equal(res.body.contratMaintenance, null, `${compte} : aucun contrat de maintenance rattaché`);
+        // Lot K-6a : ni financeur, ni date de fin de location hors location.
+        assert.deepEqual([res.body.financeur, res.body.dateFinLocation], [null, null], `${compte} : hors location, ni financeur ni date de fin`);
         const relu = json(await ligneContrat(res.body.id));
-        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, ...attendus[i] }, `${compte} : ligne relue en base`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
+        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, financeurId: null, numeroDossier: null, loyerHt: null, ...attendus[i] }, `${compte} : ligne relue en base`);
+        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes', 'financeur', 'dateFinLocation']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
-        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, res.body, null), `${compte} : entrée de création`);
+        assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, sansFinLocation(res.body), null), `${compte} : entrée de création`);
       }
     });
 
@@ -488,7 +509,7 @@ if (!TEST_DATABASE_URL) {
 
     // Chaque champ invalide, les autres valides : 400 au message exact, rien d'écrit. Écarte : une valeur par défaut posée
     // à la place d'un champ absent (périodicité, terme, durée d'engagement, reconduction : « pas de valeurs par defaut ») ;
-    // la location acceptée avant son sous-lot ; une périodicité hors de 1, 3, 6 et 12 (2, 4, 24…) ou décimale acceptée ;
+    // un type inconnu accepté (depuis K-6a, LOCATION est la location financée, éprouvée par contrats-recurrents-location.test.mjs) ; une périodicité hors de 1, 3, 6 et 12 (2, 4, 24…) ou décimale acceptée ;
     // un terme lu sans casse ; une durée d'engagement absente lue comme « sans engagement » (la clé est obligatoire) ; une
     // durée hors des bornes (11, 61) ou décimale acceptée ; une reconduction lue d'une chaîne « true » ou de 1 ; une
     // reconduction acceptée sans engagement ; une date impossible (31-02) ou d'un autre format acceptée ; un libellé avec
@@ -498,7 +519,7 @@ if (!TEST_DATABASE_URL) {
       const base = corpsCreation(client.id);
       const sansCle = (cle) => sans(base, [cle]);
       const cas = [
-        ['type absent', sansCle('type'), REFUS.type], ['type LOCATION', { ...base, type: 'LOCATION' }, REFUS.type],
+        ['type absent', sansCle('type'), REFUS.type], ['type LOCATION_PROPRE', { ...base, type: 'LOCATION_PROPRE' }, REFUS.type], ['type location en minuscules', { ...base, type: 'location' }, REFUS.type],
         ['type en minuscules', { ...base, type: 'abonnement' }, REFUS.type], ['type inconnu', { ...base, type: 'AUTRE' }, REFUS.type],
         ['libellé absent', sansCle('libelle'), REFUS.libelle], ['libellé de 2 caractères', { ...base, libelle: 'ab' }, REFUS.libelle],
         ['libellé de 2 caractères entouré d’espaces', { ...base, libelle: '   ab   ' }, REFUS.libelle], ['libellé de 201 caractères', { ...base, libelle: 'x'.repeat(201) }, REFUS.libelle],
@@ -630,7 +651,7 @@ if (!TEST_DATABASE_URL) {
         // Lot K-1a-2 : la fiche porte en plus les lignes de prix (aucune ici), que la liste ne porte pas.
         assert.deepEqual(trie(Object.keys(fiche)), CLES_FICHE, `${compte} : clés de la fiche`);
         assert.deepEqual(fiche.lignes, [], `${compte} : aucune ligne de prix`);
-        assert.deepEqual(sans(fiche, ['lignes']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes`);
+        assert.deepEqual(sans(sansFinLocation(fiche), ['lignes']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (et, depuis K-6a, la date de fin d’une location)`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${second.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['MODIFICATION', 'RATTACHEMENT_MAINTENANCE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
         assert.ok(journal.every((e) => e.cible === 'CONTRAT_RECURRENT' && e.contratRecurrentId === second.id && e.cibleId === second.id), `${compte} : seules les entrées du contrat`);
@@ -679,7 +700,8 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${compte} : seuls le contrat et le journal sont écrits`);
         const relu = json(await ligneContrat(contrat.id));
         assert.deepEqual(sans(relu, ['updatedAt']), sans({ ...ligneAvant, ...attendu }, ['updatedAt']), `${compte} : seul le champ envoyé change`);
-        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
+        assert.equal(res.body.financeur, null, `${compte} : hors location, aucun financeur (lot K-6a)`);
+        assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'financeur']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(contrat.id, 'MODIFICATION', auteur, avant, res.body, motif), `${compte} : entrée de modification`);
         assert.deepEqual(trie(Object.keys(nouvelles[0].avant)), CLES_CONTRAT, `${compte} : l’avant a la forme du contrat rendu`);
@@ -1339,7 +1361,9 @@ if (!TEST_DATABASE_URL) {
     test('base : chaque CHECK de ContratRecurrent refuse sa valeur interdite, sous son nom (type, statut, périodicité, terme, engagement, reconduction, dates, libellé), et admet les lignes valides', async () => {
       const client = await creerClient('SQL');
       const cas = [
-        ['ContratRecurrent_type_check', { type: 'LOCATION' }], ['ContratRecurrent_type_check', { type: 'abonnement' }],
+        // Lot K-6a : LOCATION est un type admis (location financée, contrainte ContratRecurrent_location_check éprouvée par
+        // contrats-recurrents-location.test.mjs) ; un type inconnu reste refusé par cette contrainte.
+        ['ContratRecurrent_type_check', { type: 'LOCATION_PROPRE' }], ['ContratRecurrent_type_check', { type: 'abonnement' }], ['ContratRecurrent_type_check', { type: 'location' }],
         ['ContratRecurrent_statut_check', { statut: 'BROUILLON' }], ['ContratRecurrent_statut_check', { statut: 'SUSPENDU' }],
         ['ContratRecurrent_periodicite_check', { periodiciteFacturationMois: 2 }], ['ContratRecurrent_periodicite_check', { periodiciteFacturationMois: 24 }],
         ['ContratRecurrent_terme_check', { terme: 'MENSUEL' }],
