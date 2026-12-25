@@ -24,9 +24,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  abonnementEnEdition, abonnementVide, corpsAbonnementDevis, resumeAbonnementDevis, type AbonnementDevisLu, type SaisieAbonnementDevis,
+  abonnementEnEdition, abonnementVide, contexteLignesAbonnement, corpsAbonnementDevis, ligneAbonnementModifiee, prixPeriodeEnvoyeDevis, resumeAbonnementDevis,
+  type AbonnementDevisLu, type SaisieAbonnementDevis,
 } from '../src/lib/abonnementDevis.ts';
-import { ligneVide } from '../src/lib/contratsRecurrents.ts';
+import { apercuPrixLigne, ligneVide } from '../src/lib/contratsRecurrents.ts';
 
 type LigneAbonnementSaisie = SaisieAbonnementDevis['lignes'][number];
 type Corps = Record<string, unknown> & { lignes?: Record<string, unknown>[] };
@@ -324,4 +325,66 @@ test('résumé de la liste : « Abonnement trimestriel à échoir : 205,69 € T
     'Abonnement semestriel à terme échu : 144,60 € TTC par semestre (120,50 € HT) · début le 01-07-2027');
   assert.equal(resumeAbonnementDevis({ ...LU_A, periodiciteFacturationMois: 12, terme: 'A_ECHOIR', dateDebutPrevue: null, totaux } as AbonnementDevisLu),
     'Abonnement annuel à échoir : 144,60 € TTC par an (120,50 € HT)');
+});
+
+// --- Audit des montants de K-5b (dca78d1b) ---
+
+// Prix de période enregistré, puis abonnement rendu non remisable (mensuel, ou à terme échu) : le prix n'est plus envoyé (le
+// serveur refuse un prix de période hors d'un abonnement remisable : « REFUS_PRIX_PERIODE_NON_REMISABLE », et l'écran cache le
+// champ, donc « Reprendre le prix calculé avec la remise »). Écarte la lecture littérale « envoyé […] s'il était enregistré » sans
+// la garde de l'abonnement remisable.
+test('prix de la période enregistré : plus envoyé quand l’abonnement modifié n’est plus remisable (mensuel ou à terme échu)', () => {
+  for (const extra of [{ periodiciteFacturationMois: '1' }, { terme: 'ECHU' as const }]) {
+    const saisie = { ...abonnementEnEdition(LU_A), ...extra };
+    assert.equal(saisie.lignes[2].prixPeriodeHt, '63,31', 'prix enregistré repris dans la saisie');
+    const ligne3 = envoye(saisie).lignes![2];
+    assert.equal(ligne3.ligneId, 'ligne-a-3');
+    assert.equal('prixPeriodeHt' in ligne3, false, `${JSON.stringify(extra)} : aucun prix de période envoyé`);
+  }
+});
+
+// Cadrage : « quantité à trois décimales » (motif MOTIF_QUANTITE_DEVIS, Decimal à trois décimales en base) ; une ligne enregistrée
+// relue sans perte : 0,125 reste 0,125 (et non 0,13, qui changerait son montant au renvoi), un prix à une décimale reste tel quel.
+test('modification d’un brouillon : quantité à trois décimales et prix relus sans perte de précision, renvoyés tels quels', () => {
+  const lu = { ...LU_A, lignes: [{ ...LU_A.lignes[0], quantite: 0.125, prixUnitaireHt: 1234.5 }, { ...LU_A.lignes[1], quantite: 999999999.999, prixUnitaireHt: 9999999999.99 }] } as AbonnementDevisLu;
+  const saisie = abonnementEnEdition(lu);
+  assert.deepEqual(saisie.lignes.map((l) => [l.quantite, l.prixUnitaireHt]), [['0,125', '1234,5'], ['999999999,999', '9999999999,99']]);
+  assert.deepEqual(envoye(saisie).lignes!.map((l) => [l.quantite, l.prixUnitaireHt]), [['0,125', '1234,5'], ['999999999,999', '9999999999,99']]);
+});
+
+// Aperçu d'une ligne enregistrée dont le prix de période est égal au prix prérempli : le corps le renvoie (prix enregistré
+// gardé), donc l'aperçu doit le chiffrer comme le serveur, quantité × prix de la période, un arrondi : 2 × 64,99 = 129,98 €,
+// remise affichée (133,32 − 129,98) / 133,32 = 2,505… % → 2,51 % ; et non 2 × 22,22 × 3 × 0,975 = 129,987 → 129,99 € (ligne qui
+// suit la remise), ce que montre l'aperçu d'une ligne nouvelle au même prix, que le corps n'envoie pas.
+test('aperçu d’une ligne enregistrée au prix de période égal au prérempli : le montant que le serveur enregistrera', () => {
+  const saisie = { ...abonnementVide(), periodiciteFacturationMois: '3', terme: 'A_ECHOIR' as const, tauxRemise: '2,5' };
+  const contexte = contexteLignesAbonnement(saisie);
+  const enregistree = ligne({ designation: 'TEST Détecteur', nature: 'PRESTATION', quantite: '2', prixUnitaireHt: '22,22', prixPeriodeHt: '64,99', tauxTva: '20', ligneId: 'ligne-1' });
+  const nouvelle = { ...enregistree, ligneId: null };
+  assert.equal(prixPeriodeEnvoyeDevis(enregistree, contexte), '64,99');
+  assert.equal(prixPeriodeEnvoyeDevis(nouvelle, contexte), null);
+  assert.equal(envoye({ ...saisie, lignes: [enregistree] }).lignes![0].prixPeriodeHt, '64,99', 'corps : prix enregistré renvoyé');
+  const regle = (l: typeof enregistree) => apercuPrixLigne(l, contexte, (x, c) => prixPeriodeEnvoyeDevis({ ...x, ligneId: l.ligneId }, c));
+  assert.deepEqual(regle(enregistree), { prixMensuelBase: 44.44, prixPeriode: 129.98, equivalentMensuel: 43.33, remiseAffichee: 2.51, horsBornes: false });
+  assert.deepEqual(regle(nouvelle), { prixMensuelBase: 44.44, prixPeriode: 129.99, equivalentMensuel: 43.33, remiseAffichee: 2.5, horsBornes: false });
+});
+
+// Fiche du catalogue d'une ligne enregistrée : le serveur garde la copie d'une ligne reprise par `ligneId` (K-5a-1, choix 6) ;
+// une autre fiche reprise, ou la fiche déliée, fait donc une ligne nouvelle (`ligneId` null), copiée de la fiche choisie ou sans
+// fiche ; sinon la référence imprimée resterait celle de l'ancienne fiche. Une autre saisie garde l'identifiant.
+test('ligne enregistrée modifiée : identifiant gardé tant que la fiche ne change pas ; autre fiche reprise ou fiche déliée : ligne nouvelle', () => {
+  const ficheA = { famille: 'prestations' as const, id: 'fiche-a', reference: 'TEST-A' };
+  const ficheB = { famille: 'prestations' as const, id: 'fiche-b', reference: 'TEST-B' };
+  const liee = ligne({ designation: 'TEST A', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '10', tauxTva: '20', catalogue: ficheA, ligneId: 'ligne-1' });
+  const libre = ligne({ designation: 'TEST libre', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '10', tauxTva: '20', ligneId: 'ligne-2' });
+  assert.equal(ligneAbonnementModifiee(liee, { ...liee, designation: 'TEST A modifiée', quantite: '2' }).ligneId, 'ligne-1', 'même fiche');
+  assert.equal(ligneAbonnementModifiee(liee, { ...liee, catalogue: { ...ficheA } }).ligneId, 'ligne-1', 'même fiche, autre objet');
+  assert.equal(ligneAbonnementModifiee(liee, { ...liee, designation: 'TEST B', catalogue: ficheB }).ligneId, null, 'autre fiche reprise');
+  assert.equal(ligneAbonnementModifiee(liee, { ...liee, catalogue: null }).ligneId, null, 'fiche déliée');
+  assert.equal(ligneAbonnementModifiee(libre, { ...libre, prixUnitaireHt: '12' }).ligneId, 'ligne-2', 'ligne libre modifiée');
+  assert.equal(ligneAbonnementModifiee(libre, { ...libre, catalogue: ficheB }).ligneId, null, 'ligne libre reprise d’une fiche');
+  const modifiee = ligneAbonnementModifiee(liee, { ...liee, designation: 'TEST B', catalogue: ficheB });
+  assert.deepEqual(envoye({ ...saisieA(), lignes: [modifiee] }).lignes![0], {
+    designation: 'TEST B', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '10', periodePrix: 'MOIS', tauxTva: '20', catalogueFamille: 'prestations', catalogueId: 'fiche-b', ligneId: null,
+  });
 });

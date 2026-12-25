@@ -369,6 +369,12 @@ test('un commercial crée un devis d’abonnement seul : la dernière ligne à p
   await pageAdmin.goto('/devis', { waitUntil: 'networkidle' });
   await expect(ligneDeListe(pageAdmin, objet).getByRole('button', { name: 'Créer l’abonnement', exact: true })).toBeVisible();
   await expect(ligneDeListe(pageAdmin, objet).getByRole('button', { name: 'Ouvrir le chantier', exact: true })).toHaveCount(0);
+  // L'assistante technique gère aussi les contrats récurrents (gereLesContratsRecurrents, comme le serveur) : elle voit le bouton.
+  // Écarte un bouton réservé à l'administration (isAdminRole au lieu de gereLesContratsRecurrents).
+  const assistante = await o.compte('ASSISTANTE_TECHNIQUE', 'Assistante', suffixe);
+  const pageAssistante = await connexion(assistante);
+  await pageAssistante.goto('/devis', { waitUntil: 'networkidle' });
+  await expect(ligneDeListe(pageAssistante, objet).getByRole('button', { name: 'Créer l’abonnement', exact: true })).toBeVisible();
 });
 
 // Les taux de la société sont réglés à d'autres valeurs que celles du brouillon (remise trimestrielle 5 %, augmentation 1 %) :
@@ -713,4 +719,138 @@ test('brouillon avec abonnement, case décochée puis recochée : bloc neuf, san
   await liste(bloc, 'Périodicité de facturation').selectOption({ label: 'Trimestrielle' });
   await liste(bloc, 'Terme').selectOption({ label: 'À échoir' });
   await expect(champ.remise(bloc)).toHaveValue('5');
+});
+
+// --- Audit des montants de K-5b (dca78d1b) ---
+
+// Aperçu d'une ligne enregistrée dont le prix de période égale le prix prérempli : le corps renvoie ce prix (ligne gardée), donc
+// l'aperçu chiffre ce que le serveur enregistrera. Brouillon à 2,6 % de remise, ligne 2 × 22,22 € au prix de période saisi 64,99 € ;
+// remise ramenée à 2,5 % : le prérempli d'une unité devient 64,99 €. Serveur : 2 × 64,99 = 129,98 € ; et non 2 × 22,22 × 3 × 0,975
+// = 129,987 → 129,99 €, ce que l'aperçu montrait en suivant la remise.
+test('brouillon : l’aperçu d’une ligne enregistrée au prix de période égal au prérempli montre le montant enregistré', async ({ connexion, request, session, creerClient }) => {
+  const o = outils(request, session.token);
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  const client = await creerClient(`K-5b aperçu ${suffixe}`, true);
+  const admin = await o.compte('ADMIN', 'Administrateur', suffixe);
+  const objet = `Aperçu prix enregistré ${suffixe}`;
+  const cree = await o.envoyer<{ id: string }>('post', '/devis', { clientId: client.id, objet, acompteExige: false, lignes: [PRIX_UNIQUE_API], abonnement: abonnementApi({
+    tauxRemise: '2,6', lignes: [{ designation: 'Détecteur', nature: 'PRESTATION', quantite: '2', prixUnitaireHt: '22,22', prixPeriodeHt: '64,99', tauxTva: '20' }],
+  }) });
+  const page = await connexion(admin);
+  await page.goto('/devis', { waitUntil: 'networkidle' });
+  await ligneDeListe(page, objet).getByRole('button', { name: 'Modifier', exact: true }).click();
+  const formulaire = formulaireDevis(page, 'Modifier le brouillon');
+  const bloc = blocAbonnement(formulaire);
+  await champ.remise(bloc).fill('2,5');
+  const ligne = lignesAbonnement(formulaire).first();
+  await expect(champ.prixPeriode(ligne)).toHaveValue('64,99');
+  await expect(ligne).toContainText(/Prix de la période : 129,98\s€ · Équivalent par mois : 43,33\s€ · Remise : 2,51\s%/);
+  const [requete] = await Promise.all([requeteVers(page, 'PATCH', `/api/devis/${cree.id}`), formulaire.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }).click()]);
+  expect((requete.postDataJSON() as { abonnement: CorpsAbonnement }).abonnement.lignes[0].prixPeriodeHt).toBe('64,99');
+  await expect(ligneDeListe(page, objet).getByTestId('abonnement-devis')).toHaveText(`Abonnement trimestriel à échoir : 155,98 € TTC par trimestre (129,98 € HT) · début le ${DEBUT_FR}`);
+});
+
+// Fiche du catalogue d'une ligne enregistrée : le serveur garde la copie d'une ligne reprise par son identifiant (K-5a-1, choix 6).
+// Une autre fiche reprise, ou la fiche déliée, doit donc partir comme une ligne nouvelle : la référence enregistrée (et imprimée)
+// est celle que l'écran montrait. Une ligne restée sur sa fiche, même désactivée depuis, garde sa copie.
+test('brouillon : fiche du catalogue reprise ou déliée sur une ligne enregistrée, référence enregistrée conforme à l’écran ; ligne restée sur sa fiche désactivée, copie gardée', async ({ connexion, request, session, creerClient }) => {
+  const o = outils(request, session.token);
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  const fiche = (lettre: string) => o.envoyer<{ id: string; reference: string; nom: string }>('post', '/catalogue/prestations', { reference: `K5B-${lettre}-${suffixe}`, nom: `Fiche ${lettre} ${suffixe}`, prixVenteHt: '80', tauxTva: '20' });
+  const [a, b, c] = [await fiche('A'), await fiche('B'), await fiche('C')];
+  const client = await creerClient(`K-5b fiches ${suffixe}`, true);
+  const admin = await o.compte('ADMIN', 'Administrateur', suffixe);
+  const objet = `Fiches reprises ${suffixe}`;
+  const repriseDe = (f: { id: string; nom: string }) => ({ designation: f.nom, nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '10', tauxTva: '20', catalogueFamille: 'prestations', catalogueId: f.id });
+  const cree = await o.envoyer<{ id: string }>('post', '/devis', { clientId: client.id, objet, acompteExige: false, lignes: [PRIX_UNIQUE_API], abonnement: abonnementApi({ lignes: [repriseDe(a), repriseDe(a), repriseDe(c)] }) });
+  const resp = await request.delete(`${api}/catalogue/prestations/${c.id}`, { headers: o.headers });
+  expect(resp.ok(), `fiche C désactivée : ${resp.status()}`).toBeTruthy();
+  const page = await connexion(admin);
+  await page.goto('/devis', { waitUntil: 'networkidle' });
+  await ligneDeListe(page, objet).getByRole('button', { name: 'Modifier', exact: true }).click();
+  const formulaire = formulaireDevis(page, 'Modifier le brouillon');
+  const lignes = lignesAbonnement(formulaire);
+  await zone(lignes.nth(0), 'Reprendre une fiche du catalogue (facultatif)').fill(b.reference);
+  await lignes.nth(0).getByRole('button', { name: new RegExp(`^${b.nom}`) }).click();
+  await expect(lignes.nth(0)).toContainText(`Copiée du catalogue · Réf. ${b.reference}`);
+  await lignes.nth(1).getByRole('button', { name: 'Délier de la fiche', exact: true }).click();
+  await expect(lignes.nth(1)).not.toContainText('Copiée du catalogue');
+  await zone(lignes.nth(2), 'Désignation').fill(`${c.nom} modifiée`);
+  await formulaire.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }).click();
+  await expect(ligneDeListe(page, objet).getByTestId('abonnement-devis')).toBeVisible();
+  const enregistre = (await o.devis(cree.id)).abonnement!.lignes as unknown as { designation: string; reference: string | null; catalogueId: string | null }[];
+  expect(enregistre.map((l) => [l.designation, l.reference, l.catalogueId])).toEqual([
+    [b.nom, b.reference, b.id], [a.nom, null, null], [`${c.nom} modifiée`, c.reference, c.id],
+  ]);
+});
+
+// Remise d'un brouillon rouvert (cadrage : « re-proposée quand la périodicité ou le terme change ») : un terme changé re-propose
+// le taux de la société, même si la périodicité reste celle du brouillon ; revenir à la périodicité et au terme du brouillon rend
+// sa remise. Écarte la lecture « le brouillon garde sa remise tant que sa périodicité ne change pas » (brouillon trimestriel à
+// terme échu, sans remise : passé à échoir, 5 % proposé, et non vide).
+test('brouillon rouvert : un terme changé re-propose la remise de la société ; revenir aux conditions du brouillon rend sa remise', async ({ connexion, request, session, creerClient }) => {
+  const o = outils(request, session.token);
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  const client = await creerClient(`K-5b terme ${suffixe}`, true);
+  const admin = await o.compte('ADMIN', 'Administrateur', suffixe);
+  const echu = `Brouillon échu ${suffixe}`;
+  const aEchoir = `Brouillon à échoir ${suffixe}`;
+  await o.envoyer('post', '/devis', { clientId: client.id, objet: echu, acompteExige: false, lignes: [PRIX_UNIQUE_API], abonnement: abonnementApi({ terme: 'ECHU', tauxRemise: null, lignes: [abonnementApi().lignes[0]] }) });
+  await o.envoyer('post', '/devis', { clientId: client.id, objet: aEchoir, acompteExige: false, lignes: [PRIX_UNIQUE_API], abonnement: abonnementApi({ lignes: [abonnementApi().lignes[0]] }) });
+  await o.envoyer('put', '/parametres', { tauxRemiseTrimestrielle: '5', tauxRemiseSemestrielle: null, tauxRemiseAnnuelle: '8', tauxAugmentationAbonnements: '1' });
+  const page = await connexion(admin);
+  await page.goto('/devis', { waitUntil: 'networkidle' });
+  const formulaire = formulaireDevis(page, 'Modifier le brouillon');
+  const bloc = blocAbonnement(formulaire);
+
+  const taux = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/devis/taux-abonnement');
+  await ligneDeListe(page, echu).getByRole('button', { name: 'Modifier', exact: true }).click();
+  await taux;
+  await expect(champ.remise(bloc)).toHaveCount(0);
+  await liste(bloc, 'Terme').selectOption({ label: 'À échoir' });
+  await expect(champ.remise(bloc), 'terme changé : taux trimestriel de la société').toHaveValue('5');
+  const [requete] = await Promise.all([requeteVers(page, 'PATCH', /^\/api\/devis\/[^/]+$/), formulaire.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }).click()]);
+  expect((requete.postDataJSON() as { abonnement: CorpsAbonnement }).abonnement.tauxRemise).toBe('5');
+
+  const taux2 = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/devis/taux-abonnement');
+  await ligneDeListe(page, aEchoir).getByRole('button', { name: 'Modifier', exact: true }).click();
+  await taux2;
+  await expect(champ.remise(bloc)).toHaveValue('2,5');
+  await liste(bloc, 'Terme').selectOption({ label: 'Échu' });
+  await liste(bloc, 'Terme').selectOption({ label: 'À échoir' });
+  await expect(champ.remise(bloc), 'retour aux conditions du brouillon : sa remise').toHaveValue('2,5');
+  await liste(bloc, 'Périodicité de facturation').selectOption({ label: 'Annuelle' });
+  await expect(champ.remise(bloc), 'périodicité changée : taux annuel de la société').toHaveValue('8');
+  await liste(bloc, 'Périodicité de facturation').selectOption({ label: 'Trimestrielle' });
+  await expect(champ.remise(bloc), 'retour aux conditions du brouillon : sa remise').toHaveValue('2,5');
+});
+
+// Remise saisie avant l'arrivée des taux, puis périodicité changée : la saisie ne vaut plus (cadrage : re-proposée au changement
+// de périodicité), et les taux arrivés ensuite remplissent la remise de la nouvelle périodicité (comme la création d'un contrat,
+// audit des montants de #790). Écarte une remise laissée vide, alors que l'aide la dit proposée.
+test('taux arrivés après une remise saisie puis une périodicité changée : la remise de la nouvelle périodicité est proposée', async ({ connexion, request, session, creerClient }) => {
+  const o = outils(request, session.token);
+  const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+  await o.envoyer('put', '/parametres', TAUX_SOCIETE);
+  const client = await creerClient(`K-5b taux tardifs 2 ${suffixe}`, true);
+  const admin = await o.compte('ADMIN', 'Administrateur', suffixe);
+  const page = await connexion(admin);
+  let liberer = () => {};
+  const retenue = new Promise<void>((resolve) => { liberer = resolve; });
+  let lectures = 0;
+  await page.route('**/api/devis/taux-abonnement', async (route) => { lectures += 1; await retenue; await route.continue(); });
+  await page.goto('/devis', { waitUntil: 'networkidle' });
+  const formulaire = formulaireDevis(page, 'Nouveau devis');
+  await choisirClient(formulaire, client);
+  await caseAbonnement(formulaire).check();
+  await expect.poll(() => lectures, { message: 'lecture des taux lancée et retenue' }).toBeGreaterThan(0);
+  const bloc = blocAbonnement(formulaire);
+  await liste(bloc, 'Périodicité de facturation').selectOption({ label: 'Trimestrielle' });
+  await liste(bloc, 'Terme').selectOption({ label: 'À échoir' });
+  await champ.remise(bloc).fill('3');
+  await liste(bloc, 'Périodicité de facturation').selectOption({ label: 'Annuelle' });
+  await expect(champ.remise(bloc)).toHaveValue('');
+  liberer();
+  await expect(champ.augmentation(bloc), 'témoin : taux arrivés').toHaveValue('2,75');
+  await expect(champ.remise(bloc), 'remise annuelle de la société proposée').toHaveValue('7,5');
 });

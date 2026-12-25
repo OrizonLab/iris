@@ -300,16 +300,6 @@ const changerStatutDevis: express.RequestHandler = async (req, res) => { try {
 } catch (error) { devisErreur(res, error); } };
 
 export function enregistrerRoutesDevis(app: Express): void {
-  // Fiches actives du catalogue, pour composer un devis : réservé aux porteurs du droit devis
-  // (jamais le technicien, qui ne l'a jamais). La recherche porte sur la référence et la
-  // désignation ; 50 fiches au plus, triées par désignation (choix par défaut, à confirmer).
-  // Devis au temps passé : une main d'œuvre expose aussi son prix à l'heure sous contrat, et son
-  // drapeau, pour le choix du tarif. Depuis la ligne au jour ou à la demi-journée (lot « budget et
-  // heures prévues du chantier », troisième PR), elle expose aussi ses forfaits jour et ses prix de la
-  // demi-journée, hors contrat et sous contrat (prix de vente, vides pour une demi-journée non réglée),
-  // pour le choix du forfait et du tarif ; jamais ses heures par jour, que le serveur copie seul en
-  // minutes prévues. `mainOeuvre=1` ne propose que les mains d'œuvre actives (prestations), toutes, sans
-  // la limite de 50 fiches : l'écran du devis les liste sans recherche (choix par défaut, à confirmer).
   // Taux préremplis de l'abonnement d'un devis (lot K-5b) : la saisie d'un devis propose la remise pour paiement d'avance de
   // la périodicité et l'augmentation annuelle de la société, comme la création d'un contrat récurrent, dont la route des
   // remises (GET /api/contrats-recurrents/remises) est réservée à la gestion des contrats récurrents. Mêmes quatre taux, à qui
@@ -328,6 +318,16 @@ export function enregistrerRoutesDevis(app: Express): void {
       res.status(500).json({ error: 'Lecture des taux de l’abonnement impossible.' });
     }
   });
+  // Fiches actives du catalogue, pour composer un devis : réservé aux porteurs du droit devis
+  // (jamais le technicien, qui ne l'a jamais). La recherche porte sur la référence et la
+  // désignation ; 50 fiches au plus, triées par désignation (choix par défaut, à confirmer).
+  // Devis au temps passé : une main d'œuvre expose aussi son prix à l'heure sous contrat, et son
+  // drapeau, pour le choix du tarif. Depuis la ligne au jour ou à la demi-journée (lot « budget et
+  // heures prévues du chantier », troisième PR), elle expose aussi ses forfaits jour et ses prix de la
+  // demi-journée, hors contrat et sous contrat (prix de vente, vides pour une demi-journée non réglée),
+  // pour le choix du forfait et du tarif ; jamais ses heures par jour, que le serveur copie seul en
+  // minutes prévues. `mainOeuvre=1` ne propose que les mains d'œuvre actives (prestations), toutes, sans
+  // la limite de 50 fiches : l'écran du devis les liste sans recherche (choix par défaut, à confirmer).
   app.get('/api/devis/catalogue', requireAuth, requirePermission('devis:write'), async (req, res) => {
     try {
       const recherche = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';

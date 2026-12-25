@@ -74,6 +74,21 @@ export function abonnementEnEdition(a: AbonnementDevisLu): SaisieAbonnementDevis
   };
 }
 
+// Prix de la période d'une unité envoyé pour une ligne (corps et aperçu de l'écran, une seule règle) : sur un abonnement
+// remisable, le prix d'une ligne enregistrée (`ligneId`) qui en porte un, même égal au prix prérempli (sinon le serveur la
+// recréerait sans lui, et son montant changerait d'arrondi) ; sinon, seulement s'il a été changé (prixPeriodeAEnvoyer).
+export function prixPeriodeEnvoyeDevis(l: Pick<LigneAbonnementDevisSaisie, 'prixUnitaireHt' | 'prixPeriodeHt' | 'ligneId'>, contexte: ContexteLigne): string | null {
+  return contratRemisable(contexte) && l.ligneId !== null && l.prixPeriodeHt !== null && l.prixPeriodeHt.trim() ? l.prixPeriodeHt : prixPeriodeAEnvoyer(l, contexte);
+}
+
+// Ligne modifiée à l'écran : une ligne enregistrée garde son identifiant, donc sa copie du catalogue (le serveur la garde pour
+// une ligne reprise par `ligneId`, comme une ligne à prix unique), tant qu'elle reste liée à la même fiche ; reprise d'une autre
+// fiche, ou déliée, elle devient une ligne nouvelle (`ligneId` null), que le serveur copie de la fiche choisie, ou sans fiche.
+const memeFiche = (a: LigneSaisie['catalogue'], b: LigneSaisie['catalogue']) => (a?.famille ?? null) === (b?.famille ?? null) && (a?.id ?? null) === (b?.id ?? null);
+export function ligneAbonnementModifiee(ancienne: LigneAbonnementDevisSaisie, nouvelle: LigneSaisie): LigneAbonnementDevisSaisie {
+  return { ...nouvelle, ligneId: memeFiche(ancienne.catalogue, nouvelle.catalogue) ? ancienne.ligneId : null };
+}
+
 // Corps de l'abonnement envoyé avec le devis (champ `abonnement` de POST et PATCH /api/devis). Les saisies partent telles
 // que tapées (le serveur lit la virgule et dit ce qui manque). La remise n'a de sens que pour un abonnement remisable : vide ou
 // hors de ce cas, null (aucune remise). L'augmentation part toujours. L'engagement non choisi laisse sa clé absente (le serveur
@@ -100,7 +115,7 @@ export function corpsAbonnementDevis(s: SaisieAbonnementDevis): Record<string, u
       designation: l.designation, nature: l.nature, quantite: l.quantite, prixUnitaireHt: l.prixUnitaireHt, periodePrix: 'MOIS', tauxTva: l.tauxTva,
       ligneId: l.ligneId,
     };
-    const prixPeriode = remisable && l.ligneId !== null && l.prixPeriodeHt !== null && l.prixPeriodeHt.trim() ? l.prixPeriodeHt : prixPeriodeAEnvoyer(l, contexte);
+    const prixPeriode = prixPeriodeEnvoyeDevis(l, contexte);
     if (prixPeriode !== null) ligne.prixPeriodeHt = prixPeriode;
     if (l.unite.trim()) ligne.unite = l.unite;
     if (l.catalogue) { ligne.catalogueFamille = l.catalogue.famille; ligne.catalogueId = l.catalogue.id; }

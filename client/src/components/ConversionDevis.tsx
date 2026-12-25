@@ -11,7 +11,7 @@ type ClientDetail = {
   contacts: { id: string; prenom?: string | null; nom: string }[];
 };
 type Props = {
-  devis: { id: string; numero: string; version: number; objet: string; client: { id: string; raisonSociale: string }; abonnement?: { dateDebutPrevue: string | null } | null };
+  devis: { id: string; numero: string; version: number; objet: string; client: { id: string; raisonSociale: string }; abonnement?: { dateDebutPrevue: string | null } | null; conversions?: { cibleType: string }[] };
   cible: CibleConversionDevis;
   onFermer: () => void;
   onConverti: () => void;
@@ -25,7 +25,9 @@ type Props = {
 // sont celles du devis signé et ne se saisissent pas ; seuls se saisissent le libellé, la date de début quand le devis n'en
 // annonce pas (au plus tôt le jour de la signature), et le régime du client, imposé pour un particulier (non envoyé : le serveur
 // l'impose), proposé pour une association, d'après le type du client lu à l'ouverture. Une date annoncée est reprise telle
-// quelle, avec l'avertissement recommandé par l'expert-comptable (avis sur #1040, N-1040-8) : les échéances courent depuis elle.
+// quelle, avec un avertissement (choix par défaut, à confirmer, d'après N-1040-8 de l'avis de l'expert-comptable sur #1040) :
+// les échéances courent depuis elle ; un devis sans conversion se révise, un devis déjà converti non (serveur, creerRevision),
+// et le texte dit alors la correction par avoir des périodes facturées non servies (N-1045-1 de son avis sur #1045).
 export default function ConversionDevis({ devis, cible, onFermer, onConverti }: Props) {
   const fuseau = useCompanyTimezone();
   const fuseauConnu = useFuseauSocieteConnu();
@@ -37,6 +39,7 @@ export default function ConversionDevis({ devis, cible, onFermer, onConverti }: 
   const intervention = cible === 'INTERVENTION';
   const abonnement = cible === 'ABONNEMENT';
   const debutAnnonce = abonnement && devis.abonnement?.dateDebutPrevue ? jourDe(devis.abonnement.dateDebutPrevue) : '';
+  const dejaConverti = (devis.conversions?.length ?? 0) > 0;
   const [regime, setRegime] = useState<'OUI' | 'NON' | ''>('');
 
   useEffect(() => {
@@ -93,7 +96,9 @@ export default function ConversionDevis({ devis, cible, onFermer, onConverti }: 
     {abonnement ? <>
       {debutAnnonce ? <div className="space-y-1">
         <p className="text-sm">Début de l’abonnement : le {debutAnnonce}, date signée sur le devis.</p>
-        <p className="text-sm text-amber-800">Les échéances courent depuis cette date : si le service commence plus tard, faites signer une nouvelle version du devis avant de créer l’abonnement.</p>
+        <p className="text-sm text-amber-800">{dejaConverti
+          ? 'Les échéances courent depuis cette date. Le devis, déjà converti, ne peut plus être révisé : si le service commence plus tard, les périodes facturées sans avoir été servies se corrigent par un avoir.'
+          : 'Les échéances courent depuis cette date : si le service commence plus tard, faites signer une nouvelle version du devis avant de créer l’abonnement.'}</p>
       </div> : <label className="text-sm font-medium block">Date de début (JJ-MM-AAAA)<input required name="dateDebut" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" className="mt-1 w-full border rounded px-3 py-2"/><span className="block text-xs font-normal text-gray-500 mt-1">Au plus tôt le jour de la signature du devis.</span></label>}
       <label className="text-sm font-medium block">{LIBELLE_REGIME}<select required disabled={particulier} value={particulier ? 'OUI' : regime} onChange={e => setRegime(e.target.value as 'OUI' | 'NON' | '')} className="mt-1 w-full border rounded px-3 py-2"><option value="">Choisir…</option><option value="OUI">Oui</option><option value="NON" disabled={particulier}>Non</option></select>
         {particulier && <span className="block text-xs font-normal text-gray-500 mt-1">{AIDE_REGIME_PARTICULIER}</span>}

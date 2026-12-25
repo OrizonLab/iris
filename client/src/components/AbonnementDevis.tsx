@@ -8,7 +8,7 @@ import {
   RAPPEL_CLAUSE_AUGMENTATION, TITRE_PREAVIS, TITRE_TAUX_AUGMENTATION, tauxRemiseSociete, type LigneSaisie, type RemisesSociete,
 } from '../lib/contratsRecurrents';
 import {
-  abonnementRemisable, contexteLignesAbonnement, nouvelleLigneAbonnement, type LigneAbonnementDevisSaisie, type SaisieAbonnementDevis,
+  abonnementRemisable, contexteLignesAbonnement, ligneAbonnementModifiee, nouvelleLigneAbonnement, prixPeriodeEnvoyeDevis, type SaisieAbonnementDevis,
 } from '../lib/abonnementDevis';
 
 type MiseAJour = (maj: (s: SaisieAbonnementDevis) => SaisieAbonnementDevis) => void;
@@ -69,7 +69,7 @@ export function AbonnementDevis({ saisie, onChange, edition }: { saisie: SaisieA
     return () => { actif = false; };
   }, []);
 
-  const changerLigne = (i: number, ligne: LigneSaisie) => onChange((s) => ({ ...s, lignes: s.lignes.map((l, j) => (j === i ? { ...(ligne as LigneAbonnementDevisSaisie), ligneId: l.ligneId } : l)) }));
+  const changerLigne = (i: number, ligne: LigneSaisie) => onChange((s) => ({ ...s, lignes: s.lignes.map((l, j) => (j === i ? ligneAbonnementModifiee(l, ligne) : l)) }));
   const retirerLigne = (i: number) => onChange((s) => ({ ...s, lignes: s.lignes.filter((_, j) => j !== i) }));
 
   return <fieldset className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-3 min-w-0">
@@ -136,7 +136,8 @@ export function AbonnementDevis({ saisie, onChange, edition }: { saisie: SaisieA
     </div>
     <div className="space-y-2">
       {saisie.lignes.map((ligne, i) => (
-        <SaisieLigneContrat key={i} ligne={ligne} contexte={contexte} sansDate onChange={(l) => changerLigne(i, l)} onRetirer={saisie.lignes.length > 1 ? () => retirerLigne(i) : undefined} />
+        <SaisieLigneContrat key={i} ligne={ligne} contexte={contexte} sansDate prixPeriodeEnvoye={(l, c) => prixPeriodeEnvoyeDevis({ ...l, ligneId: ligne.ligneId }, c)}
+          onChange={(l) => changerLigne(i, l)} onRetirer={saisie.lignes.length > 1 ? () => retirerLigne(i) : undefined} />
       ))}
       <button type="button" className="btn border" onClick={() => onChange((s) => ({ ...s, lignes: [...s.lignes, nouvelleLigneAbonnement()] }))}>Ajouter une ligne d’abonnement</button>
     </div>

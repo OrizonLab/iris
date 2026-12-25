@@ -24,9 +24,11 @@ import {
 // ligne (prix mensuel de base, prix de la période, équivalent par mois) et sa remise : affichage seul, le serveur
 // recalcule à l'enregistrement et fait foi.
 // ---------------------------------------------------------------------------
-// Ligne d'abonnement d'un devis (lot K-5b, `sansDate`) : sans date de début, que la conversion fixe pour tout le contrat.
-export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte, sansDate = false }: {
+// Ligne d'abonnement d'un devis (lot K-5b, `sansDate`) : sans date de début, que la conversion fixe pour tout le contrat ;
+// `prixPeriodeEnvoye` : règle du prix de la période envoyé par l'écran appelant, que l'aperçu suit (par défaut celle d'un contrat).
+export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte, sansDate = false, prixPeriodeEnvoye }: {
   ligne: LigneSaisie; onChange: (ligne: LigneSaisie) => void; onRetirer?: () => void; contexte?: ContexteLigne; sansDate?: boolean;
+  prixPeriodeEnvoye?: (ligne: LigneSaisie, contexte: ContexteLigne) => string | null;
 }) {
   const idBase = useId();
   const [recherche, setRecherche] = useState('');
@@ -60,7 +62,7 @@ export function SaisieLigneContrat({ ligne, onChange, onRetirer, contexte, sansD
   const abonnement = contexte?.type === 'ABONNEMENT';
   const remisable = !!contexte && contratRemisable(contexte);
   const prerempli = remisable ? prixPeriodePrerempli(ligne.prixUnitaireHt, contexte!.periodiciteFacturationMois, contexte!.tauxRemise) : '';
-  const apercu = abonnement && contexte ? apercuPrixLigne(ligne, contexte) : null;
+  const apercu = abonnement && contexte ? apercuPrixLigne(ligne, contexte, prixPeriodeEnvoye) : null;
 
   return (
     <fieldset className="rounded-lg border border-gray-200 bg-white p-3 space-y-2 min-w-0">
