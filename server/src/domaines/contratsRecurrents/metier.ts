@@ -12,7 +12,7 @@ import { REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxA
 // fiche ici ; saisie, ajout et clôture dans lignes.ts). Échéancier prévisionnel depuis K-1a-4 (echeancier.ts), sans facture.
 // Remise pour paiement d'avance d'un abonnement remisable depuis le correctif des montants du 05-12-2026 (remise.ts).
 
-// Listes de valeurs. La location viendra avec son sous-lot. Périodicités : réponse de Nelson du 28-11-2026
+// Listes de valeurs. La location financée (type LOCATION, lot K-6a) se lit à part (location.ts), sans ces options. Périodicités : réponse de Nelson du 28-11-2026
 // (« une facture annuelle, trimestrielle, semestrielle ou mensuel »), en mois. Terme : échu ou à échoir,
 // choisi pour chaque contrat (décision A4 ; réponse du 28-11-2026 à la question 4). Constantes, avec ces
 // raisons : ce sont les valeurs décidées par Nelson, et la base les vérifie (CHECK) ; choix par défaut, à
@@ -23,6 +23,8 @@ export const TERMES_CONTRAT_RECURRENT = ['ECHU', 'A_ECHOIR'] as const;
 
 export const CONTRAT_RECURRENT_INCLUDE = {
   client: { select: { id: true, raisonSociale: true } },
+  // Financeur d'une location financée (lot K-6a), avec la raison sociale de sa fiche client ; null pour un autre type.
+  financeur: { select: { id: true, actif: true, client: { select: { id: true, raisonSociale: true } } } },
   contratMaintenance: { select: { id: true, titre: true, statut: true } },
 } as const;
 
@@ -168,7 +170,7 @@ export function lireTauxRemise(value: unknown): number | null {
 // refusée sans. Le régime du client se lit dans la route, une fois le client trouvé (`lireRegimeConsommateur`).
 export function lireSaisieCreation(body: Record<string, unknown>, reglages: ReglagesOptionsContrat) {
   const type = String(body.type ?? '');
-  if (!(TYPES_CONTRAT_RECURRENT as readonly string[]).includes(type)) throw new SaisieContratRecurrentInvalide('Le type du contrat doit être « Abonnement » ou « Maintenance ».');
+  if (!(TYPES_CONTRAT_RECURRENT as readonly string[]).includes(type)) throw new SaisieContratRecurrentInvalide('Le type du contrat doit être « Abonnement », « Maintenance » ou « Location financée ».');
   const libelle = lireLibelle(body.libelle);
   const dateDebut = dateIsoStricte(body.dateDebut);
   if (!dateDebut) throw new SaisieContratRecurrentInvalide('La date de début doit être valide au format JJ-MM-AAAA.');
@@ -224,7 +226,7 @@ export function lireOptionsContrat(body: Record<string, unknown>, type: string, 
 
 // Ce qui reste figé après la création (déclencheur contrat_recurrent_fige) : une demande qui le touche est
 // refusée en clair, plutôt qu'ignorée.
-export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut'] as const;
+export const CHAMPS_FIGES = ['clientId', 'type', 'dateDebut', 'financeurId'] as const;
 
 // Modification : libellé, date de signature et options de facturation (réponse de Nelson du 28-11-2026 à la
 // question 12, « A » : modifiables, avec un motif, tant qu'aucune facture n'est émise sur le contrat ; depuis

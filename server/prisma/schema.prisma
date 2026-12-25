@@ -703,6 +703,8 @@ model Client {
   interventions        Intervention[]
   contratsMaintenance  ContratMaintenance[]
   contratsRecurrents   ContratRecurrent[]
+  // Fiche de financeur de ce client, s'il en est un (lot K-6a).
+  financeur            Financeur?
   chantiers            Chantier[] @relation("ChantierClient")
   factures             Facture[]
   reglements           Reglement[]
@@ -1599,6 +1601,21 @@ model ContratMaintenance {
   @@index([statut, prochaineEcheance])
 }
 
+// Financeur d'une location financée (lot K-6a ; issue #1049, choix par défaut 3 et 4, à confirmer) : une société de
+// financement qui achète le matériel à l'entreprise et le loue au client. Référentiel réglable, vide à l'installation
+// (aucun financeur écrit en dur), chaque financeur lié à une fiche client active qui n'est pas un particulier (c'est à lui
+// que se facture le matériel). Son client est figé (déclencheur financeur_fige) ; un financeur désactivé reste sur ses
+// contrats mais n'en reçoit plus de nouveau. Création et activation journalisées (JournalAdministration, type FINANCEUR).
+model Financeur {
+  id                 String             @id @default(uuid())
+  clientId           String             @unique
+  client             Client             @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  actif              Boolean            @default(true)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  contratsRecurrents ContratRecurrent[]
+}
+
 // Contrat récurrent (lot (k), sous-lot K-1a-1) : le contrat commun du modèle cible (option A, réponse
 // de Nelson du 28-11-2026 à NK-01), qui portera le prix et l'échéancier d'un abonnement ou d'un contrat
 // de maintenance facturé au forfait (NK-02). K-1a-1 n'en tenait que le registre ; K-1a-2 y ajoute les
@@ -1615,7 +1632,7 @@ model ContratRecurrent {
   id                         String    @id @default(uuid())
   clientId                   String
   client                     Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
-  type                       String    // ABONNEMENT | MAINTENANCE (CHECK en base ; la location viendra avec son sous-lot)
+  type                       String    // ABONNEMENT | MAINTENANCE | LOCATION (CHECK en base ; LOCATION : location financée, lot K-6a)
   statut                     String    @default("ACTIF") // ACTIF | TERMINE | ANNULE (CHECK en base)
   libelle                    String
   // Dates seules, à minuit UTC (jour civil saisi, C-13).
@@ -1684,6 +1701,16 @@ model ContratRecurrent {
   resiliationCanal           String?
   resiliationCanalPrecision  String?
   resiliationEnvoyeeLe       DateTime?
+  // Location financée (lot K-6a ; réponses de Nelson du 25-12-2026 aux questions Q-K6-1 à Q-K6-5, issue #1049) : le
+  // financeur achète le matériel, le loue au client et lui facture les loyers. Le contrat n'en garde que l'essentiel : le
+  // financeur (obligatoire pour une location, absent sinon ; figé), le numéro de dossier chez lui (obligatoire, unique par
+  // financeur hors contrat annulé) et le loyer HT indicatif, par période de la périodicité du contrat (facultatif). Aucune
+  // ligne de prix, aucune facture, aucun échéancier, ni reconduction, ni préavis, ni résiliation notée (CHECK et déclencheurs
+  // de la migration 20261225200000_location_financee).
+  financeurId                String?
+  financeur                  Financeur? @relation(fields: [financeurId], references: [id], onDelete: Restrict)
+  numeroDossier              String?
+  loyerHt                    Decimal?  @db.Decimal(12, 2)
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
@@ -1696,6 +1723,7 @@ model ContratRecurrent {
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
+  @@index([financeurId])
   // Envois notés de l'information avant reconduction (lot K-3b-2, L215-1), en ajout seul.
   informationsReconduction InformationReconduction[]
   // Confirmations de la résiliation au client notées (lot K-3b-3), en ajout seul.

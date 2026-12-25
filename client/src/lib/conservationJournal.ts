@@ -18,6 +18,8 @@ export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
   INTERVENANT: 'Fiche intervenant',
   // Lot C-b des durées de conservation : pose et levée d'un gel, entrées réservées au super administrateur.
   GEL_CONSERVATION: 'Gel en cas de litige',
+  // Lot K-6a : ajout, désactivation et réactivation d'un financeur d'une location financée.
+  FINANCEUR: 'Financeurs des locations',
 };
 
 // Type des entrées d'un gel en cas de litige (pose et levée) : gardées comme les entrées sans lien comptable, et jamais

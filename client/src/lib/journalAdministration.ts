@@ -48,6 +48,8 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   accesFinance: 'Accès financier',
   permissions: 'Permissions',
   actif: 'Actif',
+  // Financeur d'une location financée (lot K-6a) : sa fiche client, à l'ajout.
+  client: 'Fiche client',
   responsableHierarchique: 'Responsable hiérarchique',
   ficheIntervenant: 'Fiche intervenant',
   // Changement d'adresse Microsoft détecté (#264).

@@ -85,7 +85,8 @@ type Candidat = { contratId: string; libelle: string; client: string; periodeDeb
 // contrat dont l'échéancier ne se calcule pas (trop long ou hors limites) est consigné comme refusé, sans période.
 async function periodesAFacturer(aujourdhui: string, depuis: string, refusees: PeriodeRefusee[]): Promise<Candidat[]> {
   const contrats = await prisma.contratRecurrent.findMany({
-    where: { statut: { not: 'ANNULE' } },
+    // Une location financée (lot K-6a) n'a ni ligne ni facture : elle n'entre pas dans le passage.
+    where: { statut: { not: 'ANNULE' }, type: { not: 'LOCATION' } },
     include: { lignes: { orderBy: { ordre: 'asc' } }, client: { select: { raisonSociale: true, actif: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
@@ -284,7 +285,8 @@ export async function etatFacturationAutomatique(role: string | undefined, insta
   }));
   const periodesSansFacture = await transactionVerifiee(async (tx) => {
     const contrats = await tx.contratRecurrent.findMany({
-      where: { statut: { not: 'ANNULE' } },
+      // Location financée (lot K-6a) : aucune période à facturer.
+      where: { statut: { not: 'ANNULE' }, type: { not: 'LOCATION' } },
       include: { lignes: { orderBy: { ordre: 'asc' } }, client: { select: { id: true, raisonSociale: true, actif: true } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });

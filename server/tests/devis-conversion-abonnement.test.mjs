@@ -333,7 +333,11 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(res.status, 201, JSON.stringify(res.body));
       assert.deepEqual(tablesChangees(avant, await b.empreinte()), ['ContratRecurrent', 'ContratRecurrentLigne', 'DevisConversion', 'JournalSaisieChantier'], 'tables écrites par la conversion');
       const contrat = res.body;
-      assert.deepEqual(contrat, await fiche(contrat.id), 'réponse : la fiche du contrat, prix affichés compris');
+      // Lot K-6a : la fiche porte en plus la date de fin d'une location (`dateFinLocation`, null pour un abonnement, calculée à la
+      // lecture), que la réponse de la conversion ne porte pas ; la comparaison porte sur le reste.
+      const ficheLue = await fiche(contrat.id);
+      assert.equal(ficheLue.dateFinLocation, null, 'fiche : un abonnement n’a pas de date de fin de location');
+      assert.deepEqual(contrat, Object.fromEntries(Object.entries(ficheLue).filter(([cle]) => cle !== 'dateFinLocation')), 'réponse : la fiche du contrat, prix affichés compris');
       assert.deepEqual(await contratEnBase(contrat.id), {
         ...CONDITIONS_A_EN_BASE, libelle: devis.objet, clientId: b.client.id, createdById: b.secours.id, regimeConsommateur: false,
         dateSignature: jourSociete(new Date(devis.signature.signeLe)),

@@ -197,7 +197,9 @@ test('la trace d’un gel s’accorde dans l’en-tête et dans l’avertissemen
 // d’unité) » ; la phrase de conservation garde « paramètres » (test plus haut, inchangé).
 // Lot C-b de la conservation (cadrage, point 9, B5, et « Interfaces fixées » : « LIBELLES_TYPES_JOURNAL.GEL_CONSERVATION = « Gel en cas
 // de litige » ») : le nouveau type a son libellé au filtre et dans la colonne. Lecture écartée : le code GEL_CONSERVATION affiché.
-test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) », PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2), et GEL_CONSERVATION se lit « Gel en cas de litige » (lot C-b)', () => {
+// Lot K-6a (location financée ; issue #1049, choix par défaut 2 et 3, à confirmer : libellé « Financeur », changements du
+// référentiel journalisés) : le type FINANCEUR se lit « Financeurs des locations ». Lecture écartée : le code FINANCEUR affiché.
+test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) », PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2), GEL_CONSERVATION se lit « Gel en cas de litige » (lot C-b) et FINANCEUR « Financeurs des locations » (lot K-6a)', () => {
   assert.deepEqual(LIBELLES_TYPES_JOURNAL, {
     COMPTE: 'Droits d’un compte',
     PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)',
@@ -211,6 +213,7 @@ test('les libellés des types, au filtre et dans la colonne « Type », sont ceu
     MAIN_OEUVRE: 'Mains d’œuvre (prix de vente)',
     INTERVENANT: 'Fiche intervenant',
     GEL_CONSERVATION: 'Gel en cas de litige',
+    FINANCEUR: 'Financeurs des locations',
   });
 });
 

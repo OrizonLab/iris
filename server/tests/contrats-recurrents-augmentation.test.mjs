@@ -65,7 +65,9 @@ const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // Lot K-3a-4 : l'horodatage et l'auteur de la dernière correction de la date d'effet (contrats-recurrents-correction-resiliation.test.mjs).
 // Lot K-3b-3 : le canal de la résiliation, sa précision et sa date d'envoi (`resiliationCanal`, `resiliationCanalPrecision`,
 // `resiliationEnvoyeeLe`), null sans résiliation, éprouvés par contrats-recurrents-confirmation-resiliation.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'id', 'libelle',
+// Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
+// autre type (contrats-recurrents-location.test.mjs) ; la fiche porte aussi la date de fin d'une location (null ici).
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme',
   'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
@@ -98,7 +100,9 @@ if (!process.env.TEST_DATABASE_URL) {
     const ficheSansLignes = async (id) => {
       const fiche = await b.ok(b.appeler('get', `/contrats-recurrents/${id}`));
       assert.ok(Array.isArray(fiche.lignes), 'fiche : lignes en liste');
-      return sans(fiche, ['lignes']);
+      // Lot K-6a : la date de fin d'une location (null pour un abonnement), calculée à la lecture, que le journal ne garde pas.
+      assert.equal(fiche.dateFinLocation, null, 'fiche : aucune date de fin de location');
+      return sans(fiche, ['lignes', 'dateFinLocation']);
     };
 
     // --- Lecture directe en base (texte décimal : aucun flottant) ---
@@ -280,7 +284,7 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], 'seuls le contrat et son journal sont écrits');
         assert.equal(res.body.tauxAugmentation, 2.5, 'réponse : taux copié, en nombre');
         assert.equal(await tauxContrat(res.body.id), '2.50', 'taux copié en base');
-        assert.deepEqual(trie(Object.keys(sans(res.body, ['lignes']))), CLES_CONTRAT, 'clés de la fiche rendue');
+        assert.deepEqual(trie(Object.keys(sans(res.body, ['lignes']))), trie([...CLES_CONTRAT, 'dateFinLocation']), 'clés de la fiche rendue (lot K-6a : avec la date de fin d’une location)');
         assert.equal(nouvelles.length, 1);
         assert.deepEqual([nouvelles[0].action, nouvelles[0].avant, nouvelles[0].apres.tauxAugmentation, nouvelles[0].motif], ['CREATION', null, 2.5, null], 'l’entrée de création porte le taux');
         for (const [quoi, corps, attendu, texte] of [

@@ -36320,6 +36320,10 @@ if (!TEST_DATABASE_URL) {
       // et tant que le client est gelé (fonction trace_gel_echue, migration 20261221090000 ; conservation-trace-gel.test.mjs). Les
       // entrées de ce bloc n'ont pas de cibleId : elles suivent la seule durée (choix C3 du cadrage du lot).
       GEL_CONSERVATION: 'gel',
+      // Lot K-6a (location financée ; issue #1049, choix par défaut 3, à confirmer) : ajout, désactivation et réactivation d'un
+      // financeur, gardés comme les autres entrées (commun/journal-administration.ts : aucun prix facturé n'en dépend, Iris ne
+      // facture pas les loyers d'une location financée).
+      FINANCEUR: 'autre',
     };
     // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];

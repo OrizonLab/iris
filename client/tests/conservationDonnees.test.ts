@@ -305,7 +305,9 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
-    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning et fiche intervenant)',
+    // Lot K-6a : le type FINANCEUR (référentiel des financeurs d'une location financée), non protégé, rejoint les autres entrées,
+    // en dernier (ordre des types du serveur).
+    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, fiche intervenant et financeurs des locations)',
     duree: '90 jours (réglage de 1 à 90 jours ; 90 à l’installation)',
     depart: 'Date de l’entrée',
     nature: 'Réglage de la société (valeur actuelle : 90 jours) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer',
@@ -610,13 +612,14 @@ test('dureeEnAns et nomTypeProtege, exportées pour l’onglet, gardent leur éc
 // entrées » ; un type du journal nommé nulle part ; un code (SOCIETE, MAIN_OEUVRE) au lieu de son nom ; « a, b, c et d » écrit
 // « a, b, c, d » ; « et » devant un seul nom. Lot C-b (cadrage, point 10 : « la ligne « autres entrées » du journal des
 // paramètres nomme le nouveau type ») : « gel en cas de litige », en dernier ; lot QN-964-1 (périmètre 3) : il en sort, la fiche
-// intervenant redevient le dernier nom. Lecture écartée : le gel laissé parmi les autres entrées.
+// intervenant redevient le dernier nom. Lecture écartée : le gel laissé parmi les autres entrées. Lot K-6a : les financeurs des
+// locations (type FINANCEUR) deviennent le dernier nom.
 test('les types protégés sont nommés dans l’ordre que rend l’API, les autres types sont tous ceux du journal moins ceux-là et moins le gel en cas de litige, sans code', () => {
   const deuxTypes = lignesConservation(valeurs({ typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] }));
   assert.equal(deuxTypes[RANG.referentiels].donnee, 'Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
   assert.equal(
     deuxTypes[RANG.autresTypes].donnee,
-    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre et fiche intervenant)',
+    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre, fiche intervenant et financeurs des locations)',
   );
   assert.ok(!deuxTypes[RANG.autresTypes].donnee.includes('gel'), 'gel hors des autres entrées');
   const unType = lignesConservation(valeurs({ typesReferentielsFacturation: ['MAIN_OEUVRE'] }));

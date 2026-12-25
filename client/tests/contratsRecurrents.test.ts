@@ -121,7 +121,9 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, st
   }
   // Mêmes mots que les refus du serveur, qui nomment les choix possibles.
   const minuscule = (texte: string) => texte.toLocaleLowerCase('fr-FR');
-  assert.ok(METIER.includes(`« ${LIBELLES_TYPE.ABONNEMENT} » ou « ${LIBELLES_TYPE.MAINTENANCE} »`), 'refus du type');
+  // Lot K-6a (côté serveur) : le refus du type nomme aussi la location financée, saisie par sa propre branche du serveur (hors
+  // de TYPES_CONTRAT_RECURRENT) ; son libellé à l'écran viendra avec l'écran de la location, d'où le texte du serveur ici.
+  assert.ok(METIER.includes(`« ${LIBELLES_TYPE.ABONNEMENT} », « ${LIBELLES_TYPE.MAINTENANCE} » ou « Location financée »`), 'refus du type');
   assert.ok(METIER.includes(`${[1, 3, 6].map((m) => minuscule(LIBELLES_PERIODICITE[m])).join(', ')} ou ${minuscule(LIBELLES_PERIODICITE[12])}`), 'refus de la périodicité');
   assert.ok(METIER.includes(`${minuscule(LIBELLES_TERME.A_ECHOIR)} ou ${minuscule(LIBELLES_TERME.ECHU)}`), 'refus du terme');
   assert.ok(LIGNES.includes(`${LIBELLES_PERIODE_PRIX.MOIS} ou ${LIBELLES_PERIODE_PRIX.AN}`), 'refus de la base du prix');

@@ -14,6 +14,7 @@ import { SaisieContratRecurrentInvalide, journaliserContratRecurrent, texteSansC
 import { contratRemisable, messageRegularisationNegative, prixPeriodeMaximumCentimes, regularisationAnnuelleNegative } from './remise';
 import { refusAjoutLigneFacturee, refusClotureLigneFacturee } from './facturation';
 import { factureEngagementRestantExistante } from './engagementRestant';
+import { REFUS_LIGNES_LOCATION, estLocation } from './location';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
@@ -205,6 +206,8 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
         });
         if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.');
+        // Location financée (lot K-6a) : aucune ligne de prix (même garde en base).
+        if (estLocation(contrat)) return refus(409, REFUS_LIGNES_LOCATION);
         // « Oui, la date d'effet arrête tout » (lot K-3a-2a) : aucune ligne ne commence après la date d'effet d'une résiliation
         // notée (même garde en base).
         if (contrat.resiliationEffetLe && new Date(ligne.dateDebut).getTime() > contrat.resiliationEffetLe.getTime()) {

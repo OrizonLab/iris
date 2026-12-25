@@ -24,6 +24,7 @@ import {
   factureeAuDelaResiliation, factureeAuDelaTerme, messageEcartConcordance, premierJourDernierePeriodeFacturee, prixAnnuelCentimes, refusEmissionAuDelaResiliation,
   sousLigneEcheance,
 } from './facturationCalcul';
+import { REFUS_FACTURE_LOCATION, estLocation } from './location';
 
 // Facture d'une échéance d'un contrat récurrent (lot (k), sous-lot K-1b-1 ; option pour les débits K-1b-2 fondue). Ordre
 // de Nelson du 05-12-2026, bloc K-1b ; cadrage v4.1 du 11-12-2026, § 3.2. Les questions K-1b Q1 à Q9 sont sans réponse :
@@ -134,6 +135,8 @@ async function lirePeriode(tx: Prisma.TransactionClient, contratId: string, peri
     include: { lignes: { orderBy: { ordre: 'asc' } }, client: { select: { id: true, raisonSociale: true, actif: true } } },
   });
   if (!lu) return refuser(404, REFUS_CONTRAT_INTROUVABLE);
+  // Location financée (lot K-6a) : aucune facture depuis son contrat, les loyers sont facturés par le financeur (même garde en base).
+  if (estLocation(lu)) return refuser(409, REFUS_FACTURE_LOCATION);
   if (lu.statut === 'ANNULE') return refuser(409, REFUS_CONTRAT_ANNULE);
   if (!lu.client.actif) return refuser(404, 'Client introuvable.');
   const aujourdhui = jour ?? await aujourdhuiSociete(tx);

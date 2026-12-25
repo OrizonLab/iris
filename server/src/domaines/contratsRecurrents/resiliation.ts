@@ -17,6 +17,7 @@ import { facturesVisibles } from '../factures/droits';
 import { dateEffetAuPlusTot } from './preavis';
 import { avertissementResiliationInformation, envoisPourStatut } from './reconduction';
 import { REFUS_ENVOI_APRES_RECEPTION, avertissementCanal, lireCanalResiliation } from './canalResiliation';
+import { REFUS_RESILIATION_LOCATION, estLocation } from './location';
 
 // Résiliation d'un contrat récurrent (lot K-3a-2a ; issue #995). Réponses de Nelson du 22-12-2026 (cartes de K-3) : « Oui,
 // motifs légaux compris », « Au jour près », « Oui, la date d'effet arrête tout », « Avant l'effet, accord noté », « À la
@@ -183,6 +184,8 @@ export function enregistrerRoutesResiliation(app: Express): void {
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, REFUS_TERMINAL);
+        // Location financée (lot K-6a) : pas de résiliation notée, sa fin se règle avec le financeur (même garde en base).
+        if (estLocation(contrat)) return refus(409, REFUS_RESILIATION_LOCATION);
         if (contrat.resiliationEffetLe) return refus(409, REFUS_DEJA_NOTEE);
         const aujourdhui = await aujourdhuiSociete(tx);
         if (dateDemande > aujourdhui) return refus(400, REFUS_DEMANDE_FUTURE);

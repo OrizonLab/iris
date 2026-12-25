@@ -459,8 +459,10 @@ if (!TEST_DATABASE_URL) {
       // route /api/v1), plus les 4 routes de la confirmation de la résiliation (lot K-3b-3 : liste des résiliations à confirmer,
       // état et confirmations d'un contrat, confirmation notée et son annulation ; garde du registre, session seulement, aucune
       // route /api/v1), plus GET /api/devis/taux-abonnement (lot K-5b : taux préremplis de l'abonnement d'un devis, lus avec
-      // devis:write, session seulement, aucune route /api/v1 ; choix par défaut, à confirmer).
-      assert.equal(routesSession.length, 259, 'routes de session de la table de D1a-1');
+      // devis:write, session seulement, aucune route /api/v1 ; choix par défaut, à confirmer), plus les 3 routes du référentiel des
+      // financeurs (lot K-6a : liste, ajout, désactivation et réactivation ; garde du registre, session seulement, aucune route
+      // /api/v1).
+      assert.equal(routesSession.length, 262, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];
