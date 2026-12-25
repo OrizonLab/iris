@@ -39,6 +39,41 @@ test('chaque cible a sa ligne, avant et après l’annulation du devis', () => {
   assert.equal(texteCible('CONTRAT', true), 'Contrat de maintenance annulé avec le devis');
 });
 
+// Lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033 : « Oui, trois avec un abonnement », conséquence affichée :
+// « Installation, maintenance et abonnement peuvent naître du même devis, jamais deux du même type. ») : un devis converti en
+// abonnement (cible ABONNEMENT, créée par l'API) se convertit au plus trois fois ; sans abonnement, deux. La cible ABONNEMENT
+// elle-même n'est pas proposée par l'écran (son bouton viendra avec K-5b). Lectures écartées : la limite de deux gardée avec
+// un abonnement ; la limite de trois sans abonnement ; l'abonnement proposé comme cible ; un abonnement compté comme une cible
+// de l'écran (un type de moins proposé).
+test('avec un abonnement, trois conversions au plus : les types d’écran non créés restent proposés jusqu’à la troisième', () => {
+  assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT')]), ['CHANTIER', 'INTERVENTION', 'CONTRAT']);
+  assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT'), conversion('CHANTIER', 2)]), ['INTERVENTION', 'CONTRAT']);
+  assert.deepEqual(ciblesEncorePossibles([conversion('INTERVENTION'), conversion('ABONNEMENT', 2)]), ['CHANTIER', 'CONTRAT']);
+  assert.deepEqual(ciblesEncorePossibles([conversion('CONTRAT'), conversion('INTERVENTION', 2), conversion('ABONNEMENT', 3)]), []);
+  assert.deepEqual(ciblesEncorePossibles([conversion('ABONNEMENT'), conversion('CHANTIER', 2), conversion('CONTRAT', 3)]), []);
+});
+
+test('sans abonnement, deux conversions au plus, et la cible ABONNEMENT n’est jamais proposée par l’écran', () => {
+  assert.deepEqual(ciblesEncorePossibles([conversion('CONTRAT'), conversion('INTERVENTION', 2)]), []);
+  assert.deepEqual(ciblesEncorePossibles([conversion('CHANTIER')]), ['INTERVENTION', 'CONTRAT']);
+  for (const conversions of [[], [conversion('CHANTIER')], [conversion('ABONNEMENT')]]) {
+    assert.ok(!(ciblesEncorePossibles(conversions) as string[]).includes('ABONNEMENT'), JSON.stringify(conversions));
+  }
+});
+
+test('la question d’annulation annonce aussi l’abonnement issu du devis', () => {
+  assert.equal(questionAnnulation([conversion('ABONNEMENT')]), 'L’annulation de ce devis annule aussi son abonnement.\nMotif de l’annulation de ce devis ?');
+  assert.equal(questionAnnulation([conversion('CONTRAT'), conversion('ABONNEMENT', 2)]),
+    'L’annulation de ce devis annule aussi son contrat de maintenance et les visites non réalisées de ce contrat, son abonnement.\nMotif de l’annulation de ce devis ?');
+  assert.equal(questionAnnulation([conversion('ABONNEMENT'), conversion('INTERVENTION', 2), conversion('CHANTIER', 3)]),
+    'L’annulation de ce devis annule aussi son chantier, son intervention, son abonnement.\nMotif de l’annulation de ce devis ?');
+});
+
+test('la ligne de l’abonnement, avant et après l’annulation du devis', () => {
+  assert.equal(texteCible('ABONNEMENT', false), 'Abonnement issu de ce devis');
+  assert.equal(texteCible('ABONNEMENT', true), 'Abonnement annulé avec le devis');
+});
+
 // Lot « acompte des devis » (cadrage v3.1 du 17-11-2026, section 4, « Écran (`Devis.tsx:267`, `conversionsProposees`) :
 // intervention et contrat : statut `ACCEPTE` ou `EN_ATTENTE_ACOMPTE`, devis signé, dernière version ; chantier : statut
 // `ACCEPTE`, acompte non exigé ou constaté ») ; décision de Nelson du 17-11-2026, « L'acompte ne bloque que le chantier ».
@@ -70,6 +105,14 @@ test('conversions déjà faites : seules les cibles encore possibles, selon l’
   assert.deepEqual(ciblesProposees(converti, true), ['CONTRAT']);
   assert.deepEqual(ciblesProposees({ ...converti, statut: 'ACCEPTE', acompteRecuLe: '2026-11-17T00:00:00.000Z' }, true), ['CHANTIER', 'CONTRAT']);
   assert.deepEqual(ciblesProposees({ ...converti, conversions: [conversion('INTERVENTION'), conversion('CONTRAT', 2)] }, true), []);
+});
+
+// Lot K-5a-2 : un devis converti en abonnement (bloc plus haut) garde les règles de l’acompte pour les types d’écran.
+test('conversions proposées d’un devis déjà converti en abonnement : selon l’acompte, jusqu’à la troisième conversion', () => {
+  const converti = devisEcran({ statut: 'EN_ATTENTE_ACOMPTE', acompteExige: true, conversions: [conversion('INTERVENTION'), conversion('ABONNEMENT', 2)] });
+  assert.deepEqual(ciblesProposees(converti, true), ['CONTRAT']);
+  assert.deepEqual(ciblesProposees({ ...converti, statut: 'ACCEPTE', acompteRecuLe: '2026-12-24T00:00:00.000Z' }, true), ['CHANTIER', 'CONTRAT']);
+  assert.deepEqual(ciblesProposees({ ...converti, conversions: [...converti.conversions, conversion('CONTRAT', 3)] }, true), []);
 });
 
 test('rien n’est proposé sans signature, hors de la dernière version, ni dans un autre statut', () => {

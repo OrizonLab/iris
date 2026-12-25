@@ -6744,7 +6744,9 @@ if (!TEST_DATABASE_URL) {
         // La perdante lit, sous le verrou du devis, les deux conversions gagnantes : sans ce verrou, une
         // contrainte unique la refuserait aussi, mais avec un autre message.
         const perdante = reponses.find((r) => r.status === 409);
-        assert.match(perdante.body.error, /^Ce devis a déjà créé son (intervention|contrat|chantier) et son (intervention|contrat|chantier) : une affaire se convertit au plus deux fois\.$/, perdante.body.error);
+        // Message de la limite changé par le lot K-5a-2 (décisions de Nelson du 24-12-2026, #1033, « Oui, trois avec un abonnement ») :
+        // il dit aussi la limite de trois avec un abonnement ; sans abonnement, la limite reste de deux.
+        assert.match(perdante.body.error, /^Ce devis a déjà créé son (intervention|contrat|chantier) et son (intervention|contrat|chantier) : une affaire se convertit au plus deux fois, ou trois quand l’une des conversions est un abonnement\.$/, perdante.body.error);
         const conversions = await prisma.devisConversion.findMany({ where: { devisId: devis.id }, orderBy: { rang: 'asc' } });
         assert.deepEqual(conversions.map((c) => c.rang), [1, 2]);
         assert.equal(new Set(conversions.map((c) => c.cibleType)).size, 2);
@@ -6961,7 +6963,8 @@ if (!TEST_DATABASE_URL) {
           const troisieme = ['CHANTIER', 'INTERVENTION', 'CONTRAT'].find((c) => c !== premiere && c !== seconde);
           const refus = await convertirEn(devis.id, troisieme, corpsDe(troisieme));
           assert.equal(refus.status, 409, `${objet} : ${JSON.stringify(refus.body)}`);
-          assert.equal(refus.body.error, `Ce devis a déjà créé ${DOSSIER[premiere]} et ${DOSSIER[seconde]} : une affaire se convertit au plus deux fois.`);
+          // Message de la limite changé par le lot K-5a-2 (« Oui, trois avec un abonnement », #1033) ; sans abonnement, toujours deux.
+          assert.equal(refus.body.error, `Ce devis a déjà créé ${DOSSIER[premiere]} et ${DOSSIER[seconde]} : une affaire se convertit au plus deux fois, ou trois quand l’une des conversions est un abonnement.`);
           for (const cible of [premiere, seconde]) {
             const doublon = await convertirEn(devis.id, cible, corpsDe(cible));
             assert.equal(doublon.status, 409, `${objet}, ${cible} : ${JSON.stringify(doublon.body)}`);
@@ -7018,17 +7021,23 @@ if (!TEST_DATABASE_URL) {
           if (attendu === 201) {
             assert.deepEqual(await conversionsDe(devis.id), [['CONTRAT', 'TEST-concurrente-CONTRAT', 1], ['INTERVENTION', res.body.id, 2]]);
           } else {
-            assert.equal(res.body.error, 'Ce devis a déjà créé son contrat et son chantier : une affaire se convertit au plus deux fois.');
+            // Message de la limite changé par le lot K-5a-2 (« Oui, trois avec un abonnement », #1033).
+            assert.equal(res.body.error, 'Ce devis a déjà créé son contrat et son chantier : une affaire se convertit au plus deux fois, ou trois quand l’une des conversions est un abonnement.');
             assert.deepEqual(await dossiersCrees(objet), { interventions: 0, contrats: 0, chantiers: 0 });
           }
         }
       });
 
-      test('la base garantit deux conversions au plus, de types connus et différents, et un contrat annulé cohérent et figé', async () => {
+      // Lot K-5a-2 (« Oui, trois avec un abonnement », #1033 ; migration 20261224230000) : sans abonnement dans l'affaire, le
+      // troisième rang est refusé par le déclencheur devis_conversion_troisieme_rang, et non plus par le CHECK du rang, qui
+      // admet désormais 1 à 3 et refuse le quatrième. Le cas avec un abonnement est prouvé par
+      // devis-conversion-abonnement.test.mjs.
+      test('la base garantit deux conversions au plus sans abonnement, de types connus et différents, et un contrat annulé cohérent et figé', async () => {
         const { devis } = await devisConverti('TEST Garde en base conversions', ['CHANTIER', 'CONTRAT']);
         const { dossierId } = await prisma.devis.findUniqueOrThrow({ where: { id: devis.id }, select: { dossierId: true } });
         const inserer = (cibleType, rang) => prisma.devisConversion.create({ data: { devisId: devis.id, dossierId, cibleType, cibleId: `TEST-garde-${cibleType}-${rang}`, rang } });
-        await assert.rejects(inserer('INTERVENTION', 3), /DevisConversion_rang_check|violates check constraint/, 'troisième rang refusé');
+        await assert.rejects(inserer('INTERVENTION', 3), /Conversion de devis : une troisième conversion n'est admise que si l'affaire compte un abonnement\./, 'troisième rang refusé sans abonnement');
+        await assert.rejects(inserer('INTERVENTION', 4), /DevisConversion_rang_check|violates check constraint/, 'quatrième rang refusé');
         await assert.rejects(inserer('INTERVENTION', 2), (e) => e.code === 'P2002', 'rang déjà pris dans le dossier');
         await assert.rejects(inserer('INTERVENTION'), (e) => e.code === 'P2002', 'une ligne sans rang prend le rang 1, déjà pris');
         const autre = await devisConverti('TEST Garde en base type', ['CHANTIER']);
