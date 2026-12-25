@@ -23,6 +23,8 @@ export function ciblesEncorePossibles(conversions: ConversionEnregistree[]): Cib
 export type DevisAConvertir = {
   statut: string; signature: object | null; acompteExige: boolean; acompteRecuLe: string | null;
   conversions: ConversionEnregistree[];
+  // Lignes à prix unique : un devis qui ne porte que son abonnement n'ouvre pas de chantier (lot K-5a-2, comme le serveur).
+  lignes?: unknown[];
 };
 
 // Cibles proposées pour un devis signé, dernière version non annulée de son dossier, parmi celles encore
@@ -32,7 +34,7 @@ export type DevisAConvertir = {
 export function ciblesProposees(devis: DevisAConvertir, derniereVersion: boolean): CibleDevis[] {
   if (!devis.signature || !derniereVersion) return [];
   return ciblesEncorePossibles(devis.conversions).filter(cible => cible === 'CHANTIER'
-    ? devis.statut === 'ACCEPTE' && (!devis.acompteExige || !!devis.acompteRecuLe)
+    ? devis.statut === 'ACCEPTE' && (!devis.acompteExige || !!devis.acompteRecuLe) && (devis.lignes === undefined || devis.lignes.length > 0)
     : devis.statut === 'ACCEPTE' || devis.statut === 'EN_ATTENTE_ACOMPTE');
 }
 

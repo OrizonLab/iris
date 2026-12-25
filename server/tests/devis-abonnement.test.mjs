@@ -140,11 +140,18 @@ const PHRASES = {
   },
 };
 
+// Début annoncé du jeu A : le 1er mars de l'année qui suit celle où le test tourne (jour civil de Paris, fuseau de la société du
+// banc). Depuis le lot K-5a-2 (avis de l'expert-comptable sur #1040, V-1040-1), une date de début passée ne se signe pas : ce
+// jour reste à venir quel que soit le jour où le test tourne. Les montants du jeu ne dépendent pas de la date de début.
+const AN = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris', year: 'numeric' }).format(new Date())) + 1;
+const DEBUT_A = `${AN}-03-01`;
+const DEBUT_A_FR = `01-03-${AN}`;
+
 // Jeu A : trimestriel à échoir, remise de 2,50 %, une ligne au prix de période saisi, TVA 20 % et 10 % (lectures écartées :
 // en-tête du fichier). Dates au format JJ-MM-AAAA, saisies comme à l'écran.
 const CONDITIONS_A = {
   periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1,
-  tauxRemise: '2,5', tauxAugmentation: '2,75', dateDebutPrevue: '01-03-2027',
+  tauxRemise: '2,5', tauxAugmentation: '2,75', dateDebutPrevue: DEBUT_A_FR,
 };
 const LIGNES_A = [
   { designation: 'TEST Télésurveillance', nature: 'PRESTATION', quantite: '0,5', prixUnitaireHt: '30,17', tauxTva: '20', unite: 'mois' },
@@ -160,7 +167,7 @@ const LIGNES_UNIQUES = [
 // Attendu de l'abonnement A dans la réponse (Decimal rendus en nombres ; dates en ISO, à minuit UTC).
 const ATTENDU_A = {
   periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1,
-  tauxRemise: 2.5, tauxAugmentation: 2.75, dateDebutPrevue: '2027-03-01T00:00:00.000Z',
+  tauxRemise: 2.5, tauxAugmentation: 2.75, dateDebutPrevue: `${DEBUT_A}T00:00:00.000Z`,
   lignes: [
     // 15,09 : demi-centime au-dessus (15,08 au pair ou tronqué) ; 44,12 : un seul arrondi (44,14 en double arrondi, 44,13 remise
     // arrondie à part, 45,26 sans remise) ; 14,71 : 44,12 ÷ 3 ; 2,52 : remise recalculée sur 45,26 (et non le taux, 2,50).
@@ -179,7 +186,7 @@ const ATTENDU_A = {
 };
 // Mêmes valeurs, telles que la base les garde (texte décimal à l'échelle des colonnes).
 const BASE_A = {
-  conditions: { periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebutPrevue: '2027-03-01 00:00:00' },
+  conditions: { periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1, tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebutPrevue: `${DEBUT_A} 00:00:00` },
   lignes: [
     { ordre: 0, designation: 'TEST Télésurveillance', nature: 'PRESTATION', quantite: '0.500', prixUnitaireHt: '30.17', prixPeriodeHt: null, tauxTva: '20.00', unite: 'mois', reference: null, catalogueFamille: null, catalogueId: null },
     { ordre: 1, designation: 'TEST Location du transmetteur', nature: 'ARTICLE', quantite: '1.000', prixUnitaireHt: '12.05', prixPeriodeHt: null, tauxTva: '10.00', unite: null, reference: null, catalogueFamille: null, catalogueId: null },
@@ -925,7 +932,7 @@ if (!TEST_DATABASE_URL) {
       const signatureA = await signer(avec.id);
       const abonnementSigneA = {
         periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1,
-        tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebutPrevue: '2027-03-01',
+        tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebutPrevue: DEBUT_A,
         lignes: [
           { ordre: 0, designation: 'TEST Télésurveillance', nature: 'PRESTATION', reference: null, unite: 'mois', quantite: '0.500', prixUnitaireHt: '30.17', prixPeriodeHt: null, tauxTva: '20.00', prixMensuelBase: '15.09', prixPeriode: '44.12' },
           { ordre: 1, designation: 'TEST Location du transmetteur', nature: 'ARTICLE', reference: null, unite: null, quantite: '1.000', prixUnitaireHt: '12.05', prixPeriodeHt: null, tauxTva: '10.00', prixMensuelBase: '12.05', prixPeriode: '35.25' },
@@ -934,7 +941,8 @@ if (!TEST_DATABASE_URL) {
         mensuel: { totalHt: '60.47', totalTva: '10.89', totalTtc: '71.36' },
         periode: { totalHt: '174.34', totalTva: '31.35', totalTtc: '205.69' },
         conditions: [
-          'Facturation trimestrielle, à échoir.', 'Date de début prévue : 01-03-2027.', 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
+          // Date de début écrite comme ferme (avis de l'expert-comptable sur #1040, R-1040-1).
+          'Facturation trimestrielle, à échoir.', `Début de l’abonnement : le ${DEBUT_A_FR}.`, 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
           'Reconduction tacite : par périodes de 12 mois.', 'Préavis de résiliation : 1 mois.',
           // Une ligne sur trois au prix de période fixé (63,31 €) : la remise de 2,5 % ne lui est pas attribuée (R-1034-1).
           PHRASES.remiseSaufFixees('2,5'),
@@ -948,12 +956,14 @@ if (!TEST_DATABASE_URL) {
         assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: { ...abonnementSigneA, [champ]: valeur } }), `une autre valeur de ${champ} donnerait une autre empreinte`);
       }
       // Lectures écartées pour les phrases (V-1034-2) : contenu sans les phrases (valeurs seules, comme avant l'avis) ; phrase de
-      // remise d'avant R-1034-1 (2,5 % attribués à toutes les lignes, la ligne au prix fixé comprise) ; prorata d'avant R-1034-2.
+      // remise d'avant R-1034-1 (2,5 % attribués à toutes les lignes, la ligne au prix fixé comprise) ; prorata d'avant R-1034-2 ;
+      // date de début d'avant R-1040-1 (« Date de début prévue : JJ-MM-AAAA. », lue comme indicative).
       const { conditions: phrasesA, ...valeursSeulesA } = abonnementSigneA;
       assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: valeursSeulesA }), 'les phrases des conditions sont dans le contenu signé');
       for (const [quoi, rang, ancienne] of [
         ['remise attribuée à toutes les lignes', 5, PHRASES.remise('2,5')],
         ['prorata « de ses jours »', 8, 'Une période incomplète, la première ou la dernière, est facturée au prorata de ses jours.'],
+        ['date de début « prévue »', 1, `Date de début prévue : ${DEBUT_A_FR}.`],
       ]) {
         assert.ok(phrasesA[rang] !== ancienne, quoi);
         assert.notEqual(signatureA.empreinte, sha({ ...base(avec), abonnement: { ...abonnementSigneA, conditions: phrasesA.with(rang, ancienne) } }), `${quoi} : une autre rédaction donnerait une autre empreinte`);
@@ -1197,7 +1207,7 @@ if (!TEST_DATABASE_URL) {
         ]) assert.match(texte, ligne, `${quoi}\n${texte}`);
         const plat = aplati(texte);
         for (const condition of [
-          'Facturation trimestrielle, à échoir.', 'Date de début prévue : 01-03-2027.', 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
+          'Facturation trimestrielle, à échoir.', `Début de l’abonnement : le ${DEBUT_A_FR}.`, 'Engagement : 12 mois à compter de la date de début de l’abonnement.',
           'Reconduction tacite : par périodes de 12 mois.', 'Préavis de résiliation : 1 mois.', PHRASES.remiseSaufFixees('2,5'),
           'Augmentation annuelle : 2,75 % du prix en cours, au 1er janvier, après douze mois d’abonnement au moins, au centime le plus proche.',
           PHRASES.periodes[3], PHRASES.prorata[3],
@@ -1208,6 +1218,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal((plat.match(/Remise pour paiement d’avance/g) ?? []).length, 1, `${quoi} : une seule phrase de remise`);
         assert.equal((texte.match(/prix fixé/g) ?? []).length, 1, `${quoi} : « prix fixé » sur la seule ligne au prix de période saisi`);
         assert.ok(!plat.includes('prorata de ses jours'), `${quoi} : ancienne phrase du prorata`);
+        assert.ok(!plat.includes('Date de début prévue'), `${quoi} : ancienne phrase de la date de début (R-1040-1)`);
         // Les prix uniques précèdent l'abonnement ; le total mensuel précède celui de la période ; l'acompte suit les prix uniques.
         assert.ok(texte.indexOf('Prix uniques') < texte.indexOf('Total TTC des prix uniques') && texte.indexOf('Total TTC des prix uniques') < texte.indexOf('Acompte demandé'), `${quoi} : ordre des prix uniques`);
         assert.ok(texte.indexOf('Acompte demandé') < texte.indexOf('Total d’un mois') && texte.indexOf('Total d’un mois') < texte.indexOf('Total d’une période'), `${quoi} : ordre de l’abonnement`);
@@ -1230,7 +1241,7 @@ if (!TEST_DATABASE_URL) {
       for (const ligne of [/^Abonnement$/m, /^TEST Accès logiciel\s+1,5\s+9,99 €\s+10 %\s+14,99 €$/m, /^Total d’un mois au prix de base HT : 17,24 €$/m, /^TVA 10 % sur 17,24 € : 1,72 €$/m, /^Total d’un mois au prix de base TTC : 18,96 €$/m]) {
         assert.match(texte, ligne, texte);
       }
-      for (const mot of ['Prix uniques', 'PU HT', 'Total HT des prix uniques', 'Total HT :', 'Acompte demandé', 'Période de', 'Total d’une période', 'Remise pour paiement', 'Date de début prévue', 'Reconduction']) {
+      for (const mot of ['Prix uniques', 'PU HT', 'Total HT des prix uniques', 'Total HT :', 'Acompte demandé', 'Période de', 'Total d’une période', 'Remise pour paiement', 'Date de début prévue', 'Début de l’abonnement', 'Reconduction']) {
         assert.ok(!texte.includes(mot), `« ${mot} » imprimé sur un devis d’abonnement seul mensuel\n${texte}`);
       }
       const plat = aplati(texte);

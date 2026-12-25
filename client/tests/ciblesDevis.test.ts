@@ -140,3 +140,29 @@ test('information « enregistré sans acompte » : seulement quand l’acompte �
   assert.equal(informationAcompte(true, null), '');
   assert.equal(informationAcompte(true, undefined), '');
 });
+
+// Audit des droits de #1040 (T2) : le lien vers la fiche de l'abonnement (registre des contrats récurrents) n'est donné qu'à qui
+// gère les contrats (administration et assistante technique, comme gereLesContratsRecurrents) ; un autre lecteur du devis lit
+// « Abonnement issu de ce devis. » sans lien vers une route qui lui est fermée. Lecture écartée : lien pour tout lecteur.
+test('écran Devis : le lien vers la fiche de l’abonnement n’est donné qu’à qui gère les contrats', async () => {
+  const React = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { MemoryRouter } = await import('react-router-dom');
+  const { CiblesDuDevis } = await import('../src/components/CiblesDevis.tsx');
+  // tsx compile ce composant avec le JSX classique (React.createElement) : React doit être visible globalement.
+  (globalThis as { React?: unknown }).React = React;
+  const rendu = (gereAbonnements: boolean, annule = false) => renderToStaticMarkup(React.createElement(MemoryRouter, null,
+    React.createElement(CiblesDuDevis, { conversions: [{ cibleType: 'ABONNEMENT', cibleId: 'abo-1', rang: 1 }], annule, litTout: true, gereContrats: !gereAbonnements, gereAbonnements })));
+  assert.match(rendu(true), /Abonnement issu de ce devis : <a aria-label="voir la fiche de l’abonnement"[^>]* href="\/contrats-recurrents\/abo-1"/);
+  assert.equal(rendu(false).includes('<a '), false, 'aucun lien sans la gestion des contrats');
+  assert.match(rendu(false), /Abonnement issu de ce devis\./);
+  assert.match(rendu(true, true), /Abonnement annulé avec le devis : <a [^>]*href="\/contrats-recurrents\/abo-1"/);
+});
+
+// Audit des droits de #1040 (N3) : un devis qui ne porte que son abonnement (aucune ligne à prix unique) ne propose pas
+// « Ouvrir le chantier », que le serveur refuse (400) ; l'intervention et le contrat de maintenance restent proposés.
+test('devis d’abonnement seul : le chantier n’est pas proposé, l’intervention et le contrat le restent', () => {
+  const base = { statut: 'ACCEPTE', signature: {}, acompteExige: false, acompteRecuLe: null, conversions: [] };
+  assert.deepEqual(ciblesProposees({ ...base, lignes: [] }, true), ['INTERVENTION', 'CONTRAT']);
+  assert.deepEqual(ciblesProposees({ ...base, lignes: [{}] }, true), ['CHANTIER', 'INTERVENTION', 'CONTRAT']);
+});

@@ -8,8 +8,10 @@
 //    naître du même devis, jamais deux du même type. ») ;
 //  - 19:19:44 UTC : « Non, refusée tant qu'une facture vit » (annuler un devis dont l'abonnement a une facture).
 // Avis de l'expert-comptable, R-K5-4 : la conversion recopie sans changement le signé ; seuls le libellé et la date de début,
-// dans la limite de ce que le devis annonçait, se saisissent. Option recommandée de R-1034-3, appliquée en attendant la réponse
-// de Nelson : un client particulier exige la date de début prévue avant la signature.
+// dans la limite de ce que le devis annonçait, se saisissent. Réponse de Nelson du 25-12-2026 (00:31:52 UTC) à R-1034-3, « Date
+// de début obligatoire » : un client particulier exige la date de début avant la signature. Avis de l'expert-comptable sur
+// #1040 : la phrase signée dit « Début de l’abonnement : le JJ-MM-AAAA. » (R-1040-1) ; une date de début passée ne se signe pas
+// (V-1040-1 ; option recommandée de la question posée à Nelson le 25-12-2026, appliquée en attendant sa réponse).
 // Choix par défaut du code, à confirmer : droits (C1 : session de l'administration ou de l'assistante technique, aucune clé),
 // régime lu comme à la création directe, date de début, aucune relecture des paramètres ni du catalogue, devis d'abonnement seul
 // sans chantier, contrat de maintenance étranger rattaché, garde de signature du particulier, textes des refus.
@@ -29,11 +31,15 @@
 //  5. annulation du devis en cascade : abonnement annulé et journalisé, déjà annulé laissé, refus (clôturé, échéance facturée
 //     en brouillon ou émise, facture de l'engagement restant, contrat de maintenance étranger rattaché actif ou suspendu), ce qui
 //     les lève (avoir, abandon du brouillon, clôture), contrat de maintenance du même devis annulé avec lui, ordre des refus ;
-//  6. signature d'un devis d'abonnement sans date de début prévue : refusée pour un client particulier, inchangée sinon.
+//  6. signature d'un devis d'abonnement sans date de début : refusée pour un client particulier, inchangée sinon ;
+//  7. signature d'un devis d'abonnement dont la date de début est passée : refusée sans rien écrire, comparée au jour civil de
+//     la société dans son fuseau ; le jour même et une date à venir admis ; révision et duplicata recopient la date et la
+//     refusent de même.
 //
 // Montants (règle 2, classés C) : chaque attendu est écrit en dur, et la lecture qu'il écarte est écrite à côté (calculée hors
-// de l'application en décimal exact). Jeu A (celui de devis-abonnement.test.mjs, début annoncé le 01-01-2025) : trimestriel à
-// échoir, remise de 2,50 %, une ligne au prix de période saisi, TVA 20 % et 10 %. Le premier trimestre, entier, vaut 174,34 € HT,
+// de l'application en décimal exact). Jeu A (celui de devis-abonnement.test.mjs, début annoncé le 01-01 de l'année qui suit celle
+// où le test tourne, voir DEBUT) : trimestriel à échoir, remise de 2,50 %, une ligne au prix de période saisi, TVA 20 % et 10 %.
+// Le premier trimestre, entier quelle que soit l'année (le prix d'une période entière ne dépend pas de ses jours), vaut 174,34 € HT,
 // 31,35 € de TVA, 205,69 € TTC, comme le total d'une période du devis signé (R-K5-2). Lectures écartées : remise relue du
 // paramètre réglé à 5 % après la signature (42,99 + 34,34 + 94,97 = 172,30 € HT) ; remise relue du paramètre vide de la base
 // neuve (45,26 + 36,15 + 94,97 = 176,38 € HT) ; prix de période saisi non recopié (44,12 + 35,25 + 97,49 = 176,86 € HT) ; total
@@ -44,10 +50,10 @@
 // TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
 import test, { before, describe } from 'node:test';
-import { banc, fr, jourSociete } from './aides/facture-echeance.mjs';
+import { banc, fr, jourSociete, lendemain, veille } from './aides/facture-echeance.mjs';
 import { tablesChangees } from './matrice-droits/outils.mjs';
 
-const TITRE = 'Lot K-5a-2 : devis converti en abonnement (« Tout sur le devis, signé », « Oui, comme les autres paires », « Oui, trois avec un abonnement », « Non, refusée tant qu’une facture vit ») — recopie exacte, refus, droits, limite de trois, devis d’abonnement seul, gardes en base, annulation en cascade, signature du particulier';
+const TITRE = 'Lot K-5a-2 : devis converti en abonnement (« Tout sur le devis, signé », « Oui, comme les autres paires », « Oui, trois avec un abonnement », « Non, refusée tant qu’une facture vit ») — recopie exacte, refus, droits, limite de trois, devis d’abonnement seul, gardes en base, annulation en cascade, signature (date de début du particulier, date de début passée)';
 
 // Refus, mot pour mot (devis/conversion.ts, devis/conversionAbonnement.ts, devis/annulation.ts, devis/routes.ts, migration
 // 20261224230000 ; refus repris de contratsRecurrents/metier.ts et devis/metier.ts).
@@ -82,7 +88,9 @@ const REFUS = {
   },
   chantierAbonnementSeul: 'Ce devis ne porte que son abonnement, sans prix unique : il n’ouvre pas de chantier.',
   chantierAttendAcompte: 'Ce devis attend son acompte : le chantier ne peut pas encore être ouvert.',
-  signatureParticulier: 'Pour un client particulier, indiquez la date de début prévue de l’abonnement avant de faire signer le devis.',
+  signatureParticulier: 'Pour un client particulier, indiquez la date de début de l’abonnement avant de faire signer le devis.',
+  debutPasse: (jourFr) => `La date de début de l’abonnement, le ${jourFr}, est passée : modifiez-la avant de faire signer le devis.`,
+  identiteClient: 'Identité du client incomplète : renseignez adresse de facturation sur la fiche client avant d’enregistrer la signature d’un devis.',
   // Annulation du devis.
   annulationTermine: (libelle) => `Annulation impossible : l’abonnement « ${libelle} » issu de ce devis est clôturé. Une affaire commencée ne s’annule pas.`,
   annulationEcheance: (libelle) => `Annulation impossible : l’abonnement « ${libelle} » issu de ce devis a une facture d’échéance non annulée. Abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.`,
@@ -96,11 +104,19 @@ const REFUS = {
   troisiemeRang: 'Conversion de devis : une troisième conversion n\'est admise que si l\'affaire compte un abonnement.',
 };
 
-// Jeu A (devis-abonnement.test.mjs), début annoncé le 01-01-2025 : premier trimestre civil entier et passé, quel que soit le
-// jour où le test tourne. Dates au format JJ-MM-AAAA, saisies comme à l'écran.
+// Début annoncé par les devis signés de ce fichier : le 1er janvier de l'année qui suit celle où le test tourne (jour civil de la
+// société, Europe/Paris). Depuis l'avis de l'expert-comptable sur #1040 (V-1040-1), une date de début passée ne se signe pas :
+// ce jour est à venir quel que soit le jour où le test tourne, et ouvre un trimestre civil entier (jeu A) comme un mois entier
+// (jeu M), si bien que les montants restent ceux du devis signé. Les tests qui facturent, clôturent ou résilient une période
+// passée partent d'un devis signé dans le passé (devisSigneDansLePasse, plus bas).
+const AN = Number(jourSociete().slice(0, 4)) + 1;
+const DEBUT = `${AN}-01-01`;
+
+// Jeu A (devis-abonnement.test.mjs), début annoncé le 01-01 de l'année qui suit : premier trimestre civil entier. Dates au format
+// JJ-MM-AAAA, saisies comme à l'écran.
 const CONDITIONS_A = {
   periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12, preavisMois: 1,
-  tauxRemise: '2,5', tauxAugmentation: '2,75', dateDebutPrevue: '01-01-2025',
+  tauxRemise: '2,5', tauxAugmentation: '2,75', dateDebutPrevue: fr(DEBUT),
 };
 const LIGNES_A = [
   { designation: 'TEST Télésurveillance', nature: 'PRESTATION', quantite: '0,5', prixUnitaireHt: '30,17', tauxTva: '20', unite: 'mois' },
@@ -117,7 +133,7 @@ const LIGNES_A_EN_BASE = [
 // Conditions de A telles que le contrat doit les garder.
 const CONDITIONS_A_EN_BASE = {
   type: 'ABONNEMENT', statut: 'ACTIF', periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 12, reconductionTacite: true, dureeReconductionMois: 12,
-  preavisMois: 1, tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebut: '2025-01-01',
+  preavisMois: 1, tauxRemise: '2.50', tauxAugmentation: '2.75', dateDebut: DEBUT,
 };
 // Prix affichés de chaque ligne du contrat, en euros : ceux du devis signé (devis-abonnement.test.mjs, ATTENDU_A).
 //  - ligne 1 : 15,09 (demi-centime au-dessus ; 15,08 au pair) ; 44,12 (un seul arrondi ; 42,99 avec la remise du paramètre réglé à
@@ -127,9 +143,10 @@ const CONDITIONS_A_EN_BASE = {
 const PRIX_AFFICHES_A = [[15.09, 44.12, 14.71, 2.52], [12.05, 35.25, 11.75, 2.49], [33.33, 94.97, 31.66, 5.02]];
 const CLES_PRIX_AFFICHES = ['prixMensuelBase', 'prixPeriode', 'equivalentMensuel', 'remiseAffichee'];
 
-// Abonnement mensuel à échoir, sans engagement, 100,00 € HT par mois, début annoncé le 01-01-2025 (annulation et limite).
+// Abonnement mensuel à échoir, sans engagement, 100,00 € HT par mois, début annoncé le 01-01 de l'année qui suit (annulation et
+// limite).
 const abonnementM = (extra = {}) => ({
-  periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, tauxAugmentation: '0', dateDebutPrevue: '01-01-2025',
+  periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: null, preavisMois: 0, tauxAugmentation: '0', dateDebutPrevue: fr(DEBUT),
   lignes: [{ designation: 'TEST Abonnement mensuel K-5a-2', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: '100', tauxTva: '20' }], ...extra,
 });
 // Prix uniques du devis : 2 × 45 € + 1 × 120 €, TVA 20 %.
@@ -203,6 +220,45 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(rowCount, 1, 'signature du devis');
         await cx.query('COMMIT');
       } catch (erreur) { await cx.query('ROLLBACK').catch(() => {}); throw erreur; } finally { cx.release(); }
+    };
+    // Devis signé dans le passé, quand son début était encore à venir : état que l'API produisait ce jour-là et qu'aucune de ses
+    // voies ne produit plus aujourd'hui (la signature refuse un début passé, V-1040-1). Le devis est signé par l'API avec le début
+    // à venir de ce fichier, puis l'instant de la signature et le début annoncé sont réécrits en base, dans une transaction où
+    // les déclencheurs de figement sont suspendus (session_replication_role, comme signeLeEnBase). Seuls les tests qui facturent,
+    // clôturent ou résilient une période passée s'en servent ; la conversion reprend le début annoncé tel quel (R-K5-4).
+    const devisSigneDansLePasse = async (extra, { signeLe, debut }) => {
+      const devis = await devisSigne(extra);
+      assert.ok(signeLe.slice(0, 10) <= debut, 'signé au plus tard le jour du début');
+      const cx = await b.pool.connect();
+      try {
+        await cx.query('BEGIN');
+        await cx.query('SET LOCAL session_replication_role = replica');
+        assert.equal((await cx.query('UPDATE "DevisSignature" SET "signeLe" = $2 WHERE "devisId" = $1', [devis.id, signeLe])).rowCount, 1, 'signature du devis');
+        assert.equal((await cx.query('UPDATE "DevisAbonnement" SET "dateDebutPrevue" = $2 WHERE "devisId" = $1', [devis.id, `${debut} 00:00:00`])).rowCount, 1, 'abonnement du devis');
+        await cx.query('COMMIT');
+      } catch (erreur) { await cx.query('ROLLBACK').catch(() => {}); throw erreur; } finally { cx.release(); }
+      return { ...devis, signature: { ...devis.signature, signeLe } };
+    };
+    // Jour civil dans un fuseau (comme aujourdHuiEntreprise), et jour UTC du même instant.
+    const jourDans = (fuseau, instant = new Date()) => {
+      const parties = new Intl.DateTimeFormat('en-CA', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+      const v = (t) => parties.find((p) => p.type === t).value;
+      return `${v('year')}-${v('month')}-${v('day')}`;
+    };
+    // Signature d'un devis préparé d'après le jour civil de la société (fuseau donné), avec l'empreinte de toute la base avant et
+    // après. Le jour est relu après l'appel : s'il a changé (minuit franchi pendant l'essai), l'essai est rejoué avec un devis neuf,
+    // pour que l'attendu porte toujours sur le jour que le serveur a lu. Rend aussi le jour UTC du même instant.
+    const signerAuJour = async (fuseau, preparer, quoi) => {
+      for (let essai = 1; essai <= 3; essai += 1) {
+        const instant = new Date();
+        const jour = jourDans(fuseau, instant);
+        const devis = await preparer(jour);
+        const avant = await b.empreinte();
+        const res = await b.appeler('post', `/devis/${devis.id}/signature`, { signataire: 'TEST Signataire K-5a-2', confirme: true });
+        const ecrites = tablesChangees(avant, await b.empreinte());
+        if (jourDans(fuseau) === jour) return { jour, jourUtc: instant.toISOString().slice(0, 10), jourParis: jourDans('Europe/Paris', instant), devis, res, ecrites };
+      }
+      return assert.fail(`${quoi} : le jour a changé pendant chacun des trois essais`);
     };
 
     // --- Lecture directe en base (SQL brut, montants et dates en texte : ni flottant ni fuseau) ---
@@ -282,7 +338,7 @@ if (!process.env.TEST_DATABASE_URL) {
         ...CONDITIONS_A_EN_BASE, libelle: devis.objet, clientId: b.client.id, createdById: b.secours.id, regimeConsommateur: false,
         dateSignature: jourSociete(new Date(devis.signature.signeLe)),
       }, 'contrat en base');
-      assert.deepEqual(await lignesEnBase(contrat.id), LIGNES_A_EN_BASE.map((l) => ({ ...l, dateDebut: '2025-01-01', dateFin: null, createdById: b.secours.id })), 'lignes en base, dans l’ordre signé');
+      assert.deepEqual(await lignesEnBase(contrat.id), LIGNES_A_EN_BASE.map((l) => ({ ...l, dateDebut: DEBUT, dateFin: null, createdById: b.secours.id })), 'lignes en base, dans l’ordre signé');
       assert.deepEqual(contrat.lignes.map((l) => CLES_PRIX_AFFICHES.map((c) => l[c])), PRIX_AFFICHES_A, 'prix affichés de chaque ligne');
       assert.deepEqual(await conversionsDe(devis.id), [{ cibleType: 'ABONNEMENT', cibleId: contrat.id, rang: 1 }], 'conversion enregistrée');
       assert.deepEqual(await journalContrat(contrat.id), [{
@@ -299,8 +355,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Montants (règle 2, C) : le contrat issu du devis facture ce que le devis a signé, même quand les paramètres changent après la
     // signature (remise trimestrielle réglée à 5 %, taux d'augmentation à 4 %, engagement minimum porté à 24 mois, au-delà des 12
-    // signés : choix par défaut, rien n'est relu des paramètres). Aperçu de la facture d'échéance du premier trimestre 2025,
-    // entier : 174,34 € HT, 31,35 € de TVA, 205,69 € TTC, égal au total d'une période du devis signé (R-K5-2). Lectures écartées
+    // signés : choix par défaut, rien n'est relu des paramètres). Aperçu de la facture d'échéance du premier trimestre de l'année
+    // qui suit (DEBUT), entier : 174,34 € HT, 31,35 € de TVA, 205,69 € TTC, égal au total d'une période du devis signé (R-K5-2).
+    // Lectures écartées
     // (en-tête du fichier) : remise relue à 5 % (172,30 € HT, TVA 31,02 €) ; remise vide (176,38 € HT) ; prix de période saisi non
     // recopié (176,86 € HT) ; total mensuel × 3 (181,41 € HT) ; TVA ligne par ligne (31,34 €) ; conversion refusée par la borne
     // d'engagement relue (400). Taux d'augmentation gardé à 2,75 (et non 4, le paramètre).
@@ -313,10 +370,28 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([enBase.tauxRemise, enBase.tauxAugmentation, enBase.dureeEngagementMois], ['2.50', '2.75', 12], 'remise, taux d’augmentation et engagement signés, et non ceux du jour (5, 4, minimum 24)');
       assert.deepEqual(contrat.lignes.map((l) => CLES_PRIX_AFFICHES.map((c) => l[c])), PRIX_AFFICHES_A, 'prix affichés de chaque ligne');
       assert.deepEqual(contrat.lignes.map((l) => CLES_PRIX_AFFICHES.map((c) => l[c])), signe.lignes.map((l) => CLES_PRIX_AFFICHES.map((c) => l[c])), 'mêmes prix que les lignes du devis signé');
-      const apercu = await b.sansEcriture(() => b.apercu(contrat.id, '2025-01-01'), 200, 'aperçu du premier trimestre');
+      const apercu = await b.sansEcriture(() => b.apercu(contrat.id, DEBUT), 200, 'aperçu du premier trimestre');
       assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [174.34, 31.35, 205.69], 'aperçu : totaux du premier trimestre');
       assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [signe.totaux.periode.totalHt, signe.totaux.periode.totalTva, signe.totaux.periode.totalTtc], 'aperçu : total d’une période du devis signé');
       assert.deepEqual(apercu.lignes.map((l) => l.montantHt), [44.12, 35.25, 94.97], 'aperçu : montant de chaque ligne');
+    });
+
+    // Montants (règle 2, C ; audit des montants de #1040) : une remise vide et une augmentation nulle, signées, restent vides et
+    // nulles sur le contrat, même quand la société règle ensuite une remise trimestrielle (5 %) et un taux d'augmentation (4 %).
+    // Jeu A sans remise ni augmentation : le premier trimestre de l'année qui suit, entier, vaut 45,26 + 36,15 + 94,97 = 176,38 € HT, TVA 28,05 €
+    // (20 % de 140,23) + 3,62 € (10 % de 36,15, demi-centime au-dessus) = 31,67 €, 208,05 € TTC, comme le total d'une période du
+    // devis signé. Lectures écartées : remise vide prise pour « taux de la société », comme une clé absente à la création directe
+    // (42,99 + 34,34 + 94,97 = 172,30 € HT, TVA 31,02 €, 203,32 € TTC) ; augmentation nulle prise pour « taux de la société » (4).
+    test('montants recopiés : remise vide et augmentation nulle signées gardées (contrat sans remise, taux 0), après le réglage d’une remise de 5 % et d’un taux de 4 % par la société ; premier trimestre 176,38 € HT, 31,67 € de TVA, 208,05 € TTC', async () => {
+      const devis = await devisSigne({ abonnement: abonnementA({ tauxRemise: '', tauxAugmentation: '0' }) });
+      const signe = (await lireDevis(devis.id)).abonnement;
+      assert.deepEqual(signe.totaux.periode, { totalHt: 176.38, totalTva: 31.67, totalTtc: 208.05 }, 'total d’une période du devis signé, sans remise');
+      const contrat = await avecParametres({ tauxRemiseTrimestrielle: '5', tauxAugmentationAbonnements: '4' }, () => b.ok(convertir(devis.id), 201));
+      const enBase = await contratEnBase(contrat.id);
+      assert.deepEqual([enBase.tauxRemise, enBase.tauxAugmentation], [null, '0.00'], 'remise vide et augmentation nulle signées, et non celles du jour (5, 4)');
+      const apercu = await b.sansEcriture(() => b.apercu(contrat.id, DEBUT), 200, 'aperçu du premier trimestre');
+      assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [176.38, 31.67, 208.05], 'aperçu : totaux du premier trimestre, sans remise');
+      assert.deepEqual(apercu.lignes.map((l) => l.montantHt), [45.26, 36.15, 94.97], 'aperçu : montant de chaque ligne, sans remise');
     });
 
     // Copie du catalogue (choix par défaut, à confirmer) : la ligne recopie la référence, la famille et la fiche signées, sans
@@ -330,19 +405,19 @@ if (!process.env.TEST_DATABASE_URL) {
         { designation: 'TEST Supervision reprise', nature: 'PRESTATION', quantite: 2, prixUnitaireHt: '10', tauxTva: '5,5', catalogueFamille: 'prestations', catalogueId: prestation.id },
         { designation: 'TEST Article repris', nature: 'ARTICLE', quantite: 1, prixUnitaireHt: '3,10', tauxTva: '10', catalogueFamille: 'articles', catalogueId: article.id },
       ];
-      const devis = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: '01-02-2025', lignes }) });
+      const devis = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: `01-02-${AN}`, lignes }) });
       await b.ok(b.appeler('put', `/catalogue/prestations/${prestation.id}`, { reference: `${prestation.reference}-RENOMMEE`, nom: 'TEST Renommée', prixVenteHt: '999.99', tauxTva: '20' }));
       await b.ok(b.appeler('delete', `/catalogue/prestations/${prestation.id}`));
       await b.ok(b.appeler('delete', `/catalogue/articles/${article.id}`));
       const temoin = await b.appeler('post', '/contrats-recurrents', {
-        type: 'ABONNEMENT', clientId: b.client.id, libelle: 'TEST Témoin fiche désactivée', dateDebut: '01-02-2025', periodiciteFacturationMois: 1, terme: 'A_ECHOIR',
-        dureeEngagementMois: null, tauxRemise: null, preavisMois: 0, regimeConsommateur: false, lignes: [{ ...lignes[0], periodePrix: 'MOIS', dateDebut: '01-02-2025' }],
+        type: 'ABONNEMENT', clientId: b.client.id, libelle: 'TEST Témoin fiche désactivée', dateDebut: `01-02-${AN}`, periodiciteFacturationMois: 1, terme: 'A_ECHOIR',
+        dureeEngagementMois: null, tauxRemise: null, preavisMois: 0, regimeConsommateur: false, lignes: [{ ...lignes[0], periodePrix: 'MOIS', dateDebut: `01-02-${AN}` }],
       });
       assert.deepEqual([temoin.status, temoin.body.error], [400, 'Fiche catalogue introuvable ou désactivée.'], 'témoin : la création directe relit la fiche');
       const contrat = await b.ok(convertir(devis.id), 201);
       assert.deepEqual((await lignesEnBase(contrat.id)).map((l) => [l.designation, l.nature, l.quantite, l.prixUnitaireHt, l.tauxTva, l.reference, l.catalogueFamille, l.catalogueId, l.dateDebut]), [
-        ['TEST Supervision reprise', 'PRESTATION', '2.000', '10.00', '5.50', prestation.reference, 'prestations', prestation.id, '2025-02-01'],
-        ['TEST Article repris', 'ARTICLE', '1.000', '3.10', '10.00', article.reference, 'articles', article.id, '2025-02-01'],
+        ['TEST Supervision reprise', 'PRESTATION', '2.000', '10.00', '5.50', prestation.reference, 'prestations', prestation.id, `${AN}-02-01`],
+        ['TEST Article repris', 'ARTICLE', '1.000', '3.10', '10.00', article.reference, 'articles', article.id, `${AN}-02-01`],
       ], 'copie du catalogue signée, prix et TVA du devis');
     });
 
@@ -409,18 +484,19 @@ if (!process.env.TEST_DATABASE_URL) {
     // n'écrit rien. Lectures écartées : une autre date admise ; le jour de la conversion pris par défaut ; une date vide prise pour
     // aujourd'hui.
     test('date de début : celle annoncée par le devis (autre date refusée, même plus tardive) ; sans date annoncée, exigée et au plus tôt le jour de la signature ; date invalide refusée ; rien n’est écrit', async () => {
-      const annonce = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: '15-03-2025' }) });
-      for (const date of ['14-03-2025', '16-03-2025', '01-01-2030']) {
-        await b.refuse(() => convertir(annonce.id, { regimeConsommateur: false, dateDebut: date }), 400, REFUS.dateAnnoncee('15-03-2025'), `date annoncée, saisie ${date}`);
+      const mars = `${AN}-03-15`;
+      const annonce = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: fr(mars) }) });
+      for (const date of [fr(veille(mars)), fr(lendemain(mars)), `01-01-${AN + 3}`]) {
+        await b.refuse(() => convertir(annonce.id, { regimeConsommateur: false, dateDebut: date }), 400, REFUS.dateAnnoncee(fr(mars)), `date annoncée, saisie ${date}`);
       }
-      for (const date of ['31-02-2025', 'demain', '2025-13-01']) {
+      for (const date of [`31-02-${AN}`, 'demain', `${AN}-13-01`]) {
         await b.refuse(() => convertir(annonce.id, { regimeConsommateur: false, dateDebut: date }), 400, REFUS.dateInvalide, `date invalide ${date}`);
       }
-      const saisieIso = await b.ok(convertir(annonce.id, { regimeConsommateur: false, dateDebut: '2025-03-15' }), 201);
-      assert.equal((await contratEnBase(saisieIso.id)).dateDebut, '2025-03-15', 'date annoncée saisie à l’identique (AAAA-MM-JJ)');
-      const parDefaut = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: '15-03-2025' }) });
+      const saisieIso = await b.ok(convertir(annonce.id, { regimeConsommateur: false, dateDebut: mars }), 201);
+      assert.equal((await contratEnBase(saisieIso.id)).dateDebut, mars, 'date annoncée saisie à l’identique (AAAA-MM-JJ)');
+      const parDefaut = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: fr(mars) }) });
       const pris = await b.ok(convertir(parDefaut.id, { regimeConsommateur: false, dateDebut: '' }), 201);
-      assert.equal((await contratEnBase(pris.id)).dateDebut, '2025-03-15', 'date vide : la date annoncée');
+      assert.equal((await contratEnBase(pris.id)).dateDebut, mars, 'date vide : la date annoncée');
 
       const sansDate = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: null }) });
       const jourSignature = jourSociete(new Date(sansDate.signature.signeLe));
@@ -428,10 +504,9 @@ if (!process.env.TEST_DATABASE_URL) {
         await b.refuse(() => convertir(sansDate.id, { regimeConsommateur: false, ...corps }), 400, REFUS.dateExigee, `sans date annoncée, date ${quoi}`);
       }
       await b.refuse(() => convertir(sansDate.id, { regimeConsommateur: false, dateDebut: 'bientôt' }), 400, REFUS.dateInvalide, 'sans date annoncée, date invalide');
-      const veille = new Date(Date.parse(`${jourSignature}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-      await b.refuse(() => convertir(sansDate.id, { regimeConsommateur: false, dateDebut: fr(veille) }), 400, REFUS.avantSignature(fr(jourSignature)), 'veille de la signature');
-      const plusTard = await b.ok(convertir(sansDate.id, { regimeConsommateur: false, dateDebut: '01-07-2027' }), 201);
-      assert.deepEqual([(await contratEnBase(plusTard.id)).dateDebut, (await contratEnBase(plusTard.id)).dateSignature], ['2027-07-01', jourSignature], 'date saisie après la signature');
+      await b.refuse(() => convertir(sansDate.id, { regimeConsommateur: false, dateDebut: fr(veille(jourSignature)) }), 400, REFUS.avantSignature(fr(jourSignature)), 'veille de la signature');
+      const plusTard = await b.ok(convertir(sansDate.id, { regimeConsommateur: false, dateDebut: `01-07-${AN}` }), 201);
+      assert.deepEqual([(await contratEnBase(plusTard.id)).dateDebut, (await contratEnBase(plusTard.id)).dateSignature], [`${AN}-07-01`, jourSignature], 'date saisie après la signature');
       const leJour = await devisSigne({ abonnement: abonnementM({ dateDebutPrevue: null }) });
       const jour = jourSociete(new Date(leJour.signature.signeLe));
       const commenceLeJour = await b.ok(convertir(leJour.id, { regimeConsommateur: false, dateDebut: fr(jour) }), 201);
@@ -519,7 +594,7 @@ if (!process.env.TEST_DATABASE_URL) {
       ]) await b.refuse(() => convertir(d.id), statut, message, quoi);
       await b.ok(convertir(devis.id), 201);
       await b.refuse(() => convertir(devis.id), 409, REFUS.dejaCree.ABONNEMENT, 'déjà converti en abonnement');
-      await b.refuse(() => convertir(devis.id, { regimeConsommateur: false, dateDebut: '01-01-2025', titre: 'TEST Autre libellé' }), 409, REFUS.dejaCree.ABONNEMENT, 'déjà converti, corps valide différent');
+      await b.refuse(() => convertir(devis.id, { regimeConsommateur: false, dateDebut: fr(DEBUT), titre: 'TEST Autre libellé' }), 409, REFUS.dejaCree.ABONNEMENT, 'déjà converti, corps valide différent');
 
       // En attente d'acompte (décision de Nelson du 17-11-2026, « L'acompte ne bloque que le chantier ») : l'abonnement se crée.
       const acompte = await devisSigne({ acompteExige: true, tauxAcompte: 30, abonnement: abonnementA() });
@@ -674,6 +749,13 @@ if (!process.env.TEST_DATABASE_URL) {
       const changeRang = await b.essaiSql([['UPDATE "DevisConversion" SET "rang" = 3 WHERE "devisId" = $1 AND "rang" = 2', [sansAbonnement.id]]]);
       assert.deepEqual([changeRang?.code, changeRang?.message], ['P0001', REFUS.troisiemeRang], 'ligne passée au rang 3 sans abonnement');
       assert.deepEqual((await conversionsDe(trois.id)).map((c) => [c.cibleType, c.rang]), [['CHANTIER', 1], ['INTERVENTION', 2], ['ABONNEMENT', 3]], 'rien n’a changé');
+      // Audit des droits de #1040 (N1) : l'abonnement d'un dossier qui compte un rang 3 ne cesse pas d'en être un, ni ne disparaît.
+      const abonnementDe = (devis) => [`UPDATE "DevisConversion" SET "cibleType" = 'INTERVENTION' WHERE "devisId" = $1 AND "cibleType" = 'ABONNEMENT'`, [devis.id]];
+      const abonnementModifie = await b.essaiSql([inserer(avecAbonnement, 'CONTRAT', 3), abonnementDe(avecAbonnement)]);
+      assert.deepEqual([abonnementModifie?.code, abonnementModifie?.message], ['P0001', REFUS.troisiemeRang], 'abonnement du rang 1 changé en intervention, rang 3 sans abonnement');
+      const abonnementSupprime = await b.essaiSql([inserer(avecAbonnement, 'CONTRAT', 3), ['DELETE FROM "DevisConversion" WHERE "devisId" = $1 AND "cibleType" = \'ABONNEMENT\'', [avecAbonnement.id]]]);
+      assert.deepEqual([abonnementSupprime?.code, abonnementSupprime?.message], ['P0001', REFUS.troisiemeRang], 'abonnement du rang 1 supprimé, rang 3 sans abonnement');
+      assert.equal(await b.essaiSql([['DELETE FROM "DevisConversion" WHERE "devisId" = $1', [trois.id]]]), null, 'toutes les conversions du dossier supprimées en une instruction');
     });
 
     // ==================================================================================================================
@@ -702,12 +784,13 @@ if (!process.env.TEST_DATABASE_URL) {
       const entree = journal.at(-1);
       assert.deepEqual([entree.motif, entree.auteurId, entree.avant.statut, entree.apres.statut], [`Annulation du devis ${devis.numero} (version 1) : TEST Le client renonce`, b.comptes.AD.id, 'ACTIF', 'ANNULE'], 'entrée ANNULATION');
       assert.deepEqual({ ...entree.avant, updatedAt: undefined }, { ...JSON.parse(JSON.stringify(lu)), updatedAt: undefined }, 'avant : le contrat sous la forme du registre');
-      await b.refuse(() => b.creer(contrat.id, '2025-01-01', { totalHtAttendu: 100 }), 409, REFUS.contratAnnuleFacture, 'facture d’un abonnement annulé');
+      await b.refuse(() => b.creer(contrat.id, DEBUT, { totalHtAttendu: 100 }), 409, REFUS.contratAnnuleFacture, 'facture d’un abonnement annulé');
     });
 
     // Abonnement annulé depuis le registre avant le devis : laissé tel quel (`abonnementAnnule` nul, aucune entrée de plus).
-    // Abonnement clôturé (TERMINE) : refus 409, rien d'écrit (« Une affaire commencée ne s'annule pas »). Lectures écartées :
-    // une seconde entrée ANNULATION ; un contrat terminé repassé annulé.
+    // Abonnement clôturé (TERMINE) : refus 409, rien d'écrit (« Une affaire commencée ne s'annule pas »). Son début étant à venir,
+    // sa ligne est retirée la veille de son début, sans aucun jour couvert, ce qui permet de le clôturer dès aujourd'hui.
+    // Lectures écartées : une seconde entrée ANNULATION ; un contrat terminé repassé annulé.
     test('abonnement déjà annulé depuis le registre : laissé, `abonnementAnnule` nul, aucune entrée de plus ; abonnement clôturé : 409 sans écriture', async () => {
       const devis = await devisSigne({ abonnement: abonnementM() });
       const contrat = await converti(devis.id, 'ABONNEMENT');
@@ -718,7 +801,7 @@ if (!process.env.TEST_DATABASE_URL) {
 
       const termine = await devisSigne({ abonnement: abonnementM() });
       const clos = await converti(termine.id, 'ABONNEMENT');
-      await b.ok(b.cloturerLigne(clos.id, clos.lignes[0].id, '31-01-2025'));
+      await b.ok(b.cloturerLigne(clos.id, clos.lignes[0].id, fr(veille(DEBUT))));
       await b.ok(statutContrat(clos.id, 'TERMINE'));
       await b.refuse(() => annuler(termine.id), 409, REFUS.annulationTermine(clos.libelle), 'abonnement clôturé');
       assert.deepEqual([await statutEnBase('Devis', termine.id), await statutEnBase('ContratRecurrent', clos.id)], ['ACCEPTE', 'TERMINE']);
@@ -726,9 +809,11 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // « Non, refusée tant qu'une facture vit » : une facture d'échéance non annulée, brouillon compris, refuse l'annulation
     // (409), comme une facture émise ; l'avoir total de la facture émise, ou l'abandon du brouillon, la laisse passer.
+    // Devis signés le 16-12-2024 pour un début au 01-01-2025 (devisSigneDansLePasse), pour facturer une période passée.
     // Lectures écartées : brouillon ignoré ; facture émise annulée par avoir qui bloque encore ; brouillon abandonné qui bloque.
     test('facture d’échéance non annulée, brouillon ou émise : 409 sans écriture ; facture annulée par avoir ou brouillon abandonné : l’annulation passe et annule l’abonnement', async () => {
-      const devis = await devisSigne({ abonnement: abonnementM() });
+      const autrefois = { signeLe: '2024-12-16T10:00:00.000Z', debut: '2025-01-01' };
+      const devis = await devisSigneDansLePasse({ abonnement: abonnementM() }, autrefois);
       const contrat = await converti(devis.id, 'ABONNEMENT');
       const brouillon = await b.facturer(contrat.id, '2025-01-01');
       await b.refuse(() => annuler(devis.id), 409, REFUS.annulationEcheance(contrat.libelle), 'brouillon d’échéance');
@@ -738,7 +823,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const res = await b.ok(annuler(devis.id));
       assert.deepEqual([res.devis.statut, res.abonnementAnnule, await statutEnBase('ContratRecurrent', contrat.id)], ['ANNULE', contrat.id, 'ANNULE'], 'après l’avoir');
 
-      const autre = await devisSigne({ abonnement: abonnementM() });
+      const autre = await devisSigneDansLePasse({ abonnement: abonnementM() }, autrefois);
       const deuxieme = await converti(autre.id, 'ABONNEMENT');
       const abandonne = await b.facturer(deuxieme.id, '2025-01-01');
       await b.refuse(() => annuler(autre.id), 409, REFUS.annulationEcheance(deuxieme.libelle), 'brouillon d’échéance (second contrat)');
@@ -750,12 +835,13 @@ if (!process.env.TEST_DATABASE_URL) {
     // Facture de l'engagement restant (lot K-3a-3a) : vivante, elle refuse l'annulation (409) ; abandonnée, elle la laisse passer.
     // Abonnement mensuel signé avec 36 mois d'engagement sans reconduction, début le 01-02-2024, résilié par le client à effet du
     // 30-06-2025 (dernier jour d'une période : aucune échéance à facturer avant, la garde de l'échéance ne masque pas celle-ci),
-    // facturé jusqu'au terme. Lecture écartée : la seule échéance facturée prise en compte.
+    // facturé jusqu'au terme. Devis signé le 15-01-2024 (devisSigneDansLePasse). Lecture écartée : la seule échéance facturée
+    // prise en compte.
     test('facture de l’engagement restant vivante : 409 sans écriture ; brouillon abandonné : l’annulation passe', async () => {
-      const devis = await devisSigne({ abonnement: {
-        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: false, preavisMois: 1, tauxAugmentation: '0', dateDebutPrevue: '01-02-2024',
+      const devis = await devisSigneDansLePasse({ abonnement: {
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: false, preavisMois: 1, tauxAugmentation: '0', dateDebutPrevue: fr(DEBUT),
         lignes: [{ designation: 'TEST Abonnement engagé K-5a-2', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: '49,90', tauxTva: '20' }],
-      } });
+      } }, { signeLe: '2024-01-15T10:00:00.000Z', debut: '2024-02-01' });
       const contrat = await converti(devis.id, 'ABONNEMENT');
       await b.ok(b.appeler('post', `/contrats-recurrents/${contrat.id}/resiliation`, {
         initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation K-5a-2', canal: 'LETTRE_RECOMMANDEE', jusquAuTerme: true, dateDemande: '15-05-2025', dateEffet: '30-06-2025',
@@ -765,6 +851,29 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.sql.query('SELECT count(*)::int AS n FROM "EcheanceFacturee" WHERE "contratRecurrentId" = $1', [contrat.id])).rows[0].n, 0, 'aucune échéance facturée');
       await b.refuse(() => annuler(devis.id), 409, REFUS.annulationEngagement(contrat.libelle), 'facture de l’engagement restant en brouillon');
       await abandonner(facture.id);
+      const res = await b.ok(annuler(devis.id));
+      assert.deepEqual([res.abonnementAnnule, await statutEnBase('ContratRecurrent', contrat.id)], [contrat.id, 'ANNULE']);
+    });
+
+    // « Non, refusée tant qu'une facture vit » (audit des montants de #1040, T) : la facture de l'engagement restant émise puis
+    // annulée par un avoir total ne vit plus ; l'annulation du devis passe et annule l'abonnement. Même abonnement que le test
+    // précédent. Lecture écartée : une facture de l'engagement restant annulée qui bloque encore (garde qui ne compterait que les
+    // brouillons abandonnés comme morts). Devis signé le 15-01-2024 (devisSigneDansLePasse).
+    test('facture de l’engagement restant émise puis annulée par un avoir : l’annulation du devis passe et annule l’abonnement', async () => {
+      const devis = await devisSigneDansLePasse({ abonnement: {
+        periodiciteFacturationMois: 1, terme: 'A_ECHOIR', dureeEngagementMois: 36, reconductionTacite: false, preavisMois: 1, tauxAugmentation: '0', dateDebutPrevue: fr(DEBUT),
+        lignes: [{ designation: 'TEST Abonnement engagé K-5a-2 avoir', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: '49,90', tauxTva: '20' }],
+      } }, { signeLe: '2024-01-15T10:00:00.000Z', debut: '2024-02-01' });
+      const contrat = await converti(devis.id, 'ABONNEMENT');
+      await b.ok(b.appeler('post', `/contrats-recurrents/${contrat.id}/resiliation`, {
+        initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation K-5a-2', canal: 'LETTRE_RECOMMANDEE', jusquAuTerme: true, dateDemande: '15-05-2025', dateEffet: '30-06-2025',
+      }));
+      const apercu = await b.ok(b.appeler('get', `/contrats-recurrents/${contrat.id}/engagement-restant/apercu-facture`));
+      const facture = await b.ok(b.appeler('post', `/contrats-recurrents/${contrat.id}/engagement-restant/facture`, { dateEmission: fr(b.jour), dateEcheance: fr(b.jour), totalHtAttendu: apercu.totalHt }), 201);
+      await b.emise(facture.id);
+      await b.refuse(() => annuler(devis.id), 409, REFUS.annulationEngagement(contrat.libelle), 'facture de l’engagement restant émise');
+      await b.ok(b.avoirTotal(facture.id));
+      assert.equal(await statutEnBase('Facture', facture.id), 'ANNULEE', 'facture annulée par l’avoir');
       const res = await b.ok(annuler(devis.id));
       assert.deepEqual([res.abonnementAnnule, await statutEnBase('ContratRecurrent', contrat.id)], [contrat.id, 'ANNULE']);
     });
@@ -804,18 +913,20 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Ordre des refus (cadrage, règle 5) : ceux d'avant le lot d'abord, messages inchangés (intervention issue du devis en cours,
     // avant l'abonnement clôturé), puis ceux de l'abonnement, puis le chantier encaissé (après la facture d'échéance de
-    // l'abonnement ; le brouillon abandonné, le chantier encaissé refuse seul). Lectures écartées : l'abonnement contrôlé avant
-    // les refus existants ; le chantier encaissé contrôlé avant l'abonnement.
+    // l'abonnement ; le brouillon abandonné, le chantier encaissé refuse seul). Le premier abonnement, au début à venir, est clôturé
+    // après le retrait de sa ligne la veille de son début ; le second part d'un devis signé le 16-12-2024 pour un début au
+    // 01-01-2025 (devisSigneDansLePasse), pour facturer sa première période. Lectures écartées : l'abonnement contrôlé avant les
+    // refus existants ; le chantier encaissé contrôlé avant l'abonnement.
     test('ordre des refus : l’intervention en cours avant l’abonnement clôturé ; la facture d’échéance de l’abonnement avant le chantier encaissé ; chacun sans écriture', async () => {
       const devis = await devisSigne({ abonnement: abonnementM() });
       const intervention = await converti(devis.id, 'INTERVENTION');
       const contrat = await converti(devis.id, 'ABONNEMENT');
       for (const statut of ['PLANIFIEE', 'EN_COURS']) await b.ok(b.appeler('patch', `/interventions/${intervention.id}/statut`, { statut }));
-      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[0].id, '31-01-2025'));
+      await b.ok(b.cloturerLigne(contrat.id, contrat.lignes[0].id, fr(veille(DEBUT))));
       await b.ok(statutContrat(contrat.id, 'TERMINE'));
       await b.refuse(() => annuler(devis.id), 409, REFUS.annulationInterventionEnCours(intervention.reference), 'intervention en cours et abonnement clôturé');
 
-      const encaisse = await devisSigne({ abonnement: abonnementM() });
+      const encaisse = await devisSigneDansLePasse({ abonnement: abonnementM() }, { signeLe: '2024-12-16T10:00:00.000Z', debut: '2025-01-01' });
       const chantier = await converti(encaisse.id, 'CHANTIER');
       const abonnement = await converti(encaisse.id, 'ABONNEMENT');
       const brouillon = await b.facturer(abonnement.id, '2025-01-01');
@@ -827,19 +938,19 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ==================================================================================================================
-    // Règle 6 : signature d'un devis d'abonnement sans date de début prévue.
+    // Règle 6 : signature d'un devis d'abonnement sans date de début.
     // ==================================================================================================================
 
-    // Option recommandée de R-1034-3 (choix par défaut, en attente de la réponse de Nelson) : un client particulier exige la date
-    // de début prévue avant la signature (400, rien d'écrit : ni signature, ni copie d'identité, ni statut, ni journal) ; la date
+    // Réponse de Nelson du 25-12-2026 (00:31:52 UTC) à R-1034-3, « Date de début obligatoire » : un client particulier exige la
+    // date de début avant la signature (400, rien d'écrit : ni signature, ni copie d'identité, ni statut, ni journal) ; la date
     // ajoutée, la signature passe. Les autres types de client signent sans date ; un devis sans abonnement d'un particulier signe
     // comme avant. Lectures écartées : refus pour tout type de client ; refus d'un devis sans abonnement ; signature admise sans
-    // date pour un particulier.
-    test('signature : un devis d’abonnement sans date de début prévue est refusé pour un client particulier (400, rien d’écrit), admis une fois la date ajoutée ; les autres types de client et un devis sans abonnement signent comme avant', async () => {
+    // date pour un particulier ; ancien message (« date de début prévue »).
+    test('signature : un devis d’abonnement sans date de début est refusé pour un client particulier (400, rien d’écrit), admis une fois la date ajoutée ; les autres types de client et un devis sans abonnement signent comme avant', async () => {
       const particulier = await nouveauClient('PARTICULIER', 'particulier signature');
       const devis = await creerDevis({ clientId: particulier.id, abonnement: abonnementM({ dateDebutPrevue: null }) });
-      await b.refuse(() => b.appeler('post', `/devis/${devis.id}/signature`, { signataire: 'TEST Signataire K-5a-2', confirme: true }), 400, REFUS.signatureParticulier, 'particulier, sans date de début prévue');
-      await b.ok(b.appeler('patch', `/devis/${devis.id}`, { clientId: particulier.id, objet: devis.objet, lignes: LIGNES_UNIQUES, abonnement: abonnementM({ dateDebutPrevue: '01-03-2027' }) }));
+      await b.refuse(() => b.appeler('post', `/devis/${devis.id}/signature`, { signataire: 'TEST Signataire K-5a-2', confirme: true }), 400, REFUS.signatureParticulier, 'particulier, sans date de début');
+      await b.ok(b.appeler('patch', `/devis/${devis.id}`, { clientId: particulier.id, objet: devis.objet, lignes: LIGNES_UNIQUES, abonnement: abonnementM({ dateDebutPrevue: `01-03-${AN}` }) }));
       await signer(devis.id);
       assert.equal((await lireDevis(devis.id)).statut, 'ACCEPTE');
       const sansAbonnement = await creerDevis({ clientId: particulier.id });
@@ -848,9 +959,173 @@ if (!process.env.TEST_DATABASE_URL) {
         const client = await nouveauClient(typeClient, `${typeClient.toLowerCase()} signature`, extra);
         const d = await creerDevis({ clientId: client.id, abonnement: abonnementM({ dateDebutPrevue: null }) });
         await signer(d.id);
-        assert.equal((await lireDevis(d.id)).statut, 'ACCEPTE', `${typeClient} : signé sans date de début prévue`);
+        assert.equal((await lireDevis(d.id)).statut, 'ACCEPTE', `${typeClient} : signé sans date de début`);
       }
       assert.equal(await contratsDuClient(particulier.id), 0, 'aucun contrat créé par la signature');
+    });
+
+    // ==================================================================================================================
+    // Règle 7 : signature d'un devis d'abonnement dont la date de début est passée.
+    // ==================================================================================================================
+
+    // Avis de l'expert-comptable sur #1040 (V-1040-1 ; option recommandée de la question posée à Nelson le 25-12-2026, appliquée
+    // en attendant sa réponse : choix par défaut, à confirmer) : une date de début antérieure au jour civil de la société ne se
+    // signe pas (400, rien d'écrit : ni signature, ni copie des identités, ni statut, ni journal ; empreinte de toute la base) ;
+    // le jour même et le lendemain se signent. Un particulier qui annonce une date passée reçoit ce refus, et non celui de la
+    // date absente. Le contrôle suit celui de l'identité du client (client sans adresse de facturation : refus d'identité, 409,
+    // d'abord). La révision et le duplicata d'un devis signé dont le début est passé depuis recopient la date (copie figée) :
+    // leur signature est refusée de même, puis admise une fois la date modifiée. Lectures écartées : veille admise (« ≤ » au
+    // lieu de « < », ou comparaison au lendemain) ; jour même refusé (comparaison au jour suivant) ; date de début corrigée en
+    // silence par la révision ou le duplicata ; refus qui écrit une copie d'identité ou la signature ; date contrôlée avant
+    // l'identité du client.
+    test('signature : une date de début passée (la veille) est refusée sans rien écrire, le jour même et le lendemain admis, particulier compris ; contrôle après l’identité du client ; révision et duplicata d’un devis dont le début est passé depuis refusés de même, la révision admise une fois la date modifiée', async () => {
+      const PARIS = 'Europe/Paris';
+      const signerVeille = (extra = {}) => (jour) => creerDevis({ ...extra, abonnement: abonnementM({ dateDebutPrevue: fr(veille(jour)) }) });
+      const veilleRefusee = await signerAuJour(PARIS, signerVeille(), 'veille');
+      assert.deepEqual([veilleRefusee.res.status, veilleRefusee.res.body.error], [400, REFUS.debutPasse(fr(veille(veilleRefusee.jour)))], 'veille du jour de la société : refusée');
+      assert.deepEqual(veilleRefusee.ecrites, [], 'veille : rien n’est écrit (ni signature, ni copie d’identité, ni statut, ni journal)');
+      const relu = await lireDevis(veilleRefusee.devis.id);
+      assert.deepEqual([relu.statut, relu.signature ?? null], ['BROUILLON', null], 'le devis reste en brouillon, sans signature');
+
+      for (const [quoi, jourDuDebut] of [['jour même', (jour) => jour], ['lendemain', lendemain]]) {
+        const admis = await signerAuJour(PARIS, (jour) => creerDevis({ abonnement: abonnementM({ dateDebutPrevue: fr(jourDuDebut(jour)) }) }), quoi);
+        assert.equal(admis.res.status, 201, `${quoi} : ${JSON.stringify(admis.res.body)}`);
+        assert.ok(admis.ecrites.includes('DevisSignature'), `${quoi} : signature écrite`);
+        assert.equal((await lireDevis(admis.devis.id)).statut, 'ACCEPTE', `${quoi} : devis accepté`);
+      }
+
+      const particulier = await nouveauClient('PARTICULIER', 'particulier date passée');
+      const duParticulier = await signerAuJour(PARIS, signerVeille({ clientId: particulier.id }), 'particulier, veille');
+      assert.deepEqual([duParticulier.res.status, duParticulier.res.body.error], [400, REFUS.debutPasse(fr(veille(duParticulier.jour)))], 'particulier, date passée : refus de la date passée, et non de la date absente');
+      assert.deepEqual(duParticulier.ecrites, [], 'particulier : rien n’est écrit');
+
+      // Client sans adresse de facturation (association : aucun SIREN exigé) : l'identité du client est contrôlée d'abord.
+      const association = await b.ok(b.appeler('post', '/clients', { raisonSociale: `TEST K-5a-2 association sans adresse ${b.suffixe()}`, typeClient: 'ASSOCIATION' }), 201);
+      const sansIdentite = await signerAuJour(PARIS, signerVeille({ clientId: association.id }), 'client sans adresse, veille');
+      assert.deepEqual([sansIdentite.res.status, sansIdentite.res.body.error], [409, REFUS.identiteClient], 'identité du client contrôlée avant la date de début');
+      assert.deepEqual(sansIdentite.ecrites, [], 'client sans adresse : rien n’est écrit');
+
+      // Début passé depuis la signature : devis signé le 16-12-2024 pour un début au 01-01-2025 (devisSigneDansLePasse).
+      const ancien = await devisSigneDansLePasse({ abonnement: abonnementM() }, { signeLe: '2024-12-16T10:00:00.000Z', debut: '2025-01-01' });
+      const signature = (id) => b.appeler('post', `/devis/${id}/signature`, { signataire: 'TEST Signataire K-5a-2', confirme: true });
+      const revision = await b.ok(b.appeler('post', `/devis/${ancien.id}/revisions`, {}), 201);
+      assert.equal(revision.abonnement.dateDebutPrevue, '2025-01-01T00:00:00.000Z', 'révision : début recopié tel quel');
+      await b.refuse(() => signature(revision.id), 400, REFUS.debutPasse('01-01-2025'), 'révision, début passé');
+      const duplicata = await b.ok(b.appeler('post', `/devis/${ancien.id}/duplication`, {}), 201);
+      assert.equal(duplicata.abonnement.dateDebutPrevue, '2025-01-01T00:00:00.000Z', 'duplicata : début recopié tel quel');
+      await b.refuse(() => signature(duplicata.id), 400, REFUS.debutPasse('01-01-2025'), 'duplicata, début passé');
+      await b.ok(b.appeler('patch', `/devis/${revision.id}`, { clientId: b.client.id, objet: revision.objet, lignes: LIGNES_UNIQUES, abonnement: abonnementM() }));
+      await b.ok(signature(revision.id), 201);
+      assert.equal((await lireDevis(revision.id)).abonnement.dateDebutPrevue, `${DEBUT}T00:00:00.000Z`, 'révision signée avec la date modifiée');
+    });
+
+    // Fuseau de la société (V-1040-1 : « comparée au jour civil de la société, dans ce fuseau ») : la société réglée à Tahiti
+    // (UTC−10), puis à Wallis (UTC+12), la veille du jour civil de ce fuseau est refusée et ce jour admis. Hors de la plage de
+    // 10:00 à 12:00 UTC, le jour de l'un de ces fuseaux diffère du jour UTC et de celui de Paris, et ces attendus écartent une
+    // comparaison au jour UTC ou au fuseau par défaut : à Wallis après 12:00 UTC, la veille du jour de Wallis est le jour UTC (et
+    // de Paris), qu'une telle comparaison admettrait ; à Tahiti avant 10:00 UTC, le jour de Tahiti est la veille du jour UTC (et
+    // de Paris), qu'elle refuserait. De 10:00 à 12:00 UTC, aucun fuseau français ne diffère du jour UTC (Wallis est le plus à
+    // l'est, Tahiti le plus à l'ouest) : le test ne prouve alors que la veille et le jour même dans chaque fuseau, et le dit dans
+    // son diagnostic. Lectures écartées : jour UTC ; jour de Paris (fuseau par défaut).
+    test('signature : la date passée se juge au jour civil du fuseau de la société (Tahiti, Wallis), et non au jour UTC ni à celui de Paris', async (t) => {
+      const discriminants = [];
+      try {
+        for (const fuseau of ['Pacific/Tahiti', 'Pacific/Wallis']) {
+          await b.ok(b.appeler('put', '/company', { fuseauHoraire: fuseau }));
+          const refus = await signerAuJour(fuseau, (jour) => creerDevis({ abonnement: abonnementM({ dateDebutPrevue: fr(veille(jour)) }) }), `${fuseau}, veille`);
+          assert.deepEqual([refus.res.status, refus.res.body.error], [400, REFUS.debutPasse(fr(veille(refus.jour)))], `${fuseau} : veille du jour de la société (${refus.jour} ; UTC ${refus.jourUtc} ; Paris ${refus.jourParis})`);
+          assert.deepEqual(refus.ecrites, [], `${fuseau} : rien n’est écrit`);
+          const admis = await signerAuJour(fuseau, (jour) => creerDevis({ abonnement: abonnementM({ dateDebutPrevue: fr(jour) }) }), `${fuseau}, jour même`);
+          assert.equal(admis.res.status, 201, `${fuseau} : jour même (${admis.jour} ; UTC ${admis.jourUtc} ; Paris ${admis.jourParis}) : ${JSON.stringify(admis.res.body)}`);
+          for (const [quoi, essai] of [['veille refusée', refus], ['jour même admis', admis]]) {
+            if (essai.jour !== essai.jourUtc || essai.jour !== essai.jourParis) discriminants.push(`${fuseau}, ${quoi} : jour ${essai.jour}, UTC ${essai.jourUtc}, Paris ${essai.jourParis}`);
+          }
+        }
+      } finally {
+        await b.ok(b.appeler('put', '/company', { fuseauHoraire: 'Europe/Paris' }));
+      }
+      t.diagnostic(discriminants.length
+        ? `fuseau prouvé : ${discriminants.join(' ; ')}`
+        : 'entre 10:00 et 12:00 UTC : aucun fuseau français ne diffère du jour UTC ; seuls la veille et le jour même de chaque fuseau sont prouvés');
+    });
+
+    // ==================================================================================================================
+    // Audit des droits de #1040 (T1) : verrous de l'annulation en cascade, sous concurrence.
+    // ==================================================================================================================
+
+    // Une connexion tient le verrou du contrat de maintenance rattaché pendant que l'annulation du devis s'exécute ; on attend
+    // que l'annulation soit bloquée sur un verrou (pg_stat_activity), puis on éprouve celui de l'abonnement sans attendre.
+    const tenirLeVerrouPendant = async (contratMaintenanceId, avantLiberation, pendant) => {
+      const tenant = await b.pool.connect();
+      try {
+        await tenant.query('BEGIN');
+        await tenant.query('SELECT "id" FROM "ContratMaintenance" WHERE "id" = $1 FOR UPDATE', [contratMaintenanceId]);
+        await avantLiberation(tenant);
+        // supertest n'envoie la requête qu'à son premier then : on la lance ici, sans l'attendre.
+        const reponse = pendant().then((r) => r);
+        let bloquee = false;
+        for (let essai = 0; essai < 200 && !bloquee; essai += 1) {
+          const { rows } = await b.sql.query(`SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()`);
+          bloquee = rows[0].n > 0;
+          if (!bloquee) await new Promise((r) => setTimeout(r, 25));
+        }
+        assert.ok(bloquee, 'l’annulation attend le verrou du contrat de maintenance rattaché');
+        const essaiAbonnement = await b.pool.connect();
+        let abonnementVerrouille = false;
+        try {
+          await essaiAbonnement.query('BEGIN');
+          await essaiAbonnement.query('SELECT "id" FROM "ContratRecurrent" WHERE "id" = $1 FOR UPDATE NOWAIT', [pendant.abonnementId]);
+        } catch (erreur) {
+          if (erreur.code !== '55P03') throw erreur;
+          abonnementVerrouille = true;
+        } finally {
+          await essaiAbonnement.query('ROLLBACK').catch(() => {});
+          essaiAbonnement.release();
+        }
+        await tenant.query('COMMIT');
+        return { reponse: await reponse, abonnementVerrouille };
+      } catch (erreur) {
+        await tenant.query('ROLLBACK').catch(() => {});
+        throw erreur;
+      } finally {
+        tenant.release();
+      }
+    };
+
+    // Ordre des verrous (annulation.ts) : l'abonnement avant les contrats de maintenance, comme le rattachement, le détachement et
+    // le site renseigné après coup, qui prennent l'abonnement puis le contrat de maintenance. Bloquée sur le contrat de maintenance
+    // rattaché, l'annulation tient donc déjà l'abonnement (NOWAIT refusé, 55P03). Lecture écartée : contrat de maintenance pris
+    // avant l'abonnement, qui ouvrirait un interblocage avec ces parcours.
+    test('verrous de l’annulation en cascade : l’abonnement est pris avant le contrat de maintenance rattaché (aucun interblocage avec le rattachement)', async () => {
+      const devis = await devisSigne({ abonnement: abonnementM() });
+      const contrat = await converti(devis.id, 'ABONNEMENT');
+      const maintenance = await creerMaintenance(`TEST verrous K-5a-2 ${b.suffixe()}`);
+      await rattacher(contrat.id, maintenance.id);
+      const pendant = () => annuler(devis.id, 'TEST annulation sous verrou');
+      pendant.abonnementId = contrat.id;
+      const { reponse, abonnementVerrouille } = await tenirLeVerrouPendant(maintenance.id, async () => {}, pendant);
+      assert.equal(abonnementVerrouille, true, 'l’abonnement est verrouillé avant le contrat de maintenance');
+      assert.deepEqual([reponse.status, reponse.body.error], [409, REFUS.annulationRattache(maintenance.titre)], 'contrat de maintenance étranger actif : refus');
+      assert.equal(await statutEnBase('ContratRecurrent', contrat.id), 'ACTIF');
+    });
+
+    // Le statut du contrat de maintenance rattaché est relu sous son verrou : une clôture validée pendant que l'annulation attend
+    // ce verrou est celle qui décide (l'annulation passe) et celle que l'« avant » du journal de l'abonnement enregistre. Lecture
+    // écartée : décision et journal sur le statut lu avant le verrou (refus « rattaché » sur un contrat déjà clôturé).
+    test('annulation en cascade : le statut du contrat de maintenance rattaché, clôturé pendant l’attente de son verrou, est relu sous ce verrou (décision et « avant » du journal)', async () => {
+      const devis = await devisSigne({ abonnement: abonnementM() });
+      const contrat = await converti(devis.id, 'ABONNEMENT');
+      const maintenance = await creerMaintenance(`TEST relecture K-5a-2 ${b.suffixe()}`);
+      await rattacher(contrat.id, maintenance.id);
+      const pendant = () => annuler(devis.id, 'TEST annulation après clôture concurrente');
+      pendant.abonnementId = contrat.id;
+      // Clôture concurrente, écrite en SQL direct par la connexion qui tient le verrou (la route de clôture ne prend que ce verrou).
+      const { reponse } = await tenirLeVerrouPendant(maintenance.id, (tenant) => tenant.query('UPDATE "ContratMaintenance" SET "statut" = \'TERMINE\' WHERE "id" = $1', [maintenance.id]), pendant);
+      assert.equal(reponse.status, 200, JSON.stringify(reponse.body));
+      assert.equal(reponse.body.abonnementAnnule, contrat.id);
+      const entree = (await journalContrat(contrat.id)).at(-1);
+      assert.deepEqual([entree.action, entree.avant.contratMaintenance.statut], ['ANNULATION', 'TERMINE'], 'avant : statut relu sous le verrou');
     });
   });
 }

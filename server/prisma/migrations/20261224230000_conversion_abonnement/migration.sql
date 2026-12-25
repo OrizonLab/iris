@@ -15,14 +15,20 @@ ALTER TABLE "DevisConversion" DROP CONSTRAINT "DevisConversion_rang_check";
 ALTER TABLE "DevisConversion" ADD CONSTRAINT "DevisConversion_rang_check" CHECK ("rang" IN (1, 2, 3));
 
 CREATE FUNCTION verifier_troisieme_conversion() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  dossier TEXT;
 BEGIN
-  IF NEW."rang" = 3 AND NEW."cibleType" <> 'ABONNEMENT' AND NOT EXISTS (
-    SELECT 1 FROM "DevisConversion" WHERE "dossierId" = NEW."dossierId" AND "cibleType" = 'ABONNEMENT' AND "id" <> NEW."id"
-  ) THEN
-    RAISE EXCEPTION 'Conversion de devis : une troisième conversion n''est admise que si l''affaire compte un abonnement.';
-  END IF;
-  RETURN NEW;
+  -- Contrôle du dossier après l'écriture (insertion, modification ou suppression), une fois toute l'instruction appliquée : un
+  -- rang 3 n'y reste que si l'une de ses conversions est un abonnement, y compris quand l'abonnement est modifié ou supprimé.
+  FOREACH dossier IN ARRAY ARRAY[CASE WHEN TG_OP <> 'INSERT' THEN OLD."dossierId" END, CASE WHEN TG_OP <> 'DELETE' THEN NEW."dossierId" END] LOOP
+    IF dossier IS NOT NULL
+      AND EXISTS (SELECT 1 FROM "DevisConversion" WHERE "dossierId" = dossier AND "rang" = 3)
+      AND NOT EXISTS (SELECT 1 FROM "DevisConversion" WHERE "dossierId" = dossier AND "cibleType" = 'ABONNEMENT') THEN
+      RAISE EXCEPTION 'Conversion de devis : une troisième conversion n''est admise que si l''affaire compte un abonnement.';
+    END IF;
+  END LOOP;
+  RETURN NULL;
 END $$;
 
-CREATE TRIGGER devis_conversion_troisieme_rang BEFORE INSERT OR UPDATE ON "DevisConversion"
+CREATE TRIGGER devis_conversion_troisieme_rang AFTER INSERT OR UPDATE OR DELETE ON "DevisConversion"
 FOR EACH ROW EXECUTE FUNCTION verifier_troisieme_conversion();

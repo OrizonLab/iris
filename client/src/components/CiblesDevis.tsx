@@ -7,10 +7,10 @@ import { texteCible, type ConversionEnregistree } from '../lib/ciblesDevis';
 // qui les gère (`gereContrats`, cf. gereLesContrats : les mêmes). Hors de son périmètre, un autre porteur du
 // droit devis tomberait sur une fiche « introuvable » ou un écran fermé. Une intervention annulée avec le
 // devis n'a plus de fiche (choix par défaut, à confirmer : pas de lien). L'abonnement (lot K-5a-2) mène à sa fiche du
-// registre, à qui gère les contrats (mêmes comptes que gereLesContratsRecurrents : administration et assistante technique).
-export function CiblesDuDevis({ conversions, annule, litTout, gereContrats }: { conversions: ConversionEnregistree[]; annule: boolean; litTout: boolean; gereContrats: boolean }) {
+// registre, à qui gère ce registre (`gereAbonnements`, cf. gereLesContratsRecurrents : administration et assistante technique).
+export function CiblesDuDevis({ conversions, annule, litTout, gereContrats, gereAbonnements }: { conversions: ConversionEnregistree[]; annule: boolean; litTout: boolean; gereContrats: boolean; gereAbonnements: boolean }) {
   return <>{conversions.map(c => {
-    const avecLien = c.cibleType === 'CONTRAT' || c.cibleType === 'ABONNEMENT' ? gereContrats : litTout && !(annule && c.cibleType === 'INTERVENTION');
+    const avecLien = c.cibleType === 'CONTRAT' ? gereContrats : c.cibleType === 'ABONNEMENT' ? gereAbonnements : litTout && !(annule && c.cibleType === 'INTERVENTION');
     const lien = c.cibleType === 'CHANTIER' ? <Link to={`/chantiers/${c.cibleId}`} aria-label="voir la fiche du chantier" className="underline font-semibold">voir la fiche</Link>
       : c.cibleType === 'INTERVENTION' ? <Link to={`/interventions/${c.cibleId}`} aria-label="voir la fiche de l’intervention" className="underline font-semibold">voir la fiche</Link>
       : c.cibleType === 'ABONNEMENT' ? <Link to={`/contrats-recurrents/${c.cibleId}`} aria-label="voir la fiche de l’abonnement" className="underline font-semibold">voir la fiche</Link>
