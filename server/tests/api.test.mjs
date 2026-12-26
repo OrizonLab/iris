@@ -36324,6 +36324,10 @@ if (!TEST_DATABASE_URL) {
       // financeur, gardés comme les autres entrées (commun/journal-administration.ts : aucun prix facturé n'en dépend, Iris ne
       // facture pas les loyers d'une location financée).
       FINANCEUR: 'autre',
+      // Lot J-2a (astreintes ; cadrage #1065) : liste du roulement, proposition, changement de technicien, échange, publication et
+      // suppression d'une astreinte, gardés comme les autres entrées (commun/journal-administration.ts ; docs/CONSERVATION-DONNEES.md,
+      // ligne « Même journal, autres types » : aucun montant, ni relevé ni compensation, Q-J-1).
+      ASTREINTE: 'autre',
     };
     // Ordre du cadrage et du contrat (liste rendue par GET /api/journal-administration, que l'écran nomme dans cet ordre).
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];

@@ -132,9 +132,10 @@ AC | GET /api/interventions/journee | — | défaut | éléments .resteesOuverte
 AC | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 AC | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 AC | GET /api/me | — | défaut | valeurs | role=ASSISTANTE_COMMERCIALE ; accesFinance=non ; permissions=chantiers:read+clients:read+devis:read+devis:write
-AC | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-AC | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-AC | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+AC | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+AC | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+AC | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AC | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 AC | GET /api/stats/global | — | défaut | clés . | achatsTotal, heuresTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
 AC | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 AC | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
@@ -148,6 +149,13 @@ AD | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AD | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AD | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AD | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+AD | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+AD | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+AD | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+AD | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+AD | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 AD | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
 AD | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
 AD | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
@@ -1245,10 +1253,11 @@ AD | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, perm
 AD | GET /api/me | — | défaut | valeurs | role=ADMIN ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 AD | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, indemniteForfaitaire, mentions, penalites, publieeLe, version
 AD | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentions matrice v1 »
-AD | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-AD | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-AD | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+AD | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+AD | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AD | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, astreintesActives, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, releveAstreinteHeure, releveAstreinteJour, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 AD | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
@@ -1357,6 +1366,13 @@ AD-COM | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-re
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AD-COM | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AD-COM | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+AD-COM | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+AD-COM | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+AD-COM | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+AD-COM | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+AD-COM | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 AD-COM | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
 AD-COM | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
 AD-COM | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
@@ -2454,10 +2470,11 @@ AD-COM | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, 
 AD-COM | GET /api/me | — | défaut | valeurs | role=ADMIN ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 AD-COM | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, indemniteForfaitaire, mentions, penalites, publieeLe, version
 AD-COM | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentions matrice v1 »
-AD-COM | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-AD-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-AD-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD-COM | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+AD-COM | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+AD-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AD-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, astreintesActives, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, releveAstreinteHeure, releveAstreinteJour, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD-COM | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 AD-COM | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 AD-COM | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
@@ -2566,6 +2583,13 @@ AT | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AT | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AT | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AT | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+AT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AT | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+AT | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+AT | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+AT | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+AT | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+AT | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 AT | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
 AT | GET /api/cas-tva-zero/actifs | — | défaut | éléments [] | cas-tva-zero-actif
 AT | GET /api/categories | — | défaut | clés [] | description, id, nom
@@ -3495,9 +3519,10 @@ AT | GET /api/interventions/journee | — | défaut | éléments .resteesOuverte
 AT | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 AT | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 AT | GET /api/me | — | défaut | valeurs | role=ASSISTANTE_TECHNIQUE ; accesFinance=non ; permissions=chantiers:read+chantiers:write+clients:read+devis:read+devis:write
-AT | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-AT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-AT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+AT | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+AT | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+AT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+AT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 AT | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 AT | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 AT | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -3911,9 +3936,10 @@ COM | GET /api/intervenants | — | défaut | montants fiche-tech | tauxHoraireC
 COM | GET /api/intervenants | — | défaut | éléments [] | fiche-libre, fiche-tech
 COM | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 COM | GET /api/me | — | défaut | valeurs | role=COMMERCIAL ; accesFinance=non ; permissions=chantiers:read+clients:read+devis:read+devis:write
-COM | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+COM | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+COM | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 COM | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
 COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
 COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
@@ -4059,9 +4085,10 @@ CPT | GET /api/interventions/journee | — | défaut | éléments .resteesOuvert
 CPT | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 CPT | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 CPT | GET /api/me | — | défaut | valeurs | role=COMPTABLE ; accesFinance=non ; permissions=chantiers:read+clients:read+devis:read+devis:write
-CPT | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-CPT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-CPT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CPT | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+CPT | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+CPT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+CPT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 CPT | GET /api/stats/global | — | défaut | clés . | achatsTotal, heuresTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
 CPT | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 CPT | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
@@ -4173,9 +4200,10 @@ CPT-FINANCE | GET /api/interventions/journee | — | défaut | éléments .reste
 CPT-FINANCE | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 CPT-FINANCE | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 CPT-FINANCE | GET /api/me | — | défaut | valeurs | role=COMPTABLE ; accesFinance=oui ; permissions=chantiers:read+clients:read+devis:read+devis:write+finances:read
-CPT-FINANCE | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-CPT-FINANCE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-CPT-FINANCE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CPT-FINANCE | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+CPT-FINANCE | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+CPT-FINANCE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+CPT-FINANCE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 CPT-FINANCE | GET /api/stats/global | — | défaut | clés . | achatsTotal, heuresTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
 CPT-FINANCE | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 CPT-FINANCE | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
@@ -4186,6 +4214,13 @@ CT | GET /api/achats | — | défaut | clés [].fournisseur | contact, createdAt
 CT | GET /api/achats | — | défaut | montants achat-chantier-ct | montantHT=présent
 CT | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 CT | GET /api/achats | — | défaut | éléments [] | achat-chantier-ct, achat-chantier-termine
+CT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+CT | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+CT | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+CT | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+CT | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+CT | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+CT | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 CT | GET /api/categories | — | défaut | clés [] | description, id, nom
 CT | GET /api/categories | — | défaut | éléments [] | categorie
 CT | GET /api/chantiers | — | défaut | clés [] | achats, adresse, annuleLe, annuleParId, baremeReduit, budgetGlobalVendu, budgetMainOeuvreVendu, budgetMaterielVendu, client, clientId, commercial, commercialId, coutMaterielPrevu, createdAt, dateDebut, dateEncaissement, dateFin, encaisse, heuresVendues, id, metrics, motifAnnulation, nom, numeroDevis, peutCloturer, pointages, responsable, responsableId, statut, types, updatedAt
@@ -4450,9 +4485,10 @@ CT | GET /api/interventions/journee | — | défaut | éléments .resteesOuverte
 CT | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 CT | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 CT | GET /api/me | — | défaut | valeurs | role=CONDUCTEUR_TRAVAUX ; accesFinance=non ; permissions=chantiers:read+chantiers:write+clients:read
-CT | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-CT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-CT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CT | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+CT | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+CT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+CT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 CT | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 CT | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 CT | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -4484,6 +4520,13 @@ CT | GET /api/stats/intervenants | — | défaut | éléments .intervenants[] | 
 CT | GET /api/stats/types-chantiers | — | défaut | clés . | period, periodEnd, periodStart, totalChantiers, types
 CT | GET /api/stats/types-chantiers | — | défaut | clés .types[] | count, pct, type
 CT-N1 | GET /api/achats | — | défaut | éléments [] | (aucun)
+CT-N1 | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+CT-N1 | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+CT-N1 | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+CT-N1 | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+CT-N1 | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+CT-N1 | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+CT-N1 | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 CT-N1 | GET /api/categories | — | défaut | clés [] | description, id, nom
 CT-N1 | GET /api/categories | — | défaut | éléments [] | categorie
 CT-N1 | GET /api/chantiers | — | défaut | éléments [] | (aucun)
@@ -4535,9 +4578,10 @@ CT-N1 | GET /api/interventions/journee | — | défaut | éléments .resteesOuve
 CT-N1 | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 CT-N1 | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 CT-N1 | GET /api/me | — | défaut | valeurs | role=CONDUCTEUR_TRAVAUX ; accesFinance=non ; permissions=chantiers:read+chantiers:write+clients:read
-CT-N1 | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-CT-N1 | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-CT-N1 | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CT-N1 | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+CT-N1 | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+CT-N1 | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+CT-N1 | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 CT-N1 | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 CT-N1 | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 CT-N1 | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -4696,9 +4740,10 @@ DC | GET /api/interventions/journee | — | défaut | éléments .resteesOuverte
 DC | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 DC | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 DC | GET /api/me | — | défaut | valeurs | role=DIRECTEUR_COMMERCIAL ; accesFinance=non ; permissions=chantiers:read+clients:read+devis:read+devis:write
-DC | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-DC | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-DC | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+DC | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+DC | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+DC | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+DC | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 DC | GET /api/stats/global | — | défaut | clés . | achatsTotal, heuresTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
 DC | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 DC | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
@@ -4712,6 +4757,13 @@ DIR | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp 
 DIR | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 DIR | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 DIR | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
+DIR | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+DIR | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+DIR | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+DIR | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+DIR | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+DIR | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+DIR | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 DIR | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
 DIR | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
 DIR | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
@@ -5823,10 +5875,11 @@ DIR | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, per
 DIR | GET /api/me | — | défaut | valeurs | role=DIRECTEUR ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write+clients:read+devis:read+devis:write
 DIR | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, indemniteForfaitaire, mentions, penalites, publieeLe, version
 DIR | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentions matrice v1 »
-DIR | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-DIR | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-DIR | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+DIR | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+DIR | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+DIR | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+DIR | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
+DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, astreintesActives, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, releveAstreinteHeure, releveAstreinteJour, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 DIR | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 DIR | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 DIR | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
@@ -5932,6 +5985,13 @@ RESP | GET /api/achats | — | défaut | clés [].fournisseur | contact, created
 RESP | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp | montantHT=présent
 RESP | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 RESP | GET /api/achats | — | défaut | éléments [] | achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp
+RESP | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+RESP | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+RESP | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+RESP | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+RESP | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+RESP | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+RESP | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 RESP | GET /api/categories | — | défaut | clés [] | description, id, nom
 RESP | GET /api/categories | — | défaut | éléments [] | categorie
 RESP | GET /api/chantiers | — | défaut | clés [] | achats, adresse, annuleLe, annuleParId, baremeReduit, budgetGlobalVendu, budgetMainOeuvreVendu, budgetMaterielVendu, client, clientId, commercial, commercialId, coutMaterielPrevu, createdAt, dateDebut, dateEncaissement, dateFin, encaisse, heuresVendues, id, metrics, motifAnnulation, nom, numeroDevis, peutCloturer, pointages, responsable, responsableId, statut, types, updatedAt
@@ -6111,9 +6171,10 @@ RESP | GET /api/interventions/journee | — | défaut | éléments .resteesOuver
 RESP | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 RESP | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 RESP | GET /api/me | — | défaut | valeurs | role=RESPONSABLE ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write
-RESP | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-RESP | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-RESP | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+RESP | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+RESP | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+RESP | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+RESP | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 RESP | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 RESP | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 RESP | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -6157,6 +6218,13 @@ RESP | GET /api/stats/intervenants | — | défaut | éléments .intervenants[] 
 RESP | GET /api/stats/types-chantiers | — | défaut | clés . | period, periodEnd, periodStart, totalChantiers, types
 RESP | GET /api/stats/types-chantiers | — | défaut | clés .types[] | count, pct, type
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | éléments [] | (aucun)
+RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 RESP-SANS-BRANCHE | GET /api/categories | — | défaut | clés [] | description, id, nom
 RESP-SANS-BRANCHE | GET /api/categories | — | défaut | éléments [] | categorie
 RESP-SANS-BRANCHE | GET /api/chantiers | — | défaut | éléments [] | (aucun)
@@ -6182,9 +6250,10 @@ RESP-SANS-BRANCHE | GET /api/interventions/journee | — | défaut | éléments 
 RESP-SANS-BRANCHE | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 RESP-SANS-BRANCHE | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 RESP-SANS-BRANCHE | GET /api/me | — | défaut | valeurs | role=RESPONSABLE ; accesFinance=non ; permissions=chantiers:archive+chantiers:read+chantiers:write
-RESP-SANS-BRANCHE | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-RESP-SANS-BRANCHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-RESP-SANS-BRANCHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+RESP-SANS-BRANCHE | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+RESP-SANS-BRANCHE | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+RESP-SANS-BRANCHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+RESP-SANS-BRANCHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -6238,6 +6307,13 @@ SA | GET /api/admin/api-keys | — | défaut | valeurs CLE equipements:read+fina
 SA | GET /api/admin/api-keys | — | défaut | valeurs cle-active | actif=oui ; scopes=clients:read
 SA | GET /api/admin/api-keys | — | défaut | éléments [] | CLE catalogue:read, CLE catalogue:read+finances:read, CLE chantiers:read, CLE chantiers:read+finances:read, CLE clients:read, CLE clients:read+finances:read, CLE company:read, CLE company:read+finances:read, CLE devis:read, CLE devis:read+finances:read, CLE equipements:read, CLE equipements:read+finances:read, cle-active
 SA | GET /api/admin/api-scopes | — | défaut | clés . | scopes
+SA | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+SA | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+SA | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
+SA | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
+SA | GET /api/astreintes/roulement | — | défaut | clés .intervenants[] | id, nom, rang
+SA | GET /api/astreintes/roulement | — | défaut | clés .releve | heure, jour
+SA | GET /api/astreintes/roulement | — | défaut | éléments .intervenants[] | fiche-libre, fiche-tech
 SA | GET /api/cas-tva-zero | — | défaut | clés [] | actif, createdAt, id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte, updatedAt
 SA | GET /api/cas-tva-zero | — | défaut | éléments [] | cas-tva-zero-actif
 SA | GET /api/cas-tva-zero/actifs | — | défaut | clés [] | id, libelle, tvaCategorie, tvaMention, tvaMotifCode, tvaMotifTexte
@@ -7338,10 +7414,11 @@ SA | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, perm
 SA | GET /api/me | — | défaut | valeurs | role=SUPERADMIN ; accesFinance=non ; permissions=catalogue:read+catalogue:write+chantiers:archive+chantiers:read+chantiers:write+clients:read+clients:write+company:read+devis:read+devis:write+equipements:read+equipements:write+finances:read
 SA | GET /api/mentions-legales | — | défaut | clés [] | actif, cgv, createdAt, escompte, id, indemniteForfaitaire, mentions, penalites, publieeLe, version
 SA | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentions matrice v1 »
-SA | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-SA | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-SA | GET /api/modules | — | planningActif=non | valeurs | planningActif=oui ; planningActifGlobal=non
-SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+SA | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=non
+SA | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+SA | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+SA | GET /api/modules | — | planningActif=non | valeurs | planningActif=oui ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
+SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, astreintesActives, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, releveAstreinteHeure, releveAstreinteJour, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 SA | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
 SA | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 SA | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
@@ -7447,6 +7524,9 @@ TECH | GET /api/achats | — | défaut | clés [].chantier | client, id, nom, st
 TECH | GET /api/achats | — | défaut | clés [].fournisseur | contact, createdAt, id, nom, updatedAt
 TECH | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=absent
 TECH | GET /api/achats | — | défaut | éléments [] | achat-chantier-tech-branche-resp
+TECH | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+TECH | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
+TECH | GET /api/astreintes | — | défaut | éléments [] | astreinte-publiee-tech
 TECH | GET /api/categories | — | défaut | clés [] | description, id, nom
 TECH | GET /api/categories | — | défaut | éléments [] | categorie
 TECH | GET /api/chantiers | — | défaut | clés [] | achats, adresse, annuleLe, annuleParId, baremeReduit, budgetGlobalVendu, budgetMainOeuvreVendu, budgetMaterielVendu, client, clientId, commercial, commercialId, coutMaterielPrevu, createdAt, dateDebut, dateEncaissement, dateFin, encaisse, heuresVendues, id, metrics, motifAnnulation, nom, numeroDevis, peutCloturer, pointages, responsable, responsableId, statut, types, updatedAt
@@ -7672,9 +7752,10 @@ TECH | GET /api/interventions/journee | — | défaut | éléments .resteesOuver
 TECH | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 TECH | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 TECH | GET /api/me | — | défaut | valeurs | role=TECHNICIEN ; accesFinance=non ; permissions=chantiers:read+clients:read
-TECH | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-TECH | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-TECH | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+TECH | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+TECH | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+TECH | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+TECH | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 TECH | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 TECH | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 TECH | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
@@ -7691,6 +7772,7 @@ TECH | GET /api/stats/global | — | défaut | clés . | heuresTotal, nbChantier
 TECH | GET /api/stats/global | — | défaut | montants | achatsTotal=absent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 TECH | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=absent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
 TECH-SANS-FICHE | GET /api/achats | — | défaut | éléments [] | (aucun)
+TECH-SANS-FICHE | GET /api/astreintes | — | défaut | éléments [] | (aucun)
 TECH-SANS-FICHE | GET /api/categories | — | défaut | clés [] | description, id, nom
 TECH-SANS-FICHE | GET /api/categories | — | défaut | éléments [] | categorie
 TECH-SANS-FICHE | GET /api/chantiers | — | défaut | éléments [] | (aucun)
@@ -7736,9 +7818,10 @@ TECH-SANS-FICHE | GET /api/interventions/journee | — | défaut | éléments .r
 TECH-SANS-FICHE | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
 TECH-SANS-FICHE | GET /api/me | — | défaut | clés . | accesFinance, email, id, name, permissions, role, theme
 TECH-SANS-FICHE | GET /api/me | — | défaut | valeurs | role=TECHNICIEN ; accesFinance=non ; permissions=chantiers:read+clients:read
-TECH-SANS-FICHE | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
-TECH-SANS-FICHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
-TECH-SANS-FICHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+TECH-SANS-FICHE | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=non ; astreintesActivesGlobal=non
+TECH-SANS-FICHE | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
+TECH-SANS-FICHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
+TECH-SANS-FICHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
 TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
 TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
 TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre

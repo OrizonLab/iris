@@ -39,6 +39,10 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   // Connexion d'un compte lié sous une autre adresse que la sienne : avant, l'adresse du compte Iris, qui ne
   // change pas ; après, celle que Microsoft a renvoyée.
   ADRESSE_MICROSOFT_CHANGEE: 'Changement d’adresse Microsoft détecté',
+  // Astreintes (lot J-2a, type ASTREINTE).
+  ROULEMENT: 'Liste du roulement',
+  PROPOSITION: 'Proposition du roulement',
+  ECHANGE: 'Échange de techniciens',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.

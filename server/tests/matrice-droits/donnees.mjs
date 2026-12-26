@@ -363,6 +363,20 @@ export const FAMILLES = {
     libelle: 'financeur',
     cibles: [C('financeur-actif', 'financeur actif sur la fiche de client-desactive (désactivée après son ajout), sans contrat'), C(INEXISTANT, 'identifiant absent')],
   },
+  // Lot J-2a (astreintes, #1065) : le module est désactivé à l'installation ; le jeu de données l'active, règle la relève (lundi
+  // 08:00) et la liste du roulement (fiche-tech, puis fiche-libre), et pose trois astreintes autour de l'instant du jeu, en base
+  // (aucune entrée au journal d'administration, dont les libellés des astreintes portent leurs dates) : une finie, publiée, de
+  // la fiche libre ; une publiée en cours, de la fiche du technicien (seule que TECH lit) ; une proposée à venir, de la fiche
+  // libre. La plage du planning du jeu (veille de l'avant-veille au surlendemain du lendemain) les montre toutes trois.
+  astreinte: {
+    libelle: 'astreinte',
+    cibles: [
+      C('astreinte-publiee-tech', 'astreinte publiée en cours, de fiche-tech', { TECH: 'son astreinte publiée' }),
+      C('astreinte-proposee', 'astreinte proposée à venir, de fiche-libre'),
+      C('astreinte-finie', 'astreinte finie, publiée, de fiche-libre'),
+      C(INEXISTANT, 'identifiant absent'),
+    ],
+  },
   'ligne-facture': {
     libelle: 'ligne de facture : couple pièce et ligne',
     cibles: [
@@ -727,6 +741,18 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   const financeur = await prisma.financeur.create({ data: { clientId: clientDesactive.id }, select: { id: true } });
   fixer('financeur', 'financeur-actif', { id: financeur.id });
 
+  // Lot J-2a : module Astreintes activé, relève lundi 08:00, roulement et trois astreintes, en base (voir la famille astreinte).
+  // Instants à l'heure près, comptés depuis l'instant du jeu : la finie s'achève deux jours avant lui, la publiée court de deux
+  // jours avant à un jour après, la proposée la suit d'un jour.
+  await prisma.parametres.upsert({ where: { id: 'singleton' }, update: { astreintesActives: true, releveAstreinteJour: 1, releveAstreinteHeure: '08:00' }, create: { id: 'singleton', astreintesActives: true, releveAstreinteJour: 1, releveAstreinteHeure: '08:00' } });
+  await prisma.astreinteRoulement.createMany({ data: [{ intervenantId: ficheTech.id, rang: 1 }, { intervenantId: ficheLibre.id, rang: 2 }] });
+  const heurePleine = new Date(Math.floor(instantDuJeu.getTime() / 3_600_000) * 3_600_000);
+  const jours = (n) => new Date(heurePleine.getTime() + n * 86_400_000);
+  const poserAstreinte = (debut, fin, intervenantId, publiee) => prisma.astreinte.create({ data: { debut, fin, intervenantId, publiee }, select: { id: true } });
+  fixer('astreinte', 'astreinte-finie', { id: (await poserAstreinte(jours(-9), jours(-2), ficheLibre.id, true)).id });
+  fixer('astreinte', 'astreinte-publiee-tech', { id: (await poserAstreinte(jours(-2), jours(1), ficheTech.id, true)).id });
+  fixer('astreinte', 'astreinte-proposee', { id: (await poserAstreinte(jours(1), jours(2), ficheLibre.id, false)).id });
+
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);
   fixer('cle', 'cle-active', { id: cle.key.id });
@@ -796,6 +822,18 @@ async function verifierFaits({ prisma, comptes, donnees, ids, intervenants }) {
   const financeur = await prisma.financeur.findUniqueOrThrow({ where: { id: ids('financeur', 'financeur-actif').id }, select: { actif: true, clientId: true, client: { select: { actif: true } }, _count: { select: { contratsRecurrents: true } } } });
   assert.deepEqual(financeur, { actif: true, clientId: ids('client', 'client-desactive').id, client: { actif: false }, _count: { contratsRecurrents: 0 } }, 'faits de financeur-actif');
   assert.equal(await prisma.financeur.count(), 1, 'un seul financeur dans le jeu');
+  // Lot J-2a : module activé, relève réglée, roulement de deux fiches, trois astreintes (finie, en cours, à venir) ; la seule de
+  // fiche-tech est publiée et en cours.
+  const reglage = await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { astreintesActives: true, releveAstreinteJour: true, releveAstreinteHeure: true } });
+  assert.deepEqual(reglage, { astreintesActives: true, releveAstreinteJour: 1, releveAstreinteHeure: '08:00' }, 'module Astreintes et relève');
+  assert.deepEqual((await prisma.astreinteRoulement.findMany({ orderBy: { rang: 'asc' }, select: { intervenantId: true } })).map((l) => l.intervenantId), [intervenants.ficheTech, intervenants.ficheLibre], 'liste du roulement');
+  const maintenant = new Date();
+  const astreinte = (nom) => prisma.astreinte.findUniqueOrThrow({ where: { id: ids('astreinte', nom).id }, select: { debut: true, fin: true, publiee: true, intervenantId: true } });
+  const faitsAstreinte = (a) => [a.intervenantId, a.publiee, a.fin <= maintenant ? 'finie' : a.debut <= maintenant ? 'en cours' : 'à venir'];
+  assert.deepEqual(faitsAstreinte(await astreinte('astreinte-finie')), [intervenants.ficheLibre, true, 'finie'], 'faits de astreinte-finie');
+  assert.deepEqual(faitsAstreinte(await astreinte('astreinte-publiee-tech')), [intervenants.ficheTech, true, 'en cours'], 'faits de astreinte-publiee-tech');
+  assert.deepEqual(faitsAstreinte(await astreinte('astreinte-proposee')), [intervenants.ficheLibre, false, 'à venir'], 'faits de astreinte-proposee');
+  assert.equal(await prisma.astreinte.count(), 3, 'trois astreintes dans le jeu');
   const intervention = async (nom) => prisma.intervention.findUniqueOrThrow({
     where: { id: ids('intervention', nom).id },
     select: { statut: true, chantierId: true, createdById: true, contratMaintenanceId: true, affectations: { select: { intervenantId: true } } },

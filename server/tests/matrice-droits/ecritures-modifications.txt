@@ -249,6 +249,9 @@ AD | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps cha
 AD | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 AD | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; chantier de l’achat inchangé
 AD | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
+AD | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+AD | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 AD | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier)
 AD | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 200 écrit (Chantier) ; budgets par poste et heures vendues écrits
 AD | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier)
@@ -380,6 +383,8 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps moti
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+AD | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AD | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 AD | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 AD | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
@@ -551,6 +556,7 @@ AD | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 �
 AD | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 AD | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 AD | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 AD | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 AD | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 AD | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
@@ -615,6 +621,9 @@ AD-COM | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps
 AD-COM | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 AD-COM | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; chantier de l’achat inchangé
 AD-COM | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
+AD-COM | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD-COM | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+AD-COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 AD-COM | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier)
 AD-COM | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 200 écrit (Chantier) ; budgets par poste et heures vendues écrits
 AD-COM | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier)
@@ -746,6 +755,8 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps 
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD-COM | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+AD-COM | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AD-COM | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 AD-COM | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 AD-COM | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
@@ -917,6 +928,7 @@ AD-COM | POST /api/planning/types | — | défaut, corps libellé et couleur | 2
 AD-COM | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 AD-COM | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 AD-COM | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+AD-COM | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 AD-COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 AD-COM | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 AD-COM | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
@@ -979,6 +991,9 @@ AT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps cha
 AT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 AT | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
 AT | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+AT | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AT | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+AT | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 AT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier)
 AT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 200 écrit (Chantier) ; budgets par poste et heures vendues écrits
 AT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier)
@@ -1090,6 +1105,8 @@ AT | POST /api/achats/:id/restaurer | achat-chantier-autre | droit chantiers:arc
 AT | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AT | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AT | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+AT | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+AT | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AT | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 AT | POST /api/clients | — | défaut, corps raison sociale | 201 écrit (Client)
 AT | POST /api/clients/:clientId/contacts | client-actif | défaut, corps nom du contact | 201 écrit (ClientContact)
@@ -1226,6 +1243,7 @@ AT | POST /api/planning/events | chantierId=chantier-tech-branche-resp | défaut
 AT | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 AT | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+AT | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 AT | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 AT | PUT /api/clients/:clientId/contacts/:id | contact-autre-client | défaut, corps nom du contact | 404 « Contact introuvable. » inchangé
 AT | PUT /api/clients/:clientId/contacts/:id | contact-client-actif | défaut, corps nom du contact | 200 écrit (ClientContact)
@@ -1753,6 +1771,9 @@ CT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps cha
 CT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
 CT | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
 CT | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+CT | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+CT | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 CT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 404 « Chantier introuvable » inchangé
 CT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 404 « Chantier introuvable » inchangé
 CT | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 404 « Chantier introuvable » inchangé
@@ -1864,6 +1885,8 @@ CT | POST /api/achats/:id/restaurer | achat-chantier-autre | droit chantiers:arc
 CT | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 CT | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 CT | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+CT | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+CT | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 CT | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 CT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis | clientId=client-actif | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
@@ -1999,6 +2022,7 @@ CT | POST /api/planning/events | chantierId=chantier-tech-branche-resp | défaut
 CT | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+CT | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 CT | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 CT | PUT /api/devis/:id/statut | devis-brouillon | droit devis, corps statut=ENVOYE | 200 écrit (Devis,JournalSaisieChantier)
 CT | PUT /api/devis/:id/statut | devis-brouillon | droit devis:write, corps statut=ENVOYE | 200 écrit (Devis,JournalSaisieChantier)
@@ -2031,6 +2055,9 @@ CT-N1 | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps 
 CT-N1 | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
 CT-N1 | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 404 « Chantier introuvable » inchangé
 CT-N1 | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
+CT-N1 | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT-N1 | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+CT-N1 | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 CT-N1 | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 404 « Chantier introuvable » inchangé
 CT-N1 | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 404 « Chantier introuvable » inchangé
 CT-N1 | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 404 « Chantier introuvable » inchangé
@@ -2131,6 +2158,8 @@ CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-archivees-suit
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-suite-affaire-close | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-affaire-annulee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+CT-N1 | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 CT-N1 | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
@@ -2221,6 +2250,7 @@ CT-N1 | POST /api/planning/events | chantierId=chantier-tech-branche-resp | déf
 CT-N1 | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 CT-N1 | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+CT-N1 | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 CT-N1 | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 CT-N1 | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 CT-N1 | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
@@ -2488,6 +2518,9 @@ DIR | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps ch
 DIR | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 DIR | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; chantier de l’achat inchangé
 DIR | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
+DIR | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+DIR | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+DIR | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 DIR | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier)
 DIR | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 200 écrit (Chantier) ; budgets par poste et heures vendues écrits
 DIR | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier)
@@ -2619,6 +2652,8 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps mot
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+DIR | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+DIR | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 DIR | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 DIR | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 DIR | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
@@ -2790,6 +2825,7 @@ DIR | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 
 DIR | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 DIR | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=non
 DIR | POST /api/users | — | défaut, corps role=SUPERADMIN | 403 « Seul un super administrateur peut gérer un compte super administrateur. » inchangé
+DIR | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 DIR | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 DIR | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 DIR | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
@@ -2852,6 +2888,9 @@ RESP | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps c
 RESP | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 RESP | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 404 « Chantier introuvable » inchangé
 RESP | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
+RESP | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+RESP | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 RESP | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 404 « Chantier introuvable » inchangé
 RESP | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 404 « Chantier introuvable » inchangé
 RESP | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 404 « Chantier introuvable » inchangé
@@ -2963,6 +3002,8 @@ RESP | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps mo
 RESP | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 RESP | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
+RESP | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+RESP | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 RESP | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis | clientId=client-actif | droit devis, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
@@ -3094,6 +3135,7 @@ RESP | POST /api/planning/events | chantierId=chantier-tech-branche-resp | défa
 RESP | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+RESP | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 RESP | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 RESP | PUT /api/devis/:id/statut | devis-brouillon | droit devis, corps statut=ENVOYE | 200 écrit (Devis,JournalSaisieChantier)
 RESP | PUT /api/devis/:id/statut | devis-brouillon | droit devis:write, corps statut=ENVOYE | 200 écrit (Devis,JournalSaisieChantier)
@@ -3136,6 +3178,9 @@ RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | dé
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 404 « Chantier introuvable » inchangé
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 404 « Chantier introuvable » inchangé
@@ -3241,6 +3286,8 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-autre | déf
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
+RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+RESP-SANS-BRANCHE | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 RESP-SANS-BRANCHE | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-sans-visite | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/devis/:id/convertir | devis-acompte-attendu | défaut, corps cible=ABONNEMENT | 403 « Permission requise : devis:write » inchangé
@@ -3308,6 +3355,7 @@ RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-tech-branche
 RESP-SANS-BRANCHE | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP-SANS-BRANCHE | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 RESP-SANS-BRANCHE | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+RESP-SANS-BRANCHE | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 RESP-SANS-BRANCHE | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)
 RESP-SANS-BRANCHE | PUT /api/fournisseurs/:id | fournisseur | défaut, corps nom | 200 écrit (Fournisseur)
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | intervention-a-suivre | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
@@ -3346,6 +3394,9 @@ SA | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps cha
 SA | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
 SA | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; chantier de l’achat inchangé
 SA | PATCH /api/achats/:id | achat-chantier-termine | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier)
+SA | PATCH /api/astreintes/:id | astreinte-finie | défaut, corps technicien changé | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+SA | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
+SA | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration)
 SA | PATCH /api/chantiers/:id | chantier-ac | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier)
 SA | PATCH /api/chantiers/:id | chantier-ac | défaut, corps nom, budgets par poste et heures vendues | 200 écrit (Chantier) ; budgets par poste et heures vendues écrits
 SA | PATCH /api/chantiers/:id | chantier-ac | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier)
@@ -3478,6 +3529,8 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif d
 SA | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/admin/api-keys | — | défaut, corps nom et scope | 201 écrit (ApiAccessKey,JournalAdministration)
+SA | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
+SA | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 SA | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
 SA | POST /api/catalogue/:family | family=prestations | défaut, corps prestation sans prix d’achat | 201 écrit (CataloguePrestation)
 SA | POST /api/catalogue/categories | — | défaut, corps nom | 201 écrit (CatalogueCategorie)
@@ -3650,6 +3703,7 @@ SA | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 �
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=oui
 SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (JournalAdministration,User)
+SA | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration)
 SA | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration)
 SA | PUT /api/catalogue/:family/:id | prestation-catalogue | défaut, corps prestation sans prix d’achat | 200 écrit (CataloguePrestation)
 SA | PUT /api/categories/:id | categorie | défaut, corps nom | 200 écrit (Categorie)

@@ -1,5 +1,6 @@
 AC | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 AD | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par AD ; montant écrit relu en base ; montant journalisé identique
+AD | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE SUPPRESSION par AD
 AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par AD
 AD | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par AD
 AD | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut, corps confirmation, version et motif | 204 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA RETRAIT par AD
@@ -352,6 +353,30 @@ AD | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVEN
 AD | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par DIR ← DIR POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
 AD | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par SA ← SA POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
 AD | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par TECH ← TECH POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AD ← AD POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par DIR ← DIR POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par SA ← SA POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AD ← AD PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par DIR ← DIR PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par SA ← SA PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AD ← AD POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par DIR ← DIR POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par SA ← SA POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AD ← AD POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par DIR ← DIR POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par SA ← SA POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AD ← AD PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par DIR ← DIR PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par SA ← SA PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AD ← AD DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par DIR ← DIR DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par SA ← SA DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
 AD | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA ← SA POST /api/admin/api-keys sur — | défaut, corps nom et scope | 200 absente
 AD | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ← SA POST /api/admin/api-keys/:id/revoke sur cle-active | défaut | 200 absente
 AD | GET /api/journal-administration | JournalAdministration COMPTE ACCES_FINANCE par SA ← SA PATCH /api/users/:id/acces-finance sur compte-commercial | défaut, corps accesFinance=oui | 200 visible
@@ -460,6 +485,30 @@ AD | GET /api/journal-administration | cible=compte-superadmin | quatre écritur
 AD | GET /api/journal-administration | préalable JournalAdministration COMPTE RATTACHEMENT par AD ← SA PATCH /api/users/:id/role sur compte-commercial | rattaché à RESP par AD, puis corps role=SUPERADMIN | 200 visible
 AD | GET /api/journal-administration | type=CLE_INTEGRATION | quatre écritures sans remise entre elles | 200 ; nouvelles : aucune ; anciennes : aucune ; filtre respecté
 AD | GET /api/journal-administration | type=COMPTE | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration COMPTE ACCES_FINANCE par SA + JournalAdministration COMPTE DESACTIVATION par AD ; anciennes : présentes ; filtre respecté
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par AD ← AD POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par DIR ← DIR POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par SA ← SA POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par AD ← AD PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par DIR ← DIR PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par SA ← SA PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par AD ← AD POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par DIR ← DIR POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par SA ← SA POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par AD ← AD POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par DIR ← DIR POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par SA ← SA POST /api/astreintes/publication sur — | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par AD ← AD PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par DIR ← DIR PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par SA ← SA PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par AD ← AD DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par DIR ← DIR DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par SA ← SA DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA ← SA POST /api/admin/api-keys sur — | défaut, corps nom et scope | 200 absente
 AD | GET /api/journal-administration/export.csv | JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ← SA POST /api/admin/api-keys/:id/revoke sur cle-active | défaut | 200 absente
 AD | GET /api/journal-administration/export.csv | JournalAdministration COMPTE ACCES_FINANCE par SA ← SA PATCH /api/users/:id/acces-finance sur compte-commercial | défaut, corps accesFinance=oui | 200 visible
@@ -579,6 +628,7 @@ AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION RETRAIT, sans au
 AD | GET /api/mentions-legales | MentionsLegalesVersion VERSION RETRAIT, sans auteur ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 AD | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par AD ; montant écrit relu en base ; montant journalisé identique
 AD | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par AD ; montant écrit relu en base ; montant journalisé identique
+AD | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE MODIFICATION par AD
 AD | PATCH /api/chantiers/:id | chantier-autre | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_CLIENT par AD
 AD | PATCH /api/chantiers/:id | chantier-ct | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_TITULAIRE par AD
 AD | PATCH /api/chantiers/:id/commercial | chantier-ct | défaut, corps commercialId=COM | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_COMMERCIAL par AD
@@ -613,6 +663,9 @@ AD | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut
 AD | PATCH /api/users/:id/role | compte-technicien | défaut, corps role=DIRECTEUR | 200 écrit (Intervenant,JournalAdministration,User) ; entrées : JournalAdministration COMPTE FICHE_INTERVENANT par AD + JournalAdministration COMPTE TYPE_COMPTE par AD
 AD | POST /api/achats | chantierId=chantier-ct | défaut, corps achat | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CREATION par AD ; montant écrit relu en base ; montant journalisé identique
 AD | POST /api/achats/:id/restaurer | achat-archive-chantier-ct | défaut, corps motif de restauration | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT RESTAURATION par AD ; montant écrit relu en base ; montant journalisé identique
+AD | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ECHANGE par AD
+AD | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PROPOSITION par AD
+AD | POST /api/astreintes/publication | — | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PUBLICATION par AD
 AD | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES CREATION par AD
 AD | POST /api/chantiers/:id/envois | chantier-ct | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument CHANTIER MESSAGERIE par AD
 AD | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable) ; aucune entrée
@@ -659,6 +712,7 @@ AD | POST /api/mentions-legales/:version/publier | version-brouillon | défaut |
 AD | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par AD
 AD | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
 AD | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par AD
+AD | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ROULEMENT par AD
 AD | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES MODIFICATION par AD
 AD | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par AD
 AD | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD
@@ -678,6 +732,7 @@ AD | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserr
 AD | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par AD
 AD | PUT /api/parametres | — | défaut, corps mention de régularisation changée | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par AD
 AD-COM | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 201 écrit (ContratMaintenance,ExecutionGenerationVisites,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : ExecutionGenerationVisites MANUEL REUSSIE par AD-COM + JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par AD-COM + JournalSaisieChantier INTERVENTION CREATION_CONTRAT par AD-COM
+AT | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE SUPPRESSION par AT
 AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par AT
 AT | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION RETRAIT_PLANNING par AT
 AT | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier ACHAT CORRECTION par AT ← AT PATCH /api/achats/:id sur achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 visible
@@ -736,10 +791,17 @@ AT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVEN
 AT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION RETRAIT_PLANNING par AT ← AT DELETE /api/planning/events/:id sur projection-intervention-affaire-annulee | défaut | 200 visible
 AT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION SITE_RENSEIGNE par AT ← AT POST /api/interventions/:id/site sur intervention-creee-ct | défaut, corps site du client | 200 visible
 AT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION SUITE_CREEE par AT ← AT POST /api/interventions/:id/suites sur intervention-chantier-ct | défaut | 200 visible
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 403 « Accès réservé aux administrateurs »
+AT | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/journal-administration | JournalAdministration FINANCEUR CREATION par AT ← AT POST /api/financeurs sur — | défaut, corps fiche client-actif | 403 « Accès réservé aux administrateurs »
 AT | GET /api/journal-administration | JournalAdministration FINANCEUR DESACTIVATION par AT ← AT PATCH /api/financeurs/:id sur financeur-actif | défaut, corps actif=non | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par AT ; montant écrit relu en base ; montant journalisé identique
 AT | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par AT ; montant écrit relu en base ; montant journalisé identique
+AT | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE MODIFICATION par AT
 AT | PATCH /api/chantiers/:id | chantier-autre | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_CLIENT par AT
 AT | PATCH /api/chantiers/:id | chantier-ct | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_TITULAIRE par AT
 AT | PATCH /api/chantiers/:id/commercial | chantier-ct | défaut, corps commercialId=COM | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_COMMERCIAL par AT
@@ -758,6 +820,9 @@ AT | PATCH /api/interventions/:id/statut | intervention-chantier-ct | défaut, c
 AT | PATCH /api/interventions/:id/statut | intervention-creee-ct | défaut, corps statut=ANNULEE et motif | 200 écrit (Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
 AT | PATCH /api/interventions/:id/statut | intervention-creee-ct | défaut, corps statut=PLANIFIEE | 200 écrit (Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
 AT | POST /api/achats | chantierId=chantier-ct | défaut, corps achat | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CREATION par AT ; montant écrit relu en base ; montant journalisé identique
+AT | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ECHANGE par AT
+AT | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PROPOSITION par AT
+AT | POST /api/astreintes/publication | — | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PUBLICATION par AT
 AT | POST /api/contrats-maintenance | clientId=client-actif | défaut, corps titre, périodicité, durée et début | 201 écrit (ContratMaintenance,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT CREATION par AT
 AT | POST /api/contrats-maintenance/:id/avancer-echeance | contrat-visite-terminee | défaut, corps sans corps | 200 écrit (ContratMaintenance,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT AVANCEMENT_ECHEANCE par AT
 AT | POST /api/contrats-maintenance/:id/envois | contrat-actif | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument CONTRAT MESSAGERIE par AT
@@ -787,6 +852,7 @@ AT | POST /api/interventions/:id/envois | intervention-terminee-signee | défaut
 AT | POST /api/interventions/:id/remise-a-planifier | curative-sans-chantier-branche | défaut, corps motif | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
 AT | POST /api/interventions/:id/site | intervention-creee-ct | défaut, corps site du client | 200 écrit (Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION SITE_RENSEIGNE par AT
 AT | POST /api/interventions/:id/suites | intervention-chantier-ct | défaut | 201 écrit (Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par AT + JournalSaisieChantier INTERVENTION SUITE_CREEE par AT
+AT | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ROULEMENT par AT
 AT | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par AT
 AT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION MARQUE_A_SUIVRE par AT
 AT | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, corps jour, créneau et fiche libre | 200 écrit (Intervention,InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants) ; entrées : JournalSaisieChantier INTERVENTION CHANGEMENT_STATUT par AT
@@ -1162,6 +1228,30 @@ CT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVEN
 CT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION MARQUE_A_SUIVRE par CT ← CT PUT /api/interventions/:id/a-suivre sur intervention-terminee-signee | défaut, corps aSuivre=oui | 200 visible
 CT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION SITE_RENSEIGNE par CT ← CT POST /api/interventions/:id/site sur intervention-creee-ct | défaut, corps site du client | 200 visible
 CT | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION SUITE_CREEE par CT ← CT POST /api/interventions/:id/suites sur intervention-chantier-ct | défaut | 200 visible
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AD ← AD POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par DIR ← DIR POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par SA ← SA POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AD ← AD PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par DIR ← DIR PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par SA ← SA PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AD ← AD POST /api/astreintes/propositions sur — | défaut, corps une semaine | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par DIR ← DIR POST /api/astreintes/propositions sur — | défaut, corps une semaine | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par SA ← SA POST /api/astreintes/propositions sur — | défaut, corps une semaine | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AD ← AD POST /api/astreintes/publication sur — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par DIR ← DIR POST /api/astreintes/publication sur — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par SA ← SA POST /api/astreintes/publication sur — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AD ← AD PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par DIR ← DIR PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par SA ← SA PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AD ← AD DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par DIR ← DIR DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par SA ← SA DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA ← SA POST /api/admin/api-keys sur — | défaut, corps nom et scope | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ← SA POST /api/admin/api-keys/:id/revoke sur cle-active | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration COMPTE ACCES_FINANCE par SA ← SA PATCH /api/users/:id/acces-finance sur compte-commercial | défaut, corps accesFinance=oui | 403 « Accès réservé aux administrateurs »
@@ -1300,6 +1390,7 @@ CT | PUT /api/interventions/:id/planning | intervention-creee-ct | défaut, corp
 CT-N1 | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 DC | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 DIR | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par DIR ; montant écrit relu en base ; montant journalisé identique
+DIR | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE SUPPRESSION par DIR
 DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par DIR
 DIR | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par DIR
 DIR | DELETE /api/comptabilite/tva/:taux | taux=20 | défaut, corps confirmation, version et motif | 204 écrit (JournalRegleComptable,RegleTvaComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable TVA RETRAIT par DIR
@@ -1309,6 +1400,7 @@ DIR | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee 
 DIR | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User) ; entrées : JournalAdministration COMPTE SUPPRESSION par DIR
 DIR | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par DIR ; montant écrit relu en base ; montant journalisé identique
 DIR | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par DIR ; montant écrit relu en base ; montant journalisé identique
+DIR | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE MODIFICATION par DIR
 DIR | PATCH /api/chantiers/:id | chantier-autre | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_CLIENT par DIR
 DIR | PATCH /api/chantiers/:id | chantier-ct | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_TITULAIRE par DIR
 DIR | PATCH /api/chantiers/:id/commercial | chantier-ct | défaut, corps commercialId=COM | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_COMMERCIAL par DIR
@@ -1343,6 +1435,9 @@ DIR | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défau
 DIR | PATCH /api/users/:id/role | compte-technicien | défaut, corps role=DIRECTEUR | 200 écrit (Intervenant,JournalAdministration,User) ; entrées : JournalAdministration COMPTE FICHE_INTERVENANT par DIR + JournalAdministration COMPTE TYPE_COMPTE par DIR
 DIR | POST /api/achats | chantierId=chantier-ct | défaut, corps achat | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CREATION par DIR ; montant écrit relu en base ; montant journalisé identique
 DIR | POST /api/achats/:id/restaurer | achat-archive-chantier-ct | défaut, corps motif de restauration | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT RESTAURATION par DIR ; montant écrit relu en base ; montant journalisé identique
+DIR | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ECHANGE par DIR
+DIR | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PROPOSITION par DIR
+DIR | POST /api/astreintes/publication | — | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PUBLICATION par DIR
 DIR | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES CREATION par DIR
 DIR | POST /api/chantiers/:id/envois | chantier-ct | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument CHANTIER MESSAGERIE par DIR
 DIR | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable) ; aucune entrée
@@ -1389,6 +1484,7 @@ DIR | POST /api/mentions-legales/:version/publier | version-brouillon | défaut 
 DIR | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministration,PlanningPublicShare) ; entrées : JournalAdministration PARTAGE_PLANNING NOUVEAU_LIEN par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
 DIR | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par DIR
+DIR | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ROULEMENT par DIR
 DIR | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES MODIFICATION par DIR
 DIR | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par DIR
 DIR | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR
@@ -1414,6 +1510,7 @@ RESP | GET /api/chantiers/:id/journal-saisies | JournalSaisieChantier HEURE ARCH
 RESP | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/generation-visites | — | anticipation de trente jours réglée par AD | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé ; aucune entrée
 SA | DELETE /api/achats/:id | achat-chantier-ct | défaut, corps motif d’archivage | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT ARCHIVAGE par SA ; montant écrit relu en base ; montant journalisé identique
+SA | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE SUPPRESSION par SA
 SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT DESACTIVATION par SA
 SA | DELETE /api/company/logo | — | défaut, logo posé | 200 écrit (CompanySettings,JournalAdministration) ; entrées : JournalAdministration SOCIETE LOGO_DOCUMENTS_RETIRE par SA
 SA | DELETE /api/comptabilite/regles/:cle | cle=CLIENT | défaut, corps version et motif | 204 écrit (JournalRegleComptable,RegleComptable,TransitionRegleComptable,séquence TransitionRegleComptable_id_seq) ; entrées : JournalRegleComptable REGLE RETRAIT par SA
@@ -1768,6 +1865,30 @@ SA | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVEN
 SA | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par DIR ← DIR POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
 SA | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par SA ← SA POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
 SA | GET /api/interventions/:id/journal-saisies | JournalSaisieChantier INTERVENTION_SIGNATURE CREATION par TECH ← TECH POST /api/interventions/rapports/:rapportId/signature sur rapport-non-signe | défaut, corps signataire, confirmation et tracé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AD ← AD POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par DIR ← DIR POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ECHANGE par SA ← SA POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AD ← AD PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par DIR ← DIR PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE MODIFICATION par SA ← SA PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AD ← AD POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par DIR ← DIR POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PROPOSITION par SA ← SA POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AD ← AD POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par DIR ← DIR POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE PUBLICATION par SA ← SA POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AD ← AD PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par DIR ← DIR PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE ROULEMENT par SA ← SA PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AD ← AD DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par DIR ← DIR DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration | JournalAdministration ASTREINTE SUPPRESSION par SA ← SA DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA ← SA POST /api/admin/api-keys sur — | défaut, corps nom et scope | 200 visible
 SA | GET /api/journal-administration | JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ← SA POST /api/admin/api-keys/:id/revoke sur cle-active | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration COMPTE ACCES_FINANCE par SA ← SA PATCH /api/users/:id/acces-finance sur compte-commercial | défaut, corps accesFinance=oui | 200 visible
@@ -1876,6 +1997,30 @@ SA | GET /api/journal-administration | cible=compte-superadmin | quatre écritur
 SA | GET /api/journal-administration | préalable JournalAdministration COMPTE RATTACHEMENT par AD ← SA PATCH /api/users/:id/role sur compte-commercial | rattaché à RESP par AD, puis corps role=SUPERADMIN | 200 visible
 SA | GET /api/journal-administration | type=CLE_INTEGRATION | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ; anciennes : présentes ; filtre respecté
 SA | GET /api/journal-administration | type=COMPTE | quatre écritures sans remise entre elles | 200 ; nouvelles : JournalAdministration COMPTE ACCES_FINANCE par SA + JournalAdministration COMPTE DESACTIVATION par AD + JournalAdministration COMPTE PERMISSIONS par SA, concerne un SA ; anciennes : présentes ; filtre respecté
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par AD ← AD POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par AT ← AT POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par DIR ← DIR POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ECHANGE par SA ← SA POST /api/astreintes/echanges sur — | défaut, corps astreinte en cours et proposée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par AD ← AD PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par AT ← AT PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par DIR ← DIR PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE MODIFICATION par SA ← SA PATCH /api/astreintes/:id sur astreinte-proposee | défaut, corps technicien changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par AD ← AD POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par AT ← AT POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par DIR ← DIR POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PROPOSITION par SA ← SA POST /api/astreintes/propositions sur — | défaut, corps une semaine | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par AD ← AD POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par AT ← AT POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par DIR ← DIR POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE PUBLICATION par SA ← SA POST /api/astreintes/publication sur — | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par AD ← AD PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par AT ← AT PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par DIR ← DIR PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE ROULEMENT par SA ← SA PUT /api/astreintes/roulement sur — | défaut, corps liste inversée | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par AD ← AD DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par AT ← AT DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par DIR ← DIR DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration ASTREINTE SUPPRESSION par SA ← SA DELETE /api/astreintes/:id sur astreinte-proposee | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA ← SA POST /api/admin/api-keys sur — | défaut, corps nom et scope | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA ← SA POST /api/admin/api-keys/:id/revoke sur cle-active | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration COMPTE ACCES_FINANCE par SA ← SA PATCH /api/users/:id/acces-finance sur compte-commercial | défaut, corps accesFinance=oui | 200 visible
@@ -1995,6 +2140,7 @@ SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION RETRAIT, sans au
 SA | GET /api/mentions-legales | MentionsLegalesVersion VERSION RETRAIT, sans auteur ← SA POST /api/mentions-legales/:version/publier sur version-brouillon | défaut | 200 visible
 SA | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps chantierId=chantier-autre et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par SA ; montant écrit relu en base ; montant journalisé identique
 SA | PATCH /api/achats/:id | achat-chantier-ct | défaut, corps description, montantHT et motif | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT CORRECTION par SA ; montant écrit relu en base ; montant journalisé identique
+SA | PATCH /api/astreintes/:id | astreinte-proposee | défaut, corps technicien changé | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE MODIFICATION par SA
 SA | PATCH /api/chantiers/:id | chantier-autre | défaut, corps clientId=client-second seul | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_CLIENT par SA
 SA | PATCH /api/chantiers/:id | chantier-ct | défaut, corps responsableId=autre conducteur | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_TITULAIRE par SA
 SA | PATCH /api/chantiers/:id/commercial | chantier-ct | défaut, corps commercialId=COM | 200 écrit (Chantier,JournalSaisieChantier) ; entrées : JournalSaisieChantier CHANTIER CHANGEMENT_COMMERCIAL par SA
@@ -2038,6 +2184,9 @@ SA | POST /api/achats | chantierId=chantier-ct | défaut, corps achat | 200 écr
 SA | POST /api/achats/:id/restaurer | achat-archive-chantier-ct | défaut, corps motif de restauration | 200 écrit (AchatReel,JournalSaisieChantier) ; entrées : JournalSaisieChantier ACHAT RESTAURATION par SA ; montant écrit relu en base ; montant journalisé identique
 SA | POST /api/admin/api-keys | — | défaut, corps nom et scope | 201 écrit (ApiAccessKey,JournalAdministration) ; entrées : ApiAccessKey CLE CREATION par SA + JournalAdministration CLE_INTEGRATION CREATION par SA, réservée au SA
 SA | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 200 écrit (ApiAccessKey,JournalAdministration) ; entrées : ApiAccessKey CLE REVOCATION, créée par SA + JournalAdministration CLE_INTEGRATION REVOCATION par SA, réservée au SA
+SA | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ECHANGE par SA
+SA | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PROPOSITION par SA
+SA | POST /api/astreintes/publication | — | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PUBLICATION par SA
 SA | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES CREATION par SA
 SA | POST /api/chantiers/:id/envois | chantier-ct | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument CHANTIER MESSAGERIE par SA
 SA | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable) ; aucune entrée
@@ -2085,6 +2234,7 @@ SA | POST /api/planning/share | — | défaut | 200 écrit (JournalAdministratio
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA
 SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE CREATION par SA, concerne un SA
+SA | PUT /api/astreintes/roulement | — | défaut, corps liste inversée | 200 écrit (AstreinteRoulement,JournalAdministration) ; entrées : JournalAdministration ASTREINTE ROULEMENT par SA
 SA | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut, corps libellé et version | 200 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES MODIFICATION par SA
 SA | PUT /api/clients/:id | client-desactive | défaut, corps actif=oui | 200 écrit (Client,JournalSaisieChantier) ; entrées : JournalSaisieChantier CLIENT REACTIVATION par SA
 SA | PUT /api/commerciaux/:id/prime-mensuelle | compte-commercial | défaut, corps période et suivi administratif | 200 écrit (JournalAdministration,PrimeMensuelleCommercial) ; entrées : JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA

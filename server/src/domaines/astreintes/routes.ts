@@ -57,8 +57,9 @@ export function enregistrerRoutesAstreintes(app: Express): void {
   // Tableau des astreintes qui chevauchent les jours [start, end] (bornes incluses, jours civils de la société, 92 au plus).
   app.get('/api/astreintes', ...lecture, async (req: AuthRequest, res) => {
     try {
-      const start = dateIsoStricte(req.query.start);
-      const end = dateIsoStricte(req.query.end);
+      // dateIsoStricte rend une date-heure ISO (minuit UTC) : seul le jour civil AAAA-MM-JJ sert ici.
+      const start = dateIsoStricte(req.query.start)?.slice(0, 10) ?? null;
+      const end = dateIsoStricte(req.query.end)?.slice(0, 10) ?? null;
       if (!start || !end || end < start) return res.status(400).json({ error: REFUS_PLAGE_ASTREINTES });
       const nombre = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
       if (nombre > MAX_JOURS_LECTURE_ASTREINTES) return res.status(400).json({ error: `Le tableau des astreintes se lit sur ${MAX_JOURS_LECTURE_ASTREINTES} jours au plus.` });
@@ -101,15 +102,18 @@ export function enregistrerRoutesAstreintes(app: Express): void {
         const fiches = await tx.intervenant.findMany({ where: { id: { in: ids } }, select: { id: true, nom: true } });
         if (fiches.length !== ids.length) throw new RefusAstreinte(400, REFUS_ROULEMENT_INCONNU);
         const nomDe = new Map(fiches.map((f) => [f.id, f.nom]));
-        const avant = await tx.astreinteRoulement.findMany({ orderBy: { rang: 'asc' }, select: { intervenant: { select: { nom: true } } } });
-        const ancien = avant.map((l) => l.intervenant.nom);
+        const avant = await tx.astreinteRoulement.findMany({ orderBy: { rang: 'asc' }, select: { intervenantId: true, intervenant: { select: { nom: true } } } });
         const nouveau = ids.map((id: string) => nomDe.get(id)!);
         await tx.astreinteRoulement.deleteMany({});
         if (ids.length) await tx.astreinteRoulement.createMany({ data: ids.map((id: string, i: number) => ({ intervenantId: id, rang: i + 1 })) });
-        if (JSON.stringify(ancien) !== JSON.stringify(nouveau)) {
+        // Changement lu sur les fiches, et non sur les noms : deux homonymes échangés changent la liste. L'entrée garde les noms ;
+        // quand ils ne changent pas, une précision le dit.
+        if (JSON.stringify(avant.map((l) => l.intervenantId)) !== JSON.stringify(ids)) {
+          const ancien = avant.map((l) => l.intervenant.nom);
           await journaliserAdministration(tx, req as AuthRequest, {
             domaine: 'REGLAGES', type: 'ASTREINTE', action: 'ROULEMENT', cibleLibelle: 'Liste du roulement',
             avant: { roulement: ancien }, apres: { roulement: nouveau },
+            detail: JSON.stringify(ancien) === JSON.stringify(nouveau) ? 'Ordre changé entre des fiches de même nom.' : null,
           });
         }
         return nouveau;

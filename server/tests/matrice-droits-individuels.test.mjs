@@ -133,6 +133,9 @@ const REQUETES = {
   // Lot J-1 (#1065) : calendrier et horaires de la société lus par le planning, même plage que les affectations (sans elle, 400
   // pour tous les comptes admis, alors qu'entrees.txt, jouée avec la plage, dit 200).
   'GET /api/planning/calendrier': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
+  // Lot J-2a (#1065) : tableau des astreintes, même plage (sans elle, 400 pour tous les comptes admis, alors qu'entrees.txt,
+  // jouée avec la plage, dit 200).
+  'GET /api/astreintes': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
   'GET /api/stats/global': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),

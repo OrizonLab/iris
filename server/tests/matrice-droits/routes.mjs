@@ -358,6 +358,24 @@ export const ROUTES_SESSION = {
   'GET /api/planning/share': L(),
   'POST /api/planning/share': C3(),
   'PATCH /api/planning/share': A(),
+  // Astreintes (lot J-2a ; réponses de Nelson du 26-12-2026 à Q-J-1 « Tableau et roulement », Q-J-6 « Un seul », Q-J-2 « Une
+  // semaine » et Q-J-3 « Iris propose, vous validez », #1065 ; droits : choix par défaut du cadrage, à confirmer, règle 5) :
+  // gardes du planning (session, refus du commercial et des rôles assimilés, planning actif), puis celle du module
+  // (ASTREINTES_DESACTIVEES, sauf pour le super administrateur) ; écritures sous la garde d'écriture du planning (refus du
+  // technicien), aucune clé d'intégration. Le module est désactivé à l'installation : le jeu de données l'active, règle la relève
+  // et la liste du roulement et pose trois astreintes (famille astreinte) ; entrees.txt rejoue aussi les routes module désactivé.
+  // La lecture du tableau prend la plage fixe du planning (sans elle, 400 pour tous les comptes admis). Corps vide : 400 pour la
+  // liste du roulement, la proposition, le changement de technicien et l'échange, avant toute lecture du tableau (a) ; la
+  // publication, sans corps ni paramètre, publie les astreintes proposées non finies (c) ; la suppression d'une astreinte
+  // proposée est une action sans corps (b). Leurs règles sont éprouvées par astreintes.test.mjs.
+  'GET /api/astreintes': L(null, { requete: 'plage' }),
+  'GET /api/astreintes/roulement': L(),
+  'PUT /api/astreintes/roulement': A(),
+  'POST /api/astreintes/propositions': A(),
+  'PATCH /api/astreintes/:id': A('astreinte'),
+  'POST /api/astreintes/echanges': A(),
+  'POST /api/astreintes/publication': C3(),
+  'DELETE /api/astreintes/:id': B('astreinte'),
   // --- Référentiels des achats ---
   'GET /api/categories': L(),
   'POST /api/categories': A(),

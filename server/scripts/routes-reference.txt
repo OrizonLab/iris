@@ -206,9 +206,9 @@ GET /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > r
 POST /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > requirePlanningActif#af02859cdca1 > <anonymous>#590e3456cce7
 PATCH /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > requirePlanningActif#af02859cdca1 > <anonymous>#e363033489b5
 GET /api/planning/public/:token <anonymous>#1a675cdb2198
-GET /api/astreintes requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#76d5b38f8cb7
+GET /api/astreintes requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#dbe203061d4e
 GET /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#9fa57852bbb1
-PUT /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#1fe543b8ce77
+PUT /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#5737146a6259
 POST /api/astreintes/propositions requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#457fe5a75e51
 PATCH /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#f954c54cef65
 POST /api/astreintes/echanges requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#449bf36f51c9

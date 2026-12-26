@@ -237,6 +237,15 @@ for (const route of ROUTES_COMME_AD_FE2B1) ROUTES_COMME_AD.add(route);
 // (requireGestionContratsRecurrents), donc par AT comme par l'administration.
 const ROUTES_COMME_AD_K6A = ['GET /api/financeurs', 'POST /api/financeurs', 'PATCH /api/financeurs/:id'];
 for (const route of ROUTES_COMME_AD_K6A) ROUTES_COMME_AD.add(route);
+// Lot J-2a (astreintes, #1065 ; droits : choix par défaut du cadrage, à confirmer) : tableau et roulement lus, roulement, proposition,
+// changement de technicien, échange, publication et suppression écrits sous les gardes du planning et du module Astreintes (refus
+// du commercial, des rôles assimilés et, pour le roulement et les écritures, du technicien), sans périmètre : l'assistante
+// technique, qui « gère le planning », comme l'administration.
+const ROUTES_COMME_AD_J2A = [
+  'GET /api/astreintes', 'GET /api/astreintes/roulement', 'PUT /api/astreintes/roulement', 'POST /api/astreintes/propositions',
+  'PATCH /api/astreintes/:id', 'POST /api/astreintes/echanges', 'POST /api/astreintes/publication', 'DELETE /api/astreintes/:id',
+];
+for (const route of ROUTES_COMME_AD_J2A) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];

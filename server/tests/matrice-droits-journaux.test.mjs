@@ -811,6 +811,20 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PATCH /api/financeurs/:id', 'financeur-actif', 'défaut, corps actif=non', () => ({ actif: false }));
       }
 
+      // Astreintes (lot J-2a, #1065 ; écritures du planning, refusées au technicien, choix par défaut du cadrage, à confirmer) :
+      // liste du roulement, proposition, changement de technicien, échange et suppression d'une astreinte proposée, au journal des
+      // paramètres et des droits (domaine REGLAGES, type ASTREINTE), au nom de leur auteur ; joués par l'administration et
+      // l'assistante technique. Corps de 5a et 5b ; le changement de technicien sur l'astreinte proposée du jeu (fiche libre).
+      for (const compte of [SA, 'AD', 'DIR', 'AT']) {
+        ajouter(compte, 'PUT /api/astreintes/roulement', SANS_CIBLE, 'défaut, corps liste inversée', () => ({ intervenantIds: [d.ficheLibre, d.ficheTech] }));
+        ajouter(compte, 'POST /api/astreintes/propositions', SANS_CIBLE, 'défaut, corps une semaine', () => ({ semaines: 1 }));
+        ajouter(compte, 'PATCH /api/astreintes/:id', 'astreinte-proposee', 'défaut, corps technicien changé', () => ({ intervenantId: d.ficheTech }));
+        ajouter(compte, 'POST /api/astreintes/echanges', SANS_CIBLE, 'défaut, corps astreinte en cours et proposée', () => ({ premiereId: id('astreinte', 'astreinte-publiee-tech'), secondeId: id('astreinte', 'astreinte-proposee') }));
+        ajouter(compte, 'DELETE /api/astreintes/:id', 'astreinte-proposee', 'défaut', corpsVide);
+        // Publication (c), jamais jouée en 5a ni en 5b : l'astreinte proposée du jeu, non finie, est publiée (entrée PUBLICATION).
+        ajouter(compte, 'POST /api/astreintes/publication', SANS_CIBLE, 'défaut', corpsVide, { source: 'nouvelle' });
+      }
+
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.
       for (const compte of [SA, 'AD', 'DIR']) {

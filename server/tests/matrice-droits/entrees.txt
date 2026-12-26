@@ -4,6 +4,9 @@ AC | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 AC | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 AC | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 AC | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+AC | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | DELETE /api/categories/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -44,6 +47,12 @@ AC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 AC | GET /api/achats | — | défaut | 200
 AC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AC | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AC | GET /api/astreintes | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/astreintes | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/astreintes | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -360,6 +369,18 @@ AC | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission req
 AC | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 AC | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 AC | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+AC | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 AC | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 AC | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -521,6 +542,15 @@ AC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/propositions | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/propositions | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | POST /api/astreintes/publication | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | POST /api/astreintes/publication | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -825,6 +855,9 @@ AC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 AC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PUT /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -930,6 +963,9 @@ AD | DELETE /api/achats/:id | achat-chantier-ct | défaut | 400
 AD | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 AD | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+AD | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+AD | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
 AD | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -970,6 +1006,12 @@ AD | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvab
 AD | GET /api/achats | — | défaut | 200
 AD | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AD | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | GET /api/astreintes | — | défaut | 200
+AD | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | GET /api/astreintes/roulement | — | défaut | 200
+AD | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | GET /api/cas-tva-zero | — | défaut | 200
 AD | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AD | GET /api/catalogue/:family | family=prestations | défaut | 200
@@ -1286,6 +1328,18 @@ AD | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 AD | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD | PATCH /api/achats/:id | achat-chantier-termine | défaut | 400
 AD | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+AD | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+AD | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+AD | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+AD | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | PATCH /api/astreintes/:id | inexistant | défaut | 400
+AD | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 AD | PATCH /api/chantiers/:id | chantier-ad | défaut | 200
 AD | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -1447,6 +1501,15 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 AD | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/echanges | — | défaut | 400
+AD | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/propositions | — | défaut | 400
+AD | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+AD | POST /api/astreintes/publication | — | défaut | 200 inchangé
+AD | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 AD | POST /api/cas-tva-zero | — | défaut | 400
 AD | POST /api/catalogue/:family | family=prestations | défaut | 400
 AD | POST /api/catalogue/categories | — | défaut | 400
@@ -1751,6 +1814,9 @@ AD | POST /api/reglements | — | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 AD | POST /api/users | — | défaut | 400
+AD | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | PUT /api/astreintes/roulement | — | défaut | 400
+AD | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
 AD | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 AD | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
@@ -1856,6 +1922,9 @@ AD-COM | DELETE /api/achats/:id | achat-chantier-ct | défaut | 400
 AD-COM | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD-COM | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 AD-COM | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+AD-COM | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+AD-COM | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
 AD-COM | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AD-COM | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -1896,6 +1965,12 @@ AD-COM | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur intro
 AD-COM | GET /api/achats | — | défaut | 200
 AD-COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | GET /api/astreintes | — | défaut | 200
+AD-COM | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | GET /api/astreintes/roulement | — | défaut | 200
+AD-COM | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | GET /api/cas-tva-zero | — | défaut | 200
 AD-COM | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AD-COM | GET /api/catalogue/:family | family=prestations | défaut | 200
@@ -2212,6 +2287,18 @@ AD-COM | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 AD-COM | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AD-COM | PATCH /api/achats/:id | achat-chantier-termine | défaut | 400
 AD-COM | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+AD-COM | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+AD-COM | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+AD-COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | PATCH /api/astreintes/:id | inexistant | défaut | 400
+AD-COM | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 AD-COM | PATCH /api/chantiers/:id | chantier-ad | défaut | 200
 AD-COM | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -2373,6 +2460,15 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409
 AD-COM | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD-COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/echanges | — | défaut | 400
+AD-COM | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/propositions | — | défaut | 400
+AD-COM | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+AD-COM | POST /api/astreintes/publication | — | défaut | 200 inchangé
+AD-COM | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 AD-COM | POST /api/cas-tva-zero | — | défaut | 400
 AD-COM | POST /api/catalogue/:family | family=prestations | défaut | 400
 AD-COM | POST /api/catalogue/categories | — | défaut | 400
@@ -2677,6 +2773,9 @@ AD-COM | POST /api/reglements | — | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 AD-COM | POST /api/users | — | défaut | 400
+AD-COM | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | PUT /api/astreintes/roulement | — | défaut | 400
+AD-COM | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
 AD-COM | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 AD-COM | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
@@ -2777,6 +2876,7 @@ AD-COM | PUT /api/users/:id/permissions | compte-systeme | défaut | 403 « Acc�
 AD-COM | PUT /api/users/:id/permissions | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/users/:id/permissions | inexistant | défaut | 403 « Accès réservé au super administrateur »
 ANONYME | DELETE /api/achats/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/categories/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Authentification requise »
@@ -2796,6 +2896,8 @@ ANONYME | DELETE /api/users/:id | inexistant | défaut | 401 « Authentification
 ANONYME | GET /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/admin/api-keys | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/admin/api-scopes | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/astreintes | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/astreintes/roulement | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/cas-tva-zero | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Authentification requise »
@@ -2902,6 +3004,7 @@ ANONYME | GET /api/stats/intervenants | — | défaut | 401 « Authentification 
 ANONYME | GET /api/stats/types-chantiers | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/users | — | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/achats/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/astreintes/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/chantiers/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 « Authentification requise »
@@ -2931,6 +3034,9 @@ ANONYME | POST /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/astreintes/echanges | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/astreintes/propositions | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/astreintes/publication | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/cas-tva-zero | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Authentification requise »
 ANONYME | POST /api/catalogue/categories | — | défaut | 401 « Authentification requise »
@@ -3010,6 +3116,7 @@ ANONYME | POST /api/planning/types | — | défaut | 401 « Authentification req
 ANONYME | POST /api/reglements | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/users | — | défaut | 401 « Authentification requise »
+ANONYME | PUT /api/astreintes/roulement | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/categories/:id | inexistant | défaut | 401 « Authentification requise »
@@ -3045,6 +3152,9 @@ AT | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 AT | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+AT | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+AT | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 AT | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -3085,6 +3195,12 @@ AT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 AT | GET /api/achats | — | défaut | 200
 AT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+AT | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | GET /api/astreintes | — | défaut | 200
+AT | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | GET /api/astreintes/roulement | — | défaut | 200
+AT | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/cas-tva-zero/actifs | — | défaut | 200
 AT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -3401,6 +3517,18 @@ AT | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 AT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 AT | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. »
 AT | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+AT | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+AT | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+AT | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+AT | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | PATCH /api/astreintes/:id | inexistant | défaut | 400
+AT | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 AT | PATCH /api/chantiers/:id | chantier-ad | défaut | 200
 AT | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -3562,6 +3690,15 @@ AT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/echanges | — | défaut | 400
+AT | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/propositions | — | défaut | 400
+AT | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+AT | POST /api/astreintes/publication | — | défaut | 200 inchangé
+AT | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 AT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -3866,6 +4003,9 @@ AT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 AT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | PUT /api/astreintes/roulement | — | défaut | 400
+AT | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -3971,6 +4111,9 @@ COM | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission r
 COM | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 COM | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 COM | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+COM | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | DELETE /api/categories/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -4011,6 +4154,12 @@ COM | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux
 COM | GET /api/achats | — | défaut | 200
 COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 COM | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+COM | GET /api/astreintes | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/astreintes | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/astreintes | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -4327,6 +4476,18 @@ COM | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 COM | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 COM | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 COM | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+COM | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | PATCH /api/chantiers/:id | chantier-ac | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | PATCH /api/chantiers/:id | chantier-ad | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | PATCH /api/chantiers/:id | chantier-annule | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -4488,6 +4649,15 @@ COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 COM | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/propositions | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/propositions | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | POST /api/astreintes/publication | — | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | POST /api/astreintes/publication | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4792,6 +4962,9 @@ COM | POST /api/reglements | — | défaut | 403 « Accès réservé aux adminis
 COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PUT /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -4897,6 +5070,9 @@ CPT | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission r
 CPT | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 CPT | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CPT | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+CPT | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | DELETE /api/categories/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -4937,6 +5113,12 @@ CPT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux
 CPT | GET /api/achats | — | défaut | 200
 CPT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | GET /api/astreintes | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/astreintes | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/astreintes | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -5253,6 +5435,18 @@ CPT | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 CPT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 CPT | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 CPT | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+CPT | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 CPT | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 CPT | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -5414,6 +5608,15 @@ CPT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 CPT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/propositions | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/propositions | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | POST /api/astreintes/publication | — | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | POST /api/astreintes/publication | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5718,6 +5921,9 @@ CPT | POST /api/reglements | — | défaut | 403 « Accès réservé aux adminis
 CPT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PUT /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -5823,6 +6029,9 @@ CPT-FINANCE | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Perm
 CPT-FINANCE | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+CPT-FINANCE | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | DELETE /api/categories/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -5863,6 +6072,12 @@ CPT-FINANCE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès rése
 CPT-FINANCE | GET /api/achats | — | défaut | 200
 CPT-FINANCE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | GET /api/astreintes | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/astreintes | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/astreintes | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -6179,6 +6394,18 @@ CPT-FINANCE | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permi
 CPT-FINANCE | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 CPT-FINANCE | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 CPT-FINANCE | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 CPT-FINANCE | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 CPT-FINANCE | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -6340,6 +6567,15 @@ CPT-FINANCE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut 
 CPT-FINANCE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/propositions | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/propositions | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | POST /api/astreintes/publication | — | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | POST /api/astreintes/publication | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6644,6 +6880,9 @@ CPT-FINANCE | POST /api/reglements | — | défaut | 403 « Accès réservé aux
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PUT /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -6749,6 +6988,9 @@ CT | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 CT | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+CT | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+CT | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -6789,6 +7031,12 @@ CT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 CT | GET /api/achats | — | défaut | 200
 CT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CT | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | GET /api/astreintes | — | défaut | 200
+CT | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | GET /api/astreintes/roulement | — | défaut | 200
+CT | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -7105,6 +7353,18 @@ CT | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 CT | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 404 « Chantier introuvable »
 CT | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. »
 CT | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+CT | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+CT | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+CT | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+CT | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | PATCH /api/astreintes/:id | inexistant | défaut | 400
+CT | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 CT | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 CT | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -7266,6 +7526,15 @@ CT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 CT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/echanges | — | défaut | 400
+CT | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/propositions | — | défaut | 400
+CT | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+CT | POST /api/astreintes/publication | — | défaut | 200 inchangé
+CT | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 CT | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7570,6 +7839,9 @@ CT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 CT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | PUT /api/astreintes/roulement | — | défaut | 400
+CT | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -7675,6 +7947,9 @@ CT-N1 | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission
 CT-N1 | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+CT-N1 | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+CT-N1 | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 CT-N1 | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -7715,6 +7990,12 @@ CT-N1 | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé a
 CT-N1 | GET /api/achats | — | défaut | 200
 CT-N1 | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | GET /api/astreintes | — | défaut | 200
+CT-N1 | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | GET /api/astreintes/roulement | — | défaut | 200
+CT-N1 | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -8031,6 +8312,18 @@ CT-N1 | PATCH /api/achats/:id | achat-chantier-ct | défaut | 404 « Chantier in
 CT-N1 | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+CT-N1 | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+CT-N1 | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+CT-N1 | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | PATCH /api/astreintes/:id | inexistant | défaut | 400
+CT-N1 | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 CT-N1 | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -8192,6 +8485,15 @@ CT-N1 | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 
 CT-N1 | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/echanges | — | défaut | 400
+CT-N1 | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/propositions | — | défaut | 400
+CT-N1 | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+CT-N1 | POST /api/astreintes/publication | — | défaut | 200 inchangé
+CT-N1 | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 CT-N1 | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8496,6 +8798,9 @@ CT-N1 | POST /api/reglements | — | défaut | 403 « Accès réservé aux admin
 CT-N1 | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | PUT /api/astreintes/roulement | — | défaut | 400
+CT-N1 | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -8601,6 +8906,9 @@ DC | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission re
 DC | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 DC | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 DC | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+DC | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | DELETE /api/categories/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -8641,6 +8949,12 @@ DC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux 
 DC | GET /api/achats | — | défaut | 200
 DC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DC | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+DC | GET /api/astreintes | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/astreintes | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/astreintes | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -8957,6 +9271,18 @@ DC | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission req
 DC | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 DC | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 DC | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+DC | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 DC | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 DC | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -9118,6 +9444,15 @@ DC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 DC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 DC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/propositions | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/propositions | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | POST /api/astreintes/publication | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | POST /api/astreintes/publication | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -9422,6 +9757,9 @@ DC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administ
 DC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PUT /api/astreintes/roulement | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -9522,6 +9860,7 @@ DC | PUT /api/users/:id/permissions | compte-systeme | défaut | 403 « Accès r
 DC | PUT /api/users/:id/permissions | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/users/:id/permissions | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DESACTIVE | DELETE /api/achats/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/astreintes/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/categories/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/chantiers/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9541,6 +9880,8 @@ DESACTIVE | DELETE /api/users/:id | inexistant | défaut | 401 COMPTE_DESACTIVE 
 DESACTIVE | GET /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/admin/api-scopes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/astreintes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/astreintes/roulement | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/cas-tva-zero | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/cas-tva-zero/actifs | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/catalogue/:family | family=prestations | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9647,6 +9988,7 @@ DESACTIVE | GET /api/stats/intervenants | — | défaut | 401 COMPTE_DESACTIVE �
 DESACTIVE | GET /api/stats/types-chantiers | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/users | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/achats/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/astreintes/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/chantiers/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9676,6 +10018,9 @@ DESACTIVE | POST /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte
 DESACTIVE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/astreintes/echanges | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/astreintes/propositions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/astreintes/publication | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/cas-tva-zero | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/catalogue/:family | family=prestations | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/catalogue/categories | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9755,6 +10100,7 @@ DESACTIVE | POST /api/planning/types | — | défaut | 401 COMPTE_DESACTIVE « C
 DESACTIVE | POST /api/reglements | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/users | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PUT /api/astreintes/roulement | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/categories/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -9790,6 +10136,9 @@ DIR | DELETE /api/achats/:id | achat-chantier-ct | défaut | 400
 DIR | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 DIR | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 DIR | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+DIR | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+DIR | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
 DIR | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 DIR | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -9830,6 +10179,12 @@ DIR | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuva
 DIR | GET /api/achats | — | défaut | 200
 DIR | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | GET /api/astreintes | — | défaut | 200
+DIR | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | GET /api/astreintes/roulement | — | défaut | 200
+DIR | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | GET /api/cas-tva-zero | — | défaut | 200
 DIR | GET /api/cas-tva-zero/actifs | — | défaut | 200
 DIR | GET /api/catalogue/:family | family=prestations | défaut | 200
@@ -10146,6 +10501,18 @@ DIR | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 DIR | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 DIR | PATCH /api/achats/:id | achat-chantier-termine | défaut | 400
 DIR | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+DIR | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+DIR | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+DIR | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+DIR | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | PATCH /api/astreintes/:id | inexistant | défaut | 400
+DIR | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 DIR | PATCH /api/chantiers/:id | chantier-ad | défaut | 200
 DIR | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -10307,6 +10674,15 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 «
 DIR | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 DIR | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/echanges | — | défaut | 400
+DIR | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/propositions | — | défaut | 400
+DIR | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+DIR | POST /api/astreintes/publication | — | défaut | 200 inchangé
+DIR | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 DIR | POST /api/cas-tva-zero | — | défaut | 400
 DIR | POST /api/catalogue/:family | family=prestations | défaut | 400
 DIR | POST /api/catalogue/categories | — | défaut | 400
@@ -10611,6 +10987,9 @@ DIR | POST /api/reglements | — | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 DIR | POST /api/users | — | défaut | 400
+DIR | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | PUT /api/astreintes/roulement | — | défaut | 400
+DIR | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
 DIR | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 DIR | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
@@ -10711,6 +11090,7 @@ DIR | PUT /api/users/:id/permissions | compte-systeme | défaut | 403 « Accès 
 DIR | PUT /api/users/:id/permissions | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/users/:id/permissions | inexistant | défaut | 403 « Accès réservé au super administrateur »
 JETON-INVALIDE | DELETE /api/achats/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10730,6 +11110,8 @@ JETON-INVALIDE | DELETE /api/users/:id | inexistant | défaut | 401 « Session e
 JETON-INVALIDE | GET /api/achats | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/admin/api-scopes | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/astreintes | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/astreintes/roulement | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
@@ -10836,6 +11218,7 @@ JETON-INVALIDE | GET /api/stats/intervenants | — | défaut | 401 « Session ex
 JETON-INVALIDE | GET /api/stats/types-chantiers | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/users | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/achats/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/astreintes/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10865,6 +11248,9 @@ JETON-INVALIDE | POST /api/achats | — | défaut | 401 « Session expirée ou i
 JETON-INVALIDE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/astreintes/echanges | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/astreintes/propositions | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/astreintes/publication | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/catalogue/categories | — | défaut | 401 « Session expirée ou invalide »
@@ -10944,6 +11330,7 @@ JETON-INVALIDE | POST /api/planning/types | — | défaut | 401 « Session expir
 JETON-INVALIDE | POST /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/users | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PUT /api/astreintes/roulement | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -10974,6 +11361,7 @@ JETON-INVALIDE | PUT /api/parametres/remuneration | — | défaut | 401 « Sessi
 JETON-INVALIDE | PUT /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Session expirée ou invalide »
 PUBLIC | GET /api/planning/public/:token | jeton-invalide | partage actif | 404 « Ce lien de planning n'est plus disponible. Contactez votre administrateur. »
+PUBLIC | GET /api/planning/public/:token | jeton-valide | astreintesActives=non | 200
 PUBLIC | GET /api/planning/public/:token | jeton-valide | partage actif | 200
 PUBLIC | GET /api/planning/public/:token | jeton-valide | partage inactif | 404 « Ce lien de planning n'est plus disponible. Contactez votre administrateur. »
 PUBLIC | GET /api/planning/public/:token | jeton-valide | planningActif=non | 200
@@ -10983,6 +11371,9 @@ RESP | DELETE /api/achats/:id | achat-chantier-ct | défaut | 404 « Chantier in
 RESP | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 RESP | DELETE /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+RESP | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+RESP | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -11023,6 +11414,12 @@ RESP | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé au
 RESP | GET /api/achats | — | défaut | 200
 RESP | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | GET /api/astreintes | — | défaut | 200
+RESP | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | GET /api/astreintes/roulement | — | défaut | 200
+RESP | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -11339,6 +11736,18 @@ RESP | PATCH /api/achats/:id | achat-chantier-ct | défaut | 404 « Chantier int
 RESP | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 RESP | PATCH /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+RESP | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+RESP | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+RESP | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+RESP | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | PATCH /api/astreintes/:id | inexistant | défaut | 400
+RESP | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 RESP | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 RESP | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -11500,6 +11909,15 @@ RESP | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 404 �
 RESP | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/echanges | — | défaut | 400
+RESP | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/propositions | — | défaut | 400
+RESP | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+RESP | POST /api/astreintes/publication | — | défaut | 200 inchangé
+RESP | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 RESP | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -11804,6 +12222,9 @@ RESP | POST /api/reglements | — | défaut | 403 « Accès réservé aux admini
 RESP | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | PUT /api/astreintes/roulement | — | défaut | 400
+RESP | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -11909,6 +12330,9 @@ RESP-SANS-BRANCHE | DELETE /api/achats/:id | achat-chantier-ct | défaut | 404 �
 RESP-SANS-BRANCHE | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -11949,6 +12373,12 @@ RESP-SANS-BRANCHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | 200
+RESP-SANS-BRANCHE | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | 200
+RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -12265,6 +12695,18 @@ RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-ct | défaut | 404 «
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | achat-chantier-termine | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | inexistant | défaut | 400
+RESP-SANS-BRANCHE | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 RESP-SANS-BRANCHE | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -12426,6 +12868,15 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | d�
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/propositions | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/propositions | — | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/propositions | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/publication | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. » inchangé
+RESP-SANS-BRANCHE | POST /api/astreintes/publication | — | défaut | 200 inchangé
+RESP-SANS-BRANCHE | POST /api/astreintes/publication | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 RESP-SANS-BRANCHE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -12730,6 +13181,9 @@ RESP-SANS-BRANCHE | POST /api/reglements | — | défaut | 403 « Accès réserv
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | PUT /api/astreintes/roulement | — | défaut | 400
+RESP-SANS-BRANCHE | PUT /api/astreintes/roulement | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -12835,6 +13289,9 @@ SA | DELETE /api/achats/:id | achat-chantier-ct | défaut | 400
 SA | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 SA | DELETE /api/achats/:id | achat-chantier-termine | défaut | 400
 SA | DELETE /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+SA | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 404 « Astreinte introuvable. »
+SA | DELETE /api/astreintes/:id | inexistant | défaut | 404 « Astreinte introuvable. »
+SA | DELETE /api/astreintes/:id | inexistant | planningActif=non | 404 « Astreinte introuvable. »
 SA | DELETE /api/catalogue/:family/:id | inexistant | défaut | 404 « Fiche catalogue introuvable. »
 SA | DELETE /api/categories/:id | inexistant | défaut | 404 « Catégorie introuvable. »
 SA | DELETE /api/chantiers/:id | chantier-ac | défaut | 410 « Un chantier ne se supprime pas : annulez le devis dont il est issu (une note explicative est exigée). »
@@ -12875,6 +13332,12 @@ SA | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvab
 SA | GET /api/achats | — | défaut | 200
 SA | GET /api/admin/api-keys | — | défaut | 200
 SA | GET /api/admin/api-scopes | — | défaut | 200
+SA | GET /api/astreintes | — | astreintesActives=non | 200
+SA | GET /api/astreintes | — | défaut | 200
+SA | GET /api/astreintes | — | planningActif=non | 200
+SA | GET /api/astreintes/roulement | — | astreintesActives=non | 200
+SA | GET /api/astreintes/roulement | — | défaut | 200
+SA | GET /api/astreintes/roulement | — | planningActif=non | 200
 SA | GET /api/cas-tva-zero | — | défaut | 200
 SA | GET /api/cas-tva-zero/actifs | — | défaut | 200
 SA | GET /api/catalogue/:family | family=prestations | défaut | 200
@@ -13191,6 +13654,18 @@ SA | PATCH /api/achats/:id | achat-chantier-ct | défaut | 400
 SA | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 400
 SA | PATCH /api/achats/:id | achat-chantier-termine | défaut | 400
 SA | PATCH /api/achats/:id | inexistant | défaut | 404 « Achat introuvable. »
+SA | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 400
+SA | PATCH /api/astreintes/:id | astreinte-finie | défaut | 400
+SA | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 400
+SA | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 400
+SA | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 400
+SA | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 400
+SA | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 400
+SA | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 400
+SA | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 400
+SA | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 400
+SA | PATCH /api/astreintes/:id | inexistant | défaut | 400
+SA | PATCH /api/astreintes/:id | inexistant | planningActif=non | 400
 SA | PATCH /api/chantiers/:id | chantier-ac | défaut | 200
 SA | PATCH /api/chantiers/:id | chantier-ad | défaut | 200
 SA | PATCH /api/chantiers/:id | chantier-annule | défaut | 409 « Cette affaire est annulée : elle n’est plus modifiable. »
@@ -13352,6 +13827,15 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 SA | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 SA | POST /api/admin/api-keys | — | défaut | 400
 SA | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 404 « Clé API introuvable. »
+SA | POST /api/astreintes/echanges | — | astreintesActives=non | 400
+SA | POST /api/astreintes/echanges | — | défaut | 400
+SA | POST /api/astreintes/echanges | — | planningActif=non | 400
+SA | POST /api/astreintes/propositions | — | astreintesActives=non | 400
+SA | POST /api/astreintes/propositions | — | défaut | 400
+SA | POST /api/astreintes/propositions | — | planningActif=non | 400
+SA | POST /api/astreintes/publication | — | astreintesActives=non | 200 inchangé
+SA | POST /api/astreintes/publication | — | défaut | 200 inchangé
+SA | POST /api/astreintes/publication | — | planningActif=non | 200 écrit
 SA | POST /api/cas-tva-zero | — | défaut | 400
 SA | POST /api/catalogue/:family | family=prestations | défaut | 400
 SA | POST /api/catalogue/categories | — | défaut | 400
@@ -13656,6 +14140,9 @@ SA | POST /api/reglements | — | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
 SA | POST /api/users | — | défaut | 400
+SA | PUT /api/astreintes/roulement | — | astreintesActives=non | 400
+SA | PUT /api/astreintes/roulement | — | défaut | 400
+SA | PUT /api/astreintes/roulement | — | planningActif=non | 400
 SA | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 400
 SA | PUT /api/cas-tva-zero/:id | inexistant | défaut | 400
 SA | PUT /api/catalogue/:family/:id | inexistant | défaut | 400
@@ -13756,6 +14243,7 @@ SA | PUT /api/users/:id/permissions | compte-systeme | défaut | 404 « Utilisat
 SA | PUT /api/users/:id/permissions | compte-technicien | défaut | 400
 SA | PUT /api/users/:id/permissions | inexistant | défaut | 404 « Utilisateur introuvable. »
 SUPPRIME | DELETE /api/achats/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13775,6 +14263,8 @@ SUPPRIME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuva
 SUPPRIME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/admin/api-scopes | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/astreintes | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/astreintes/roulement | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
@@ -13881,6 +14371,7 @@ SUPPRIME | GET /api/stats/intervenants | — | défaut | 401 « Compte introuvab
 SUPPRIME | GET /api/stats/types-chantiers | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/achats/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/astreintes/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -13910,6 +14401,9 @@ SUPPRIME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révo
 SUPPRIME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/astreintes/echanges | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/astreintes/propositions | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/astreintes/publication | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -13989,6 +14483,7 @@ SUPPRIME | POST /api/planning/types | — | défaut | 401 « Compte introuvable 
 SUPPRIME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PUT /api/astreintes/roulement | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14019,6 +14514,7 @@ SUPPRIME | PUT /api/parametres/remuneration | — | défaut | 401 « Compte intr
 SUPPRIME | PUT /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/achats/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14038,6 +14534,8 @@ SYSTEME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvab
 SYSTEME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/admin/api-scopes | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/astreintes | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/astreintes/roulement | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
@@ -14144,6 +14642,7 @@ SYSTEME | GET /api/stats/intervenants | — | défaut | 401 « Compte introuvabl
 SYSTEME | GET /api/stats/types-chantiers | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/achats/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/astreintes/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/chantiers/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14173,6 +14672,9 @@ SYSTEME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révoq
 SYSTEME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/astreintes/echanges | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/astreintes/propositions | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/astreintes/publication | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/cas-tva-zero | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/catalogue/:family | family=prestations | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/catalogue/categories | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14252,6 +14754,7 @@ SYSTEME | POST /api/planning/types | — | défaut | 401 « Compte introuvable o
 SYSTEME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PUT /api/astreintes/roulement | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/categories/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14287,6 +14790,9 @@ TECH | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission 
 TECH | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+TECH | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | DELETE /api/categories/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -14327,6 +14833,12 @@ TECH | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé au
 TECH | GET /api/achats | — | défaut | 200
 TECH | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+TECH | GET /api/astreintes | — | défaut | 200
+TECH | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+TECH | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | GET /api/astreintes/roulement | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | GET /api/astreintes/roulement | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -14643,6 +15155,18 @@ TECH | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « Permission r
 TECH | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 TECH | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 TECH | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+TECH | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 TECH | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 TECH | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -14804,6 +15328,15 @@ TECH | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 �
 TECH | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/echanges | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/echanges | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/propositions | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/propositions | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | POST /api/astreintes/publication | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | POST /api/astreintes/publication | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -15108,6 +15641,9 @@ TECH | POST /api/reglements | — | défaut | 403 « Accès réservé aux admini
 TECH | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PUT /api/astreintes/roulement | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
@@ -15213,6 +15749,9 @@ TECH-SANS-FICHE | DELETE /api/achats/:id | achat-chantier-ct | défaut | 403 « 
 TECH-SANS-FICHE | DELETE /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | DELETE /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | DELETE /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:archive »
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | DELETE /api/categories/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/chantiers/:id | chantier-ac | défaut | 403 « Accès réservé aux administrateurs »
@@ -15253,6 +15792,12 @@ TECH-SANS-FICHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès r
 TECH-SANS-FICHE | GET /api/achats | — | défaut | 200
 TECH-SANS-FICHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | GET /api/admin/api-scopes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | GET /api/astreintes | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+TECH-SANS-FICHE | GET /api/astreintes | — | défaut | 200
+TECH-SANS-FICHE | GET /api/astreintes | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+TECH-SANS-FICHE | GET /api/astreintes/roulement | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | GET /api/astreintes/roulement | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | GET /api/astreintes/roulement | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | GET /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/cas-tva-zero/actifs | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
@@ -15569,6 +16114,18 @@ TECH-SANS-FICHE | PATCH /api/achats/:id | achat-chantier-ct | défaut | 403 « P
 TECH-SANS-FICHE | PATCH /api/achats/:id | achat-chantier-ct-branche-resp | défaut | 403 « Permission requise : chantiers:write »
 TECH-SANS-FICHE | PATCH /api/achats/:id | achat-chantier-termine | défaut | 403 « Permission requise : chantiers:write »
 TECH-SANS-FICHE | PATCH /api/achats/:id | inexistant | défaut | 403 « Permission requise : chantiers:write »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-finie | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-finie | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-proposee | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-proposee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | astreinte-publiee-tech | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PATCH /api/astreintes/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | PATCH /api/chantiers/:id | chantier-ac | défaut | 404 « Chantier introuvable »
 TECH-SANS-FICHE | PATCH /api/chantiers/:id | chantier-ad | défaut | 404 « Chantier introuvable »
 TECH-SANS-FICHE | PATCH /api/chantiers/:id | chantier-annule | défaut | 404 « Chantier introuvable »
@@ -15730,6 +16287,15 @@ TECH-SANS-FICHE | POST /api/achats/:id/restaurer | achat-chantier-termine | déf
 TECH-SANS-FICHE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/echanges | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/echanges | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/propositions | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/propositions | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/propositions | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/publication | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | POST /api/astreintes/publication | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | POST /api/astreintes/publication | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | POST /api/cas-tva-zero | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/catalogue/:family | family=prestations | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/catalogue/categories | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -16034,6 +16600,9 @@ TECH-SANS-FICHE | POST /api/reglements | — | défaut | 403 « Accès réservé
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/users | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PUT /api/astreintes/roulement | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PUT /api/astreintes/roulement | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PUT /api/astreintes/roulement | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | PUT /api/cas-tva-zero/:id | cas-tva-zero-actif | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/cas-tva-zero/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PUT /api/catalogue/:family/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
