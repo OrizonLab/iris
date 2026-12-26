@@ -171,7 +171,9 @@ const RESIL = ['resiliationDemandeLe', 'resiliationInitiative', 'resiliationNatu
 const CANAL = ['resiliationCanal', 'resiliationCanalPrecision', 'resiliationEnvoyeeLe'];
 // Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
 // autre type (contrats-recurrents-location.test.mjs).
-const LOCATION = ['financeur', 'financeurId', 'numeroDossier', 'loyerHt'];
+// Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049) : le site de livraison
+// d'une location (`siteLivraison`, `siteLivraisonId`), null pour un autre type (location-facture-financeur.test.mjs).
+const LOCATION = ['financeur', 'financeurId', 'numeroDossier', 'loyerHt', 'siteLivraison', 'siteLivraisonId'];
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', ...LOCATION, 'id', 'libelle',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, ...CANAL, 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const NATURES_LEGALES = ['DEFAUT_INFORMATION', 'RETRACTATION', 'FAUTE_PRESTATAIRE', 'MOTIF_CONTRAT'];

@@ -39,6 +39,10 @@
 // numéro de dossier ou loyer non vides refusés à la création d'un abonnement ou d'une maintenance (REFUS_CHAMPS_LOCATION) ; refus du
 // financeur à la modification reformulé pour tout type (REFUS_FINANCEUR_FIGE).
 //
+// Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049), adaptations seules : le refus
+// des champs d'une location nomme aussi le site de livraison ; la fiche porte `facturesFinanceur`, que ni la création, ni la liste,
+// ni la modification, ni le journal ne portent. Le lot est éprouvé par location-facture-financeur.test.mjs.
+//
 // Montants : le loyer est indicatif (Iris ne le facture pas et n'en tire aucun total, Q-K6-1 et Q-K6-2) ; seul compte qu'il soit
 // gardé tel que saisi, au centime, sans arrondi ni conversion. Chaque valeur éprouvée écarte une lecture nommée au test.
 import assert from 'node:assert/strict';
@@ -99,7 +103,9 @@ const REFUS = {
   // Lot K-6b (N-5 de #1051) : même refus à la création et à la modification d'un abonnement ou d'une maintenance, qui nomme aussi le
   // financeur (message d'avant K-6b, à la modification seule : « Le numéro de dossier et le loyer indicatif ne concernent qu’une
   // location financée. »).
-  champsLocation: 'Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.',
+  // Lot K-6d-1 : le même refus nomme aussi le site de livraison (CHAMPS_PROPRES_LOCATION ; message d'avant K-6d-1 : « Le
+  // financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée. »).
+  champsLocation: 'Le financeur, le numéro de dossier, le loyer indicatif et le site de livraison ne concernent qu’une location financée.',
   // Lot K-6b (N-3 de #1051 ; choix par défaut, le plus restrictif, à confirmer) : le loyer indicatif est celui d'une période.
   loyerExige: 'La périodicité des loyers change : indiquez aussi le loyer indicatif de la nouvelle période (vide s’il n’est pas connu).',
   // Gardes de l'API.
@@ -198,7 +204,8 @@ if (!process.env.TEST_DATABASE_URL) {
       return { res, tables, nouvelles, admin };
     };
     // Contrat tel que le journal le garde : la fiche sans ses lignes ni sa date de fin (calculée à la lecture).
-    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation']);
+    // Lot K-6d-1 : ni les factures au financeur (`facturesFinanceur`, fiche seulement), calculées à la lecture.
+    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation', 'facturesFinanceur']);
     let cleIntegration = null;
     const cle = async () => {
       if (!cleIntegration) {
@@ -500,7 +507,10 @@ if (!process.env.TEST_DATABASE_URL) {
           assert.deepEqual(e.apres, { ...commeAuJournal(c), lignes: [] }, `${code} : l’après est le contrat rendu (lignes vides, sans la date de fin calculée)`);
           for (const lecteur of ADMIS) {
             const lue = await fiche(c.id, b.par(lecteur));
-            assert.deepEqual(lue, c, `${code} : fiche lue par ${lecteur}, égale à la réponse de la création`);
+            // Lot K-6d-1 : la fiche porte en plus les factures au financeur de la location (aucune ici), que la réponse de la
+            // création ne porte pas.
+            assert.deepEqual(lue.facturesFinanceur, [], `${code} : fiche lue par ${lecteur}, aucune facture au financeur`);
+            assert.deepEqual(sans(lue, ['facturesFinanceur']), c, `${code} : fiche lue par ${lecteur}, égale à la réponse de la création`);
           }
         }
         const liste = await b.ok(b.appeler('get', '/contrats-recurrents', undefined, b.par('AT')));
@@ -1041,7 +1051,8 @@ if (!process.env.TEST_DATABASE_URL) {
         const liste = await b.sansEcriture(() => b.appeler('get', '/contrats-recurrents', undefined, b.par(code)), 200, `${code} : liste`);
         const lue = liste.find((c) => c.id === location.id);
         assert.equal(lue.dateFinLocation, '2028-02-28', `${code} : date de fin de la location dans la liste`);
-        assert.deepEqual(lue, sans(await fiche(location.id, b.par(code)), ['lignes']), `${code} : la liste est la fiche sans ses lignes, date de fin comprise`);
+        // Lot K-6d-1 : ni ses factures au financeur, que la fiche seule porte.
+        assert.deepEqual(lue, sans(await fiche(location.id, b.par(code)), ['lignes', 'facturesFinanceur']), `${code} : la liste est la fiche sans ses lignes, date de fin comprise`);
         for (const [quoi, autre] of [['abonnement engagé', abonnementEngage], ['maintenance', maintenance]]) {
           const l = liste.find((c) => c.id === autre.id);
           assert.ok(Object.prototype.hasOwnProperty.call(l, 'dateFinLocation'), `${code} : ${quoi}, clé présente`);
@@ -1069,7 +1080,8 @@ if (!process.env.TEST_DATABASE_URL) {
       ]) {
         const res = await b.ok(modifier(c.id, { ...corps, motif: `TEST K-6b réponse du PATCH par ${code}` }, b.par(code)));
         assert.equal(res.dateFinLocation, fin, `${code} : date de fin de la réponse`);
-        assert.deepEqual(res, sans(await fiche(c.id, b.par(code)), ['lignes']), `${code} : la réponse est la fiche relue, sans ses lignes`);
+        // Lot K-6d-1 : ni ses factures au financeur, que la fiche seule porte.
+        assert.deepEqual(res, sans(await fiche(c.id, b.par(code)), ['lignes', 'facturesFinanceur']), `${code} : la réponse est la fiche relue, sans ses lignes`);
       }
       for (const [quoi, contrat] of [
         ['abonnement engagé', await b.creerContrat({ dateDebut: '01-01-2027', dureeEngagementMois: 24, reconductionTacite: false })],
@@ -1148,7 +1160,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // croirait avoir saisi un loyer) ; un financeur inconnu rendu 404 (le refus porte sur le type, avant le financeur) ; zéro tenu pour
     // vide ; un nombre admis là où une chaîne est refusée ; un refus qui écrirait ; un refus réservé à un type de compte ; une
     // chaîne d'espaces ou un null refusés ; un champ vide gardé autrement que null.
-    test('création d’un abonnement ou d’une maintenance avec un financeur, un numéro de dossier ou un loyer indicatif non vides : 400 « Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée. », sans rien écrire, par l’administration et l’assistante technique ; vides (absents, null, chaîne vide ou faite d’espaces) admis, rien n’est gardé', async () => {
+    test('création d’un abonnement ou d’une maintenance avec un financeur, un numéro de dossier ou un loyer indicatif non vides : 400 « Le financeur, le numéro de dossier, le loyer indicatif et le site de livraison ne concernent qu’une location financée. » (texte de K-6d-1), sans rien écrire, par l’administration et l’assistante technique ; vides (absents, null, chaîne vide ou faite d’espaces) admis, rien n’est gardé', async () => {
       const f = await commun();
       for (const type of ['ABONNEMENT', 'MAINTENANCE']) {
         const corps = (extra) => avecOptionsCycleDeVie({

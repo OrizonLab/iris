@@ -55,7 +55,7 @@ export class FactureRattachementRefuse extends Error {
 // une annulation en cours est attendue, puis refusée. L'intervention verrouillée garde son contrat et son affaire. Depuis
 // K-1b-1, une facture d'échéance d'un contrat récurrent annulé est refusée de même (cadrage K-1b v4.1, § 3.2.4, émission,
 // point 1) ; la création la refuse déjà sous le verrou exclusif du contrat (contratsRecurrents/facturation.ts).
-export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece: { origine: string; chantierId: string | null; interventionId: string | null; contratMaintenanceId: string | null; contratRecurrentId?: string | null }) {
+export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece: { origine: string; chantierId: string | null; interventionId: string | null; contratMaintenanceId: string | null; contratRecurrentId?: string | null; locationFinanceeId?: string | null }) {
   const statutContrat = async (id: string) => (await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "ContratMaintenance" WHERE "id" = ${id} FOR SHARE`))[0]?.statut;
   const statutAffaire = async (id: string) => (await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "Chantier" WHERE "id" = ${id} FOR SHARE`))[0]?.statut;
   if (piece.origine === 'INTERVENTION' && piece.interventionId) {
@@ -79,6 +79,13 @@ export async function refuserOrigineAnnulee(tx: Prisma.TransactionClient, piece:
   if (piece.origine === 'CONTRAT_RECURRENT' && piece.contratRecurrentId) {
     const [contrat] = await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "ContratRecurrent" WHERE "id" = ${piece.contratRecurrentId} FOR SHARE`);
     if (contrat?.statut === 'ANNULE') throw new FactureRattachementRefuse(409, 'Un contrat récurrent annulé ne se facture pas.');
+  }
+  // Facture hors affaire au financeur d'une location financée (lot K-6d-1 ; ./locationFinancee.ts) : location lue en partage,
+  // qui sérialise l'émission avec son annulation et la correction de son site (verrou exclusif du contrat). Son annulation est
+  // déjà refusée tant qu'une facture liée vit (API et base) : ce refus ne joue que contre une écriture directe en base.
+  if (piece.origine === 'HORS_AFFAIRE' && piece.locationFinanceeId) {
+    const [location] = await tx.$queryRaw<Array<{ statut: string }>>(Prisma.sql`SELECT "statut" FROM "ContratRecurrent" WHERE "id" = ${piece.locationFinanceeId} FOR SHARE`);
+    if (location?.statut === 'ANNULE') throw new FactureRattachementRefuse(409, 'La location financée liée à ce brouillon est annulée : retirez le lien avant d’émettre.');
   }
 }
 

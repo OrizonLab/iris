@@ -115,8 +115,13 @@ const FUSEAU = 'Europe/Paris';
 // Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
 // autre type, et, sur la fiche, la date de fin d'une location (null ici, calculée à la lecture et absente du journal) ;
 // éprouvés par contrats-recurrents-location.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
-const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049) : le site de livraison
+// d'une location (`siteLivraison`, `siteLivraisonId`), null pour un autre type (location-facture-financeur.test.mjs).
+// La fiche (GET /api/contrats-recurrents/:id) porte aussi `facturesFinanceur` (null hors location), que la réponse de la création ne
+// porte pas.
+const CLES_CREATION = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes'].sort();
 // Lot K-6b (N-2 de l'issue #1051) : un contrat de la liste et la réponse de la modification portent aussi la date de fin d'une
 // location (null pour un autre type), sans les lignes.
 const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
@@ -703,7 +708,7 @@ if (!TEST_DATABASE_URL) {
         const corps = corpsCreation(client.id, { type: 'MAINTENANCE', lignes: listes[i] });
         const { res, tables, nouvelles } = await ecritureAdmise(() => appeler('post', '/contrats-recurrents', corps, auth), 201, `création par ${compte}`);
         assert.deepEqual(tables, ['ContratRecurrent', 'ContratRecurrentLigne', 'JournalSaisieChantier'], `${compte} : contrat, lignes et journal`);
-        assert.deepEqual(trie(Object.keys(res.body)), CLES_FICHE, `${compte} : la réponse est la fiche`);
+        assert.deepEqual(trie(Object.keys(res.body)), CLES_CREATION, `${compte} : la réponse est la fiche`);
         const enBase = await prisma.contratRecurrentLigne.findMany({ where: { contratRecurrentId: res.body.id }, orderBy: { ordre: 'asc' } });
         for (const l of res.body.lignes) assert.deepEqual(trie(Object.keys(l)), CLES_LIGNE_FICHE, `${compte} : clés d’une ligne de la fiche`);
         assert.deepEqual(sansChiffres(res.body).lignes, enBase.map(ligneJson), `${compte} : lignes rendues = lignes en base, dans l’ordre`);
@@ -1050,7 +1055,9 @@ if (!TEST_DATABASE_URL) {
         const lu = liste.find((c) => c.id === contrat.id);
         assert.deepEqual(trie(Object.keys(lu)), CLES_LISTE, `${compte} : la liste ne porte pas les lignes (lot K-6b : elle porte la date de fin d’une location)`);
         assert.equal(lu.dateFinLocation, null, `${compte} : hors location, aucune date de fin de location dans la liste`);
-        assert.deepEqual(lu, sans(fiche, ['lignes']), `${compte} : la liste est la fiche sans ses lignes`);
+        // Lot K-6d-1 : ni les factures au financeur d'une location (null ici), que la fiche seule porte.
+        assert.equal(fiche.facturesFinanceur, null, `${compte} : hors location, aucune facture au financeur`);
+        assert.deepEqual(lu, sans(fiche, ['lignes', 'facturesFinanceur']), `${compte} : la liste est la fiche sans ses lignes`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${contrat.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['CLOTURE_LIGNE', 'AJOUT_LIGNE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
       }

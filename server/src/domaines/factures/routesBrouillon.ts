@@ -9,6 +9,7 @@ import { jourFr } from '../contratsRecurrents/facturationCalcul';
 import { type DatesBrouillonEcheance, REFUS_PERIODE_INVERSEE, controlerDatesBrouillonEcheance, refusDateHorsPeriode } from '../contratsRecurrents/facturation';
 import { controlerDatesBrouillonEngagementRestant } from '../contratsRecurrents/engagementRestant';
 import { FactureRattachementRefuse, factureInclude } from './metier';
+import { REFUS_LOCATION_HORS_AFFAIRE, exigerLocationDuFinanceur, lireLocationFinanceeId, locationLisible } from './locationFinancee';
 import { pieceVisible } from './droits';
 import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import {
@@ -45,8 +46,9 @@ const LIBELLES: Record<Champ, string> = {
   dateEmission: 'Date de la facture', dateEcheance: 'Échéance de paiement',
   referenceAchat: 'Référence du bon de commande', categorieOperation: 'Catégorie d’opération',
 };
-const REFUS_CLES = 'Seules la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture et l’échéance de paiement d’un brouillon se modifient ici.';
-const REFUS_VIDE = 'Aucune modification : indiquez la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture ou l’échéance de paiement.';
+const REFUS_CLES = 'Seules la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture, l’échéance de paiement et la location financée d’un brouillon se modifient ici.';
+const REFUS_VIDE = 'Aucune modification : indiquez la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture, l’échéance de paiement ou la location financée.';
+const CLE_LOCATION = 'locationFinanceeId';
 const REFUS_DATES = 'Les dates doivent être valides au format JJ-MM-AAAA.';
 const REFUS_DATES_HORS_ECHEANCE = 'La date de la facture et l’échéance de paiement ne se modifient ici que sur le brouillon d’une facture d’échéance d’un contrat récurrent.';
 const REFUS_DATE_OBLIGATOIRE_ECHEANCE = 'La période couverte, la date de la prestation, la date de la facture et l’échéance de paiement d’une facture d’échéance sont obligatoires.';
@@ -67,9 +69,18 @@ function valeurLisible(champ: Champ, valeur: string | null): string {
 export function enregistrerRouteBrouillonFacture(app: Express): void {
   app.patch('/api/factures/:id/brouillon', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     const corps = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const cles = Object.keys(corps);
+    // Location financée liée (lot K-6d-1 ; ./locationFinancee.ts) : clé à part, ni date ni texte ; brouillon hors affaire seulement.
+    const avecLocation = Object.prototype.hasOwnProperty.call(corps, CLE_LOCATION);
+    const cles = Object.keys(corps).filter((cle) => cle !== CLE_LOCATION);
     if (cles.some((cle) => !(CHAMPS as readonly string[]).includes(cle))) return res.status(400).json({ error: REFUS_CLES });
-    if (!cles.length) return res.status(400).json({ error: REFUS_VIDE });
+    if (!cles.length && !avecLocation) return res.status(400).json({ error: REFUS_VIDE });
+    let locationDemandee: string | null = null;
+    try {
+      if (avecLocation) locationDemandee = lireLocationFinanceeId(corps[CLE_LOCATION]);
+    } catch (error) {
+      if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
+      throw error;
+    }
     // Lecture de la demande : une date valide ou `null` (effacement, refusé ensuite sur une échéance) ; un texte ou `null`.
     const demande: Partial<Record<Champ, string | null>> = {};
     for (const cle of cles as Champ[]) {
@@ -122,16 +133,23 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
           }
         }
         const changes = CHAMPS.filter((champ) => apres[champ] !== avant[champ]);
-        if (!changes.length) return refuser(409, 'Le brouillon est inchangé.');
+        if (avecLocation && facture.origine !== 'HORS_AFFAIRE') return refuser(400, REFUS_LOCATION_HORS_AFFAIRE);
+        const locationChange = avecLocation && locationDemandee !== facture.locationFinanceeId;
+        if (!changes.length && !locationChange) return refuser(409, 'Le brouillon est inchangé.');
+        if (locationChange && locationDemandee) await exigerLocationDuFinanceur(tx, locationDemandee, facture.clientId);
         await tx.facture.update({
           where: { id: facture.id },
-          data: Object.fromEntries(changes.map((champ) => {
-            const valeur = apres[champ];
-            return [champ, estChampDate(champ) && valeur !== null ? enDate(valeur) : valeur];
-          })),
+          data: {
+            ...Object.fromEntries(changes.map((champ) => {
+              const valeur = apres[champ];
+              return [champ, estChampDate(champ) && valeur !== null ? enDate(valeur) : valeur];
+            })),
+            ...(locationChange ? { locationFinanceeId: locationDemandee } : {}),
+          },
         });
         const detail = [
           ...changes.map((champ) => `${LIBELLES[champ]} : ${valeurLisible(champ, avant[champ])} → ${valeurLisible(champ, apres[champ])}`),
+          ...(locationChange ? [`Location financée : ${await locationLisible(tx, facture.locationFinanceeId)} → ${await locationLisible(tx, locationDemandee)}`] : []),
           ...avertissements.map((a) => `Avertissement : ${a.message}`),
         ].join(' ; ');
         await tx.journalFacture.create({ data: { factureId: facture.id, acteurId: req.user!.id, action: echeance || engagement ? 'MODIFICATION_BROUILLON_ECHEANCE' : 'MODIFICATION_BROUILLON', detail } });

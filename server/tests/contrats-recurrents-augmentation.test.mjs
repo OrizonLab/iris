@@ -67,9 +67,12 @@ const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // `resiliationEnvoyeeLe`), null sans résiliation, éprouvés par contrats-recurrents-confirmation-resiliation.test.mjs.
 // Lot K-6a : le financeur, son identifiant, le numéro de dossier et le loyer indicatif d'une location financée, null pour un
 // autre type (contrats-recurrents-location.test.mjs) ; la fiche porte aussi la date de fin d'une location (null ici).
+// Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049) : le site de livraison
+// d'une location (`siteLivraison`, `siteLivraisonId`), null pour un autre type (location-facture-financeur.test.mjs).
+// La fiche porte aussi ses factures au financeur (`facturesFinanceur`, null hors location), calculées à la lecture.
 const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme',
-  'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+  'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
 const trie = (liste) => [...liste].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
@@ -102,7 +105,9 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.ok(Array.isArray(fiche.lignes), 'fiche : lignes en liste');
       // Lot K-6a : la date de fin d'une location (null pour un abonnement), calculée à la lecture, que le journal ne garde pas.
       assert.equal(fiche.dateFinLocation, null, 'fiche : aucune date de fin de location');
-      return sans(fiche, ['lignes', 'dateFinLocation']);
+      // Lot K-6d-1 : les factures au financeur d'une location (null pour un abonnement), calculées à la lecture, hors du journal.
+      assert.equal(fiche.facturesFinanceur, null, 'fiche : aucune facture au financeur');
+      return sans(fiche, ['lignes', 'dateFinLocation', 'facturesFinanceur']);
     };
 
     // --- Lecture directe en base (texte décimal : aucun flottant) ---

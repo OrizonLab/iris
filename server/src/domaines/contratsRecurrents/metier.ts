@@ -25,6 +25,8 @@ export const CONTRAT_RECURRENT_INCLUDE = {
   client: { select: { id: true, raisonSociale: true } },
   // Financeur d'une location financée (lot K-6a), avec la raison sociale de sa fiche client ; null pour un autre type.
   financeur: { select: { id: true, actif: true, client: { select: { id: true, raisonSociale: true } } } },
+  // Site de livraison d'une location financée (lot K-6d-1), adresse lisible ; null pour un autre type ou sans site.
+  siteLivraison: { select: { id: true, nom: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, codePays: true } },
   contratMaintenance: { select: { id: true, titre: true, statut: true } },
 } as const;
 

@@ -215,6 +215,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const avant = await lue(facture.id, 'AD');
       assert.deepEqual(avant.facture.contratRecurrent, { id: contrat.id, libelle: contrat.libelle }, 'avant le remplacement : clés rendues');
       assert.deepEqual(avant.facture.joursFactures, { debut: '2025-04-01', fin: '2025-04-30' }, 'avant le remplacement : jours facturés rendus');
+      assert.equal(avant.facture.locationFinancee, null, 'avant le remplacement : location financée rendue, null pour une facture d’échéance (lot K-6d-1)');
       const capacite = roles.gereLesContratsRecurrents;
       t.mock.method(roles, 'gereLesContratsRecurrents', (role) => role !== 'ADMIN' && capacite(role));
       await b.refuse(() => b.appeler('get', `/contrats-recurrents/${contrat.id}`, undefined, b.par('AD')), 403, REFUS.garde, 'registre refusé à l’administrateur (simulé)');
@@ -223,7 +224,9 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(Object.hasOwn(sans.facture, 'contratRecurrent'), false, `${code} : contratRecurrent absent`);
         assert.equal(Object.hasOwn(sans.facture, 'echeancesFacturees'), false, `${code} : echeancesFacturees absent`);
         assert.equal(Object.hasOwn(sans.facture, 'joursFactures'), false, `${code} : joursFactures absent`);
-        const { contratRecurrent: _c, echeancesFacturees: _e, joursFactures: _j, ...reste } = avant.facture;
+        // Lot K-6d-1 : la location financée liée (`locationFinancee`, null hors facture au financeur) suit la même condition.
+        assert.equal(Object.hasOwn(sans.facture, 'locationFinancee'), false, `${code} : locationFinancee absent`);
+        const { contratRecurrent: _c, echeancesFacturees: _e, joursFactures: _j, locationFinancee: _l, ...reste } = avant.facture;
         assert.deepEqual(sans, { ...avant, facture: reste }, `${code} : reste du corps identique`);
       }
       for (const code of ['SA', 'DIR']) {

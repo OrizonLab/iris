@@ -337,7 +337,10 @@ if (!process.env.TEST_DATABASE_URL) {
       // lecture), que la réponse de la conversion ne porte pas ; la comparaison porte sur le reste.
       const ficheLue = await fiche(contrat.id);
       assert.equal(ficheLue.dateFinLocation, null, 'fiche : un abonnement n’a pas de date de fin de location');
-      assert.deepEqual(contrat, Object.fromEntries(Object.entries(ficheLue).filter(([cle]) => cle !== 'dateFinLocation')), 'réponse : la fiche du contrat, prix affichés compris');
+      // Lot K-6d-1 : la fiche porte aussi les factures au financeur d'une location (`facturesFinanceur`, null pour un abonnement,
+      // calculées à la lecture), que la réponse de la conversion ne porte pas.
+      assert.equal(ficheLue.facturesFinanceur, null, 'fiche : un abonnement n’a pas de facture au financeur');
+      assert.deepEqual(contrat, Object.fromEntries(Object.entries(ficheLue).filter(([cle]) => !['dateFinLocation', 'facturesFinanceur'].includes(cle))), 'réponse : la fiche du contrat, prix affichés compris');
       assert.deepEqual(await contratEnBase(contrat.id), {
         ...CONDITIONS_A_EN_BASE, libelle: devis.objet, clientId: b.client.id, createdById: b.secours.id, regimeConsommateur: false,
         dateSignature: jourSociete(new Date(devis.signature.signeLe)),

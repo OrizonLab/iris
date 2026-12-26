@@ -69,11 +69,14 @@ const COLONNES_IDENTITE = ['siren', 'codePays', 'adresseReceptionStatuts'];
 // 18-12-2026, périmètre 1 : « facultatifs, sans valeur par défaut » ; règle 4, aucune reprise) : ajoutées nullables sans valeur
 // par défaut, écartées de l'empreinte d'après la migration et vérifiées NULL sur la société d'avant.
 const COLONNES_COULEURS_INTERFACE = ['couleurInterfaceFoncee', 'couleurInterfacePrincipale', 'couleurInterfaceAccent'];
+// Colonne de facture du lot K-6d-1 (20261226000000_location_facture_financeur : lien d'une facture hors affaire à la location
+// financée ; règle 4, aucune reprise) : ajoutée nullable sans valeur par défaut, écartée de l'empreinte d'après la migration et
+// vérifiée NULL sur les pièces d'avant.
 const COLONNES_POSTERIEURES = {
   CompanySettings: ['controleFactureElectronique', 'regimeTva', ...COLONNES_COULEURS_INTERFACE],
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
   Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
-    'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte', 'mentionEngagementRestant'],
+    'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte', 'mentionEngagementRestant', 'locationFinanceeId'],
 };
 // Colonne de facture de K-3a-3a (20261223160000_facture_engagement_restant) : ajoutée NOT NULL avec la valeur par défaut false,
 // écartée de l'empreinte d'après la migration et vérifiée à false sur les pièces d'avant (aucune reprise à true).

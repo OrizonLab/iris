@@ -46,8 +46,9 @@ export const MESSAGES = {
   datePrestationHorsPeriode: REFUS.datePrestationHorsPeriode,
   periodeInversee: 'La période couverte commence au plus tard le jour où elle finit.',
   // Route du brouillon : nouveaux (FE-2c-1).
-  cles: 'Seules la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture et l’échéance de paiement d’un brouillon se modifient ici.',
-  vide: 'Aucune modification : indiquez la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture ou l’échéance de paiement.',
+  // Lot K-6d-1 : la location financée liée d'un brouillon hors affaire se modifie aussi par cette route (`locationFinanceeId`).
+  cles: 'Seules la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture, l’échéance de paiement et la location financée d’un brouillon se modifient ici.',
+  vide: 'Aucune modification : indiquez la période couverte, la date de la prestation, la référence du bon de commande, la catégorie d’opération, la date de la facture, l’échéance de paiement ou la location financée.',
   datesHorsEcheance: 'La date de la facture et l’échéance de paiement ne se modifient ici que sur le brouillon d’une facture d’échéance d’un contrat récurrent.',
   dateObligatoireEcheance: 'La période couverte, la date de la prestation, la date de la facture et l’échéance de paiement d’une facture d’échéance sont obligatoires.',
   periodePaire: 'La période couverte se donne par ses deux bornes, début et fin, ou pas du tout.',
