@@ -18,6 +18,8 @@ import { type ContractQueueItem, dateDue } from '../lib/fileAPlanifier';
 import { ContractPlacement } from '../components/PlanningPlacementIntervention';
 import { CreationSuite } from '../components/CreationSuite';
 import { EventModal, type ModalState } from '../components/PlanningModaleAffectation';
+import { HORAIRES_VIDES, type CalendrierPlanning, type JourCalendrier } from '../lib/horaires';
+import { libelleJourFerie } from '../lib/calendrier';
 import { TypesModal } from '../components/PlanningModaleTypes';
 
 // ---------------------------------------------------------------------------
@@ -153,6 +155,22 @@ const Planning = () => {
     fetchEvents();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartStr]);
+
+  // Calendrier et horaires de la société pour la semaine affichée (lot J-1) : jours non ouvrés grisés, jours fériés nommés,
+  // heures proposées. En cas d'échec, le samedi et le dimanche restent grisés, comme avant le lot.
+  const [calendrier, setCalendrier] = useState<{ semaine: string; donnees: CalendrierPlanning } | null>(null);
+  useEffect(() => {
+    let actif = true;
+    const semaine = weekStartStr;
+    apiFetch(`/planning/calendrier?start=${weekStartStr}&end=${weekEndStr}`)
+      .then(async (res) => { const data = await res.json(); if (actif && res.ok && Array.isArray(data?.jours)) setCalendrier({ semaine, donnees: data }); })
+      .catch(() => undefined);
+    return () => { actif = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weekStartStr]);
+  const joursCalendrier = new Map<string, JourCalendrier>((calendrier?.semaine === weekStartStr ? calendrier.donnees.jours : []).map((j) => [j.jour, j]));
+  const horaires = calendrier?.donnees.horaires ?? HORAIRES_VIDES;
+  const jourNonOuvre = (jour: string) => { const lu = joursCalendrier.get(jour); return lu ? !lu.ouvre : estWeekEnd(jour); };
 
   const fetchTypes = async () => {
     try {
@@ -357,6 +375,7 @@ const Planning = () => {
                   return (
                     <th key={jStr} className={`border border-gray-100 px-2 py-3 text-center text-xs uppercase ${isToday ? 'bg-blue-50 text-accent font-extrabold' : 'text-gray-500 font-semibold'}`}>
                       {jourSemaineFrancais(jStr)}
+                      {joursCalendrier.get(jStr)?.ferie && <div className="mt-0.5 text-[10px] font-normal normal-case text-gray-500">Férié : {libelleJourFerie(joursCalendrier.get(jStr)!.ferie!)}</div>}
                     </th>
                   );
                 })}
@@ -378,7 +397,7 @@ const Planning = () => {
                   </th>
                   {jours.map((jStr) => {
                     const isToday = jStr === todayStr;
-                    const isWeekend = estWeekEnd(jStr);
+                    const isWeekend = jourNonOuvre(jStr);
                     const cellEvents = eventsCellule(interv.id, jStr);
                     return (
                       <td
@@ -436,7 +455,7 @@ const Planning = () => {
       )}
 
       {aSuivre && <CreationSuite intervention={{ ...aSuivre, horsContrat: !aSuivre.contratMaintenance }} onClose={() => setASuivre(null)} onCreee={(suite) => { setASuivre(null); setSuiteCreee(`Suite ${suite.reference} créée : elle est dans la file, à placer.`); fetchQueue(); fetchEvents(); }} />}
-      {toPlace && <ContractPlacement item={toPlace} intervenants={intervenants} onClose={() => setToPlace(null)} onSaved={() => { setToPlace(null); fetchQueue(); fetchEvents(); }} />}
+      {toPlace && <ContractPlacement item={toPlace} intervenants={intervenants} horaires={horaires} onClose={() => setToPlace(null)} onSaved={() => { setToPlace(null); fetchQueue(); fetchEvents(); }} />}
 
       {modal && (
         <EventModal
@@ -445,6 +464,7 @@ const Planning = () => {
           intervenants={intervenants}
           chantiers={chantiers}
           types={types}
+          horaires={horaires}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); fetchEvents(); }}
           onDelete={handleDelete}

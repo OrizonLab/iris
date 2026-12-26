@@ -15,6 +15,8 @@ export interface Parametres {
   facturationAutomatiqueDepuis: string | null;
   // Calendrier de la société (lot K-2c ; commun/calendrier.ts) : jours ouvrés (1 = lundi … 7 = dimanche) et jours fériés retenus.
   joursOuvres: number[]; joursFeries: string[];
+  // Horaires de la société (lot J-1 ; commun/horaires.ts) : HH:MM ou null.
+  horaireMatinDebut: string | null; horaireMatinFin: string | null; horaireApresMidiDebut: string | null; horaireApresMidiFin: string | null;
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma

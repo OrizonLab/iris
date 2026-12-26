@@ -3,9 +3,10 @@ import { apiFetch } from '../api';
 import { JOURS_FERIES, JOURS_SEMAINE, libelleJoursFeries, libelleJoursOuvres, type Calendrier } from '../lib/calendrier';
 
 // ---------------------------------------------------------------------------
-// Calendrier de la société (lot K-2c) : jours ouvrés et jours fériés retenus, lus dans l'état de la facturation automatique
-// (l'assistante technique ne lit pas les paramètres) ; modifiés par l'administration (PUT /api/parametres, journalisé), comme
-// l'activation. Seule la facturation automatique le lit aujourd'hui : un jour non ouvré, Iris n'émet rien.
+// Calendrier de la société (lot K-2c) : jours ouvrés et jours fériés retenus. Modifiable dans Administration → Calendrier
+// seulement (lot J-1, ./CalendrierHorairesSociete.tsx ; PUT /api/parametres, journalisé) ; affiché en lecture dans la
+// facturation automatique, lu dans son état (l'assistante technique ne lit pas les paramètres). Lu par la facturation
+// automatique (un jour non ouvré, Iris n'émet rien) et, depuis le lot J-1, par le planning, qui grise ces jours.
 // ---------------------------------------------------------------------------
 export function CalendrierSociete({ calendrier, modifiable, onEnregistre }: {
   calendrier: Calendrier; modifiable: boolean; onEnregistre: (message: string) => Promise<void>;
@@ -36,7 +37,7 @@ export function CalendrierSociete({ calendrier, modifiable, onEnregistre }: {
   return <div className="space-y-2 text-sm text-gray-700">
     <h3 className="font-medium text-gray-900">Jours ouvrés</h3>
     {!saisie && <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-      <p>La facturation automatique n’émet les factures que les jours ouvrés : {libelleJoursOuvres(calendrier.joursOuvres)}, hors jours fériés retenus ({libelleJoursFeries(calendrier.joursFeries)}).{!modifiable && ' Réglés par l’administration.'}</p>
+      <p>Jours ouvrés de la société : {libelleJoursOuvres(calendrier.joursOuvres)}, hors jours fériés retenus ({libelleJoursFeries(calendrier.joursFeries)}). La facturation automatique n’émet rien un jour non ouvré ; le planning grise ces jours.{!modifiable && ' Réglés par l’administration (Administration → Calendrier).'}</p>
       {modifiable && <button type="button" className="btn btn-secondary shrink-0" onClick={() => { setErreur(''); setSaisie({ joursOuvres: [...calendrier.joursOuvres], joursFeries: [...calendrier.joursFeries] }); }}>Modifier les jours ouvrés…</button>}
     </div>}
     {saisie && <div className="rounded-lg border px-4 py-3 space-y-3">

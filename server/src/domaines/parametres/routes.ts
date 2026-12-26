@@ -5,6 +5,7 @@ import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { REFUS_JOURS_FERIES, REFUS_JOURS_OUVRES, lireJoursFeries, lireJoursOuvres } from '../../commun/calendrier';
+import { lireSaisieHoraires } from '../../commun/horaires';
 import { getParametres, parametresLisibles, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
@@ -295,6 +296,13 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         const feries = lireJoursFeries(req.body.joursFeries);
         if (feries === null) return res.status(400).json({ error: REFUS_JOURS_FERIES });
         data.joursFeries = feries;
+      }
+      // Horaires de la société (lot J-1 ; réponse de Nelson du 26-12-2026 à Q-J-4, « Non ») : les deux plages ensemble, chacune
+      // entière ou vide (commun/horaires.ts) ; ils ne servent qu'à proposer des heures au planning. CHECK en base.
+      if ('horaires' in req.body) {
+        const horaires = lireSaisieHoraires(req.body.horaires);
+        if (typeof horaires === 'string') return res.status(400).json({ error: horaires });
+        Object.assign(data, horaires);
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une

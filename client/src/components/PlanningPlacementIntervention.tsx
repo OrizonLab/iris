@@ -4,12 +4,14 @@ import { messageRefus } from '../lib/appelServeur';
 import type { Intervenant } from '../planningUtils';
 import { planningDayToIso } from '../lib/contractPlanningDate';
 import { type ContractQueueItem, dateDue } from '../lib/fileAPlanifier';
+import { heurePlacementProposee, type Horaires } from '../lib/horaires';
 
 // Durée proposée pour placer une curative, modifiable avant de confirmer (choix par défaut).
 const DUREE_CURATIVE_MINUTES = 60;
 
-export const ContractPlacement = ({ item, intervenants, onClose, onSaved }: {
-  item: ContractQueueItem; intervenants: Intervenant[]; onClose: () => void; onSaved: () => void;
+// Heure de début proposée : début du matin de la société (lot J-1), sinon 09:00 comme avant le lot.
+export const ContractPlacement = ({ item, intervenants, horaires, onClose, onSaved }: {
+  item: ContractQueueItem; intervenants: Intervenant[]; horaires: Horaires; onClose: () => void; onSaved: () => void;
 }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -49,7 +51,7 @@ export const ContractPlacement = ({ item, intervenants, onClose, onSaved }: {
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label>Technicien<select required name="technicienId" className="form-input" defaultValue=""><option value="" disabled>Choisir</option>{intervenants.map(i => <option key={i.id} value={i.id}>{i.nom}</option>)}</select></label>
         <label>Jour<input required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="jour" className="form-input" defaultValue={dateDue(item)} /></label>
-        <label>Heure de début<input required type="time" name="heureDebut" className="form-input" defaultValue="09:00" /></label>
+        <label>Heure de début<input required type="time" name="heureDebut" className="form-input" defaultValue={heurePlacementProposee(horaires)} /></label>
         <label>Durée (minutes)<input required type="number" name="duree" min="1" max="1439" className="form-input" defaultValue={item.dureePrevisionnelleMinutes ?? DUREE_CURATIVE_MINUTES} /></label>
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex gap-2"><button disabled={saving} className="btn btn-primary">Confirmer le placement</button><button type="button" className="btn" onClick={onClose}>Annuler</button></div>

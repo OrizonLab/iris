@@ -141,7 +141,8 @@ export function FacturationAutomatique({ regleActivation, lancePassage }: { regl
           <button type="button" className="btn btn-secondary" disabled={enCours} onClick={() => setConfirmation(false)}>Annuler</button>
         </div>
       </div>}
-      <CalendrierSociete calendrier={etat.calendrier} modifiable={regleActivation} onEnregistre={async (message) => { setSucces(message); await charger(); }} />
+      {/* Calendrier en lecture : il se règle dans Administration → Calendrier (lot J-1). */}
+      <CalendrierSociete calendrier={etat.calendrier} modifiable={false} onEnregistre={async (message) => { setSucces(message); await charger(); }} />
       {etat.derniereExecution && <DernierPassage execution={etat.derniereExecution} active={!!depuis} />}
 
       <div className="space-y-2">

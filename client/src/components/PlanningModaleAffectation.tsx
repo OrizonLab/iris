@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { libelleCreneauHoraires, plageHeuresProposee, type Horaires } from '../lib/horaires';
 import { CalendarX2, Trash2, X } from 'lucide-react';
 import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
@@ -35,6 +36,7 @@ export const EventModal = ({
   intervenants,
   chantiers,
   types,
+  horaires,
   onClose,
   onSaved,
   onDelete,
@@ -45,6 +47,8 @@ export const EventModal = ({
   intervenants: Intervenant[];
   chantiers: ChantierLite[];
   types: PlanningType[];
+  // Horaires de la société (lot J-1) : libellés du matin et de l'après-midi, plage proposée des heures précises.
+  horaires: Horaires;
   onClose: () => void;
   onSaved: () => void;
   onDelete: (ev: PlanningEvent) => void;
@@ -301,7 +305,7 @@ export const EventModal = ({
                   onClick={() => setCreneau(c.value)}
                   className={`text-sm font-semibold px-3 py-1.5 rounded-lg border transition-colors ${creneau === c.value ? 'bg-primary text-white border-primary' : 'bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100'}`}
                 >
-                  {c.label}
+                  {libelleCreneauHoraires(c.value, c.label, horaires)}
                 </button>
               ))}
             </div>
@@ -309,11 +313,11 @@ export const EventModal = ({
               <div className="flex gap-4 mt-2">
                 <div className="form-group mb-0 flex-1">
                   <label className="form-label">De</label>
-                  <input required type="time" name="heureDebut" className="form-input" defaultValue={event?.heureDebut || '08:00'} />
+                  <input required type="time" name="heureDebut" className="form-input" defaultValue={event?.heureDebut || plageHeuresProposee(horaires).debut} />
                 </div>
                 <div className="form-group mb-0 flex-1">
                   <label className="form-label">À</label>
-                  <input required type="time" name="heureFin" className="form-input" defaultValue={event?.heureFin || '12:00'} />
+                  <input required type="time" name="heureFin" className="form-input" defaultValue={event?.heureFin || plageHeuresProposee(horaires).fin} />
                 </div>
               </div>
             )}

@@ -13,6 +13,7 @@ import { AdminMarges } from '../components/AdminMarges';
 import { AdminUtilisateurs } from '../components/AdminUtilisateurs';
 import { AdminModules } from '../components/AdminModules';
 import { ReglageContratsRecurrents } from '../components/ReglageContratsRecurrents';
+import { CalendrierHorairesSociete } from '../components/CalendrierHorairesSociete';
 import type { MainOeuvreResumee } from '../lib/mainOeuvre';
 import { fmtEuro, fmtHeures } from '../lib/formats';
 import { libelleStatutChantier } from '../lib/statutsChantier';
@@ -585,6 +586,7 @@ const Admin = () => {
           <>
             <button className={`btn ${activeTab === 'marges' ? 'btn-primary' : 'bg-white'}`} onClick={() => (activeTab === 'marges' ? fetchData() : setActiveTab('marges'))}>Marges & Commissions</button>
             <button className={`btn ${activeTab === 'utilisateurs' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('utilisateurs')}>Utilisateurs</button>
+            <button className={`btn ${activeTab === 'calendrier' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('calendrier')}>Calendrier</button>
             <button className={`btn ${activeTab === 'journal' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('journal')}>Journal</button>
             <button className={`btn ${activeTab === 'conservation' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('conservation')}>Conservation</button>
           </>
@@ -597,6 +599,7 @@ const Admin = () => {
         )}
       </div>
 
+      {activeTab === 'calendrier' && isAdmin && <CalendrierHorairesSociete />}
       {activeTab === 'journal' && isAdmin && <JournalAdministration isSuper={isSuper} />}
       {activeTab === 'conservation' && isAdmin && <ConservationDonnees />}
 
