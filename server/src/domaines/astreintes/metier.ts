@@ -5,7 +5,8 @@ import { ajouterJoursCivils, debutJourCivilEntreprise, jourCivilEntreprise } fro
 import { getParametres } from '../parametres/metier';
 
 // ---------------------------------------------------------------------------
-// Astreintes (lot J-2). Réponses de Nelson du 26-12-2026 aux cartes du cadrage (#1065) :
+// Astreintes (lot J-2). Réponses de Nelson du 26-12-2026 aux cartes du cadrage (#1065), avec la conséquence affichée par chaque
+// option (texte de Claude Code) :
 // - Q-J-1 « Tableau et roulement » : « Iris montre qui est d'astreinte et quand, et propose le roulement. Ni relevé ni montant. » ;
 // - Q-J-6 « Un seul » : « Une seule liste de roulement ; Iris refuse un second technicien sur la même période. » ;
 // - Q-J-2 « Une semaine » : « Soirs, nuits et week-end ; la relève se fait au jour et à l'heure que vous réglez. » ;

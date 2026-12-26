@@ -2342,13 +2342,10 @@ model PlanningPublicShare {
   updatedAt DateTime @updatedAt
 }
 
-// Type d'événement personnalisé du planning d'intervention (Congés, Formation, SAV
-// récurrent...), réutilisable, avec sa couleur — créé et géré par les administrateurs
-// directement depuis le module Planning.
 // Liste ordonnée du roulement des astreintes (lot J-2 ; réponse de Nelson du 26-12-2026 à Q-J-3, « Iris propose, vous
-// validez » : « Iris suit l'ordre de la liste pour les semaines à venir ; vous ajustez et échangez avant de publier. »). Une
-// fiche intervenant y figure une fois, à un rang ; la liste se remplace d'un bloc (PUT /api/astreintes/roulement), journalisée.
-// Supprimer la fiche la retire de la liste.
+// validez », conséquence affichée : « Iris suit l'ordre de la liste pour les semaines à venir ; vous ajustez et échangez avant de
+// publier. »). Une fiche intervenant y figure une fois, à un rang ; la liste se remplace d'un bloc (PUT
+// /api/astreintes/roulement), journalisée. Supprimer la fiche la retire de la liste.
 model AstreinteRoulement {
   intervenantId String      @id
   intervenant   Intervenant @relation(fields: [intervenantId], references: [id], onDelete: Cascade)
@@ -2357,9 +2354,9 @@ model AstreinteRoulement {
 }
 
 // Tableau des astreintes (lot J-2) : une période, du début à la fin (instants, fin exclue), un seul technicien (réponse de
-// Nelson à Q-J-6, « Un seul » : « Iris refuse un second technicien sur la même période. »). Proposée par Iris (publiee faux),
+// Nelson à Q-J-6, « Un seul », conséquence affichée : « Iris refuse un second technicien sur la même période. »). Proposée par Iris (publiee faux),
 // visible de l'encadrement du planning, puis publiée : le technicien la lit alors, et le partage public du planning la montre.
-// Elle couvre soirs, nuits et week-end d'un seul tenant (réponse à Q-J-5 : « Les astreintes, elles, couvrent la nuit dans tous
+// Elle couvre soirs, nuits et week-end d'un seul tenant (réponse à Q-J-5, conséquence affichée : « Les astreintes, elles, couvrent la nuit dans tous
 // les cas. ») : elle ne suit pas la règle du planning qui coupe une affectation à minuit (B-29). Ni relevé ni montant (Q-J-1).
 // Gardes en base (migration 20261226180000_astreintes) : fin après le début, aucun chevauchement (Astreinte_sans_chevauchement),
 // astreinte finie ni modifiée ni supprimée, astreinte publiée non supprimée ni dépubliée (garder_astreinte).
@@ -2377,6 +2374,9 @@ model Astreinte {
   @@index([debut])
 }
 
+// Type d'événement personnalisé du planning d'intervention (Congés, Formation, SAV
+// récurrent...), réutilisable, avec sa couleur — créé et géré par les administrateurs
+// directement depuis le module Planning.
 model PlanningEventType {
   id      String @id @default(uuid())
   nom     String @unique

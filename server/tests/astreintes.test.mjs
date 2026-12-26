@@ -957,6 +957,41 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // T-1 de l'audit des droits de #1072 : la proposition se met à la file sous le verrou de la ligne des paramètres
+    // (verrouillerReglage), et lit la dernière astreinte une fois ce verrou obtenu. Une transaction qui tient ce verrou pose une
+    // astreinte sans chevauchement avec la semaine en cours (dans trente jours) : la proposition l'attend, puis part de sa fin.
+    // Sans le verrou, elle ne verrait pas cette astreinte non validée et partirait de la relève en cours sans attendre ; deux
+    // propositions simultanées (cas précédent) ne le prouvent pas toujours, l'une pouvant finir avant que l'autre ne lise.
+    // Heure réelle (l'attente se borne par l'horloge) ; super administrateur, que les gardes des modules ne font pas lire les
+    // paramètres avant la transaction.
+    test('proposition à la file sous le verrou des paramètres : elle attend la transaction qui le tient, puis part de la fin de l’astreinte que celle-ci a validée', async () => {
+      const jourParis = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', weekday: 'short' }).format(new Date());
+      const jourIso = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(jourParis) + 1;
+      assert.ok(jourIso >= 1, `jour lu : ${jourParis}`);
+      await etat({ releve: { jour: ((jourIso + 2) % 7) + 1, heure: '12:00' }, roulement: ['A', 'B'] });
+      const tenue = new pg.Client({ connectionString: cible.toString() });
+      await tenue.connect();
+      let repondu = false;
+      try {
+        await tenue.query('BEGIN');
+        await tenue.query(`SELECT 1 FROM "Parametres" WHERE "id" = 'singleton' FOR UPDATE`);
+        const concurrente = await poser({ h: 24 * 30 }, { h: 24 * 30 + 1 }, 'B', false, tenue);
+        const { rows: [{ pid, fin }] } = await tenue.query(`SELECT pg_backend_pid() AS pid, to_char("fin", ${ISO}) AS fin FROM "Astreinte" WHERE "id" = $1`, [concurrente]);
+        const reponse = proposer(1).then((r) => { repondu = true; return r; });
+        assert.ok(await attendreArbre(sql, pid, { fini: () => repondu }), 'la proposition attend le verrou des paramètres');
+        await tenue.query('COMMIT');
+        const res = await reponse;
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        assert.equal(res.body.length, 1);
+        assert.equal(res.body[0].debut, fin, 'la proposition part de la fin de l’astreinte validée sous le verrou');
+        assert.equal(cleDeFiche(res.body[0].intervenant.id), 'A', 'technicien suivant B dans la liste');
+        assert.equal((await idsEnBase()).length, 2);
+      } finally {
+        await tenue.query('ROLLBACK').catch(() => {});
+        await tenue.end().catch(() => {});
+      }
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Changement de technicien et échange (Q-J-3 : « vous ajustez et échangez avant de publier »).
     // ------------------------------------------------------------------------------------------------------------------

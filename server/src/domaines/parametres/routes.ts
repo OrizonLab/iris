@@ -305,8 +305,8 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         if (typeof horaires === 'string') return res.status(400).json({ error: horaires });
         Object.assign(data, horaires);
       }
-      // Relève des astreintes (lot J-2 ; réponse de Nelson du 26-12-2026 à Q-J-2, « Une semaine » : « la relève se fait au jour et
-      // à l'heure que vous réglez. ») : { jour (1 = lundi … 7 = dimanche), heure HH:MM } ou null ; vide à l'installation, Iris ne
+      // Relève des astreintes (lot J-2 ; réponse de Nelson du 26-12-2026 à Q-J-2, « Une semaine », conséquence affichée : « Soirs,
+      // nuits et week-end ; la relève se fait au jour et à l'heure que vous réglez. ») : { jour (1 = lundi … 7 = dimanche), heure HH:MM } ou null ; vide à l'installation, Iris ne
       // propose alors aucun roulement. Elle ne change aucune astreinte déjà au tableau. CHECK en base.
       if ('releveAstreinte' in req.body) {
         const releve = lireSaisieReleve(req.body.releveAstreinte);
