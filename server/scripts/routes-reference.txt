@@ -209,11 +209,12 @@ GET /api/planning/public/:token <anonymous>#1a675cdb2198
 GET /api/astreintes requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#dbe203061d4e
 GET /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#9fa57852bbb1
 PUT /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#5737146a6259
-POST /api/astreintes/propositions requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#457fe5a75e51
-PATCH /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#f954c54cef65
+POST /api/astreintes/propositions requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#90580d6419b2
+PATCH /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#5638d98ce1d4
+POST /api/astreintes/:id/remplacement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#09d2ead70cc2
 POST /api/astreintes/echanges requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#449bf36f51c9
 POST /api/astreintes/publication requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#8fb1743d1004
-DELETE /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#f652fb0e1d0d
+DELETE /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#eb0179554410
 GET /api/categories requireAuth#a7a161b93d66 > <anonymous>#55a80d3ebdd5
 POST /api/categories requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > <anonymous>#2d586d2f174a
 PUT /api/categories/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > <anonymous>#7e06bb7c887a

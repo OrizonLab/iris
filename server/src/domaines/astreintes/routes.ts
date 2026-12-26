@@ -12,7 +12,8 @@ import { requirePlanningActif } from '../planning/metier';
 import {
   MAX_JOURS_LECTURE_ASTREINTES, MAX_SEMAINES_PROPOSITION, REFUS_ASTREINTE_FINIE, REFUS_ASTREINTE_PUBLIEE_SUPPRESSION, REFUS_CHEVAUCHEMENT,
   REFUS_ECHANGE, REFUS_INTERVENANT_ASTREINTE, REFUS_PLAGE_ASTREINTES, REFUS_RELEVE_ABSENTE, REFUS_ROULEMENT_FORME, REFUS_ROULEMENT_INCONNU,
-  REFUS_ROULEMENT_VIDE, REFUS_SEMAINES, bornesLecture, dateHeureEntreprise, periodesProposees, releveAvant, releveDe, requireAstreintesActives,
+  REFUS_ROULEMENT_VIDE, REFUS_SEMAINES, REFUS_REMPLACEMENT_INSTANT, REFUS_REMPLACEMENT_MEME, REFUS_SUITE_REMPLACEMENT, REFUS_SUPPRESSION_DERNIERE,
+  bornesLecture, dateHeureEntreprise, lireSaisieRemplacement, periodesProposees, releveAvant, releveDe, requireAstreintesActives,
 } from './metier';
 
 // ---------------------------------------------------------------------------
@@ -25,7 +26,7 @@ import {
 const lecture = [requireAuth, blockCommercialEtAssimiles, requirePlanningActif, requireAstreintesActives];
 const ecriture = [requireAuth, blockCommercialEtAssimiles, blockTechnicien, requirePlanningActif, requireAstreintesActives];
 
-const SELECT_ASTREINTE = { id: true, debut: true, fin: true, publiee: true, intervenant: { select: { id: true, nom: true } } } as const;
+const SELECT_ASTREINTE = { id: true, debut: true, fin: true, publiee: true, remplacement: true, intervenant: { select: { id: true, nom: true } } } as const;
 
 class RefusAstreinte extends Error {
   constructor(readonly statut: number, message: string) { super(message); }
@@ -44,6 +45,8 @@ function repondreErreur(res: import('express').Response, error: unknown, generiq
   if (e?.code === '23P01' || e?.meta?.code === '23P01' || message.includes('Astreinte_sans_chevauchement')) return res.status(409).json({ error: REFUS_CHEVAUCHEMENT });
   if (message.includes('Une astreinte finie')) return res.status(409).json({ error: REFUS_ASTREINTE_FINIE });
   if (message.includes('Une astreinte publiée ne se supprime pas')) return res.status(409).json({ error: REFUS_ASTREINTE_PUBLIEE_SUPPRESSION });
+  if (message.includes('Seule la dernière astreinte')) return res.status(409).json({ error: REFUS_SUPPRESSION_DERNIERE });
+  if (message.includes('Une astreinte raccourcie')) return res.status(409).json({ error: REFUS_SUITE_REMPLACEMENT });
   return res.status(500).json({ error: generique });
 }
 
@@ -126,7 +129,8 @@ export function enregistrerRoutesAstreintes(app: Express): void {
 
   // Proposition du roulement pour les semaines à venir : { semaines: 1 à 13 }. Périodes proposées (non publiées) à la suite de
   // la dernière astreinte, ou depuis la relève en cours s'il n'en reste aucune à venir ; techniciens dans l'ordre de la liste,
-  // à la suite du technicien de la dernière astreinte.
+  // à la suite du technicien de la dernière astreinte qui n'est pas née d'un remplacement (lot J-2b) : un remplacement en cours
+  // de période ne décale pas le roulement.
   app.post('/api/astreintes/propositions', ...ecriture, async (req, res) => {
     try {
       const semaines = req.body?.semaines;
@@ -139,10 +143,11 @@ export function enregistrerRoutesAstreintes(app: Express): void {
         if (!releve) throw new RefusAstreinte(409, REFUS_RELEVE_ABSENTE);
         const liste = (await tx.astreinteRoulement.findMany({ orderBy: { rang: 'asc' }, select: { intervenantId: true } })).map((l) => l.intervenantId);
         if (!liste.length) throw new RefusAstreinte(409, REFUS_ROULEMENT_VIDE);
-        const derniere = await tx.astreinte.findFirst({ orderBy: { fin: 'desc' }, select: { fin: true, intervenantId: true } });
+        const derniere = await tx.astreinte.findFirst({ orderBy: { fin: 'desc' }, select: { fin: true } });
+        const titulaire = await tx.astreinte.findFirst({ where: { remplacement: false }, orderBy: { fin: 'desc' }, select: { intervenantId: true } });
         const enCours = releveAvant(new Date(), releve, fuseau).instant;
         const debut = derniere && derniere.fin > enCours ? derniere.fin : enCours;
-        const rangDernier = derniere ? liste.indexOf(derniere.intervenantId) : -1;
+        const rangDernier = titulaire ? liste.indexOf(titulaire.intervenantId) : -1;
         const periodes = periodesProposees(debut, semaines, releve, fuseau, liste, rangDernier + 1);
         const astreintes = [];
         for (const periode of periodes) astreintes.push(await tx.astreinte.create({ data: periode, select: SELECT_ASTREINTE }));
@@ -158,7 +163,8 @@ export function enregistrerRoutesAstreintes(app: Express): void {
     }
   });
 
-  // Change le technicien d'une astreinte non finie, proposée ou publiée : { intervenantId }.
+  // Change le technicien de toute une astreinte non finie, proposée ou publiée : { intervenantId }. Commencée, c'est la correction
+  // d'une erreur de saisie (le journal le précise) : un remplacement en cours de période passe par la route suivante.
   app.patch('/api/astreintes/:id', ...ecriture, async (req, res) => {
     try {
       const id = paramId(req);
@@ -177,12 +183,53 @@ export function enregistrerRoutesAstreintes(app: Express): void {
           domaine: 'REGLAGES', type: 'ASTREINTE', action: 'MODIFICATION', cibleId: id,
           cibleLibelle: `Astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${dateHeureEntreprise(avant.fin, fuseau)}`,
           avant: { technicien: avant.intervenant.nom }, apres: { technicien: fiche.nom },
+          detail: avant.debut <= new Date() ? 'Correction du technicien de toute la période, astreinte déjà commencée.' : null,
         });
         return apres;
       });
       res.json(astreinte);
     } catch (error) {
       repondreErreur(res, error, 'Modification de l’astreinte impossible.');
+    }
+  });
+
+  // Remplacement en cours de période (lot J-2b ; réponse de Nelson du 26-12-2026, « Couper la période au remplacement ») :
+  // { jour, heure, intervenantId }. L'astreinte garde son début et finit à l'instant choisi (jour et heure dans le fuseau de la
+  // société ; un instant passé est admis tant qu'elle n'est pas finie, choix par défaut à confirmer) ; le remplaçant en prend la
+  // suite jusqu'à l'ancienne fin, dans le même état (proposée ou publiée). Rend les deux astreintes.
+  app.post('/api/astreintes/:id/remplacement', ...ecriture, async (req, res) => {
+    try {
+      const id = paramId(req);
+      const fuseau = await fuseauSociete();
+      const saisie = lireSaisieRemplacement(req.body, fuseau);
+      if (typeof saisie === 'string') return res.status(400).json({ error: saisie });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerReglage(tx, 'Parametres');
+        const avant = await lireAstreinteVerrouillee(tx, id);
+        if (avant.fin <= new Date()) throw new RefusAstreinte(409, REFUS_ASTREINTE_FINIE);
+        if (saisie.instant <= avant.debut || saisie.instant >= avant.fin) throw new RefusAstreinte(400, REFUS_REMPLACEMENT_INSTANT);
+        const fiche = await tx.intervenant.findUnique({ where: { id: saisie.intervenantId }, select: { id: true, nom: true } });
+        if (!fiche) throw new RefusAstreinte(400, REFUS_INTERVENANT_ASTREINTE);
+        if (fiche.id === avant.intervenant.id) throw new RefusAstreinte(400, REFUS_REMPLACEMENT_MEME);
+        // Fin avancée d'abord, suite créée ensuite : la contrainte d'exclusion n'est pas différable ; la base exige la suite à la
+        // validation (verifier_suite_astreinte).
+        const premiere = await tx.astreinte.update({ where: { id }, data: { fin: saisie.instant }, select: SELECT_ASTREINTE });
+        const suite = await tx.astreinte.create({
+          data: { debut: saisie.instant, fin: avant.fin, intervenantId: fiche.id, publiee: avant.publiee, remplacement: true },
+          select: SELECT_ASTREINTE,
+        });
+        const instant = dateHeureEntreprise(saisie.instant, fuseau);
+        await journaliserAdministration(tx, req as AuthRequest, {
+          domaine: 'REGLAGES', type: 'ASTREINTE', action: 'REMPLACEMENT', cibleId: id,
+          cibleLibelle: `Astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${dateHeureEntreprise(avant.fin, fuseau)}`,
+          avant: { technicien: avant.intervenant.nom }, apres: { technicien: fiche.nom },
+          detail: `Remplacement à partir du ${instant} : ${avant.intervenant.nom} d'astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${instant}, ${fiche.nom} du ${instant} au ${dateHeureEntreprise(avant.fin, fuseau)}.`,
+        });
+        return [premiere, suite];
+      });
+      res.status(201).json(resultat);
+    } catch (error) {
+      repondreErreur(res, error, 'Remplacement de l’astreinte impossible.');
     }
   });
 
@@ -238,7 +285,8 @@ export function enregistrerRoutesAstreintes(app: Express): void {
     }
   });
 
-  // Supprime une astreinte proposée (non publiée, non finie).
+  // Supprime une astreinte proposée (non publiée, non finie), seulement la dernière du tableau (lot J-2b, N2 du suivi #1073) :
+  // une suppression au milieu laisserait une période sans astreinte, qu'aucune proposition ne comblerait.
   app.delete('/api/astreintes/:id', ...ecriture, async (req, res) => {
     try {
       const id = paramId(req);
@@ -248,6 +296,8 @@ export function enregistrerRoutesAstreintes(app: Express): void {
         const avant = await lireAstreinteVerrouillee(tx, id);
         if (avant.fin <= new Date()) throw new RefusAstreinte(409, REFUS_ASTREINTE_FINIE);
         if (avant.publiee) throw new RefusAstreinte(409, REFUS_ASTREINTE_PUBLIEE_SUPPRESSION);
+        const suivante = await tx.astreinte.findFirst({ where: { id: { not: id }, debut: { gte: avant.fin } }, select: { id: true } });
+        if (suivante) throw new RefusAstreinte(409, REFUS_SUPPRESSION_DERNIERE);
         await tx.astreinte.delete({ where: { id } });
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'ASTREINTE', action: 'SUPPRESSION', cibleId: id,

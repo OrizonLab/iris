@@ -43,6 +43,8 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   ROULEMENT: 'Liste du roulement',
   PROPOSITION: 'Proposition du roulement',
   ECHANGE: 'Échange de techniciens',
+  // Remplacement en cours de période (lot J-2b).
+  REMPLACEMENT: 'Remplacement en cours de période',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.

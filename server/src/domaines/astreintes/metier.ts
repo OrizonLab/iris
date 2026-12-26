@@ -1,7 +1,7 @@
 import type express from 'express';
 import { type AuthRequest } from '../../http/auth';
 import { isSuperAdminRole } from '../../droits/roles';
-import { ajouterJoursCivils, debutJourCivilEntreprise, jourCivilEntreprise } from '../../commun/dates';
+import { ajouterJoursCivils, dateIsoStricte, debutJourCivilEntreprise, jourCivilEntreprise } from '../../commun/dates';
 import { getParametres } from '../parametres/metier';
 
 // ---------------------------------------------------------------------------
@@ -17,16 +17,26 @@ import { getParametres } from '../parametres/metier';
 // suit pas la règle du planning qui coupe une affectation à minuit (B-29). Le module est activé par le super administrateur
 // (PUT /api/modules), la relève réglée par l'administration (PUT /api/parametres) ; le tableau et la liste du roulement
 // suivent la garde d'écriture du planning (choix par défaut du cadrage, à confirmer, règle 5).
+// Lot J-2b : réponse de Nelson du 26-12-2026 (20:44:12 UTC) à la carte « Remplacer un technicien d'astreinte en cours de semaine :
+// que garde le tableau ? » : « Couper la période au remplacement » (conséquence affichée, texte de Claude Code : « Vous choisissez
+// le jour et l'heure du remplacement : le premier technicien garde sa part, le remplaçant prend la suite. Le tableau dit qui a
+// vraiment été d'astreinte. »). Changer le technicien de toute une astreinte commencée reste possible, comme correction d'une
+// erreur de saisie (choix par défaut, à confirmer).
 // ---------------------------------------------------------------------------
 
 export const REFUS_ASTREINTES_DESACTIVEES = 'Le module Astreintes est désactivé : le super administrateur l’active dans Administration.';
-export const REFUS_RELEVE_ABSENTE = 'Réglez d’abord le jour et l’heure de la relève des astreintes (Administration → Calendrier) : Iris ne propose aucun roulement sans elle.';
+export const REFUS_RELEVE_ABSENTE = 'La relève des astreintes n’est pas réglée : l’administration règle son jour et son heure (Administration → Calendrier) ; Iris ne propose aucun roulement sans elle.';
 export const REFUS_ROULEMENT_VIDE = 'La liste du roulement est vide : ajoutez-y les techniciens d’astreinte, dans l’ordre du roulement.';
 export const REFUS_ROULEMENT_FORME = 'La liste du roulement se saisit comme une liste de fiches intervenants, chacune une seule fois.';
 export const REFUS_ROULEMENT_INCONNU = 'Une fiche intervenant de la liste du roulement est introuvable.';
 export const REFUS_SEMAINES = 'Le nombre de semaines à proposer est un entier de 1 à 13.';
 export const REFUS_ASTREINTE_FINIE = 'Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré.';
 export const REFUS_ASTREINTE_PUBLIEE_SUPPRESSION = 'Une astreinte publiée ne se supprime pas : changez son technicien si besoin.';
+export const REFUS_SUPPRESSION_DERNIERE = 'Seule la dernière astreinte du tableau se supprime : au milieu, changez son technicien, pour ne laisser aucune période sans astreinte.';
+export const REFUS_REMPLACEMENT_FORME = 'Le remplacement se saisit par un jour (JJ-MM-AAAA), une heure (HH:MM) et la fiche intervenant du remplaçant.';
+export const REFUS_REMPLACEMENT_INSTANT = 'Le jour et l’heure du remplacement tombent pendant l’astreinte, après son début et avant sa fin. Avant son début, changez simplement son technicien.';
+export const REFUS_REMPLACEMENT_MEME = 'Le remplaçant est un autre technicien que celui de l’astreinte.';
+export const REFUS_SUITE_REMPLACEMENT = 'Une astreinte raccourcie est suivie de l’astreinte du remplaçant jusqu’à son ancienne fin.';
 export const REFUS_INTERVENANT_ASTREINTE = 'Choisissez une fiche intervenant existante pour cette astreinte.';
 export const REFUS_ECHANGE = 'Un échange porte sur deux astreintes différentes, ni l’une ni l’autre finie.';
 export const REFUS_CHEVAUCHEMENT = 'Cette période chevauche une autre astreinte : un seul technicien est d’astreinte à la fois.';
@@ -70,6 +80,18 @@ export function lireSaisieReleve(valeur: unknown): { releveAstreinteJour: number
   if (!Number.isInteger(jour) || (jour as number) < 1 || (jour as number) > 7) return REFUS_RELEVE_FORME;
   if (typeof heure !== 'string' || !HEURE.test(heure.trim())) return REFUS_RELEVE_FORME;
   return { releveAstreinteJour: jour as number, releveAstreinteHeure: heure.trim() };
+}
+
+// Saisie d'un remplacement (POST /api/astreintes/:id/remplacement) : { jour, heure, intervenantId }, le jour au format JJ-MM-AAAA
+// ou AAAA-MM-JJ et l'heure HH:MM dans le fuseau de la société. Rend l'instant et la fiche, ou le texte du refus.
+export function lireSaisieRemplacement(corps: unknown, fuseauHoraire: string): { instant: Date; intervenantId: string } | string {
+  if (!corps || typeof corps !== 'object' || Array.isArray(corps)) return REFUS_REMPLACEMENT_FORME;
+  const { jour, heure, intervenantId } = corps as Record<string, unknown>;
+  const jourIsoSaisi = dateIsoStricte(jour)?.slice(0, 10);
+  if (!jourIsoSaisi || typeof jour !== 'string' || jour.trim().length > 10) return REFUS_REMPLACEMENT_FORME;
+  if (typeof heure !== 'string' || !HEURE.test(heure.trim())) return REFUS_REMPLACEMENT_FORME;
+  if (typeof intervenantId !== 'string' || !intervenantId) return REFUS_REMPLACEMENT_FORME;
+  return { instant: instantEntreprise(jourIsoSaisi, heure.trim(), fuseauHoraire), intervenantId };
 }
 
 // Instant d'une heure HH:MM d'un jour civil dans le fuseau de la société (même méthode que debutJourCivilEntreprise : deux
