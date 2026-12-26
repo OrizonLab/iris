@@ -5,6 +5,7 @@ import { SaisieLigneContrat } from './SaisieLigneContrat';
 import { MOTIF_ENTIER_POSITIF, MOTIF_TAUX_REMISE, TITRE_ENTIER_POSITIF, TITRE_TAUX_REMISE } from '../lib/saisiesDecimales';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { valeurSaisie } from '../lib/mainOeuvre';
+import { AIDE_LOCATION_MATERIEL, AIDE_LOCATION_MATERIEL_FIGEE, LIBELLE_LOCATION_MATERIEL } from '../lib/locationMateriel';
 import {
   AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, AVERTISSEMENT_PREAVIS_NUL_CONSOMMATEUR, AVERTISSEMENT_RECONDUCTION_CONSOMMATEUR, preavisNulConsommateur, LIBELLE_DUREE_RECONDUCTION, LIBELLE_PREAVIS, LIBELLE_REGIME,
   MOTIF_PREAVIS, reconductionLongueConsommateur, regimePropose, TITRE_PREAVIS,
@@ -252,6 +253,13 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           {typeClient === 'PARTICULIER' && <span className="block text-xs text-gray-500 mt-1">{AIDE_REGIME_PARTICULIER}</span>}
           {typeClient === 'ASSOCIATION' && <span className="block text-xs text-gray-500 mt-1">{AIDE_REGIME_ASSOCIATION}</span>}
         </label>
+        {/* Location de matériel en propre (lot K-6c) : abonnement seulement ; modifiable tant qu'aucune facture d'échéance n'existe. */}
+        {(contrat ? contrat.type : type) === 'ABONNEMENT' && <label className="text-sm text-gray-700 sm:col-span-2 flex items-start gap-2">
+          <input type="checkbox" name="locationMateriel" className="mt-1" checked={options.locationMateriel} onChange={(e) => option('locationMateriel', e.target.checked)} />
+          <span>{LIBELLE_LOCATION_MATERIEL}
+            <span className="block text-xs text-gray-500 mt-1">{AIDE_LOCATION_MATERIEL} {AIDE_LOCATION_MATERIEL_FIGEE}</span>
+          </span>
+        </label>}
       </div>
       {!modification && <div className="space-y-2">
         <h3 className="font-medium text-gray-800 m-0">Lignes de prix (facultatives)</h3>

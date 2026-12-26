@@ -3,6 +3,7 @@ import { formatMontantFacture } from '../factures/metier';
 import { type ContratPourEcheancier, type LignePourEcheancier, calculerEcheancier, finEngagement } from './echeancier';
 import { DESIGNATION_MAX, type EcheanceFigee, centimesDe, ecartConcordance, eurosDe, jourFr, lendemain, messageEcartConcordance, texteQuantiteLigne } from './facturationCalcul';
 import { dateReconduction } from './reconduction';
+import { detailJournalLocationMateriel } from './locationMateriel';
 
 // Engagement restant d'une résiliation notée avec la facturation jusqu'au terme (lot K-3a-3a ; issue #995). Fonctions pures,
 // sans base, que engagementRestant.ts et resiliation.ts appliquent aux données lues sous verrou. Montants en centimes entiers.
@@ -194,10 +195,11 @@ export function mentionEngagementRestant(contrat: { libelle: string }, demande: 
   return `Résiliation anticipée du contrat ${contrat.libelle} par le client, reçue le ${jourFr(demande)}, avec effet au ${jourFr(effet)} (dernier jour du service). Sommes restant dues jusqu’au terme de l’engagement, le ${jourFr(terme)}, en application du contrat.`;
 }
 
-// Trace au journal de la facture (RC-2 d : montant brut d'une ligne sans rien à facturer gardé).
-export function traceEngagementRestant(contrat: { libelle: string }, calcul: EngagementRestant): string {
+// Trace au journal de la facture (RC-2 d : montant brut d'une ligne sans rien à facturer gardé) ; location de matériel en
+// propre signalée (lot K-6c).
+export function traceEngagementRestant(contrat: { libelle: string; locationMateriel?: boolean }, calcul: EngagementRestant): string {
   const parLigne = calcul.lignes.map((l) => (l.aFacturer
     ? `« ${l.designation} » du ${jourFr(l.debut)} au ${jourFr(l.fin)} : ${formatMontantFacture(l.montantHt)} HT`
     : `« ${l.designation} » : montant brut ${formatMontantFacture(l.montantBrutHt)} HT, rien à facturer pour cette ligne`));
-  return [`Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, engagement restant jusqu’au terme (${jourFr(calcul.terme)}), résiliation au ${jourFr(calcul.effet)}`, ...parLigne].join(' ; ');
+  return [`Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, engagement restant jusqu’au terme (${jourFr(calcul.terme)}), résiliation au ${jourFr(calcul.effet)}${detailJournalLocationMateriel(contrat.locationMateriel === true)}`, ...parLigne].join(' ; ');
 }

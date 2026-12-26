@@ -6,6 +6,7 @@ import { FormulaireContratRecurrent } from '../components/FormulaireContratRecur
 import { FormulaireLocation } from '../components/FormulaireLocation';
 import { Financeurs } from '../components/Financeurs';
 import { ligneListeLocation } from '../lib/financeurs';
+import { LIBELLE_LOCATION_MATERIEL } from '../lib/locationMateriel';
 import { FacturationAutomatique } from '../components/FacturationAutomatique';
 import { ResiliationsAConfirmer } from '../components/ResiliationsAConfirmer';
 import { gereLesFactures } from '../lib/droits';
@@ -100,7 +101,7 @@ export default function ContratsRecurrents() {
           <div className="flex flex-col justify-between gap-3 sm:flex-row">
             <div className="min-w-0">
               <h2 className="font-semibold text-gray-900 m-0"><Link to={`/contrats-recurrents/${encodeURIComponent(c.id)}`} className="hover:underline">{c.libelle}</Link></h2>
-              <p className="mt-1 text-sm text-gray-600">{c.client.raisonSociale} · {LIBELLES_TYPE[c.type]}</p>
+              <p className="mt-1 text-sm text-gray-600">{c.client.raisonSociale} · {LIBELLES_TYPE[c.type]}{c.locationMateriel ? ` · ${LIBELLE_LOCATION_MATERIEL}` : ''}</p>
               {c.type === 'LOCATION'
                 ? <p className="mt-1 text-sm text-gray-500">{ligneListeLocation(c)}</p>
                 : <p className="mt-1 text-sm text-gray-500">Début : {jourDe(c.dateDebut)} · Facturation {libellePeriodicite(c.periodiciteFacturationMois).toLowerCase()} · {libelleEngagement(c)}</p>}

@@ -137,7 +137,10 @@ export async function avertissementsDeLaDateEffet(tx: Prisma.TransactionClient, 
   }
   if (termeJusquAuTerme) {
     avertissements.push(avertissementJusquAuTerme(termeJusquAuTerme.terme, termeJusquAuTerme.reconduite));
-    if (await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contratId, nature: 'ARTICLE' } }) > 0) avertissements.push(AVERTISSEMENT_JUSQU_AU_TERME_ARTICLE);
+    // Location de matériel en propre (lot K-6c) : la facture de l'engagement restant naît en prestation de services (lignes
+    // PRESTATION, R-K6-1), sans livraison de biens : l'avertissement de la ligne d'article ne la concerne pas.
+    const location = await tx.contratRecurrent.findUnique({ where: { id: contratId }, select: { locationMateriel: true } });
+    if (!location?.locationMateriel && await tx.contratRecurrentLigne.count({ where: { contratRecurrentId: contratId, nature: 'ARTICLE' } }) > 0) avertissements.push(AVERTISSEMENT_JUSQU_AU_TERME_ARTICLE);
   }
   return avertissements;
 }

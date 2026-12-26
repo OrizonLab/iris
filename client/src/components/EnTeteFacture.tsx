@@ -2,12 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { apiFetch } from '../api';
 import {
-  AIDE_CATEGORIE, AIDE_DATE_PRESTATION, CATEGORIES_OPERATION, CHAMPS_DATES_EN_TETE, LIBELLES_CATEGORIE, OPTION_PROPOSITION, RAPPEL_A_CHOISIR,
+  AIDE_CATEGORIE, AIDE_DATE_PRESTATION, categoriesOffertes, CHAMPS_DATES_EN_TETE, LIBELLES_CATEGORIE, OPTION_PROPOSITION, RAPPEL_A_CHOISIR,
   RAPPEL_ECART, RENVOI_MENTIONS_ECHEANCE, RENVOI_MENTIONS_ENGAGEMENT_RESTANT, champsEnTeteModifies, controleEnTete, estCategorie, etatCategorie, lectureEnTete, libelleProposition,
   naturesDesLignes, saisieDeLaPiece, type PieceEnTete, type SaisieEnTete,
 } from '../lib/enTeteFacture';
 import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
 import { ChoixLocationFinancee, LocationFinanceeLue } from './ChoixLocationFinancee';
+import { AIDE_CATEGORIE_IMPOSEE } from '../lib/locationMateriel';
 
 // Panneau « En-tête de la facture » d'une pièce (lot FE-2c-2 ; cadrage v2, § 2), sous la liste des factures, comme « Lignes et
 // TVA » : toute pièce, brouillon ou non (MC-23, choix par défaut, à confirmer).
@@ -19,7 +20,7 @@ import { ChoixLocationFinancee, LocationFinanceeLue } from './ChoixLocationFinan
 // - Autre pièce : catégorie retenue à l'émission, référence, période et date, en lecture.
 // - Depuis K-6d-2 : location financée liée d'une pièce hors affaire, au choix sur le brouillon (clé `locationFinanceeId` de la
 //   même route, null pour retirer le lien), en lecture sinon ; rappel de l'adresse de livraison (`signalLivraison`).
-export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; signalLivraison?: string | null; engagementRestant?: boolean; locationFinanceeId?: string | null; client?: { id: string } };
+export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; signalLivraison?: string | null; categorieImposee?: string | null; engagementRestant?: boolean; locationFinanceeId?: string | null; client?: { id: string } };
 
 export function BoutonEnTeteFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
   return <button type="button" className="btn btn-secondary" aria-label={`En-tête de ${libellePiece}`} aria-expanded={ouvert} aria-controls="en-tete-facture" onClick={onBasculer}><FileText size={16} /> En-tête</button>;
@@ -123,8 +124,9 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
             <select id={`${id}-categorie`} className="form-input w-full sm:w-auto" value={saisie.categorieOperation}
               onChange={(e) => setSaisie((actuelle) => ({ ...actuelle, categorieOperation: estCategorie(e.target.value) ? e.target.value : '' }))}>
               <option value="">{OPTION_PROPOSITION}</option>
-              {CATEGORIES_OPERATION.map((code) => <option key={code} value={code}>{LIBELLES_CATEGORIE[code]}</option>)}
+              {categoriesOffertes(piece.categorieImposee).map((code) => <option key={code} value={code}>{LIBELLES_CATEGORIE[code]}</option>)}
             </select>
+            {piece.categorieImposee && <p className="text-sm text-gray-600 m-0">{AIDE_CATEGORIE_IMPOSEE}</p>}
             {etat.ecart && <p className="text-sm text-amber-800 m-0">{RAPPEL_ECART}</p>}
             {aChoisirEnregistre && <p className="text-sm text-amber-800 m-0">{RAPPEL_A_CHOISIR}</p>}
             <p className="text-sm text-gray-600 m-0">{AIDE_CATEGORIE}</p>

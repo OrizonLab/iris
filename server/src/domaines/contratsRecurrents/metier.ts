@@ -6,6 +6,7 @@ import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { auteurJournalSav } from '../interventions/metier';
 import { type RemisesSociete, contratRemisable, tauxRemiseSociete } from './remise';
 import { REFUS_TAUX_AUGMENTATION, REFUS_TAUX_AUGMENTATION_MAINTENANCE, lireTauxAugmentation } from './augmentation';
+import { REFUS_LOCATION_MATERIEL_TYPE, REFUS_LOCATION_MATERIEL_VALEUR } from './locationMateriel';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1 ; option A, réponses de Nelson du 28-11-2026) :
 // lecture et contrôle des saisies, journal et verrou. Lignes de prix depuis le sous-lot K-1a-2 (jointure de la
@@ -146,6 +147,15 @@ export function lireRegimeConsommateur(body: Record<string, unknown>, typeClient
   return regime;
 }
 
+// Location de matériel en propre (lot K-6c ; locationMateriel.ts) : un booléen, vrai seulement pour un abonnement ; absent à
+// la création, faux. Relue à la modification seulement si la clé est envoyée.
+export function lireLocationMateriel(value: unknown, type: string): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value !== 'boolean') throw new SaisieContratRecurrentInvalide(REFUS_LOCATION_MATERIEL_VALEUR);
+  if (value && type !== 'ABONNEMENT') throw new SaisieContratRecurrentInvalide(REFUS_LOCATION_MATERIEL_TYPE);
+  return value;
+}
+
 // Remise pour paiement d'avance saisie (correctif des montants du 05-12-2026) : vide (absente, null ou chaîne vide) veut
 // dire « sans remise » ; sinon un pourcentage, deux décimales au plus, d'au moins 0 et de moins de 100 (CHECK en base).
 export function lireTauxRemise(value: unknown): number | null {
@@ -177,7 +187,8 @@ export function lireSaisieCreation(body: Record<string, unknown>, reglages: Regl
   const dateDebut = dateIsoStricte(body.dateDebut);
   if (!dateDebut) throw new SaisieContratRecurrentInvalide('La date de début doit être valide au format JJ-MM-AAAA.');
   const dateSignature = lireDateSignature(body.dateSignature);
-  return { type, libelle, dateDebut, dateSignature, ...lireOptionsContrat(body, type, reglages) };
+  const locationMateriel = lireLocationMateriel(body.locationMateriel, type);
+  return { type, libelle, dateDebut, dateSignature, locationMateriel, ...lireOptionsContrat(body, type, reglages) };
 }
 
 // Options de facturation et du cycle de vie d'un contrat d'un type donné, lues comme à sa création (ci-dessus) : périodicité,
@@ -253,7 +264,7 @@ export function lireModification(body: Record<string, unknown>, actuel: ContratM
   const donnees: {
     libelle?: string; dateSignature?: string | null; periodiciteFacturationMois?: number; terme?: string;
     dureeEngagementMois?: number | null; reconductionTacite?: boolean | null; tauxRemise?: number | null;
-    preavisMois?: number; dureeReconductionMois?: number | null; regimeConsommateur?: boolean;
+    preavisMois?: number; dureeReconductionMois?: number | null; regimeConsommateur?: boolean; locationMateriel?: boolean;
   } = {};
   if (aLaCle(body, 'libelle')) donnees.libelle = lireLibelle(body.libelle);
   if (aLaCle(body, 'dateSignature')) donnees.dateSignature = lireDateSignature(body.dateSignature);
@@ -291,6 +302,8 @@ export function lireModification(body: Record<string, unknown>, actuel: ContratM
   }
   if (aLaCle(body, 'preavisMois')) donnees.preavisMois = lirePreavis(body.preavisMois, bornes);
   if (aLaCle(body, 'regimeConsommateur')) donnees.regimeConsommateur = lireRegimeConsommateur(body, typeClient ?? '');
+  // Location de matériel en propre (lot K-6c) : figée, comme les autres options, dès qu'une facture d'échéance existe.
+  if (aLaCle(body, 'locationMateriel')) donnees.locationMateriel = lireLocationMateriel(body.locationMateriel, actuel.type);
   const periodicite = donnees.periodiciteFacturationMois ?? actuel.periodiciteFacturationMois;
   const terme = donnees.terme ?? actuel.terme;
   const changement = periodicite !== actuel.periodiciteFacturationMois || terme !== actuel.terme;
@@ -318,7 +331,7 @@ export function modificationSansEffet(
   contrat: {
     libelle: string; dateSignature: Date | null; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null;
     reconductionTacite: boolean | null; tauxRemise: unknown; preavisMois: number | null; dureeReconductionMois: number | null;
-    regimeConsommateur: boolean | null;
+    regimeConsommateur: boolean | null; locationMateriel: boolean;
   },
 ): boolean {
   const tauxEnPlace = contrat.tauxRemise === null || contrat.tauxRemise === undefined ? null : Number(String(contrat.tauxRemise));
@@ -331,7 +344,8 @@ export function modificationSansEffet(
     && (donnees.tauxRemise === undefined || donnees.tauxRemise === tauxEnPlace)
     && (donnees.preavisMois === undefined || donnees.preavisMois === contrat.preavisMois)
     && (donnees.dureeReconductionMois === undefined || donnees.dureeReconductionMois === contrat.dureeReconductionMois)
-    && (donnees.regimeConsommateur === undefined || donnees.regimeConsommateur === contrat.regimeConsommateur);
+    && (donnees.regimeConsommateur === undefined || donnees.regimeConsommateur === contrat.regimeConsommateur)
+    && (donnees.locationMateriel === undefined || donnees.locationMateriel === contrat.locationMateriel);
 }
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'

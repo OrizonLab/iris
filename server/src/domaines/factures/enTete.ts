@@ -275,27 +275,30 @@ export function signalTypePays(typeClient: string | null | undefined, codePays: 
 
 // Lecture propre à la liste des factures (sans élargir factureInclude) : ce qu'il faut aux deux signaux du brouillon.
 export const SELECTION_SIGNAUX = {
-  id: true, statut: true, origine: true,
+  id: true, statut: true, origine: true, type: true,
   client: { select: { typeClient: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1, select: { codePays: true } }, ...SELECTION_FINANCEUR_LIVRAISON } },
   intervention: { select: { siteId: true } }, contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
-  contratRecurrent: { select: { type: true, contratMaintenance: { select: { siteId: true } } } },
+  contratRecurrent: { select: { type: true, locationMateriel: true, contratMaintenance: { select: { siteId: true } } } },
   // Lot K-6d-1 : rappel de l'adresse de livraison d'une facture au financeur (./locationFinancee.ts).
   ...SELECTION_SIGNAL_LIVRAISON,
 } as const;
 // Ajoute `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), texte ou null, à chaque pièce de la liste, en une
 // lecture pour tous ses brouillons.
 // Depuis K-6d-1, `signalLivraison` (./locationFinancee.ts) : adresse de livraison d'une facture hors affaire au financeur.
-export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null; signalLivraison: string | null }>> {
+// Depuis K-6c, `categorieImposee` : « S » pour un brouillon de facture d'une location de matériel en propre, dont B et M sont
+// refusées (contratsRecurrents/locationMateriel.ts) ; ni proposition ni rappel, l'écran n'offre que S et la proposition.
+export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null; signalLivraison: string | null; categorieImposee: string | null }>> {
   const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
   const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAUX }) : [];
   const signaux = new Map(lus.map((piece) => [piece.id, {
     signalLieuTravaux: signalLieuTravaux(piece),
     signalTypePays: piece.statut === 'BROUILLON' ? signalTypePays(piece.client?.typeClient, piece.client?.sites[0]?.codePays) : null,
     signalLivraison: signalLivraisonLocation(piece, livraisonDeBiensPossible(piece.lignes.map((l) => l.nature), piece.categorieOperation)),
+    categorieImposee: piece.type === 'FACTURE' && piece.contratRecurrent?.locationMateriel ? 'S' : null,
   }]));
   return factures.map((f) => ({
     ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null,
-    signalLivraison: signaux.get(f.id)?.signalLivraison ?? null,
+    signalLivraison: signaux.get(f.id)?.signalLivraison ?? null, categorieImposee: signaux.get(f.id)?.categorieImposee ?? null,
   }));
 }
 
