@@ -1,7 +1,7 @@
 import { dateIsoStricte } from '../../commun/dates';
 import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { finEngagement } from './echeancier';
-import { SaisieContratRecurrentInvalide, lireDateSignature, lireLibelle, texteSansControle } from './metier';
+import { SaisieContratRecurrentInvalide, lireDateSignature, lireLibelle, lireLocationMateriel, texteSansControle } from './metier';
 
 // Location financée (lot K-6a ; réponses de Nelson du 25-12-2026 aux questions Q-K6-1 à Q-K6-5, issue #1049). Le financeur
 // achète le matériel à l'entreprise, le loue au client et lui facture les loyers (Q-K6-1, « Le financeur »). Iris n'en tient
@@ -105,6 +105,7 @@ function lireDuree(value: unknown, bornes: Bornes): number {
 // se lisent dans la route, sous la transaction. Aucune valeur par défaut (« pas de valeurs par defaut », réponse du 28-11-2026).
 export function lireSaisieLocation(body: Record<string, unknown>, bornes: Bornes) {
   if (cleHorsLocationEnvoyee(body)) throw new SaisieContratRecurrentInvalide(REFUS_HORS_LOCATION);
+  lireLocationMateriel(body.locationMateriel, TYPE_LOCATION); // Case de l'abonnement (lot K-6c) : refusée si cochée.
   if (Array.isArray(body.lignes) ? body.lignes.length > 0 : !vide(body.lignes)) throw new SaisieContratRecurrentInvalide(REFUS_LIGNES_LOCATION);
   const libelle = lireLibelle(body.libelle);
   const dateDebut = dateIsoStricte(body.dateDebut);
@@ -133,6 +134,7 @@ export type ModificationLocation = {
 };
 export function lireModificationLocation(body: Record<string, unknown>, bornes: Bornes): ModificationLocation {
   if (cleHorsLocationEnvoyee(body)) throw new SaisieContratRecurrentInvalide(REFUS_HORS_LOCATION);
+  lireLocationMateriel(body.locationMateriel, TYPE_LOCATION); // Case de l'abonnement (lot K-6c) : refusée si cochée.
   const donnees: ModificationLocation = {};
   if (aLaCle(body, 'libelle')) donnees.libelle = lireLibelle(body.libelle);
   if (aLaCle(body, 'dateSignature')) donnees.dateSignature = lireDateSignature(body.dateSignature);

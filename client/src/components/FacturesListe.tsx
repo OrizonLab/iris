@@ -69,7 +69,7 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                 <td className="p-3">{facture.origine === 'HORS_AFFAIRE' ? `Hors affaire — ${facture.motifHorsAffaire || ''}` : libelleOrigineFacture(facture.origine)}{facture.tempsPasse && <span className="block text-xs text-gray-600">Au temps passé</span>}
                   {facture.origine === 'CONTRAT_RECURRENT' && facture.periodeDebut && facture.periodeFin && <span className="block text-xs text-gray-600">{periodeCouverteLisible(facture.periodeDebut, facture.periodeFin)}</span>}
                   {/* Catégorie que l'émission retiendra, visible avant « Émettre » (RF-1a de l'avis sur #876 ; MC-29, choix par défaut, à confirmer). */}
-                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && <span className="block text-xs text-gray-600">{ligneCategorieListe(naturesDesLignes(facture.lignes), facture.categorieOperation)}</span>}
+                  {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && <span className="block text-xs text-gray-600">{ligneCategorieListe(naturesDesLignes(facture.lignes), facture.categorieOperation, facture.categorieImposee ?? null)}</span>}
                   {/* Lieu des travaux d'un brouillon d'un particulier : absent (FE-2d-1, QF-2 A) ou rappel hors affaire (lot QL-1) ; texte du serveur, non bloquant. */}
                   {facture.statut === 'BROUILLON' && facture.signalLieuTravaux && <span className="block text-xs text-amber-800">{facture.signalLieuTravaux}</span>}
                   {facture.statut === 'BROUILLON' && facture.signalTypePays && <span className="block text-xs text-amber-800">{facture.signalTypePays}</span>}

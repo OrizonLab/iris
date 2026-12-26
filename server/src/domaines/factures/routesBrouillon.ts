@@ -8,6 +8,7 @@ import { decimalToNumber } from '../../commun/montants';
 import { jourFr } from '../contratsRecurrents/facturationCalcul';
 import { type DatesBrouillonEcheance, REFUS_PERIODE_INVERSEE, controlerDatesBrouillonEcheance, refusDateHorsPeriode } from '../contratsRecurrents/facturation';
 import { controlerDatesBrouillonEngagementRestant } from '../contratsRecurrents/engagementRestant';
+import { REFUS_CATEGORIE_LOCATION_MATERIEL, categorieRefuseeLocationMateriel } from '../contratsRecurrents/locationMateriel';
 import { FactureRattachementRefuse, factureInclude } from './metier';
 import { REFUS_LOCATION_HORS_AFFAIRE, exigerLocationDuFinanceur, lireLocationFinanceeId, locationLisible } from './locationFinancee';
 import { pieceVisible } from './droits';
@@ -133,6 +134,10 @@ export function enregistrerRouteBrouillonFacture(app: Express): void {
           }
         }
         const changes = CHAMPS.filter((champ) => apres[champ] !== avant[champ]);
+        // Location de matériel en propre (lot K-6c ; R-K6-1) : ni B ni M sur une facture du contrat ; la proposition (lignes
+        // PRESTATION) et S restent admises. Même garde en base (garder_categorie_location_materiel).
+        if (changes.includes('categorieOperation') && facture.type === 'FACTURE' && facture.contratRecurrentId && categorieRefuseeLocationMateriel(apres.categorieOperation)
+          && await tx.contratRecurrent.count({ where: { id: facture.contratRecurrentId, locationMateriel: true } })) return refuser(400, REFUS_CATEGORIE_LOCATION_MATERIEL);
         if (avecLocation && facture.origine !== 'HORS_AFFAIRE') return refuser(400, REFUS_LOCATION_HORS_AFFAIRE);
         const locationChange = avecLocation && locationDemandee !== facture.locationFinanceeId;
         if (!changes.length && !locationChange) return refuser(409, 'Le brouillon est inchangé.');

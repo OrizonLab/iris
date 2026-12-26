@@ -3,6 +3,7 @@ import { apiFetch } from '../api';
 import { useCompanyTimezone, useFuseauSocieteConnu } from '../companyTimezoneContext';
 import { companyDateInputValue } from '../lib/dateFormatting';
 import { AIDE_REGIME_ASSOCIATION, AIDE_REGIME_PARTICULIER, LIBELLE_REGIME, jourDe, regimePropose } from '../lib/contratsRecurrents';
+import { AIDE_LOCATION_MATERIEL, LIBELLE_LOCATION_MATERIEL } from '../lib/locationMateriel';
 
 export type CibleConversionDevis = 'INTERVENTION' | 'CONTRAT' | 'ABONNEMENT';
 type ClientDetail = {
@@ -41,6 +42,8 @@ export default function ConversionDevis({ devis, cible, onFermer, onConverti }: 
   const debutAnnonce = abonnement && devis.abonnement?.dateDebutPrevue ? jourDe(devis.abonnement.dateDebutPrevue) : '';
   const dejaConverti = (devis.conversions?.length ?? 0) > 0;
   const [regime, setRegime] = useState<'OUI' | 'NON' | ''>('');
+  // Location de matériel en propre (lot K-6c) : cochée à la conversion, avant toute facture d'échéance qui la figerait.
+  const [locationMateriel, setLocationMateriel] = useState(false);
 
   useEffect(() => {
     let actif = true;
@@ -68,6 +71,7 @@ export default function ConversionDevis({ devis, cible, onFermer, onConverti }: 
       delete corps.siteId;
       if (!debutAnnonce) corps.dateDebut = champs.dateDebut;
       if (regime && client?.typeClient !== 'PARTICULIER') corps.regimeConsommateur = regime === 'OUI';
+      if (locationMateriel) corps.locationMateriel = true;
     } else Object.assign(corps, {
       dateDebut: champs.dateDebut, periodiciteMois: Number(champs.periodiciteMois), dureePrevisionnelleMinutes: Number(champs.dureePrevisionnelleMinutes),
       politiqueMainOeuvre: champs.politiqueMainOeuvre, politiqueMateriel: champs.politiqueMateriel,
@@ -103,6 +107,9 @@ export default function ConversionDevis({ devis, cible, onFermer, onConverti }: 
       <label className="text-sm font-medium block">{LIBELLE_REGIME}<select required disabled={particulier} value={particulier ? 'OUI' : regime} onChange={e => setRegime(e.target.value as 'OUI' | 'NON' | '')} className="mt-1 w-full border rounded px-3 py-2"><option value="">Choisir…</option><option value="OUI">Oui</option><option value="NON" disabled={particulier}>Non</option></select>
         {particulier && <span className="block text-xs font-normal text-gray-500 mt-1">{AIDE_REGIME_PARTICULIER}</span>}
         {client?.typeClient === 'ASSOCIATION' && <span className="block text-xs font-normal text-gray-500 mt-1">{AIDE_REGIME_ASSOCIATION}</span>}
+      </label>
+      <label className="text-sm font-medium flex items-start gap-2"><input type="checkbox" className="mt-1" checked={locationMateriel} onChange={e => setLocationMateriel(e.target.checked)}/>
+        <span>{LIBELLE_LOCATION_MATERIEL}<span className="block text-xs font-normal text-gray-500 mt-1">{AIDE_LOCATION_MATERIEL}</span></span>
       </label>
     </> : client && <label className="text-sm font-medium block">Site<select name="siteId" defaultValue="" className="mt-1 w-full border rounded px-3 py-2"><option value="">{intervention ? 'Site (facultatif)' : 'Tous sites / site non précisé'}</option>{client.sites.map(site => <option key={site.id} value={site.id}>{site.nom} — {site.ville}</option>)}</select></label>}
     {intervention ? <div className="grid gap-3 sm:grid-cols-3">

@@ -16,6 +16,7 @@ import { aujourdhuiSociete, verrouillerContratRecurrent } from './metier';
 import { EcheancierHorsLimites } from './echeancier';
 import { centimesDe, jourFr, sousLigneEcheance } from './facturationCalcul';
 import { alertesMentionsEtDebits } from './facturation';
+import { natureLigneFacture } from './locationMateriel';
 import {
   type EngagementRestant, EngagementRestantRefuse, calculerEngagementRestant, designationLigneEngagementRestant, mentionEngagementRestant,
   traceEngagementRestant,
@@ -89,7 +90,7 @@ async function lireEngagement(tx: Prisma.TransactionClient, contratId: string, m
 type Lecture = Awaited<ReturnType<typeof lireEngagement>>;
 
 // Lignes de la facture : une par ligne à facturer, quantité 1, prix unitaire et total HT égaux au net ; sous-ligne de remise et
-// de quantité (RC-3), comme la facture d'échéance.
+// de quantité (RC-3), comme la facture d'échéance ; nature PRESTATION pour une location de matériel en propre (lot K-6c).
 function preparerFacture(lecture: Lecture) {
   const parId = new Map(lecture.contrat.lignes.map((l) => [l.id, l]));
   const lignes = lecture.calcul.lignes.filter((l) => l.aFacturer).map((calcul, ordre) => {
@@ -98,7 +99,7 @@ function preparerFacture(lecture: Lecture) {
       calcul, contrat,
       facture: {
         ordre, designation: designationLigneEngagementRestant({ designation: contrat.designation, quantite: contrat.quantite, unite: contrat.unite }, calcul.debut, calcul.fin, lecture.effet),
-        nature: contrat.nature, quantite: 1, prixUnitaireHt: calcul.montantHt, tauxTva: calcul.tauxTva,
+        nature: natureLigneFacture(contrat.nature, lecture.contrat.locationMateriel), quantite: 1, prixUnitaireHt: calcul.montantHt, tauxTva: calcul.tauxTva,
         totalHt: calcul.montantHt, totalTtc: centimesTtcLigne(calcul.montantHt, calcul.tauxTva), unite: uniteLigneEcheance(contrat),
       },
       sousLigne: sousLigneEcheance({ quantite: contrat.quantite, prixUnitaireHt: contrat.prixUnitaireHt, periodePrix: contrat.periodePrix, montantBaseHt: calcul.montantBaseHt, remiseHt: calcul.remiseHt, montantHt: calcul.montantHt }),

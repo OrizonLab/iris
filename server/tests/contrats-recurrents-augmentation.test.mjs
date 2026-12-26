@@ -70,7 +70,9 @@ const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049) : le site de livraison
 // d'une location (`siteLivraison`, `siteLivraisonId`), null pour un autre type (location-facture-financeur.test.mjs).
 // La fiche porte aussi ses factures au financeur (`facturesFinanceur`, null hors location), calculées à la lecture.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier',
+// Lot K-6c : la location de matériel en propre d'un abonnement (`locationMateriel`, faux pour un autre type), éprouvée par
+// contrats-recurrents-location-materiel.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme',
   'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];

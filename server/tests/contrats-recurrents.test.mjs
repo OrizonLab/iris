@@ -130,7 +130,9 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // `resiliationEnvoyeeLe`), null sans résiliation, éprouvés par contrats-recurrents-confirmation-resiliation.test.mjs.
 // Lot K-6a : le financeur (avec la raison sociale de sa fiche client), son identifiant, le numéro de dossier et le loyer
 // indicatif d'une location financée, null pour un autre type, éprouvés par contrats-recurrents-location.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+// Lot K-6c : la location de matériel en propre d'un abonnement (`locationMateriel`, faux pour un autre type), éprouvée par
+// contrats-recurrents-location-materiel.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix. Lot K-6a : et la
 // date de fin d'une location (null pour un autre type), calculée à la lecture.
 // Lot K-6d-1 : la fiche (GET /api/contrats-recurrents/:id) porte aussi `facturesFinanceur` (factures au financeur d'une location,
@@ -503,7 +505,7 @@ if (!TEST_DATABASE_URL) {
         // Lot K-6d-1 : ni site de livraison hors location.
         assert.equal(res.body.siteLivraison, null, `${compte} : hors location, aucun site de livraison`);
         const relu = json(await ligneContrat(res.body.id));
-        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, financeurId: null, numeroDossier: null, loyerHt: null, siteLivraisonId: null, ...attendus[i] }, `${compte} : ligne relue en base`);
+        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, financeurId: null, numeroDossier: null, loyerHt: null, siteLivraisonId: null, locationMateriel: false, ...attendus[i] }, `${compte} : ligne relue en base`);
         assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes', 'financeur', 'dateFinLocation', 'siteLivraison']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
         assert.deepEqual(contenu(nouvelles[0]), entreeRecurrent(res.body.id, 'CREATION', auteur, null, sansFinLocation(res.body), null), `${compte} : entrée de création`);

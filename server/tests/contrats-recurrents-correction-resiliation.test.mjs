@@ -112,7 +112,9 @@ const CANAL = ['resiliationCanal', 'resiliationCanalPrecision', 'resiliationEnvo
 // Lot K-6d-1 (adresse de livraison du locataire sur la facture au financeur ; réserve R-K6-3, #1049) : le site de livraison
 // d'une location (`siteLivraison`, `siteLivraisonId`), null pour un autre type (location-facture-financeur.test.mjs).
 const LOCATION = ['financeur', 'financeurId', 'numeroDossier', 'loyerHt', 'siteLivraison', 'siteLivraisonId'];
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', ...LOCATION, 'id', 'libelle',
+// Lot K-6c : la location de matériel en propre d'un abonnement (`locationMateriel`, faux pour un autre type), éprouvée par
+// contrats-recurrents-location-materiel.test.mjs.
+const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', ...LOCATION, 'id', 'libelle', 'locationMateriel',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', ...RESIL, ...CORRECTION, ...CANAL, 'resiliationJusquAuTerme', 'resiliationTermeLe', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'].sort();
 const sans = (objet, cles) => Object.fromEntries(Object.entries(objet).filter(([cle]) => !cles.includes(cle)));
 const choisir = (objet, cles) => Object.fromEntries(cles.map((cle) => [cle, objet[cle]]));

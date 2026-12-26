@@ -10,6 +10,7 @@
 import { fmtEuroCentime, fmtPourcentage, fmtQuantite, toDateFrancaise } from './formats';
 import { formatCompanyDateTime, jourCivilEntrepriseIso, jourFrancais } from './dateFormatting';
 import { valeurSaisie } from './mainOeuvre';
+import { LIBELLE_LOCATION_MATERIEL } from './locationMateriel';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
 import type { FactureDeLaPeriode, FactureDeLEcheance, StatutFacturation } from './factureEcheance';
 
@@ -40,6 +41,8 @@ export type ContratRecurrent = {
   tauxAugmentation?: number | null;
   // Options du cycle de vie (lot K-3a-1) : null sur un contrat créé avant le lot (« non renseigné »).
   preavisMois?: number | null; dureeReconductionMois?: number | null; regimeConsommateur?: boolean | null;
+  // Location de matériel en propre (lot K-6c ; lib/locationMateriel.ts) : abonnement seulement.
+  locationMateriel?: boolean;
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
   resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
@@ -432,10 +435,12 @@ export type OptionsSaisies = {
   engagement: 'SANS' | 'AVEC' | ''; dureeEngagementMois: string; reconductionTacite: 'OUI' | 'NON' | ''; tauxRemise: string;
   // Lot K-3a-1 : préavis et durée de reconduction en mois, tels que tapés ; régime vide tant qu'il n'est pas choisi.
   preavisMois: string; dureeReconductionMois: string; regimeConsommateur: 'OUI' | 'NON' | '';
+  // Lot K-6c : location de matériel en propre (abonnement seulement).
+  locationMateriel: boolean;
 };
 export const optionsVides = (): OptionsSaisies => ({
   libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
-  preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+  preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', locationMateriel: false,
 });
 export const optionsDe = (c: ContratRecurrent): OptionsSaisies => ({
   libelle: c.libelle, dateSignature: saisieDe(c.dateSignature), periodiciteFacturationMois: String(c.periodiciteFacturationMois),
@@ -445,6 +450,7 @@ export const optionsDe = (c: ContratRecurrent): OptionsSaisies => ({
   preavisMois: c.preavisMois === null || c.preavisMois === undefined ? '' : String(c.preavisMois),
   dureeReconductionMois: c.dureeReconductionMois === null || c.dureeReconductionMois === undefined ? '' : String(c.dureeReconductionMois),
   regimeConsommateur: c.regimeConsommateur === null || c.regimeConsommateur === undefined ? '' : c.regimeConsommateur ? 'OUI' : 'NON',
+  locationMateriel: c.locationMateriel === true,
 });
 // Remise envoyée : la saisie telle que tapée, ou null (vide : sans remise) ; null hors d'un contrat remisable.
 const remiseEnvoyee = (o: OptionsSaisies, type: TypeContratRecurrent | '') =>
@@ -482,6 +488,7 @@ export function corpsCreation(
   }
   corps.preavisMois = o.preavisMois;
   if (o.regimeConsommateur) corps.regimeConsommateur = o.regimeConsommateur === 'OUI';
+  if (entete.type === 'ABONNEMENT' && o.locationMateriel) corps.locationMateriel = true;
   if (lignes.length) corps.lignes = lignes.map((l) => corpsLigne(l, contexte));
   return corps;
 }
@@ -509,6 +516,7 @@ export function corpsModification(avant: OptionsSaisies, apres: OptionsSaisies, 
   }
   if (apres.preavisMois.trim() !== avant.preavisMois.trim()) corps.preavisMois = apres.preavisMois;
   if (apres.regimeConsommateur && apres.regimeConsommateur !== avant.regimeConsommateur) corps.regimeConsommateur = apres.regimeConsommateur === 'OUI';
+  if (apres.locationMateriel !== avant.locationMateriel) corps.locationMateriel = apres.locationMateriel;
   const periodiciteOuTerme = apres.periodiciteFacturationMois !== avant.periodiciteFacturationMois || apres.terme !== avant.terme;
   if ((periodiciteOuTerme && type === 'ABONNEMENT') || (apres.tauxRemise ?? '').trim() !== (avant.tauxRemise ?? '').trim()) corps.tauxRemise = remiseEnvoyee(apres, type);
   return corps;
@@ -532,6 +540,7 @@ function valeurOption(cle: string, v: unknown): string {
     case 'preavisMois': return Number(v) === 0 ? 'Aucun préavis' : `${Number(v)} mois`;
     case 'dureeReconductionMois': return `${Number(v)} mois`;
     case 'regimeConsommateur': return v === true ? 'Oui' : 'Non';
+    case 'locationMateriel': return v === true ? 'Oui' : 'Non';
     // Location financée (lot K-6b) : loyer HT indicatif.
     case 'loyerHt': return fmtEuroCentime(Number(v));
     default: return String(v);
@@ -541,6 +550,7 @@ const LIBELLES_OPTION: Record<string, string> = {
   libelle: 'Libellé', dateSignature: 'Date de signature', periodiciteFacturationMois: 'Périodicité de facturation',
   terme: 'Terme', dureeEngagementMois: 'Engagement', reconductionTacite: 'Reconduction tacite', tauxRemise: LIBELLE_REMISE,
   dureeReconductionMois: LIBELLE_DUREE_RECONDUCTION, preavisMois: LIBELLE_PREAVIS, regimeConsommateur: LIBELLE_REGIME,
+  locationMateriel: LIBELLE_LOCATION_MATERIEL,
   // Location financée (lot K-6b).
   numeroDossier: 'Numéro de dossier', loyerHt: 'Loyer indicatif HT',
 };
@@ -574,7 +584,8 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
         return [`Location financée « ${texte(apres?.libelle)} » créée${financeur ? `, financeur ${financeur}` : ''}, dossier n° ${texte(apres?.numeroDossier)}.`];
       }
       const lignes = Array.isArray(apres?.lignes) ? (apres!.lignes as unknown[]).length : 0;
-      return [`Contrat « ${texte(apres?.libelle)} » créé${lignes ? `, avec ${lignes} ligne${lignes > 1 ? 's' : ''}` : ', sans ligne'}.`];
+      const location = apres?.locationMateriel === true ? `, ${LIBELLE_LOCATION_MATERIEL.toLocaleLowerCase('fr-FR')}` : '';
+      return [`Contrat « ${texte(apres?.libelle)} » créé${location}${lignes ? `, avec ${lignes} ligne${lignes > 1 ? 's' : ''}` : ', sans ligne'}.`];
     }
     case 'MODIFICATION': {
       const libelles = apres?.type === 'LOCATION' ? LIBELLES_OPTION_LOCATION : LIBELLES_OPTION;

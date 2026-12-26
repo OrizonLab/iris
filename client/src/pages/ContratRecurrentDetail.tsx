@@ -6,6 +6,7 @@ import { gereLesFactures } from '../lib/droits';
 import { DialogueMotif } from '../components/DialogueMotif';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
 import { FormulaireLocation } from '../components/FormulaireLocation';
+import { LIBELLE_LOCATION_MATERIEL, libelleLocationMateriel } from '../lib/locationMateriel';
 import { AIDE_FACTURES_FINANCEUR, LIBELLE_FACTURES_FINANCEUR, lignesFicheLocation, MENTION_LOYERS_LOCATION, pieceFinanceurLisible } from '../lib/financeurs';
 import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
 import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
@@ -119,6 +120,8 @@ export default function ContratRecurrentDetail() {
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_REMISE, libelleRemiseContrat(contrat)] as [string, string]] : []),
     // Augmentation annuelle (K-4a) : abonnement seulement ; 0 : aucune augmentation.
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_AUGMENTATION, augmentationLisible(contrat.tauxAugmentation)] as [string, string]] : []),
+    // Location de matériel en propre (K-6c) : abonnement seulement.
+    ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_LOCATION_MATERIEL, libelleLocationMateriel(contrat)] as [string, string]] : []),
   ];
   const contexte = { type: contrat.type, terme: contrat.terme, periodiciteFacturationMois: contrat.periodiciteFacturationMois, tauxRemise: contrat.tauxRemise };
 

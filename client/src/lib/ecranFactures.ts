@@ -68,6 +68,8 @@ export type Facture = {
   // serveur) et location financée liée (identifiant, null sans lien).
   signalLivraison?: string | null;
   locationFinanceeId?: string | null;
+  // Catégorie imposée d'un brouillon de facture d'une location de matériel en propre (lot K-6c ; « S », null sinon).
+  categorieImposee?: string | null;
   client: Client;
   // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
   lignes: LigneTva[];

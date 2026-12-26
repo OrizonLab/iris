@@ -250,7 +250,7 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
       Client: client.raisonSociale, Type: 'Abonnement', Statut: 'Actif', 'Date de début': '15-03-2099', 'Date de signature': '—',
       'Périodicité de facturation': 'Annuelle', Terme: 'À échoir', Engagement: '24 mois', 'Reconduction tacite': 'Non',
       'Durée de chaque reconduction': '—', 'Préavis de résiliation': 'Aucun préavis', 'Client consommateur ou non-professionnel': 'Non',
-      'Remise pour paiement d’avance': '10 %', 'Augmentation annuelle': 'Aucune (0 %)',
+      'Remise pour paiement d’avance': '10 %', 'Augmentation annuelle': 'Aucune (0 %)', 'Location de matériel en propre': 'Non',
     });
     expect(await sectionLignes(page).locator('thead th').allTextContents()).toEqual(['Désignation', 'Nature', 'Quantité', 'Prix unitaire HT', 'Prix de la ligne HT', 'TVA', 'Début', 'Fin', 'Actions']);
     const ficheL1 = (periode: string) => [

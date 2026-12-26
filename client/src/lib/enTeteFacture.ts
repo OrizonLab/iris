@@ -73,13 +73,18 @@ export const RAPPEL_A_CHOISIR = 'À choisir : l’émission sera refusée tant q
 // (exception à Q12 A décidée par Nelson le 15-12-2026, « Oui aux deux »). Texte : choix d'affichage par défaut, à confirmer.
 export const AIDE_CATEGORIE = 'La catégorie d’opération ne change aucun montant ; elle est imprimée sur la facture et sur ses avoirs.';
 export const OPTION_PROPOSITION = 'Proposition d’après les lignes';
+// Catégories offertes par le panneau : toutes, ou la seule catégorie imposée (lot K-6c ; le serveur refuse les autres).
+export const categoriesOffertes = (imposee: string | null | undefined): CategorieOperation[] =>
+  CATEGORIES_OPERATION.filter((code) => !imposee || code === imposee);
 export const SUFFIXE_ECART = ' — s’écarte de la proposition d’après les lignes';
 // Libellé de la proposition dans le panneau.
 export function libelleProposition(proposition: 'B' | 'S' | null): string {
   return proposition ? LIBELLES_CATEGORIE[proposition] : 'Aucune : les lignes mêlent prestations et articles';
 }
-// Ligne d'un brouillon de facture dans la liste (MC-29) : visible avant « Émettre », sans ouvrir le panneau.
-export function ligneCategorieListe(natures: readonly string[], choix: string | null | undefined): string {
+// Ligne d'un brouillon de facture dans la liste (MC-29) : visible avant « Émettre », sans ouvrir le panneau. Catégorie imposée
+// (lot K-6c, `categorieImposee` du serveur : facture d'une location de matériel en propre) : ni proposition ni choix.
+export function ligneCategorieListe(natures: readonly string[], choix: string | null | undefined, imposee: string | null = null): string {
+  if (imposee && estCategorie(imposee)) return `Catégorie d’opération : ${LIBELLES_CATEGORIE[imposee]} (imposée : location de matériel en propre)`;
   const etat = etatCategorie(natures, choix);
   if (etat.choix) return `Catégorie d’opération : ${LIBELLES_CATEGORIE[etat.choix]} (choix)${etat.ecart ? SUFFIXE_ECART : ''}`;
   if (etat.proposition) return `Catégorie d’opération : ${LIBELLES_CATEGORIE[etat.proposition]} (proposition)`;

@@ -62,7 +62,7 @@ const REFUS_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie 
 const REFUS_FIGES = 'Le client, le type et la date de début d’un contrat récurrent sont figés : annulez-le et créez-en un nouveau.';
 const CHAMPS_MODIFIABLES = [
   'libelle', 'dateSignature', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'reconductionTacite', 'tauxRemise',
-  'preavisMois', 'dureeReconductionMois', 'regimeConsommateur',
+  'preavisMois', 'dureeReconductionMois', 'regimeConsommateur', 'locationMateriel',
 ];
 const REFUS_RESILIATION_NOTEE = 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.';
 const REFUS_TAUX_PAR_SA_ROUTE = 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.';

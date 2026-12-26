@@ -1677,6 +1677,10 @@ model ContratRecurrent {
   // Client consommateur ou non-professionnel (droit de la consommation) : imposé pour un particulier, proposé pour une
   // association, au choix sinon (« Oui, association proposée »).
   regimeConsommateur         Boolean?
+  // Location de matériel en propre (lot K-6c ; Q-K6-4 « Oui, comme un abonnement ») : abonnement seulement (CHECK) ; ses
+  // factures naissent en nature PRESTATION et ne prennent ni la catégorie B ni M (R-K6-1 ; déclencheur sur Facture). Figée
+  // comme les autres options dès qu'une facture d'échéance non abandonnée existe.
+  locationMateriel           Boolean              @default(false)
   // Résiliation notée (lot K-3a-2a ; réponses de Nelson du 22-12-2026, issue #995) : toutes vides sans résiliation (CHECK en
   // base) ; une annulation les vide, le journal du contrat garde l'historique. Dates seules à minuit UTC. Initiative CLIENT |
   // SOCIETE ; nature ORDINAIRE (préavis du contrat) ou motif légal, sans préavis : DEFAUT_INFORMATION | RETRACTATION |

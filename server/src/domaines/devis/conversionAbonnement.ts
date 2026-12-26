@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { AuthRequest } from '../../http/auth';
 import { FUSEAU_HORAIRE_PAR_DEFAUT, dateIsoStricte, jourCivilEntreprise } from '../../commun/dates';
-import { CONTRAT_RECURRENT_FICHE_INCLUDE, journaliserContratRecurrent, lireLibelle, lireRegimeConsommateur } from '../contratsRecurrents/metier';
+import { CONTRAT_RECURRENT_FICHE_INCLUDE, journaliserContratRecurrent, lireLibelle, lireLocationMateriel, lireRegimeConsommateur } from '../contratsRecurrents/metier';
 import { ficheAvecPrixAffiches } from '../contratsRecurrents/remise';
 import { DevisSaisieError } from './metier';
 
@@ -22,7 +22,10 @@ import { DevisSaisieError } from './metier';
 //    autre date est refusée), sinon une date exigée, au plus tôt le jour de la signature (choix par défaut, à confirmer) ;
 //  - le régime du client (`regimeConsommateur`), absent du devis : lu comme à la création directe, imposé pour un
 //    particulier, proposé pour une association, exigé sinon (contratsRecurrents/metier.ts, lireRegimeConsommateur ;
-//    choix par défaut, à confirmer).
+//    choix par défaut, à confirmer) ;
+//  - la location de matériel en propre (`locationMateriel`, lot K-6c ; B1 du contrôle avant le lot) : cochée ici, et non
+//    après la création, puisqu'une facture d'échéance créée le jour même (facturation automatique) figerait la case avant
+//    qu'elle ne soit cochée (contratsRecurrents/locationMateriel.ts).
 // La date de signature du contrat est le jour civil de la signature du devis, dans le fuseau figé avec elle.
 // Le contrat naît actif, au nom du compte en session ; son entrée CREATION au journal porte l'origine (le motif de la
 // conversion : numéro et version du devis), comme celles de l'intervention et du contrat de maintenance issus d'un devis.
@@ -70,9 +73,10 @@ export async function creerAbonnementDuDevis(tx: Prisma.TransactionClient, req: 
   }
   const libelle = lireLibelle(typeof body.titre === 'string' && body.titre.trim() ? body.titre : devis.objet);
   const regimeConsommateur = lireRegimeConsommateur(body, devis.client.typeClient);
+  const locationMateriel = lireLocationMateriel(body.locationMateriel, 'ABONNEMENT');
   const auteurId = req.user!.id;
   const cree = await tx.contratRecurrent.create({ data: {
-    type: 'ABONNEMENT', libelle, dateDebut, dateSignature: signeLe, clientId: devis.clientId, createdById: auteurId, regimeConsommateur,
+    type: 'ABONNEMENT', libelle, dateDebut, dateSignature: signeLe, clientId: devis.clientId, createdById: auteurId, regimeConsommateur, locationMateriel,
     periodiciteFacturationMois: abonnement.periodiciteFacturationMois, terme: abonnement.terme,
     dureeEngagementMois: abonnement.dureeEngagementMois, reconductionTacite: abonnement.reconductionTacite,
     dureeReconductionMois: abonnement.dureeReconductionMois, preavisMois: abonnement.preavisMois,

@@ -25,6 +25,7 @@ import {
   sousLigneEcheance,
 } from './facturationCalcul';
 import { REFUS_FACTURE_LOCATION, estLocation } from './location';
+import { detailJournalLocationMateriel, natureLigneFacture } from './locationMateriel';
 
 // Facture d'une échéance d'un contrat récurrent (lot (k), sous-lot K-1b-1 ; option pour les débits K-1b-2 fondue). Ordre
 // de Nelson du 05-12-2026, bloc K-1b ; cadrage v4.1 du 11-12-2026, § 3.2. Les questions K-1b Q1 à Q9 sont sans réponse :
@@ -102,8 +103,9 @@ export async function echeancesFigees(tx: Prisma.TransactionClient, contratId: s
 
 // Lignes de la facture d'une période : quantité 1, prix unitaire et total HT égaux au montant de l'échéance (aucun
 // recalcul), nature et taux de la ligne du contrat, désignation avec la sous-période ; copies pour l'échéance facturée ;
-// sous-ligne et texte de régularisation résolu (paramètre en vigueur), pour l'aperçu.
-function preparerFacture(periode: PeriodeEcheancier, lignesContrat: LigneContrat[], mentionRegularisation: string) {
+// sous-ligne et texte de régularisation résolu (paramètre en vigueur), pour l'aperçu. Location de matériel en propre (lot
+// K-6c) : nature PRESTATION, quelle que soit celle de la ligne du contrat (R-K6-1 ; locationMateriel.ts).
+function preparerFacture(periode: PeriodeEcheancier, lignesContrat: LigneContrat[], mentionRegularisation: string, locationMateriel: boolean) {
   const parId = new Map(lignesContrat.map((l) => [l.id, l]));
   const lignes = periode.lignes.map((echeance, ordre) => {
     const contrat = parId.get(echeance.ligneId)!;
@@ -112,7 +114,7 @@ function preparerFacture(periode: PeriodeEcheancier, lignesContrat: LigneContrat
       echeance, contrat, prixAnnuelHt,
       facture: {
         ordre, designation: designationLigneFacture({ designation: contrat.designation, quantite: contrat.quantite, unite: contrat.unite }, echeance.debut, echeance.fin),
-        nature: contrat.nature, quantite: 1, prixUnitaireHt: echeance.montantHt, tauxTva: echeance.tauxTva,
+        nature: natureLigneFacture(contrat.nature, locationMateriel), quantite: 1, prixUnitaireHt: echeance.montantHt, tauxTva: echeance.tauxTva,
         totalHt: echeance.montantHt, totalTtc: centimesTtcLigne(echeance.montantHt, echeance.tauxTva), unite: uniteLigneEcheance(contrat),
       },
       sousLigne: sousLigneEcheance({ quantite: contrat.quantite, prixUnitaireHt: contrat.prixUnitaireHt, periodePrix: contrat.periodePrix, montantBaseHt: echeance.montantBaseHt, remiseHt: echeance.remiseHt, montantHt: echeance.montantHt }),
@@ -446,7 +448,7 @@ export async function creerFactureEcheance(
   }
   // 6. Il reste au moins une ligne sans facture (l'index du registre le garde aussi en base).
   if (!etat.lignesAFacturer.length) return refuser(409, REFUS_DEJA_FACTUREE);
-  const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+  const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT, contrat.locationMateriel);
   const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
   // 7. Total HT inchangé depuis l'aperçu, comparé en centimes (création à la demande seulement).
   if (totalHtAttendu !== null && centimesDe(prepare.totalHt) !== centimesDe(totalHtAttendu)) {
@@ -476,7 +478,7 @@ export async function creerFactureEcheance(
   })) });
   await tx.journalFacture.create({ data: {
     factureId: creee.id, acteurId: auteurId, action: 'CREATION_BROUILLON',
-    detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}${etat.complementaire ? ', facture complémentaire' : ''}${req ? '' : ', facturation automatique'}`,
+    detail: `Origine CONTRAT_RECURRENT, contrat ${contrat.libelle}, échéance du ${jourFr(periode.debut)} au ${jourFr(periode.fin)}${etat.complementaire ? ', facture complémentaire' : ''}${req ? '' : ', facturation automatique'}${detailJournalLocationMateriel(contrat.locationMateriel)}`,
   } });
   return creee;
 }
@@ -535,7 +537,7 @@ export function enregistrerRoutesFacturationEcheances(app: Express): void {
         // Lignes de la période sans facture vivante (toutes pour une première facture ; une facture complémentaire sinon).
         const factures = await facturesDuContrat(tx, contrat.id, req.user?.role, periode.debut);
         const etat = etatDePeriode(periode, factures, aujourdhui);
-        const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT);
+        const prepare = preparerFacture({ ...periode, lignes: etat.lignesAFacturer }, contrat.lignes, parametres?.mentionRegularisation ?? MENTION_REGULARISATION_PAR_DEFAUT, contrat.locationMateriel);
         const couverte = etat.complementaire ? joursFacturesDe(etat.lignesAFacturer) : { debut: periode.debut, fin: periode.fin };
         const ecart = ecartConcordance(echeancier.periodes, await echeancesFigees(tx, contrat.id), echeancier.finResiliation);
         return {
