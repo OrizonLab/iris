@@ -634,7 +634,7 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // Lot K-6b (écrans de la location financée ; choix par défaut 2 de #1049, à confirmer ; condition C-K6-1 de l'avis de
   // l'expert-comptable) : le loyer indicatif d'une location financée, au centime en devise suivi de « HT » et de sa période
   // (« 1 234,56 € HT par mois », loyerLisible), sur la fiche, comme les prix des lignes et le résumé de l'historique du même
-  // registre. Lecture écartée : la forme des documents (une location n'a ni échéancier ni facture dans Iris).
+  // registre. Lecture écartée : la forme des documents (une location n'a ni échéancier ni facture de loyer dans Iris ; K-6d-2).
   ['lib/financeurs.ts', 'centime en devise'],
   // Lot (k), sous-lot K-4b : la liste des augmentations annuelles à venir (pages/AugmentationsAbonnements.tsx), prix unitaires
   // et prix de la période avant et après l'augmentation, au centime en devise comme les prix des lignes de la fiche

@@ -22,7 +22,7 @@ import { fmtEuroCentime } from '../lib/formats';
 import { nouvelleCleEnvoi } from '../lib/cleEnvoi';
 import MentionsBrouillonEcheance from '../components/MentionsBrouillonEcheance';
 import { periodeDuAu, periodeEcheancierDeTrace } from '../lib/factureEcheance';
-import { formatDate, nouvelleLigne, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
+import { confirmationEmissionLivraison, formatDate, nouvelleLigne, type Facture, type Ligne, type Origine, type Source, type Trace } from '../lib/ecranFactures';
 import { FacturesAvoirPartiel } from '../components/FacturesAvoirPartiel';
 import { FacturesNouveauBrouillon } from '../components/FacturesNouveauBrouillon';
 import { FacturesListe } from '../components/FacturesListe';
@@ -377,6 +377,8 @@ export default function Factures() {
     if (origine === 'INTERVENTION') payload.interventionId = form.get('interventionId');
     if (origine === 'CONTRAT') payload.contratMaintenanceId = form.get('contratMaintenanceId');
     if (origine === 'HORS_AFFAIRE') payload.motifHorsAffaire = form.get('motifHorsAffaire');
+    // Location financée liée (lot K-6d-2), facultative : absente du corps si aucune n'est choisie.
+    if (origine === 'HORS_AFFAIRE' && form.get('locationFinanceeId')) payload.locationFinanceeId = form.get('locationFinanceeId');
 
     const res = await apiFetch('/factures', { method: 'POST', body: JSON.stringify(payload) });
     const data = await res.json();
@@ -395,6 +397,9 @@ export default function Factures() {
   };
 
   const emettre = async (facture: Facture) => {
+    // Rappel de l'adresse de livraison d'une facture au financeur (lot K-6d-2 ; R-1055-1, point 2) : repris dans la
+    // confirmation de l'émission, qui fige la pièce.
+    if (facture.signalLivraison && !window.confirm(confirmationEmissionLivraison(facture.signalLivraison))) return;
     setErreur('');
     setSucces('');
     const res = await apiFetch(`/factures/${facture.id}/emettre`, { method: 'POST' });

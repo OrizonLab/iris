@@ -51,7 +51,9 @@ export async function locationLisible(tx: Prisma.TransactionClient, locationId: 
 
 // --- Rappels du brouillon (choix par défaut 3 de K-6d, à confirmer : un signal, pas de refus d'émission, comme les autres
 // signaux du lieu, QL-1) : pour une livraison de biens (catégorie B ou M à l'émission, choisie ou déduite des lignes), seule
-// catégorie qui imprime l'adresse de livraison.
+// catégorie qui imprime l'adresse de livraison, ou, depuis K-6d-2, pour un brouillon de natures mêlées sans catégorie choisie
+// qui porte une ligne d'article (R-1055-1, point 3 ; ./enTete.ts, livraisonDeBiensPossible). Affichés dans la liste, dans
+// l'en-tête du brouillon et dans la confirmation de son émission (écran Factures, K-6d-2).
 export const SIGNAL_LIVRAISON_LOCATION = {
   SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.',
   // Location clôturée (le lien reste admis, choix par défaut 4) : elle ne se modifie plus (REFUS_TERMINAL de la modification
@@ -59,7 +61,7 @@ export const SIGNAL_LIVRAISON_LOCATION = {
   SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus ; la facture n’imprimera que l’adresse du financeur.',
   SANS_LIEN: 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.',
 } as const;
-// `livraisonDeBiens` : catégorie B ou M à l'émission, calculée par l'appelant (./enTete.ts, avecSignaux), qui importe ce module.
+// `livraisonDeBiens` : calculé par l'appelant (./enTete.ts, avecSignaux et livraisonDeBiensPossible), qui importe ce module.
 export type BrouillonLivraison = {
   statut: string; origine: string;
   locationFinancee: { siteLivraisonId: string | null; statut: string } | null;

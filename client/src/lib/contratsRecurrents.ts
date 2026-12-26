@@ -13,7 +13,8 @@ import { valeurSaisie } from './mainOeuvre';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
 import type { FactureDeLaPeriode, FactureDeLEcheance, StatutFacturation } from './factureEcheance';
 
-// LOCATION : location financée (lot K-6a ; écrans K-6b, lib/financeurs.ts), sans ligne, échéancier ni facture.
+// LOCATION : location financée (lot K-6a ; écrans K-6b, lib/financeurs.ts), sans ligne, échéancier ni facture de loyer ; factures
+// au financeur liées depuis K-6d (vente du matériel).
 export type TypeContratRecurrent = 'ABONNEMENT' | 'MAINTENANCE' | 'LOCATION';
 export type StatutContratRecurrent = 'ACTIF' | 'TERMINE' | 'ANNULE';
 export type TermeContrat = 'ECHU' | 'A_ECHOIR';
@@ -53,8 +54,14 @@ export type ContratRecurrent = {
   // par période et date de fin rendue par le serveur ; null ou absents pour un autre type.
   financeurId?: string | null; financeur?: { id: string; actif: boolean; client: { id: string; raisonSociale: string } } | null;
   numeroDossier?: string | null; loyerHt?: number | null; dateFinLocation?: string | null;
+  // Site de livraison d'une location financée (lot K-6d-1 ; écrans K-6d-2) et, sur la fiche, factures et avoirs au financeur
+  // liés que le compte voit (null pour un autre type).
+  siteLivraisonId?: string | null; siteLivraison?: SiteLivraison | null; facturesFinanceur?: PieceFinanceur[] | null;
   lignes?: LigneContratRecurrent[]; updatedAt: string;
 };
+
+export type SiteLivraison = { id: string; nom: string; adresse: string; complementAdresse: string | null; codePostal: string; ville: string; codePays: string };
+export type PieceFinanceur = { id: string; numero: string | null; type: 'FACTURE' | 'AVOIR'; statut: string; dateEmission: string };
 
 // Résiliation d'un contrat récurrent (lot K-3a-2a) : libellés de l'initiative et de la nature, affichés sur la fiche et dans
 // l'historique (choix d'affichage par défaut, à confirmer).
@@ -571,11 +578,18 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     }
     case 'MODIFICATION': {
       const libelles = apres?.type === 'LOCATION' ? LIBELLES_OPTION_LOCATION : LIBELLES_OPTION;
-      return Object.keys(libelles)
+      const lignes = Object.keys(libelles)
         .filter((cle) => avant && apres && JSON.stringify(avant[cle] ?? null) !== JSON.stringify(apres[cle] ?? null))
         .map((cle) => cle === 'dureeEngagementMois' && (apres![cle] === null || avant![cle] === null)
           ? `${libelles[cle]} : ${avant![cle] === null ? 'Sans engagement' : valeurOption(cle, avant![cle])} → ${apres![cle] === null ? 'Sans engagement' : valeurOption(cle, apres![cle])}`
           : `${libelles[cle]} : ${valeurOption(cle, avant![cle])} → ${valeurOption(cle, apres![cle])}`);
+      // Site de livraison d'une location financée (lot K-6d-2 ; N-E de #1056) : nom du site lu dans l'instantané, journalisé en
+      // modification (et non en « site renseigné » ou « site corrigé », comme celui d'une intervention).
+      if (apres?.type === 'LOCATION' && avant && (avant.siteLivraisonId ?? null) !== (apres.siteLivraisonId ?? null)) {
+        const site = (instantane: Record<string, unknown>) => texte(objet(instantane.siteLivraison)?.nom) || 'Non renseigné';
+        lignes.push(`Site de livraison : ${site(avant)} → ${site(apres)}`);
+      }
+      return lignes;
     }
     case 'CLOTURE':
     case 'ANNULATION':

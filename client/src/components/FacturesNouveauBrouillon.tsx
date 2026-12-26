@@ -10,6 +10,7 @@ import { libelleCategorie } from '../lib/categoriesTva';
 import { AIDE_UN_CAS_PAR_FACTURE, aZero } from '../lib/lignesEtTva';
 import { useCasActifs } from './useCasActifs';
 import { SelecteurClient } from './SelecteurClient';
+import { ChoixLocationFinancee } from './ChoixLocationFinancee';
 
 export function FacturesNouveauBrouillon({ creer, setOuvert, clientSelection, setClientSelection, viderRattachements, fuseauHoraire, reglagesPaiement, erreurListe, origine, setOrigine, interventionChoisie, setInterventionChoisie, rattachementChoisi, setRattachementChoisi, sources, origineChoisie, contrats, interventionTempsPasse, relectureTempsPasse, setApercuTempsPasse, setLignes, lignes, modifierLigne, supprimerLigne, apercuTempsPasse }: {
   creer: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
@@ -113,6 +114,8 @@ export function FacturesNouveauBrouillon({ creer, setOuvert, clientSelection, se
               </select>
             )}
           </div>
+          {/* Lot K-6d-2 : vente du matériel au financeur d'une location financée ; un autre client repart sans choix. */}
+          {origine === 'HORS_AFFAIRE' && clientSelection && <ChoixLocationFinancee key={clientSelection} clientId={clientSelection} name="locationFinanceeId" />}
           {origine !== 'HORS_AFFAIRE' && origine !== 'CONTRAT_RECURRENT' && origineChoisie && <RepereDejaFacturee origine={origine} id={origineChoisie} />}
           {/* K-1b Q7 A, sans réponse : avertissement sans blocage, la facture manuelle reste possible. */}
           {origine === 'CONTRAT' && contrats.some((contrat) => contrat.id === rattachementChoisi && contrat.contratRecurrentId) && <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">Ce contrat est facturé par les échéances du contrat récurrent.</p>}

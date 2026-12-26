@@ -291,7 +291,7 @@ export async function avecSignaux<F extends { id: string; statut: string }>(tx: 
   const signaux = new Map(lus.map((piece) => [piece.id, {
     signalLieuTravaux: signalLieuTravaux(piece),
     signalTypePays: piece.statut === 'BROUILLON' ? signalTypePays(piece.client?.typeClient, piece.client?.sites[0]?.codePays) : null,
-    signalLivraison: signalLivraisonLocation(piece, CATEGORIES_LIVRAISON_BIENS.includes(categorieALEmission(piece.lignes.map((l) => l.nature), piece.categorieOperation) ?? '')),
+    signalLivraison: signalLivraisonLocation(piece, livraisonDeBiensPossible(piece.lignes.map((l) => l.nature), piece.categorieOperation)),
   }]));
   return factures.map((f) => ({
     ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null,
@@ -344,6 +344,14 @@ export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
 // pour sa mention (NC-3, FAQ Q 3.4 ; choix d'affichage par défaut C1, à confirmer). Une même donnée a ainsi trois noms :
 // lieuExecution* dans la base, livraison.lieu (BG-15) dans le modèle canonique, et ces deux libellés du PDF.
 const CATEGORIES_LIVRAISON_BIENS = ['B', 'M'];
+// Rappel de l'adresse de livraison d'une facture au financeur (lot K-6d-2 ; point 3 de la réserve R-1055-1 de l'avis de
+// l'expert-comptable sur #1055) : catégorie B ou M à l'émission, ou, sans catégorie choisie ni déduite (natures mêlées, dont
+// l'émission reste refusée tant que la catégorie n'est pas choisie : lot RI-2/C), dès qu'une ligne d'article existe ; le rappel
+// paraît ainsi avant le choix de la catégorie, et non juste avant l'émission. Une catégorie S choisie l'écarte.
+export function livraisonDeBiensPossible(natures: string[], choix: string | null): boolean {
+  const categorie = categorieALEmission(natures, choix);
+  return categorie === null ? natures.includes('ARTICLE') : CATEGORIES_LIVRAISON_BIENS.includes(categorie);
+}
 const CHAMPS_LIEU_ET_SITE_FACTURATION = [
   ['lieuExecutionAdresse', 'clientSiteAdresse'], ['lieuExecutionComplementAdresse', 'clientSiteComplementAdresse'],
   ['lieuExecutionCodePostal', 'clientSiteCodePostal'], ['lieuExecutionVille', 'clientSiteVille'], ['lieuExecutionCodePays', 'clientSiteCodePays'],
