@@ -373,6 +373,11 @@ export const ROUTES_SESSION = {
   'PUT /api/astreintes/roulement': A(),
   'POST /api/astreintes/propositions': A(),
   'PATCH /api/astreintes/:id': A('astreinte'),
+  // Remplacement en cours de période (lot J-2b ; réponse de Nelson du 26-12-2026, « Couper la période au remplacement ») : mêmes
+  // gardes que le changement de technicien ; son corps vide répond 400 (forme du remplacement) avant la lecture de l'astreinte,
+  // comme le changement de technicien avant son 404, sans contrôle de droit ni de périmètre dans le gestionnaire (a). Ses règles
+  // sont éprouvées par astreintes.test.mjs.
+  'POST /api/astreintes/:id/remplacement': A('astreinte'),
   'POST /api/astreintes/echanges': A(),
   'POST /api/astreintes/publication': C3(),
   'DELETE /api/astreintes/:id': B('astreinte'),

@@ -464,8 +464,9 @@ if (!TEST_DATABASE_URL) {
       // /api/v1), plus GET /api/planning/calendrier (lot J-1, #1065 : calendrier et horaires de la société lus par le planning,
       // gardes de GET /api/planning/events, session seulement, aucune route /api/v1), plus les 8 routes des astreintes (lot J-2a,
       // #1065 : tableau, roulement, proposition, changement de technicien, échange, publication et suppression ; gardes du planning
-      // et du module Astreintes, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 271, 'routes de session de la table de D1a-1');
+      // et du module Astreintes, session seulement, aucune route /api/v1), plus POST /api/astreintes/:id/remplacement (lot J-2b :
+      // remplacement en cours de période, mêmes gardes, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 272, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

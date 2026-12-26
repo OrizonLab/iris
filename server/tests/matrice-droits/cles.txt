@@ -1167,6 +1167,7 @@ CLE-TOUS-SCOPES | POST /api/achats | — | défaut | 401 « Session expirée ou 
 CLE-TOUS-SCOPES | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/astreintes/echanges | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/astreintes/propositions | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/astreintes/publication | — | défaut | 401 « Session expirée ou invalide »

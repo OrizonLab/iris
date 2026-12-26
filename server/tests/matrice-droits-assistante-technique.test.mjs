@@ -246,6 +246,10 @@ const ROUTES_COMME_AD_J2A = [
   'PATCH /api/astreintes/:id', 'POST /api/astreintes/echanges', 'POST /api/astreintes/publication', 'DELETE /api/astreintes/:id',
 ];
 for (const route of ROUTES_COMME_AD_J2A) ROUTES_COMME_AD.add(route);
+// Lot J-2b (réponse de Nelson du 26-12-2026, « Couper la période au remplacement » ; droits : choix par défaut du cadrage, à
+// confirmer) : le remplacement en cours de période, sous les mêmes gardes que le changement de technicien.
+const ROUTES_COMME_AD_J2B = ['POST /api/astreintes/:id/remplacement'];
+for (const route of ROUTES_COMME_AD_J2B) ROUTES_COMME_AD.add(route);
 // AT-2b (cadrage v1, « Chantiers » et « Saisies Travaux » ; v3, réponse 3 du 07-11-2026 ; v4, C1) : fiche (client compris),
 // titulaire, commercial et saisies Travaux des affaires en cours de toute la société (gereLesChantiersEnCours).
 const ROUTES_EN_COURS_AT2B = ['PATCH /api/chantiers/:id', 'PATCH /api/chantiers/:id/commercial', 'POST /api/achats', 'POST /api/heures', 'PATCH /api/achats/:id', 'PATCH /api/heures/:id'];

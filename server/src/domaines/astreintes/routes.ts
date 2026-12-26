@@ -223,7 +223,7 @@ export function enregistrerRoutesAstreintes(app: Express): void {
           domaine: 'REGLAGES', type: 'ASTREINTE', action: 'REMPLACEMENT', cibleId: id,
           cibleLibelle: `Astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${dateHeureEntreprise(avant.fin, fuseau)}`,
           avant: { technicien: avant.intervenant.nom }, apres: { technicien: fiche.nom },
-          detail: `Remplacement à partir du ${instant} : ${avant.intervenant.nom} d'astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${instant}, ${fiche.nom} du ${instant} au ${dateHeureEntreprise(avant.fin, fuseau)}.`,
+          detail: `Remplacement à partir du ${instant} : ${avant.intervenant.nom} d’astreinte du ${dateHeureEntreprise(avant.debut, fuseau)} au ${instant}, ${fiche.nom} du ${instant} au ${dateHeureEntreprise(avant.fin, fuseau)}.`,
         });
         return [premiere, suite];
       });

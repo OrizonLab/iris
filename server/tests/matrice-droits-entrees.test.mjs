@@ -251,10 +251,11 @@ if (!TEST_DATABASE_URL) {
     // l'entrée seulement, pour tous les comptes (refus PLANNING_DESACTIVE, exemption du super administrateur). Ce
     // passage suit le classement (a), (b), (c) et l'empreinte du §2.4. » Lot J-1 (#1065) : une seizième route, la lecture du
     // calendrier de la société par le planning (GET /api/planning/calendrier), porte la garde. Lot J-2a (#1065) : les huit routes
-    // des astreintes la portent aussi (24).
+    // des astreintes la portent aussi (24). Lot J-2b : le remplacement en cours de période (POST /api/astreintes/:id/remplacement,
+    // garde d'écriture du planning) en est la vingt-cinquième.
     test('module Planning désactivé : les routes qui portent requirePlanningActif refusent PLANNING_DESACTIVE à tous, sauf au super administrateur', async () => {
       const routesPlanning = routesApplication.filter((r) => r.gestionnaires.includes('requirePlanningActif')).map((r) => cleRoute(r.methode, r.chemin)).sort();
-      assert.equal(routesPlanning.length, 24, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
+      assert.equal(routesPlanning.length, 25, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
       const debut = ecrituresInattendues.length;
       await regler({ planningActif: false });
       try {
@@ -274,8 +275,9 @@ if (!TEST_DATABASE_URL) {
     // planning désactivé a publié l'astreinte proposée du jeu.
     test('module Astreintes désactivé : les routes qui portent requireAstreintesActives refusent ASTREINTES_DESACTIVEES à tous, sauf au super administrateur', async () => {
       const routesAstreintes = routesApplication.filter((r) => r.gestionnaires.includes('requireAstreintesActives')).map((r) => cleRoute(r.methode, r.chemin)).sort();
+      // Lot J-2b : le remplacement en cours de période s'ajoute (neuf routes).
       assert.deepEqual(routesAstreintes, [
-        'DELETE /api/astreintes/:id', 'GET /api/astreintes', 'GET /api/astreintes/roulement', 'PATCH /api/astreintes/:id',
+        'DELETE /api/astreintes/:id', 'GET /api/astreintes', 'GET /api/astreintes/roulement', 'PATCH /api/astreintes/:id', 'POST /api/astreintes/:id/remplacement',
         'POST /api/astreintes/echanges', 'POST /api/astreintes/propositions', 'POST /api/astreintes/publication', 'PUT /api/astreintes/roulement',
       ], 'routes portant requireAstreintesActives');
       const debut = ecrituresInattendues.length;

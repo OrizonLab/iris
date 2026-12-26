@@ -383,6 +383,9 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps moti
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+AD | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 AD | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 AD | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AD | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
@@ -755,6 +758,9 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps 
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 AD-COM | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 AD-COM | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AD-COM | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
@@ -1105,6 +1111,9 @@ AT | POST /api/achats/:id/restaurer | achat-chantier-autre | droit chantiers:arc
 AT | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AT | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 AT | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+AT | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AT | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+AT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 AT | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 AT | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 AT | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -1885,6 +1894,9 @@ CT | POST /api/achats/:id/restaurer | achat-chantier-autre | droit chantiers:arc
 CT | POST /api/achats/:id/restaurer | achat-chantier-ct | droit chantiers:archive, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 CT | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | droit chantiers:archive, corps motif de restauration | 404 « Chantier introuvable » inchangé
 CT | POST /api/achats/:id/restaurer | achat-chantier-termine | droit chantiers:archive, corps motif de restauration | 403 « Ce chantier est clôturé : impossible d'y ajouter une dépense ou des heures. » inchangé
+CT | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+CT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 CT | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 CT | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 CT | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -2158,6 +2170,9 @@ CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-archivees-suit
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | heures-suite-affaire-close | défaut, corps nbrHeures et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-affaire-annulee | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
 CT-N1 | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 404 « Intervention introuvable. » inchangé
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 CT-N1 | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 CT-N1 | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 CT-N1 | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -2652,6 +2667,9 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps mot
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
+DIR | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+DIR | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+DIR | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 DIR | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 DIR | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 DIR | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
@@ -3002,6 +3020,9 @@ RESP | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps mo
 RESP | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 RESP | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
+RESP | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+RESP | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 RESP | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 RESP | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 RESP | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -3286,6 +3307,9 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-autre | déf
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 404 « Chantier introuvable » inchangé
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 RESP-SANS-BRANCHE | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 RESP-SANS-BRANCHE | POST /api/categories | — | défaut, corps nom | 200 écrit (Categorie)
@@ -3529,6 +3553,9 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif d
 SA | POST /api/achats/:id/restaurer | achat-chantier-ct-branche-resp | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/admin/api-keys | — | défaut, corps nom et scope | 201 écrit (ApiAccessKey,JournalAdministration)
+SA | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut, corps remplacement en cours de période | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+SA | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
+SA | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut, corps remplacement en cours de période | 201 écrit (Astreinte,JournalAdministration)
 SA | POST /api/astreintes/echanges | — | défaut, corps astreinte en cours et proposée | 200 écrit (Astreinte,JournalAdministration)
 SA | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 écrit (Astreinte,JournalAdministration)
 SA | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration)
