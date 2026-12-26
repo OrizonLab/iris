@@ -248,10 +248,11 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage §2.5 : « D1a-1 rejoue aussi les 15 routes qui portent requirePlanningActif avec planningActif désactivé :
     // l'entrée seulement, pour tous les comptes (refus PLANNING_DESACTIVE, exemption du super administrateur). Ce
-    // passage suit le classement (a), (b), (c) et l'empreinte du §2.4. »
+    // passage suit le classement (a), (b), (c) et l'empreinte du §2.4. » Lot J-1 (#1065) : une seizième route, la lecture du
+    // calendrier de la société par le planning (GET /api/planning/calendrier), porte la garde.
     test('module Planning désactivé : les routes qui portent requirePlanningActif refusent PLANNING_DESACTIVE à tous, sauf au super administrateur', async () => {
       const routesPlanning = routesApplication.filter((r) => r.gestionnaires.includes('requirePlanningActif')).map((r) => cleRoute(r.methode, r.chemin)).sort();
-      assert.equal(routesPlanning.length, 15, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
+      assert.equal(routesPlanning.length, 16, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
       const debut = ecrituresInattendues.length;
       await regler({ planningActif: false });
       try {

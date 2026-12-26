@@ -53,9 +53,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Lot K-2c (PR #986) : réponses de Nelson du 22-12-2026 « Le jour ouvré suivant » (10:32:22 UTC) et « Ne pas l'émettre, la
 // lister » (10:32:11 UTC, signal du brouillon) ; décision Q-981-4 (conservation) hors de ce parcours. Adaptations :
 //  - calendrier : le parcours ne dépend pas du jour où il tourne (consigne de Claude Code) : tous les jours ouvrés et aucun jour
-//    férié retenu au départ, calendrier d'origine rétabli à la fin ; l'écran le dit (« La facturation automatique n’émet les
-//    factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun). »). Le jour non ouvré a son propre parcours
-//    (contrats-recurrents-jours-ouvres.spec.ts) ;
+//    férié retenu au départ, calendrier d'origine rétabli à la fin ; l'écran le dit (depuis le lot J-1 : « Jours ouvrés de la
+//    société : tous les jours, hors jours fériés retenus (aucun). La facturation automatique n’émet rien un jour non ouvré ; le
+//    planning grise ces jours. », suivi en lecture de « Réglés par l’administration (Administration → Calendrier). »). Le jour non
+//    ouvré a son propre parcours (contrats-recurrents-jours-ouvres.spec.ts) ;
 //  - clients « Association » (et non « B2B France ») pour les contrats facturés : un brouillon « B2B France » porte, dans la base
 //    des parcours, le signal des données de la facture électronique (identité de la société et adresse de facturation
 //    électronique du client non saisies), et K-2c ne l'émet plus ;
@@ -89,8 +90,11 @@ const COMPTE_SYSTEME = { id: '00000000-0000-4000-8000-000000000001', type: 'SYST
 // n’est pas émise : sa période est listée parmi les refus. »).
 const EN_TETE = 'Une fois activée, Iris crée et émet chaque jour ouvré la facture de chaque période dont la date prévue est arrivée, depuis le jour d’activation ; une période prévue un jour non ouvré est facturée le jour ouvré suivant. Iris n’envoie rien : chaque facture émise se transmet au client le jour même, par le canal exigé pour ce client.';
 const TEXTE_ACTIVATION = 'Avant d’activer, adoptez une procédure écrite : qui transmet les factures chaque jour ouvré, et qui traite les périodes refusées. Une fois activée, Iris crée et émet, les jours ouvrés, la facture de chaque période dont la date prévue arrive à partir d’aujourd’hui : en général dans les 15 minutes pour celles du jour si c’est un jour ouvré, puis chaque jour ouvré vers minuit, ou quand un passage est lancé ici. Une période prévue un jour non ouvré est facturée le jour ouvré suivant, à la date de ce jour. Iris n’émet pas la facture d’une période dont le brouillon porterait un signal à vérifier (lieu des travaux, type de client et pays, données de la facture électronique) : il n’en garde rien et liste la période parmi les refus, chaque jour ouvré jusqu’à correction. Le journal en donne pour auteur le compte « Iris (automatique) ». Les périodes prévues avant aujourd’hui restent à facturer à la main. Une facture émise ne se modifie plus : une erreur se corrige par un avoir et, au besoin, une nouvelle facture. Chaque facture se transmet au client le jour même, par le canal exigé pour ce client.';
-// Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx).
-const TEXTE_CALENDRIER = 'La facturation automatique n’émet les factures que les jours ouvrés : tous les jours, hors jours fériés retenus (aucun).';
+// Calendrier du parcours (tous les jours ouvrés, aucun jour férié), tel que l'écran le dit (CalendrierSociete.tsx). Lot J-1 (#1065 ;
+// cadrage de Claude Code) : la facturation automatique l'affiche en lecture pour tous, administration comprise (il se règle dans
+// Administration → Calendrier, seul éditeur).
+const TEXTE_CALENDRIER = 'Jours ouvrés de la société : tous les jours, hors jours fériés retenus (aucun). La facturation automatique n’émet rien un jour non ouvré ; le planning grise ces jours.';
+const REGLES_PAR_ADMINISTRATION = ' Réglés par l’administration (Administration → Calendrier).';
 const NOTE_MINUTEUR = 'La facturation automatique est arrêtée sur ce serveur : seules les facturations lancées ici s’exécutent.';
 // Lot K-2d : note de la liste, texte de N-989-1 de l'avis de l'expert-comptable sur #989 (cinq canaux, entité publique par Chorus
 // Pro), mot pour mot ; il remplace celui de l'avis sur #986 (section 7, point 6, quatre canaux), venu remplacer celui de R-984-1.
@@ -248,9 +252,10 @@ test('facturation automatique : l’administration active le réglage après le 
     // En-tête (N-984-2 de l'avis sur #984) : « Une fois activée, … », réglage vide compris. Lecture écartée : « Chaque jour,
     // Iris crée et émet… », qui laisse croire que la facturation tourne alors qu'elle est désactivée.
     await expect(zone.getByText(EN_TETE, { exact: true })).toBeVisible();
-    // Lot K-2c : le calendrier de la société, sous le réglage, modifiable par l'administration ; aujourd'hui ouvré, pas de note.
-    await expect(zone.getByText(TEXTE_CALENDRIER, { exact: true })).toBeVisible();
-    await expect(zone.getByRole('button', { name: 'Modifier les jours ouvrés…', exact: true })).toBeVisible();
+    // Lot K-2c : le calendrier de la société, sous le réglage ; aujourd'hui ouvré, pas de note. Lot J-1 : en lecture, même pour
+    // l'administration (« Modifier les jours ouvrés… » est dans Administration → Calendrier).
+    await expect(zone.getByText(`${TEXTE_CALENDRIER}${REGLES_PAR_ADMINISTRATION}`, { exact: true })).toBeVisible();
+    await expect(zone.getByRole('button', { name: 'Modifier les jours ouvrés…' })).toHaveCount(0);
     await expect(zone.getByText(/^Aujourd’hui n’est pas un jour ouvré/)).toHaveCount(0);
     await expect(zone.getByText('Désactivée.', { exact: true })).toBeVisible();
     await expect(zone.getByRole('button', { name: 'Lancer la facturation maintenant' })).toBeDisabled();
@@ -399,8 +404,9 @@ test('facturation automatique : l’administration active le réglage après le 
     await expect(zoneAssistante.getByRole('button', { name: 'Activer…' })).toHaveCount(0);
     await expect(zoneAssistante.getByRole('button', { name: 'Désactiver' })).toHaveCount(0);
     await expect(zoneAssistante.getByText(NOTE_MINUTEUR, { exact: true })).toBeVisible();
-    // Lot K-2c : le calendrier en lecture seule (« Réglés par l’administration. »), sans bouton de modification.
-    await expect(zoneAssistante.getByText(`${TEXTE_CALENDRIER} Réglés par l’administration.`, { exact: true })).toBeVisible();
+    // Lot K-2c : le calendrier en lecture seule, sans bouton de modification (lot J-1 : « Réglés par l’administration
+    // (Administration → Calendrier). »).
+    await expect(zoneAssistante.getByText(`${TEXTE_CALENDRIER}${REGLES_PAR_ADMINISTRATION}`, { exact: true })).toBeVisible();
     await expect(zoneAssistante.getByRole('button', { name: 'Modifier les jours ouvrés…' })).toHaveCount(0);
     await expect(montantFacture(rangFacture(pageAssistante, libelleJour))).toHaveText(`${euros(ttcJour)} TTC${NOTER}`);
     await expect(suiteDe(rangPeriode(pageAssistante, libelleRefus, aujourdhui, finDuMois))).toHaveText(REFUSEE);

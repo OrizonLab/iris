@@ -1248,8 +1248,11 @@ AD | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 AD | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+AD | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+AD | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 AD | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 AD | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -2454,8 +2457,11 @@ AD-COM | GET /api/mentions-legales | — | défaut | éléments [] | « TEST men
 AD-COM | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AD-COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AD-COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+AD-COM | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 AD-COM | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD-COM | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+AD-COM | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+AD-COM | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 AD-COM | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AD-COM | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 AD-COM | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -3492,6 +3498,9 @@ AT | GET /api/me | — | défaut | valeurs | role=ASSISTANTE_TECHNIQUE ; accesFi
 AT | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 AT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 AT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+AT | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+AT | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+AT | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 AT | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 AT | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 AT | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -4444,6 +4453,9 @@ CT | GET /api/me | — | défaut | valeurs | role=CONDUCTEUR_TRAVAUX ; accesFina
 CT | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 CT | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 CT | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CT | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+CT | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+CT | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 CT | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 CT | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 CT | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -4526,6 +4538,9 @@ CT-N1 | GET /api/me | — | défaut | valeurs | role=CONDUCTEUR_TRAVAUX ; accesF
 CT-N1 | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 CT-N1 | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 CT-N1 | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+CT-N1 | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+CT-N1 | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+CT-N1 | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 CT-N1 | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 CT-N1 | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 CT-N1 | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -5811,8 +5826,11 @@ DIR | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mentio
 DIR | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 DIR | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 DIR | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
-DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+DIR | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 DIR | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+DIR | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+DIR | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+DIR | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 DIR | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 DIR | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 DIR | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -6096,6 +6114,9 @@ RESP | GET /api/me | — | défaut | valeurs | role=RESPONSABLE ; accesFinance=n
 RESP | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 RESP | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 RESP | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+RESP | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+RESP | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+RESP | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 RESP | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 RESP | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 RESP | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -6164,6 +6185,9 @@ RESP-SANS-BRANCHE | GET /api/me | — | défaut | valeurs | role=RESPONSABLE ; a
 RESP-SANS-BRANCHE | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 RESP-SANS-BRANCHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 RESP-SANS-BRANCHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 RESP-SANS-BRANCHE | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 RESP-SANS-BRANCHE | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 RESP-SANS-BRANCHE | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -7317,8 +7341,11 @@ SA | GET /api/mentions-legales | — | défaut | éléments [] | « TEST mention
 SA | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 SA | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 SA | GET /api/modules | — | planningActif=non | valeurs | planningActif=oui ; planningActifGlobal=non
-SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
+SA | GET /api/parametres | — | défaut | clés . | anticipationVisitesJours, conservationComptesRendusSupplementAns, conservationSansLienComptableAns, createdAt, delaiPaiementJours, engagementMaxMois, engagementMinMois, facturationAutomatiqueDepuis, horaireApresMidiDebut, horaireApresMidiFin, horaireMatinDebut, horaireMatinFin, id, journalConservationJours, joursFeries, joursOuvres, joursSansSaisie, margeCommercialeActive, mentionRegularisation, modeEnvoi, pasTempsPasseMinutes, planningActif, rentabiliteAssistantesTechniques, rentabiliteConducteur, rentabiliteDirecteurs, rentabiliteHierarchie, seuilEcheancePaiementJours, seuilMargeFaible, tauxAcompteDefaut, tauxAugmentationAbonnements, tauxRemiseAnnuelle, tauxRemiseSemestrielle, tauxRemiseTrimestrielle, tempsMinimumMinutes, updatedAt
 SA | GET /api/parametres/remuneration | — | défaut | clés . | baremeReduit, baremeStandard, libelleBaremeReduit, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+SA | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+SA | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+SA | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 SA | GET /api/planning/chantiers | — | défaut | clés [] | client, id, nom, statut
 SA | GET /api/planning/chantiers | — | défaut | éléments [] | chantier-ac, chantier-ad, chantier-annule, chantier-autre, chantier-com, chantier-com-titulaire, chantier-cpt, chantier-ct, chantier-ct-branche-resp, chantier-dc, chantier-dir, chantier-resp, chantier-tech-branche-resp, chantier-termine
 SA | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
@@ -7648,6 +7675,9 @@ TECH | GET /api/me | — | défaut | valeurs | role=TECHNICIEN ; accesFinance=no
 TECH | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 TECH | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 TECH | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+TECH | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+TECH | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+TECH | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 TECH | GET /api/planning/events | — | défaut | clés [] | adresse, categorie, chantier, chantierId, client, commentaire, createdAt, creneau, dateDebut, dateFin, heureDebut, heureFin, id, intervenants, intervention, interventionId, titre, typeEvent, typeEventId, updatedAt
 TECH | GET /api/planning/events | — | défaut | clés [].intervenants[] | id, nom, role
 TECH | GET /api/planning/events | — | défaut | clés [].intervention | aSuivre, chantier, contratMaintenanceId, reference, statut
@@ -7709,6 +7739,9 @@ TECH-SANS-FICHE | GET /api/me | — | défaut | valeurs | role=TECHNICIEN ; acce
 TECH-SANS-FICHE | GET /api/modules | — | défaut | clés . | libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 TECH-SANS-FICHE | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui
 TECH-SANS-FICHE | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non
+TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés . | horaires, jours
+TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés .horaires | apresMidi, matin
+TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | clés .jours[] | ferie, jour, ouvre
 TECH-SANS-FICHE | GET /api/planning/events | — | défaut | éléments [] | (aucun)
 TECH-SANS-FICHE | GET /api/planning/interventions-a-planifier | — | défaut | éléments [] | (aucun)
 TECH-SANS-FICHE | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt

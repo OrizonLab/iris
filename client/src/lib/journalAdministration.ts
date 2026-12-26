@@ -76,6 +76,11 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   // Calendrier de la société (lot K-2c) : jours de la semaine ouvrés et jours fériés retenus.
   joursOuvres: 'Jours ouvrés',
   joursFeries: 'Jours fériés retenus',
+  // Horaires de la société (lot J-1) : début et fin du matin et de l'après-midi, vides quand ils ne sont pas réglés.
+  horaireMatinDebut: 'Horaires : début du matin',
+  horaireMatinFin: 'Horaires : fin du matin',
+  horaireApresMidiDebut: 'Horaires : début de l’après-midi',
+  horaireApresMidiFin: 'Horaires : fin de l’après-midi',
   // Texte de la mention de régularisation d'une facture d'échéance (lot (k), K-1b-1 ; libellé de K-1b-3, choix C13).
   mentionRegularisation: 'Mention de régularisation de fin d’année',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
