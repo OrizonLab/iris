@@ -11,7 +11,7 @@
 //   lecture retenue de la conséquence affichée de Q-K6-4, règle fiscale gardée dans le code, à corriger par Nelson si besoin).
 //   Même garde en base (garder_categorie_location_materiel). Les écritures suivent la nature PRESTATION des lignes.
 // - Location simple (R-K6-2) : ni transfert ni réserve de propriété, ni option d'achat ; aucune garde logicielle possible
-//   (contenu du contrat), d'où l'aide de l'écran et la procédure écrite.
+//   (contenu du contrat), d'où l'aide de l'écran et la procédure écrite (guide de déploiement, § 7.3, à adopter par la société).
 // ---------------------------------------------------------------------------------------------------------------------------
 
 export const LIBELLE_LOCATION_MATERIEL = 'Location de matériel en propre';

@@ -572,6 +572,54 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ==================================================================================================================
+    // Avoir de résiliation d'une facture d'un abonnement coché (test proposé par l'audit des montants de #1061).
+    // ==================================================================================================================
+
+    // Les lignes des factures d'un abonnement coché sont PRESTATION quand celles du contrat sont des articles : l'avoir de
+    // résiliation (part après la date d'effet, lot K-3a-2b), qui lit aussi le contrat pour recalculer le dû, doit recopier la
+    // nature des lignes de sa facture, et non celle des lignes du contrat ; sinon il créditerait les ventes d'articles,
+    // absentes des écritures de la facture d'origine, et l'imputation comptable le refuserait (409). Abonnement trimestriel à
+    // échoir, une ligne d'article de 49,90 € HT par mois à 20 %, coché et témoin non coché ; facture du premier trimestre 2025
+    // émise : 149,70 € HT, 29,94 € de TVA, 179,64 € TTC ; résiliation reçue le 15-01-2025, à effet du 15-02-2025 (préavis d'un
+    // mois) ; dû 49,90 × (1 + 15/28) = 76,632… → 76,63 € HT, TVA 15,33 € ; avoir 149,70 − 76,63 = 73,07 € HT, TVA
+    // 29,94 − 15,33 = 14,61 €, 87,68 € TTC, pour les deux (la case ne change aucun montant). Coché : ligne PRESTATION, catégorie
+    // S, écritures contre-passées au 706000 ; témoin : ARTICLE, B, 707000. Écarte : la nature de la ligne du contrat recopiée
+    // par l'avoir de résiliation (refus 409 de l'imputation) ; une catégorie B sur l'avoir ; un aperçu qui annoncerait des
+    // articles.
+    test('avoir de résiliation d’une facture d’un abonnement coché : il recopie la nature PRESTATION des lignes de la facture (et non ARTICLE, celle du contrat), la catégorie S et le compte 706000 ; 73,07 € HT, 14,61 € de TVA, 87,68 € TTC, comme le témoin non coché en ARTICLE, B, 707000', async () => {
+      const designations = { location: `TEST Nacelle louée avoir ${b.suffixe()}`, temoin: `TEST Nacelle vendue avoir ${b.suffixe()}` };
+      const trimestriel = (locationMateriel, designation) => b.creerContrat({
+        periodiciteFacturationMois: 3, ...(locationMateriel ? { locationMateriel: true } : {}),
+        lignes: [b.ligne({ designation, nature: 'ARTICLE', prixUnitaireHt: '49.90' })],
+      });
+      const resultats = {};
+      for (const [cle, locationMateriel] of [['location', true], ['temoin', false]]) {
+        const ct = await trimestriel(locationMateriel, designations[cle]);
+        const facture = await b.facturer(ct.id, '2025-01-01');
+        await b.emise(facture.id);
+        assert.deepEqual(totaux(await pieceEnBase(facture.id)), [14970n, 2994n, 17964n], `${cle} : facture du trimestre`);
+        await b.ok(b.appeler('post', `/contrats-recurrents/${ct.id}/resiliation`, {
+          initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation avoir K-6c', canal: 'LETTRE_RECOMMANDEE', dateDemande: '15-01-2025', dateEffet: '15-02-2025',
+        }));
+        const apercu = await b.sansEcriture(() => b.appeler('get', `/factures/${facture.id}/avoir-resiliation`), 200, `${cle} : aperçu de l’avoir de résiliation`);
+        const r = await b.ok(b.appeler('post', `/factures/${facture.id}/avoir-resiliation`, { totalTtcAttendu: apercu.totalTtc }), 201);
+        resultats[cle] = { apercu, avoir: r.avoir };
+      }
+      const attendus = { location: ['PRESTATION', 'S', '706000'], temoin: ['ARTICLE', 'B', '707000'] };
+      for (const cle of ['location', 'temoin']) {
+        const { apercu, avoir } = resultats[cle];
+        const [nature, categorie, produit] = attendus[cle];
+        assert.deepEqual([apercu.totalHt, apercu.totalTva, apercu.totalTtc], [73.07, 14.61, 87.68], `${cle} : aperçu de l’avoir`);
+        assert.deepEqual(apercu.lignes.map((l) => l.nature), [nature], `${cle} : nature de la ligne de l’aperçu`);
+        const enBase = await pieceEnBase(avoir.id);
+        assert.deepEqual([enBase.type, enBase.statut, enBase.categorieOperation], ['AVOIR', 'EMISE', categorie], `${cle} : avoir émis, catégorie recopiée`);
+        assert.deepEqual(totaux(enBase), [7307n, 1461n, 8768n], `${cle} : 73,07 € HT, 14,61 € de TVA, 87,68 € TTC`);
+        assert.deepEqual(await naturesEnBase(avoir.id), [nature], `${cle} : nature de la ligne de l’avoir`);
+        assert.deepEqual(await ecrituresParCompte(avoir.id), { '411000': '-87.68', '445710': '14.61', [produit]: '73.07' }, `${cle} : écritures de l’avoir`);
+      }
+    });
+
+    // ==================================================================================================================
     // Conversion d'un devis en abonnement (B1).
     // ==================================================================================================================
 
