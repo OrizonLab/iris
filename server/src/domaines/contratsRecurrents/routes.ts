@@ -39,6 +39,10 @@ import {
   lireSaisieLocation, modificationLocationSansEffet,
 } from './location';
 import { enregistrerRoutesFinanceurs, financeurPourLocation } from './financeurs';
+import {
+  REFUS_ANNULATION_LOCATION_FACTUREE, REFUS_SITE_LIVRAISON_INTROUVABLE, locationAUneFactureVivante, piecesDuFinanceur, siteDuLocataire, siteLivraisonCopie,
+} from './locationFactures';
+import { REFUS_SITE_COPIE } from '../clients/siteRenseigne';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -113,12 +117,14 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
 
   // Fiche : pour chaque ligne d'abonnement « par mois », le prix mensuel de base, le prix d'une période entière,
   // l'équivalent par mois et la remise affichée, calculés par le serveur (remise.ts, `prixAffichesLigne`).
-  app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req, res) => {
+  app.get('/api/contrats-recurrents/:id', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
     try {
       const contrat = await prisma.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
       if (!contrat) return res.status(404).json({ error: REFUS_INTROUVABLE });
-      // Location financée (lot K-6a) : date de fin, dernier jour de sa durée ; null pour un autre type.
-      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat) }));
+      // Location financée (lot K-6a) : date de fin, dernier jour de sa durée ; null pour un autre type. Depuis K-6d-1 : factures
+      // et avoirs au financeur liés, ceux que le compte voit (locationFactures.ts) ; null pour un autre type.
+      const facturesFinanceur = estLocation(contrat) ? await piecesDuFinanceur(prisma, contrat.id, req.user?.role) : null;
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }
@@ -179,6 +185,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           if (!client) return refus(404, 'Client introuvable.');
           const financeur = await financeurPourLocation(tx, body.financeurId, client);
           if ('refus' in financeur) return refus(financeur.refus.statut, financeur.refus.message);
+          // Site de livraison (lot K-6d-1) : un site du client locataire.
+          if (saisie.siteLivraisonId && !await siteDuLocataire(tx, saisie.siteLivraisonId, client.id)) return refus(404, REFUS_SITE_LIVRAISON_INTROUVABLE);
           const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, financeurId: financeur.id, createdById: req.user!.id } });
           const fiche = await tx.contratRecurrent.findUniqueOrThrow({ where: { id: cree.id }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
           await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, fiche);
@@ -257,6 +265,14 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           if (donneesLocation.periodiciteFacturationMois !== undefined && donneesLocation.periodiciteFacturationMois !== contrat.periodiciteFacturationMois
             && contrat.loyerHt !== null && !Object.prototype.hasOwnProperty.call(body, 'loyerHt')) {
             return refus(400, REFUS_LOYER_EXIGE);
+          }
+          // Site de livraison (lot K-6d-1 ; locationFactures.ts) : un site du client locataire ; corrigé seulement tant qu'aucune
+          // facture émise liée ne l'a copié comme lieu (règle de V-2) ; renseigné depuis vide à tout moment.
+          if (donneesLocation.siteLivraisonId !== undefined && donneesLocation.siteLivraisonId !== contrat.siteLivraisonId) {
+            if (donneesLocation.siteLivraisonId !== null && !await siteDuLocataire(tx, donneesLocation.siteLivraisonId, contrat.clientId)) {
+              return refus(404, REFUS_SITE_LIVRAISON_INTROUVABLE);
+            }
+            if (contrat.siteLivraisonId !== null && await siteLivraisonCopie(tx, contrat.id)) return refus(409, REFUS_SITE_COPIE);
           }
           const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: donneesLocation, include: CONTRAT_RECURRENT_INCLUDE });
           await journaliserContratRecurrent(tx, req, 'MODIFICATION', contrat.id, contrat, maj, motif);
@@ -349,6 +365,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!contrat) return refus(404, REFUS_INTROUVABLE);
         if (contrat.statut !== 'ACTIF') return refus(409, 'Un contrat récurrent terminé ou annulé ne change plus de statut.');
         if (statut === 'ANNULE' && await contratAUneEcheanceFacturee(tx, contrat.id)) return refus(409, REFUS_ANNULATION_FACTUREE);
+        // Location financée (lot K-6d-1) : pas d'annulation tant qu'une facture au financeur liée vit (même garde en base).
+        if (statut === 'ANNULE' && estLocation(contrat) && await locationAUneFactureVivante(tx, contrat.id)) return refus(409, REFUS_ANNULATION_LOCATION_FACTUREE);
         // Facture de l'engagement restant vivante (lot K-3a-3a ; même garde en base).
         if (statut === 'ANNULE' && await contratAUneFactureEngagementRestantVivante(tx, contrat.id)) {
           return refus(409, 'Ce contrat a une facture de l’engagement restant non annulée : abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.');

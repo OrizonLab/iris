@@ -979,8 +979,14 @@ model Facture {
   // facture complémentaire pour les lignes que sa première facture ne porte pas. Un avoir recopie le contrat, sans
   // échéance. Lignes et montants : EcheanceFacturee.
   contratRecurrentId   String?
-  contratRecurrent     ContratRecurrent? @relation(fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  contratRecurrent     ContratRecurrent? @relation("FactureContratRecurrent", fields: [contratRecurrentId], references: [id], onDelete: Restrict)
   echeanceDebut        DateTime? @db.Date
+  // Location financée dont cette facture hors affaire vend le matériel au financeur (lot K-6d-1 ; réserve R-K6-3) : origine
+  // HORS_AFFAIRE seulement (CHECK), location dont le financeur a pour fiche client le client de la facture (déclencheur),
+  // posée sur le brouillon et figée à l'émission. L'émission copie le site de livraison de la location comme lieu. Un avoir
+  // la recopie.
+  locationFinanceeId   String?
+  locationFinancee     ContratRecurrent? @relation("FactureLocationFinancee", fields: [locationFinanceeId], references: [id], onDelete: Restrict)
   // Période couverte et date de la prestation (dates seules) : obligatoires sur une facture d'échéance ; sur toute autre
   // pièce (FE-2c-1, Q12 A), facultatives, les deux bornes par paire (Facture_periode_check). Préremplies à la création du
   // brouillon (intervention, chantier, échéance : factures/enTete.ts), modifiables sur le brouillon, figées à
@@ -1097,6 +1103,7 @@ model Facture {
   @@index([interventionId])
   @@index([contratMaintenanceId])
   @@index([contratRecurrentId])
+  @@index([locationFinanceeId])
   @@index([mentionsLegalesVersionId])
   @@index([identiteEmetteurId])
 }
@@ -1711,19 +1718,28 @@ model ContratRecurrent {
   financeur                  Financeur? @relation(fields: [financeurId], references: [id], onDelete: Restrict)
   numeroDossier              String?
   loyerHt                    Decimal?  @db.Decimal(12, 2)
+  // Site de livraison d'une location financée (lot K-6d-1 ; réserve R-K6-3 de l'expert-comptable, #1049) : site du client
+  // locataire où le matériel est livré, facultatif, réservé au type LOCATION (CHECK), du même client (déclencheur). Copié
+  // comme lieu (BG-15, adresse de livraison) par l'émission d'une facture hors affaire liée à la location
+  // (Facture.locationFinanceeId) ; corrigé seulement tant qu'aucune facture émise ne l'a copié (règle de V-2).
+  siteLivraisonId            String?
+  siteLivraison              ClientSite? @relation("ContratRecurrentSiteLivraison", fields: [siteLivraisonId], references: [id], onDelete: Restrict)
   createdById                String
   createdAt                  DateTime  @default(now())
   updatedAt                  DateTime  @updatedAt
   contratMaintenance         ContratMaintenance?
   lignes                     ContratRecurrentLigne[]
   // Factures d'échéance et leurs avoirs (K-1b-1), et échéances facturées.
-  factures                   Facture[]
+  factures                   Facture[] @relation("FactureContratRecurrent")
+  // Factures hors affaire au financeur d'une location financée, et leurs avoirs (lot K-6d-1).
+  facturesFinanceur          Facture[] @relation("FactureLocationFinancee")
   echeancesFacturees         EcheanceFacturee[]
   engagementsRestants        EngagementRestantFacture[]
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
   @@index([financeurId])
+  @@index([siteLivraisonId])
   // Envois notés de l'information avant reconduction (lot K-3b-2, L215-1), en ajout seul.
   informationsReconduction InformationReconduction[]
   // Confirmations de la résiliation au client notées (lot K-3b-3), en ajout seul.
@@ -2078,6 +2094,7 @@ model ClientSite {
   interventions        Intervention[]       @relation("InterventionSite")
   contratsMaintenance  ContratMaintenance[]
   equipementsInstalles EquipementInstalle[]
+  locationsLivrees     ContratRecurrent[]   @relation("ContratRecurrentSiteLivraison")
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
 

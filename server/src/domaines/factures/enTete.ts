@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { dateSeuleEnJourCivil, jourCivilDeDebut } from '../../commun/dates';
 import { LIBELLES_TYPE_CLIENT, TYPE_CLIENT_PARTICULIER, type TypeClient } from '../clients/metier';
 import { ETATS_MEMBRES_UE, libellePays } from '../clients/pays';
+import { SELECTION_FINANCEUR_LIVRAISON, SELECTION_SIGNAL_LIVRAISON, signalLivraisonLocation } from './locationFinancee';
 import { SITE_FACTURATION_ORDRE } from './metier';
 
 // En-tête de la facture (lot FE-2c-1 ; cadrage FE-2c du 13-12-2026 ; réponses Q9 A, Q11 A, Q12 A, Q1 A et QC2 A de Nelson du
@@ -129,8 +130,12 @@ export function lireCategorie(valeur: unknown): Lecture<CategorieOperation | nul
 // - client particulier (copie clientTypeClient) : copie structurée du site de l'affaire même s'il est le site de facturation,
 //   et texte de l'adresse du chantier pour l'origine CHANTIER (lecture retenue de QC2 A, MC-6, à confirmer ; confirmée comme
 //   choix par défaut par l'avis, EC-3) ;
-// - sinon (aucun site, hors affaire, contrat récurrent sans contrat de maintenance rattaché, chantier d'un client qui n'est
-//   pas particulier) : rien. Le lieu ne se saisit pas sur le brouillon (QF-2, réponse « A » de Nelson du 13-12-2026).
+// - facture hors affaire liée à une location financée (lot K-6d-1 ; réserve R-K6-3 de l'expert-comptable, issue #1049) : site
+//   de livraison de la location, chez le locataire, copie structurée ; lecture retenue de Q11 A, à confirmer : le texte de
+//   l'option (« ni hors affaire ») vise une facture hors affaire sans objet qui porte un site, ce que le lien apporte ici ;
+// - sinon (aucun site, hors affaire sans location liée, contrat récurrent sans contrat de maintenance rattaché, chantier d'un
+//   client qui n'est pas particulier) : rien. Le lieu ne se saisit pas sur le brouillon (QF-2, réponse « A » de Nelson du
+//   13-12-2026) : celui d'une location se renseigne sur la location.
 // Facture d'échéance (lot QL-1 ; carte QL-1 du 13-12-2026, option « Rappel et site du contrat » choisie par Nelson le
 // 14-12-2026, dont le texte, rédigé par Claude Code d'après l'avis de l'expert-comptable sur #884, dit « Échéance d'un contrat
 // de maintenance : lieu tiré de son site ») : le site de l'affaire est celui du contrat de maintenance rattaché au contrat
@@ -154,7 +159,7 @@ type SiteLieu = { id: string; adresse: string; complementAdresse: string | null;
 // (signalLieuTravaux) : une seule règle (cadrage FE-2d-1, § 2.4). `siteAffaireId` est le site de l'intervention ou du contrat
 // de maintenance (rattaché au contrat récurrent pour une facture d'échéance), `adresseChantier` l'adresse du chantier (lue pour un particulier seulement), `siteFacturationId` le site
 // de facturation retenu par exigerIdentiteClient (inconnu sur un brouillon : sans effet pour un particulier).
-const ORIGINES_SITE_AFFAIRE = ['INTERVENTION', 'CONTRAT', 'CONTRAT_RECURRENT'];
+const ORIGINES_SITE_AFFAIRE = ['INTERVENTION', 'CONTRAT', 'CONTRAT_RECURRENT', 'HORS_AFFAIRE'];
 type SourceLieu = { origine: string; particulier: boolean; siteAffaireId: string | null; adresseChantier: string | null; siteFacturationId: string | null };
 export type DecisionLieu = { type: 'SITE'; siteId: string } | { type: 'TEXTE'; texte: string } | { type: 'AUCUN' };
 export function decisionLieu(source: SourceLieu): DecisionLieu {
@@ -170,7 +175,7 @@ export function decisionLieu(source: SourceLieu): DecisionLieu {
 
 export async function copiesLieuExecution(
   tx: Tx,
-  facture: { origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null; contratRecurrentId: string | null },
+  facture: { origine: string; interventionId: string | null; contratMaintenanceId: string | null; chantierId: string | null; contratRecurrentId: string | null; locationFinanceeId: string | null },
   identiteClient: { siteFacturation: { id: string }; identiteFiscale: { typeClient: string | null } },
 ): Promise<CopiesLieuExecution> {
   const particulier = identiteClient.identiteFiscale.typeClient === TYPE_CLIENT_PARTICULIER;
@@ -182,6 +187,9 @@ export async function copiesLieuExecution(
     siteAffaireId = (await tx.contratMaintenance.findUnique({ where: { id: facture.contratMaintenanceId }, select: { siteId: true } }))?.siteId ?? null;
   } else if (facture.origine === 'CONTRAT_RECURRENT' && facture.contratRecurrentId) {
     siteAffaireId = (await tx.contratMaintenance.findUnique({ where: { contratRecurrentId: facture.contratRecurrentId }, select: { siteId: true } }))?.siteId ?? null;
+  } else if (facture.origine === 'HORS_AFFAIRE' && facture.locationFinanceeId) {
+    // Location lue FOR SHARE par refuserOrigineAnnulee (./metier.ts) : sa correction de site attend la fin de l'émission.
+    siteAffaireId = (await tx.contratRecurrent.findUnique({ where: { id: facture.locationFinanceeId }, select: { siteLivraisonId: true } }))?.siteLivraisonId ?? null;
   } else if (facture.origine === 'CHANTIER' && facture.chantierId && particulier) {
     adresseChantier = (await tx.chantier.findUnique({ where: { id: facture.chantierId }, select: { adresse: true } }))?.adresse ?? null;
   }
@@ -268,20 +276,27 @@ export function signalTypePays(typeClient: string | null | undefined, codePays: 
 // Lecture propre à la liste des factures (sans élargir factureInclude) : ce qu'il faut aux deux signaux du brouillon.
 export const SELECTION_SIGNAUX = {
   id: true, statut: true, origine: true,
-  client: { select: { typeClient: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1, select: { codePays: true } } } },
+  client: { select: { typeClient: true, sites: { orderBy: SITE_FACTURATION_ORDRE, take: 1, select: { codePays: true } }, ...SELECTION_FINANCEUR_LIVRAISON } },
   intervention: { select: { siteId: true } }, contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
   contratRecurrent: { select: { type: true, contratMaintenance: { select: { siteId: true } } } },
+  // Lot K-6d-1 : rappel de l'adresse de livraison d'une facture au financeur (./locationFinancee.ts).
+  ...SELECTION_SIGNAL_LIVRAISON,
 } as const;
 // Ajoute `signalLieuTravaux` (FE-2d-1) et `signalTypePays` (FE-2d-2), texte ou null, à chaque pièce de la liste, en une
 // lecture pour tous ses brouillons.
-export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null }>> {
+// Depuis K-6d-1, `signalLivraison` (./locationFinancee.ts) : adresse de livraison d'une facture hors affaire au financeur.
+export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null; signalLivraison: string | null }>> {
   const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
   const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAUX }) : [];
   const signaux = new Map(lus.map((piece) => [piece.id, {
     signalLieuTravaux: signalLieuTravaux(piece),
     signalTypePays: piece.statut === 'BROUILLON' ? signalTypePays(piece.client?.typeClient, piece.client?.sites[0]?.codePays) : null,
+    signalLivraison: signalLivraisonLocation(piece, CATEGORIES_LIVRAISON_BIENS.includes(categorieALEmission(piece.lignes.map((l) => l.nature), piece.categorieOperation) ?? '')),
   }]));
-  return factures.map((f) => ({ ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null }));
+  return factures.map((f) => ({
+    ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null,
+    signalLivraison: signaux.get(f.id)?.signalLivraison ?? null,
+  }));
 }
 
 // Ligne imprimée (QC2 A, NC-3 ; libellé MC-7, choix d'affichage, à confirmer, confirmé comme choix par défaut par l'avis) :

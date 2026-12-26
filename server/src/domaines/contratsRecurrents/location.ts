@@ -28,10 +28,10 @@ const REFUS_PERIODICITE = 'Choisissez la périodicité des loyers : mensuelle, t
 const REFUS_TERME = 'Choisissez le terme des loyers : à échoir ou échu.';
 // Envoyé à la modification de tout contrat (la route ne lit pas encore son type) : vaut pour une location et pour les autres types.
 export const REFUS_FINANCEUR_FIGE = 'Le financeur ne se modifie pas : celui d’une location financée est figé (annulez-la et créez-en une nouvelle), et les autres contrats n’en ont pas.';
-export const REFUS_CHAMPS_LOCATION = 'Le financeur, le numéro de dossier et le loyer indicatif ne concernent qu’une location financée.';
+export const REFUS_CHAMPS_LOCATION = 'Le financeur, le numéro de dossier, le loyer indicatif et le site de livraison ne concernent qu’une location financée.';
 export const REFUS_LOYER_EXIGE = 'La périodicité des loyers change : indiquez aussi le loyer indicatif de la nouvelle période (vide s’il n’est pas connu).';
 // Champs propres à une location financée : refusés, avec une valeur, à la création d'un autre type.
-export const CHAMPS_PROPRES_LOCATION = ['financeurId', 'numeroDossier', 'loyerHt'] as const;
+export const CHAMPS_PROPRES_LOCATION = ['financeurId', 'numeroDossier', 'loyerHt', 'siteLivraisonId'] as const;
 export const REFUS_DOSSIER_EN_DOUBLE = 'Ce numéro de dossier est déjà celui d’une autre location de ce financeur (hors location annulée).';
 
 // Options qu'une location n'a pas : refusées si elles sont envoyées avec une valeur (une reconduction « non », envoyée par un
@@ -51,6 +51,15 @@ function entier(value: unknown): number {
   if (typeof value === 'number') return Number.isInteger(value) ? value : NaN;
   if (typeof value === 'string' && /^\d{1,10}$/.test(value.trim())) return Number(value.trim());
   return NaN;
+}
+
+// Site de livraison (lot K-6d-1) : identifiant d'un site du client locataire, ou vide (aucun site). L'appartenance au client se
+// vérifie dans la transaction (locationFactures.ts, exigerSiteDuLocataire).
+const REFUS_SITE_LIVRAISON = 'Le site de livraison est un site du client locataire, choisi dans sa liste, ou vide.';
+export function lireSiteLivraison(value: unknown): string | null {
+  if (vide(value)) return null;
+  if (typeof value !== 'string' || value.length > 100) throw new SaisieContratRecurrentInvalide(REFUS_SITE_LIVRAISON);
+  return value.trim();
 }
 
 export function lireNumeroDossier(value: unknown): string {
@@ -110,16 +119,17 @@ export function lireSaisieLocation(body: Record<string, unknown>, bornes: Bornes
     reconductionTacite: false,
     numeroDossier: lireNumeroDossier(body.numeroDossier),
     loyerHt: lireLoyer(body.loyerHt),
+    siteLivraisonId: lireSiteLivraison(body.siteLivraisonId),
   };
 }
 
 // Modification d'une location, avec un motif : libellé, date de signature, numéro de dossier, loyer, périodicité, terme et
 // durée. Le client, le type, la date de début et le financeur sont figés (refusés par la route) ; les options qu'une location
 // n'a pas sont refusées. Seuls les champs envoyés changent.
-export const CHAMPS_MODIFIABLES_LOCATION = ['libelle', 'dateSignature', 'numeroDossier', 'loyerHt', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois'] as const;
+export const CHAMPS_MODIFIABLES_LOCATION = ['libelle', 'dateSignature', 'numeroDossier', 'loyerHt', 'periodiciteFacturationMois', 'terme', 'dureeEngagementMois', 'siteLivraisonId'] as const;
 export type ModificationLocation = {
   libelle?: string; dateSignature?: string | null; numeroDossier?: string; loyerHt?: number | null;
-  periodiciteFacturationMois?: number; terme?: string; dureeEngagementMois?: number;
+  periodiciteFacturationMois?: number; terme?: string; dureeEngagementMois?: number; siteLivraisonId?: string | null;
 };
 export function lireModificationLocation(body: Record<string, unknown>, bornes: Bornes): ModificationLocation {
   if (cleHorsLocationEnvoyee(body)) throw new SaisieContratRecurrentInvalide(REFUS_HORS_LOCATION);
@@ -131,13 +141,14 @@ export function lireModificationLocation(body: Record<string, unknown>, bornes: 
   if (aLaCle(body, 'periodiciteFacturationMois')) donnees.periodiciteFacturationMois = lirePeriodicite(body.periodiciteFacturationMois);
   if (aLaCle(body, 'terme')) donnees.terme = lireTerme(body.terme);
   if (aLaCle(body, 'dureeEngagementMois')) donnees.dureeEngagementMois = lireDuree(body.dureeEngagementMois, bornes);
+  if (aLaCle(body, 'siteLivraisonId')) donnees.siteLivraisonId = lireSiteLivraison(body.siteLivraisonId);
   return donnees;
 }
 
 // Vrai si la modification ne change rien (dates comparées en ISO, loyer en nombre).
 export function modificationLocationSansEffet(
   donnees: ModificationLocation,
-  contrat: { libelle: string; dateSignature: Date | null; numeroDossier: string | null; loyerHt: unknown; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null },
+  contrat: { libelle: string; dateSignature: Date | null; numeroDossier: string | null; loyerHt: unknown; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null; siteLivraisonId: string | null },
 ): boolean {
   const loyerEnPlace = contrat.loyerHt === null || contrat.loyerHt === undefined ? null : Number(String(contrat.loyerHt));
   return (donnees.libelle === undefined || donnees.libelle === contrat.libelle)
@@ -146,7 +157,8 @@ export function modificationLocationSansEffet(
     && (donnees.loyerHt === undefined || donnees.loyerHt === loyerEnPlace)
     && (donnees.periodiciteFacturationMois === undefined || donnees.periodiciteFacturationMois === contrat.periodiciteFacturationMois)
     && (donnees.terme === undefined || donnees.terme === contrat.terme)
-    && (donnees.dureeEngagementMois === undefined || donnees.dureeEngagementMois === contrat.dureeEngagementMois);
+    && (donnees.dureeEngagementMois === undefined || donnees.dureeEngagementMois === contrat.dureeEngagementMois)
+    && (donnees.siteLivraisonId === undefined || donnees.siteLivraisonId === contrat.siteLivraisonId);
 }
 
 // Date de fin d'une location : dernier jour de sa durée (veille de l'anniversaire), comme la fin d'un engagement. Rendue par la

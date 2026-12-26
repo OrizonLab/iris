@@ -94,6 +94,7 @@ const SELECTION_BROUILLON = {
   },
   intervention: { select: { siteId: true } }, contratMaintenance: { select: { siteId: true } }, chantier: { select: { adresse: true } },
   contratRecurrent: { select: { contratMaintenance: { select: { siteId: true } } } },
+  locationFinancee: { select: { siteLivraisonId: true } },
   lignes: {
     orderBy: { ordre: 'asc' },
     select: {
@@ -117,7 +118,9 @@ function decisionDuBrouillon(b: BrouillonLu): DecisionLieu {
   const particulier = b.client.typeClient === TYPE_CLIENT_PARTICULIER;
   const siteAffaireId = b.origine === 'INTERVENTION' ? b.intervention?.siteId ?? null
     : b.origine === 'CONTRAT' ? b.contratMaintenance?.siteId ?? null
-      : b.origine === 'CONTRAT_RECURRENT' ? b.contratRecurrent?.contratMaintenance?.siteId ?? null : null;
+      : b.origine === 'CONTRAT_RECURRENT' ? b.contratRecurrent?.contratMaintenance?.siteId ?? null
+        // Lot K-6d-1 : facture hors affaire liée à une location financée, site de livraison de la location.
+        : b.origine === 'HORS_AFFAIRE' ? b.locationFinancee?.siteLivraisonId ?? null : null;
   const adresseChantier = b.origine === 'CHANTIER' && particulier ? b.chantier?.adresse ?? null : null;
   return decisionLieu({ origine: b.origine, particulier, siteAffaireId, adresseChantier, siteFacturationId: b.client.sites[0]?.id ?? null });
 }

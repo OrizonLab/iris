@@ -82,8 +82,16 @@ export async function siteDuClient(tx: Prisma.TransactionClient, siteId: string,
 // correction est refusée.
 export async function siteCopieParPieceEmise(
   tx: Prisma.TransactionClient,
-  cible: { interventionId: string } | { contratMaintenanceId: string; contratRecurrentId: string | null },
+  cible: { interventionId: string } | { contratMaintenanceId: string; contratRecurrentId: string | null } | { locationFinanceeId: string },
 ): Promise<boolean> {
+  // Site de livraison d'une location financée (lot K-6d-1) : factures hors affaire liées à la location et leurs avoirs (qui
+  // recopient le lien), mêmes exclusions (contratsRecurrents/locationFactures.ts).
+  if ('locationFinanceeId' in cible) {
+    const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE', 'ABANDONNEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0
+        AND "lieuExecutionAdresse" IS NOT NULL AND "origine" = 'HORS_AFFAIRE' AND "locationFinanceeId" = ${cible.locationFinanceeId} LIMIT 1`);
+    return lignes.length > 0;
+  }
   if ('interventionId' in cible) {
     const lignes = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
       SELECT "id" FROM "Facture" WHERE "statut" NOT IN ('BROUILLON', 'ANNULEE', 'ABANDONNEE') AND NOT "estAvoirAnnulation" AND "totalTtc" <> 0

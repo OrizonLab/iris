@@ -38,6 +38,7 @@ import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIde
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies } from './enTete';
 import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
+import { REFUS_LOCATION_HORS_AFFAIRE, exigerLocationDuFinanceur, lireLocationFinanceeId, locationLisible } from './locationFinancee';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { copiesAvoir } from './copiesEmission';
 import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission } from './emission';
@@ -223,6 +224,8 @@ export function enregistrerRoutesFactures(app: Express): void {
       // montant), mêmes comptes, null sans échéance.
       const registre = gereLesContratsRecurrents(req.user?.role) ? {
         contratRecurrent: { select: { id: true, libelle: true } },
+        // Location financée liée (lot K-6d-1) : libellé, numéro de dossier, statut, locataire et site de livraison renseigné.
+        locationFinancee: { select: { id: true, libelle: true, numeroDossier: true, statut: true, siteLivraisonId: true, client: { select: { id: true, raisonSociale: true } } } },
         echeancesFacturees: { select: { periodeDebut: true, periodeFin: true }, orderBy: { factureLigne: { ordre: 'asc' as const } }, take: 1 },
       } : {};
       const facture = await prisma.facture.findFirst({ where: pieceVisible(String(req.params.id), req.user?.role), include: {
@@ -277,6 +280,9 @@ export function enregistrerRoutesFactures(app: Express): void {
       const interventionId = req.body?.interventionId ? String(req.body.interventionId) : null;
       const contratMaintenanceId = req.body?.contratMaintenanceId ? String(req.body.contratMaintenanceId) : null;
       const motifHorsAffaire = String(req.body?.motifHorsAffaire || '').trim() || null;
+      // Location financée dont la facture hors affaire vend le matériel au financeur (lot K-6d-1 ; ./locationFinancee.ts).
+      const locationFinanceeId = lireLocationFinanceeId(req.body?.locationFinanceeId);
+      if (locationFinanceeId && origine !== 'HORS_AFFAIRE') return res.status(400).json({ error: REFUS_LOCATION_HORS_AFFAIRE });
       const rattachements = [chantierId, interventionId, contratMaintenanceId].filter(Boolean);
       if (!['CHANTIER', 'INTERVENTION', 'CONTRAT', 'HORS_AFFAIRE'].includes(origine) || (origine === 'HORS_AFFAIRE' ? rattachements.length !== 0 || !motifHorsAffaire || motifHorsAffaire.length < 3 : rattachements.length !== 1)) return res.status(400).json({ error: 'L’origine de la facture doit être déclarée et cohérente.' });
       if ((origine === 'CHANTIER' && !chantierId) || (origine === 'INTERVENTION' && !interventionId) || (origine === 'CONTRAT' && !contratMaintenanceId)) return res.status(400).json({ error: 'Le rattachement ne correspond pas à l’origine déclarée.' });
@@ -315,6 +321,7 @@ export function enregistrerRoutesFactures(app: Express): void {
           if (!chantier) throw new FactureRattachementRefuse(404, 'Affaire facturable introuvable.');
           if (chantier.statut === 'ANNULE') throw new FactureRattachementRefuse(409, 'Une affaire annulée ne peut pas être facturée.');
         } else {
+          if (locationFinanceeId) await exigerLocationDuFinanceur(tx, locationFinanceeId, clientId);
           await refuserOrigineAnnulee(tx, { origine, chantierId, interventionId, contratMaintenanceId });
           // Une intervention au temps passé, comme ses suites, se facture par sa facture au temps passé, qui
           // reprend les heures saisies (lot « facture au temps passé », domaines/factures/tempsPasse.ts), ou,
@@ -329,8 +336,8 @@ export function enregistrerRoutesFactures(app: Express): void {
         await exigerCasChoisissables(tx, casDistincts(lignes)); // cas lus FOR SHARE, actifs, avant l'écriture du brouillon
         // FE-2c-1 : période et date de la prestation préremplies depuis l'intervention ou le chantier (./enTete.ts).
         const dates = await datesPreremplies(tx, { origine, interventionId, chantierId }, fuseauHoraire);
-        const creee = await tx.facture.create({ data: { clientId, clientRaisonSociale: client.raisonSociale, origine, chantierId, interventionId, contratMaintenanceId, motifHorsAffaire, dateEmission, dateEcheance, ...dates, totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: lignes }, ventilationTva: { create: ventilationTva } }, include: factureInclude });
-        await tx.journalFacture.create({ data: { factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON', detail: `Origine ${origine}` } });
+        const creee = await tx.facture.create({ data: { clientId, clientRaisonSociale: client.raisonSociale, origine, chantierId, interventionId, contratMaintenanceId, motifHorsAffaire, locationFinanceeId, dateEmission, dateEcheance, ...dates, totalHt, totalTva, totalTtc, createdById: req.user!.id, creeParType: req.user!.role, lignes: { create: lignes }, ventilationTva: { create: ventilationTva } }, include: factureInclude });
+        await tx.journalFacture.create({ data: { factureId: creee.id, acteurId: req.user!.id, action: 'CREATION_BROUILLON', detail: `Origine ${origine}${locationFinanceeId ? ` ; Location financée : ${await locationLisible(tx, locationFinanceeId)}` : ''}` } });
         return creee;
       });
       res.status(201).json(decimalToNumber(facture));
@@ -494,6 +501,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
           type: 'AVOIR', estAvoirAnnulation: true, factureOrigineId: facture.id, numero, annee, statut: 'EMISE', dateEmission: dateAvoir, dateEcheance: dateAvoir,
           clientId: facture.clientId, clientRaisonSociale: facture.clientRaisonSociale, clientAdresse: facture.clientAdresse, ...copiesAvoir(facture),
           origine: facture.origine, chantierId: facture.chantierId, interventionId: facture.interventionId, contratMaintenanceId: facture.contratMaintenanceId, contratRecurrentId: facture.contratRecurrentId,
+          locationFinanceeId: facture.locationFinanceeId,
           motifHorsAffaire: facture.motifHorsAffaire, mentionsLegalesVersionId: facture.mentionsLegalesVersionId, identiteEmetteurId,
           totalHt: facture.totalHt, totalTva: facture.totalTva, totalTtc: facture.totalTtc, createdById: req.user!.id, creeParType: req.user!.role, emisLe: now,
           lignes: { create: facture.lignes.map(({ id: _id, factureId: _factureId, ...ligne }) => ligne) },
