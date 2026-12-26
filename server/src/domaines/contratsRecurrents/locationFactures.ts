@@ -21,6 +21,13 @@ import { facturesVisibles } from '../factures/droits';
 // ---------------------------------------------------------------------------------------------------------------------------
 
 export const REFUS_SITE_LIVRAISON_INTROUVABLE = 'Site de livraison introuvable parmi les sites du client locataire.';
+// Clôture d'une location financée sans site de livraison : refusée (réponse de Nelson du 26-12-2026, 13:28:01 UTC, à la carte
+// « Location clôturée sans adresse : que faire, puisque l'émission sera bloquée ? » : « Refuser la clôture sans adresse » ;
+// réserve R-1066-1 de l'avis de l'expert-comptable sur #1066). Une location clôturée ne se modifie plus : sans site, les
+// factures de son matériel en livraison de biens seraient refusées sans remède (factures/locationFinancee.ts,
+// refusLivraisonLocation). Refus de l'API (PATCH /api/contrats-recurrents/:id/statut) et garde en base
+// (garder_cloture_location_site, migration 20261226140000_cloture_location_sans_site). L'annulation n'est pas visée.
+export const REFUS_CLOTURE_LOCATION_SANS_SITE = 'Une location financée ne se clôture qu’avec son site de livraison : renseignez-le sur la location (« Modifier »), puis clôturez-la. Une location clôturée ne se modifie plus.';
 export const REFUS_ANNULATION_LOCATION_FACTUREE = 'Cette location a une facture au financeur non annulée : retirez le lien de son brouillon (écran Factures), ou annulez par un avoir la facture émise. La location peut aussi se clôturer.';
 
 export async function siteDuLocataire(tx: Prisma.TransactionClient, siteId: string, clientId: string): Promise<boolean> {
