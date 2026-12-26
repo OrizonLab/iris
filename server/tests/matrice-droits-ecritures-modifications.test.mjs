@@ -314,6 +314,15 @@ const CORPS = {
   // client-actif, qui n'est pas financeur (écrit) ; désactivation de financeur-actif (écrit), seule clé admise ---
   'POST /api/financeurs': (_cible, d) => [{ nom: 'fiche client-actif', corps: () => ({ clientId: d.clientActif }) }],
   'PATCH /api/financeurs/:id': () => [{ nom: 'actif=non', corps: () => ({ actif: false }) }],
+  // --- Astreintes (lot J-2a, #1065 ; écritures de l'administration et de l'assistante technique, refusées au technicien, choix par
+  // défaut du cadrage, à confirmer) : liste du roulement inversée (écrit, entrée ROULEMENT) ; proposition d'une semaine, à la suite
+  // de l'astreinte proposée du jeu (écrit, entrée PROPOSITION) ; technicien changé, vers la fiche libre pour l'astreinte de la
+  // fiche du technicien, vers la fiche du technicien pour les autres (publiée en cours et proposée : écrit ; finie : 409) ;
+  // échange de l'astreinte publiée en cours et de la proposée, de fiches différentes (écrit, entrée ECHANGE) ---
+  'PUT /api/astreintes/roulement': (_cible, d) => [{ nom: 'liste inversée', corps: () => ({ intervenantIds: [d.ficheLibre, d.ficheTech] }) }],
+  'POST /api/astreintes/propositions': () => [{ nom: 'une semaine', corps: () => ({ semaines: 1 }) }],
+  'PATCH /api/astreintes/:id': (cible, d) => [{ nom: 'technicien changé', corps: () => ({ intervenantId: cible.ids.id === d.astreintePublieeTech ? d.ficheLibre : d.ficheTech }) }],
+  'POST /api/astreintes/echanges': (_cible, d) => [{ nom: 'astreinte en cours et proposée', corps: () => ({ premiereId: d.astreintePublieeTech, secondeId: d.astreinteProposee }) }],
   // --- Comptabilité (paramètres fixes cle=CLIENT, taux=20 ; versions relues en base avant la matrice) ---
   'POST /api/comptabilite/comptes': () => [{ nom: 'compte de fournisseurs', corps: () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice', nature: 'PASSIF' }) }],
   'PATCH /api/comptabilite/comptes/:id': (_cible, d) => [{ nom: 'libellé, motif et version', corps: () => ({ libelle: 'TEST Clients matrice renommé', motif: motif('renommage'), expectedUpdatedAt: d.compta.compteClientsMaj }) }],
@@ -605,6 +614,7 @@ if (!TEST_DATABASE_URL) {
         ficheLibre: id('fiche-intervenant', 'fiche-libre'), ficheTech: id('fiche-intervenant', 'fiche-tech'),
         typePlanning: id('type-planning', 'type-planning'), chantierAutre: id('chantier', 'chantier-autre'),
         contratActif: id('contrat', 'contrat-actif'),
+        astreintePublieeTech: id('astreinte', 'astreinte-publiee-tech'), astreinteProposee: id('astreinte', 'astreinte-proposee'),
       });
 
       // --- Objets et cibles propres à ce fichier, construits par l'API (avenant, section 3) ---
@@ -821,11 +831,12 @@ if (!TEST_DATABASE_URL) {
     // facture de l'engagement restant jusqu'au terme, réservée à 5d (100, dont 87 jouées) ; lot K-3a-4 : la correction motivée
     // de la date d'effet d'une résiliation notée (101, dont 88 jouées) ; lot K-3b-3 : la confirmation notée de la résiliation et
     // son annulation (103, dont 90 jouées) ; lot K-6a : l'ajout d'un financeur et sa désactivation ou réactivation (105, dont 92
-    // jouées).
-    testPrepare('périmètre : les 105 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 105, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // jouées) ; lot J-2a (#1065) : la liste du roulement des astreintes, la proposition, le changement de technicien et l'échange
+    // (109, dont 96 jouées).
+    testPrepare('périmètre : les 109 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 109, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 92, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 96, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

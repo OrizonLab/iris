@@ -191,7 +191,7 @@ POST /api/intervenants requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <a
 PUT /api/intervenants/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#2cde4a7fc64c
 PUT /api/intervenants/:id/compte requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5e61db3bb78c
 PUT /api/intervenants/:id/main-oeuvre requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > rattacherMainOeuvre#f080f1a68b8e
-DELETE /api/intervenants/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#2c9aa64e4a22
+DELETE /api/intervenants/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#bbfd32e7e187
 GET /api/planning/chantiers requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > <anonymous>#3a42241aec8c
 GET /api/planning/calendrier requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > <anonymous>#af3ea78b2487
 GET /api/planning/events requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > <anonymous>#1b4d1513ed0a
@@ -205,7 +205,15 @@ DELETE /api/planning/types/:id requireAuth#a7a161b93d66 > blockCommercialEtAssim
 GET /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > requirePlanningActif#af02859cdca1 > <anonymous>#67ae23a5e8f2
 POST /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > requirePlanningActif#af02859cdca1 > <anonymous>#590e3456cce7
 PATCH /api/planning/share requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > requirePlanningActif#af02859cdca1 > <anonymous>#e363033489b5
-GET /api/planning/public/:token <anonymous>#fd505f5fdc70
+GET /api/planning/public/:token <anonymous>#1a675cdb2198
+GET /api/astreintes requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#dbe203061d4e
+GET /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#9fa57852bbb1
+PUT /api/astreintes/roulement requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#5737146a6259
+POST /api/astreintes/propositions requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#457fe5a75e51
+PATCH /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#f954c54cef65
+POST /api/astreintes/echanges requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#449bf36f51c9
+POST /api/astreintes/publication requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#8fb1743d1004
+DELETE /api/astreintes/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > requirePlanningActif#af02859cdca1 > requireAstreintesActives#6a89d5525b6e > <anonymous>#f652fb0e1d0d
 GET /api/categories requireAuth#a7a161b93d66 > <anonymous>#55a80d3ebdd5
 POST /api/categories requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > <anonymous>#2d586d2f174a
 PUT /api/categories/:id requireAuth#a7a161b93d66 > blockCommercialEtAssimiles#342378890e96 > blockTechnicien#4a5ad3ffe363 > <anonymous>#7e06bb7c887a
@@ -309,9 +317,9 @@ PUT /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 
 DELETE /api/company/logo requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a0ed659f0e66
 GET /api/parametres/remuneration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#605e262dfbeb
 PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#280f75cd23b1
-PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d91fd90f70a7
-GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#18f1d1bdff55
-PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#d4741a4c3bd5
+PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#de19addf80c2
+GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#c0c60a58ed90
+PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#1206679c159d
 GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9e850ae0409c
 GET /api/journal-administration/export.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c377372775
 PUT /api/journal-administration/conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#6bc7ec13a4db

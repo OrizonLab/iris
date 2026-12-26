@@ -8,7 +8,8 @@ import { blockCommercialEtAssimiles, blockTechnicien, requireAdmin } from '../..
 import { ROLE_TECHNICIEN } from '../../droits/roles';
 import { perimetreChantiers } from '../../droits/perimetres';
 import { paramId } from '../../http/requete';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, ajouterJoursCivils } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, ajouterJoursCivils, debutJourCivilEntreprise } from '../../commun/dates';
+import { getParametres } from '../parametres/metier';
 import { journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { booleenStrict } from '../../commun/validation';
 import { getCompanySettings } from '../administration/metier';
@@ -406,7 +407,10 @@ export function enregistrerRoutesPlanning(app: Express): void {
       // `select` explicite (plutôt qu'`include`, qui renverrait aussi tous les champs
       // scalaires bruts de PlanningEvent) : n'expose que ce qui est utile à un technicien,
       // jamais d'identifiant interne (chantierId, typeEventId) ni de donnée de gestion.
-      const [events, intervenants] = await Promise.all([
+      // Astreintes publiées qui chevauchent la plage (lot J-2 ; « visibles au partage public », cadrage #1065), quand le module
+      // est actif : période et nom du technicien seulement, comme les affectations ; aucune proposition.
+      const { astreintesActives } = await getParametres();
+      const [events, intervenants, astreintes] = await Promise.all([
         prisma.planningEvent.findMany({
           where: { dateDebut: { lte: end }, dateFin: { gte: start } },
           select: {
@@ -419,9 +423,14 @@ export function enregistrerRoutesPlanning(app: Express): void {
           orderBy: [{ dateDebut: 'asc' }, { createdAt: 'asc' }],
         }),
         prisma.intervenant.findMany({ select: { id: true, nom: true }, orderBy: { nom: 'asc' } }),
+        astreintesActives ? prisma.astreinte.findMany({
+          where: { publiee: true, debut: { lt: debutJourCivilEntreprise(ajouterJoursCivils(end.toISOString().slice(0, 10), 1), fuseauHoraire) }, fin: { gt: debutJourCivilEntreprise(start.toISOString().slice(0, 10), fuseauHoraire) } },
+          select: { debut: true, fin: true, intervenant: { select: { nom: true } } },
+          orderBy: { debut: 'asc' },
+        }) : Promise.resolve([]),
       ]);
 
-      res.json({ events, intervenants, fuseauHoraire, aujourdhui, debut: start.toISOString().slice(0, 10), fin: end.toISOString().slice(0, 10) });
+      res.json({ events, intervenants, astreintes, fuseauHoraire, aujourdhui, debut: start.toISOString().slice(0, 10), fin: end.toISOString().slice(0, 10) });
     } catch (error) {
       res.status(500).json({ error: 'Lecture du planning partagé impossible.' });
     }

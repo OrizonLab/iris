@@ -37,6 +37,7 @@ const TITRE = 'Lot D1a-1 : matrice des droits à l’entrée de chaque route de 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const REFERENCE = join(DOSSIER_MATRICES, 'entrees.txt');
 const CONTEXTE_PLANNING_DESACTIVE = 'planningActif=non';
+const CONTEXTE_ASTREINTES_DESACTIVEES = 'astreintesActives=non';
 const ROUTE_PUBLIQUE = 'GET /api/planning/public/:token';
 
 // Paramètres de requête fixes des lectures qui les exigent (nommés, comme les valeurs fixes des chemins). La plage du planning
@@ -249,10 +250,11 @@ if (!TEST_DATABASE_URL) {
     // Cadrage §2.5 : « D1a-1 rejoue aussi les 15 routes qui portent requirePlanningActif avec planningActif désactivé :
     // l'entrée seulement, pour tous les comptes (refus PLANNING_DESACTIVE, exemption du super administrateur). Ce
     // passage suit le classement (a), (b), (c) et l'empreinte du §2.4. » Lot J-1 (#1065) : une seizième route, la lecture du
-    // calendrier de la société par le planning (GET /api/planning/calendrier), porte la garde.
+    // calendrier de la société par le planning (GET /api/planning/calendrier), porte la garde. Lot J-2a (#1065) : les huit routes
+    // des astreintes la portent aussi (24).
     test('module Planning désactivé : les routes qui portent requirePlanningActif refusent PLANNING_DESACTIVE à tous, sauf au super administrateur', async () => {
       const routesPlanning = routesApplication.filter((r) => r.gestionnaires.includes('requirePlanningActif')).map((r) => cleRoute(r.methode, r.chemin)).sort();
-      assert.equal(routesPlanning.length, 16, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
+      assert.equal(routesPlanning.length, 24, `routes portant requirePlanningActif : ${routesPlanning.join(', ')}`);
       const debut = ecrituresInattendues.length;
       await regler({ planningActif: false });
       try {
@@ -262,6 +264,29 @@ if (!TEST_DATABASE_URL) {
         await regler({ planningActif: true });
       }
       assert.deepEqual(ecrituresInattendues.slice(debut), [], 'routes du planning jouées en lecture, en (a) ou en (b) qui ont écrit');
+    });
+
+    // Lot J-2a (#1065 ; module désactivé à l'installation, activé par le super administrateur, choix par défaut du cadrage, à
+    // confirmer) : module Astreintes désactivé, planning actif, les huit routes des astreintes refusent ASTREINTES_DESACTIVEES à
+    // tous, après les gardes de session, du commercial et des rôles assimilés et, pour une écriture, du technicien ; le super
+    // administrateur en est exempté, comme du planning désactivé. Même classement (a), (b), (c) et même empreinte que le passage
+    // du planning désactivé ; la publication (c), jouée par le super administrateur, ne trouve plus rien à publier : celle du
+    // planning désactivé a publié l'astreinte proposée du jeu.
+    test('module Astreintes désactivé : les routes qui portent requireAstreintesActives refusent ASTREINTES_DESACTIVEES à tous, sauf au super administrateur', async () => {
+      const routesAstreintes = routesApplication.filter((r) => r.gestionnaires.includes('requireAstreintesActives')).map((r) => cleRoute(r.methode, r.chemin)).sort();
+      assert.deepEqual(routesAstreintes, [
+        'DELETE /api/astreintes/:id', 'GET /api/astreintes', 'GET /api/astreintes/roulement', 'PATCH /api/astreintes/:id',
+        'POST /api/astreintes/echanges', 'POST /api/astreintes/propositions', 'POST /api/astreintes/publication', 'PUT /api/astreintes/roulement',
+      ], 'routes portant requireAstreintesActives');
+      const debut = ecrituresInattendues.length;
+      await regler({ astreintesActives: false });
+      try {
+        for (const cle of routesAstreintes) if (ROUTES_SESSION[cle].ecriture !== 'c') await jouerRoute(cle, COMPTES_JOUES, CONTEXTE_ASTREINTES_DESACTIVEES);
+        for (const cle of routesAstreintes) if (ROUTES_SESSION[cle].ecriture === 'c') await jouerRouteC(cle, COMPTES_JOUES, CONTEXTE_ASTREINTES_DESACTIVEES);
+      } finally {
+        await regler({ astreintesActives: true });
+      }
+      assert.deepEqual(ecrituresInattendues.slice(debut), [], 'routes des astreintes jouées en lecture, en (a) ou en (b) qui ont écrit');
     });
 
     // Cadrage §2.1 (N5) : « une petite table enregistre à part le lien public du planning : jeton valide, invalide,
@@ -294,6 +319,9 @@ if (!TEST_DATABASE_URL) {
       await basculer(true);
       await regler({ planningActif: false });
       try { await jouerPublic('jeton-valide', token, CONTEXTE_PLANNING_DESACTIVE); } finally { await regler({ planningActif: true }); }
+      // Lot J-2a : module Astreintes désactivé, le lien public reste lisible (sans astreinte : astreintes.test.mjs le prouve).
+      await regler({ astreintesActives: false });
+      try { await jouerPublic('jeton-valide', token, CONTEXTE_ASTREINTES_DESACTIVEES); } finally { await regler({ astreintesActives: true }); }
       assert.ok(lignes.some((l) => l.includes(ROUTE_PUBLIQUE)));
     });
 

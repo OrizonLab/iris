@@ -295,6 +295,8 @@ model Intervenant {
   coutsInterventionHeures CoutInterventionHeure[]
   planningEvents PlanningEvent[] @relation("PlanningEventIntervenants")
   affectationsIntervention InterventionAffectation[]
+  roulementAstreinte AstreinteRoulement?
+  astreintes         Astreinte[]
 }
 
 model PointageHeure {
@@ -541,6 +543,14 @@ model Parametres {
   horaireMatinFin       String?
   horaireApresMidiDebut String?
   horaireApresMidiFin   String?
+  // Astreintes (lot J-2 ; réponses de Nelson du 26-12-2026 à Q-J-1 « Tableau et roulement », Q-J-6 « Un seul », Q-J-2 « Une
+  // semaine », Q-J-3 « Iris propose, vous validez ») : module activé par le super administrateur (PUT /api/modules), désactivé
+  // à l'installation ; relève hebdomadaire (jour ISO, 1 = lundi … 7 = dimanche, et heure HH:MM, dans le fuseau de la société),
+  // réglée par l'administration (PUT /api/parametres), vide à l'installation : Iris ne propose aucun roulement sans elle.
+  // Journalisés. Parametres_releve_astreinte_check (migration 20261226180000_astreintes). src/domaines/astreintes/.
+  astreintesActives    Boolean @default(false)
+  releveAstreinteJour  Int?
+  releveAstreinteHeure String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -2330,6 +2340,38 @@ model PlanningPublicShare {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Liste ordonnée du roulement des astreintes (lot J-2 ; réponse de Nelson du 26-12-2026 à Q-J-3, « Iris propose, vous
+// validez », conséquence affichée : « Iris suit l'ordre de la liste pour les semaines à venir ; vous ajustez et échangez avant de
+// publier. »). Une fiche intervenant y figure une fois, à un rang ; la liste se remplace d'un bloc (PUT
+// /api/astreintes/roulement), journalisée. Supprimer la fiche la retire de la liste.
+model AstreinteRoulement {
+  intervenantId String      @id
+  intervenant   Intervenant @relation(fields: [intervenantId], references: [id], onDelete: Cascade)
+  rang          Int         @unique
+  createdAt     DateTime    @default(now())
+}
+
+// Tableau des astreintes (lot J-2) : une période, du début à la fin (instants, fin exclue), un seul technicien (réponse de
+// Nelson à Q-J-6, « Un seul », conséquence affichée : « Iris refuse un second technicien sur la même période. »). Proposée par Iris (publiee faux),
+// visible de l'encadrement du planning, puis publiée : le technicien la lit alors, et le partage public du planning la montre.
+// Elle couvre soirs, nuits et week-end d'un seul tenant (réponse à Q-J-5, conséquence affichée : « Les astreintes, elles, couvrent la nuit dans tous
+// les cas. ») : elle ne suit pas la règle du planning qui coupe une affectation à minuit (B-29). Ni relevé ni montant (Q-J-1).
+// Gardes en base (migration 20261226180000_astreintes) : fin après le début, aucun chevauchement (Astreinte_sans_chevauchement),
+// astreinte finie ni modifiée ni supprimée, astreinte publiée non supprimée ni dépubliée (garder_astreinte).
+model Astreinte {
+  id            String      @id @default(uuid())
+  debut         DateTime
+  fin           DateTime
+  intervenantId String
+  intervenant   Intervenant @relation(fields: [intervenantId], references: [id], onDelete: Restrict)
+  publiee       Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([intervenantId])
+  @@index([debut])
 }
 
 // Type d'événement personnalisé du planning d'intervention (Congés, Formation, SAV

@@ -1516,14 +1516,16 @@ if (!TEST_DATABASE_URL) {
       const lireModules = async (auth) => ok(appeler('get', '/modules', null, auth));
       assert.deepEqual(await parametres(), { planningActif: true, modeEnvoi: 'MICROSOFT_365' }, 'valeurs par défaut');
       const initial = await lireModules(admin());
-      assert.deepEqual(Object.keys(initial).sort(), ['libelleBaremeReduit', 'modeEnvoi', 'planningActif', 'planningActifGlobal']);
+      // Lot J-2a (astreintes, #1065) : GET et PUT /api/modules rendent aussi le module Astreintes, effectif (vrai pour le super
+      // administrateur) et global (désactivé à l'installation) ; ni le mode d'envoi ni le planning ne le changent.
+      assert.deepEqual(Object.keys(initial).sort(), ['astreintesActives', 'astreintesActivesGlobal', 'libelleBaremeReduit', 'modeEnvoi', 'planningActif', 'planningActifGlobal']);
       assert.equal(initial.modeEnvoi, 'MICROSOFT_365');
       assert.equal((await lireModules(parCompte(technicien))).modeEnvoi, 'MICROSOFT_365');
       const [{ debut }] = await prisma.$queryRaw`SELECT now() AS debut`;
       try {
         // Le mode seul : le planning garde sa valeur ; une ligne « Mode d’envoi des documents ».
         const mode = await ok(appeler('put', '/modules', { modeEnvoi: 'MESSAGERIE' }));
-        assert.deepEqual(mode, { planningActif: true, planningActifGlobal: true, modeEnvoi: 'MESSAGERIE' });
+        assert.deepEqual(mode, { planningActif: true, planningActifGlobal: true, astreintesActives: true, astreintesActivesGlobal: false, modeEnvoi: 'MESSAGERIE' });
         assert.deepEqual(await parametres(), { planningActif: true, modeEnvoi: 'MESSAGERIE' });
         let journal = await journalModules(debut);
         assert.equal(journal.length, 1, JSON.stringify(journal));
@@ -1535,7 +1537,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal((await lireModules(admin())).modeEnvoi, 'MESSAGERIE');
         // Le planning seul : le mode garde sa valeur ; une ligne « Planning », sans le mode.
         const planning = await ok(appeler('put', '/modules', { planningActif: false }));
-        assert.deepEqual(planning, { planningActif: true, planningActifGlobal: false, modeEnvoi: 'MESSAGERIE' });
+        assert.deepEqual(planning, { planningActif: true, planningActifGlobal: false, astreintesActives: true, astreintesActivesGlobal: false, modeEnvoi: 'MESSAGERIE' });
         assert.deepEqual(await parametres(), { planningActif: false, modeEnvoi: 'MESSAGERIE' });
         journal = await journalModules(debut);
         assert.equal(journal.length, 2, JSON.stringify(journal));
@@ -1548,13 +1550,13 @@ if (!TEST_DATABASE_URL) {
         for (const corps of [{}, { modeEnvoi: 'MESSAGERIE' }, { planningActif: false }, { modeEnvoi: 'MESSAGERIE', planningActif: false }]) {
           const avant = await etatBase();
           const reglagesAvant = await reglages();
-          assert.deepEqual(await ok(appeler('put', '/modules', corps)), { planningActif: true, planningActifGlobal: false, modeEnvoi: 'MESSAGERIE' }, JSON.stringify(corps));
+          assert.deepEqual(await ok(appeler('put', '/modules', corps)), { planningActif: true, planningActifGlobal: false, astreintesActives: true, astreintesActivesGlobal: false, modeEnvoi: 'MESSAGERIE' }, JSON.stringify(corps));
           const apres = await etatBase();
           for (const table of TABLES.filter((nom) => nom !== 'Parametres')) assert.equal(apres[table], avant[table], `${JSON.stringify(corps)} : ${table} modifiée`);
           assert.deepEqual(await reglages(), reglagesAvant, `${JSON.stringify(corps)} : réglages modifiés`);
         }
         // Les deux à la fois : deux lignes distinctes, chacune pour son réglage.
-        assert.deepEqual(await ok(appeler('put', '/modules', { planningActif: true, modeEnvoi: 'MICROSOFT_365' })), { planningActif: true, planningActifGlobal: true, modeEnvoi: 'MICROSOFT_365' });
+        assert.deepEqual(await ok(appeler('put', '/modules', { planningActif: true, modeEnvoi: 'MICROSOFT_365' })), { planningActif: true, planningActifGlobal: true, astreintesActives: true, astreintesActivesGlobal: false, modeEnvoi: 'MICROSOFT_365' });
         journal = await journalModules(debut);
         assert.equal(journal.length, 4, JSON.stringify(journal));
         const nouvelles = journal.slice(2).map((ligne) => [ligne.action, ligne.cibleLibelle, ligne.avant, ligne.apres]).sort((a, b) => a[1].localeCompare(b[1]));

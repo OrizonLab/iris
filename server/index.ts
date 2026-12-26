@@ -54,6 +54,7 @@ import { enregistrerRoutesContratsRecurrents } from './src/domaines/contratsRecu
 import { demarrerGenerationAutomatique, executerGenerationVisites, etatGenerationVisites, alerteGenerationVisites } from './src/domaines/contrats/generation';
 import { enregistrerRoutesInterventions } from './src/domaines/interventions/routes';
 import { enregistrerRoutesPlanning } from './src/domaines/planning/routes';
+import { enregistrerRoutesAstreintes } from './src/domaines/astreintes/routes';
 export { libelleComptableValide } from './src/domaines/comptabilite/metier';
 import { enregistrerRoutesFactures, enregistrerRoutesEmissionFactures } from './src/domaines/factures/routes';
 import { enregistrerRoutesFactureTempsPasse } from './src/domaines/factures/routesTempsPasse';
@@ -137,6 +138,8 @@ enregistrerRoutesEquipes(app);
 
 // --- Planning : chantiers, événements, types, partage et lien public (src/domaines/planning/routes.ts) ---
 enregistrerRoutesPlanning(app);
+// --- Astreintes : tableau, roulement, proposition et publication (src/domaines/astreintes/routes.ts ; lot J-2) ---
+enregistrerRoutesAstreintes(app);
 
 // --- Catégories et fournisseurs (src/domaines/referentiels/routes.ts) ---
 enregistrerRoutesReferentiels(app);

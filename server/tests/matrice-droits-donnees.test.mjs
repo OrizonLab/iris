@@ -88,6 +88,9 @@ const REQUETES = {
   // Lot J-1 (#1065) : calendrier et horaires de la société lus par le planning, même plage que les affectations (sans elle, 400
   // pour tous les comptes admis, et la matrice n'enregistrerait aucune de ses clés).
   'GET /api/planning/calendrier': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
+  // Lot J-2a (#1065) : tableau des astreintes, même plage (sans elle, 400 pour tous les comptes admis) ; elle couvre les trois
+  // astreintes du jeu de données, dont le technicien ne lit que la sienne, publiée.
+  'GET /api/astreintes': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
   'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourDuJeu(-7)) }),
@@ -105,7 +108,8 @@ const VARIANTES = {
 const VALEURS = {
   'GET /api/me': { chemin: '.', champs: ['role', 'accesFinance', 'permissions'] },
   'GET /api/users': { chemin: '[]', champs: ['role', 'actif', 'estCommercial', 'accesFinance', 'permissions', 'permissionsIndividuelles'] },
-  'GET /api/modules': { chemin: '.', champs: ['planningActif', 'planningActifGlobal'] },
+  // Lot J-2a : le module Astreintes, effectif (vrai pour le super administrateur) et global, comme le planning.
+  'GET /api/modules': { chemin: '.', champs: ['planningActif', 'planningActifGlobal', 'astreintesActives', 'astreintesActivesGlobal'] },
   'GET /api/admin/api-keys': { chemin: '[]', champs: ['actif', 'scopes'] },
 };
 
@@ -127,7 +131,10 @@ const VALEURS = {
 //    assistantes techniques coché »), sur les mêmes lectures ;
 //  - planningActif : GET /api/modules (administration/routes.ts:141-147), et les lectures qui portent
 //    requirePlanningActif (planning/metier.ts:17), dont le super administrateur, exempté, lit encore les données ; le
-//    refus des autres comptes est dans entrees.txt.
+//    refus des autres comptes est dans entrees.txt ;
+//  - astreintesActives (lot J-2a, #1065 ; désactivé à l'installation, activé par le jeu de données) : GET /api/modules, et les
+//    lectures qui portent requireAstreintesActives (astreintes/metier.ts), dont le super administrateur, exempté, lit encore le
+//    tableau et le roulement ; le refus des autres comptes est dans entrees.txt.
 const LECTURES_MARGE = ['GET /api/chantiers', 'GET /api/chantiers/:id', 'GET /api/v1/chantiers', 'GET /api/stats/global', 'GET /api/stats/conducteurs', 'GET /api/stats/chantiers-repartition', 'GET /api/stats/commerciaux', 'GET /api/parametres'];
 const LECTURES_RENTABILITE = ['GET /api/chantiers', 'GET /api/chantiers/:id', 'GET /api/stats/conducteurs', 'GET /api/parametres'];
 const CONTEXTE_RENTABILITE_AT = RENTABILITE_ASSISTANTES_TECHNIQUES.contexte;
@@ -138,6 +145,7 @@ const CONTEXTES_REGLAGE = [
   { contexte: 'rentabiliteDirecteurs=non', route: '/api/parametres', corps: { rentabiliteDirecteurs: false }, retour: { rentabiliteDirecteurs: true }, lectures: LECTURES_RENTABILITE },
   { contexte: CONTEXTE_RENTABILITE_AT, route: '/api/parametres', corps: { rentabiliteAssistantesTechniques: true }, retour: { rentabiliteAssistantesTechniques: false }, lectures: LECTURES_RENTABILITE },
   { contexte: 'planningActif=non', route: '/api/modules', corps: { planningActif: false }, retour: { planningActif: true }, lectures: null },
+  { contexte: 'astreintesActives=non', route: '/api/modules', corps: { astreintesActives: false }, retour: { astreintesActives: true }, lectures: null, garde: 'requireAstreintesActives' },
 ];
 
 // Cibles propres à ce fichier, de la famille « intervention », créées par l'API après le jeu de données de D1a-1
@@ -171,6 +179,7 @@ if (!TEST_DATABASE_URL) {
     const cles = {};
     let routesApplication = [];
     let lecturesPlanning = [];
+    let lecturesAstreintes = [];
     const lignes = [];
     // Observations des montants de la liste fermée : { entree, compte, contexte, route, cible, element, statuts }.
     const observations = [];
@@ -480,6 +489,7 @@ if (!TEST_DATABASE_URL) {
 
       routesApplication = routesDeLApplication(appli.app);
       lecturesPlanning = routesApplication.filter((r) => r.methode === 'GET' && r.gestionnaires.includes('requirePlanningActif')).map((r) => cleRoute(r.methode, r.chemin)).sort();
+      lecturesAstreintes = routesApplication.filter((r) => r.methode === 'GET' && r.gestionnaires.includes('requireAstreintesActives')).map((r) => cleRoute(r.methode, r.chemin)).sort();
       tables = await tablesDeLaBase(appli.prisma);
     });
 
@@ -522,6 +532,9 @@ if (!TEST_DATABASE_URL) {
       for (const entree of MONTANTS_MASQUES) for (const reglage of entree.reglages) assert.ok(CONTEXTES_REGLAGE.some((c) => c.contexte === reglage), `${reglage} : contexte de réglage inconnu`);
       // Lectures du planning (requirePlanningActif) : celles qu'entrees.txt joue module coupé.
       assert.ok(lecturesPlanning.length >= 5 && lecturesPlanning.every((route) => lecturesSession.includes(route)), lecturesPlanning.join(', '));
+      // Lot J-2a : les deux lectures du module Astreintes (tableau et roulement), lectures du planning aussi.
+      assert.deepEqual(lecturesAstreintes, ['GET /api/astreintes', 'GET /api/astreintes/roulement'], 'lectures portant requireAstreintesActives');
+      assert.ok(lecturesAstreintes.every((route) => lecturesPlanning.includes(route)), 'lectures des astreintes : aussi sous la garde du planning');
       assert.ok(Object.keys(cles).length === scopesLus.length * 2 && scopesLus.length === 6, `scopes lus par /api/v1 : ${scopesLus.join(', ')}`);
     });
 
@@ -551,10 +564,10 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage §2.5 : « D1a-3 rejoue les lectures qui dépendent d'un réglage (margeCommercialeActive, les trois
     // destinataires de la rentabilité, planningActif) pour chaque combinaison utile, sur les seules routes qui lisent le
-    // réglage ». Chaque réglage est changé seul, puis remis.
-    test('réglages : les lectures qui lisent margeCommercialeActive, un destinataire de la rentabilité ou planningActif, rejouées pour tous les comptes le réglage changé seul', async () => {
+    // réglage ». Chaque réglage est changé seul, puis remis. Lot J-2a (#1065) : le module Astreintes désactivé s'y ajoute.
+    test('réglages : les lectures qui lisent margeCommercialeActive, un destinataire de la rentabilité, planningActif ou astreintesActives, rejouées pour tous les comptes le réglage changé seul', async () => {
       for (const reglage of CONTEXTES_REGLAGE) {
-        const lectures = reglage.lectures ?? ['GET /api/modules', ...lecturesPlanning];
+        const lectures = reglage.lectures ?? ['GET /api/modules', ...(reglage.garde === 'requireAstreintesActives' ? lecturesAstreintes : lecturesPlanning)];
         await regler(reglage.route, reglage.corps);
         try {
           const session = lectures.filter((route) => ROUTES_SESSION[route]);

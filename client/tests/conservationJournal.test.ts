@@ -202,7 +202,9 @@ test('la trace d’un gel s’accorde dans l’en-tête et dans l’avertissemen
 // Lot K-6b (N-4 de l'issue #1051, écart E9 du lexique) : « Financeurs des locations financées », le nom du type de contrat
 // (« Location financée ») et du titre de la section de l'écran. Lecture écartée : « Financeurs des locations », qui laisse croire
 // qu'il s'agit aussi des locations en propre (sous-lot K-6c).
-test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) », PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2), GEL_CONSERVATION se lit « Gel en cas de litige » (lot C-b) et FINANCEUR « Financeurs des locations financées » (lots K-6a et K-6b)', () => {
+// Lot J-2a (astreintes ; cadrage #1065) : le type ASTREINTE (liste du roulement, proposition, changement de technicien, échange,
+// publication et suppression d'une astreinte) se lit « Astreintes ». Lecture écartée : le code ASTREINTE affiché.
+test('les libellés des types, au filtre et dans la colonne « Type », sont ceux d’avant NC-2 pour neuf types, SOCIETE se lit « Société (identité et exercice comptable) », PARAMETRES nomme les cas de TVA à 0 % et les codes d’unité (FE-2b-2), GEL_CONSERVATION se lit « Gel en cas de litige » (lot C-b), FINANCEUR « Financeurs des locations financées » (lots K-6a et K-6b) et ASTREINTE « Astreintes » (lot J-2a)', () => {
   assert.deepEqual(LIBELLES_TYPES_JOURNAL, {
     COMPTE: 'Droits d’un compte',
     PARAMETRES: 'Paramètres (marge, acompte, alertes, destinataires, cas de TVA à 0 %, codes d’unité)',
@@ -217,6 +219,7 @@ test('les libellés des types, au filtre et dans la colonne « Type », sont ceu
     INTERVENANT: 'Fiche intervenant',
     GEL_CONSERVATION: 'Gel en cas de litige',
     FINANCEUR: 'Financeurs des locations financées',
+    ASTREINTE: 'Astreintes',
   });
 });
 

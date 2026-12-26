@@ -1,3 +1,6 @@
+AC | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -287,6 +290,9 @@ AC | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 AC | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AD | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+AD | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 AD | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 AD | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
@@ -576,6 +582,9 @@ AD | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 AD | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 AD | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+AD-COM | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AD-COM | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+AD-COM | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 AD-COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 AD-COM | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AD-COM | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
@@ -865,6 +874,9 @@ AD-COM | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | d�
 AD-COM | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 AD-COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AD-COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+AT | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+AT | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+AT | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 AT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 AT | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
@@ -1154,6 +1166,9 @@ AT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 AT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 AT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 AT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+COM | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1443,6 +1458,9 @@ COM | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défa
 COM | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte commercial. » inchangé
+CPT | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -1732,6 +1750,9 @@ CPT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défa
 CPT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2021,6 +2042,9 @@ CPT-FINANCE | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CT | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+CT | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 CT | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2310,6 +2334,9 @@ CT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 CT | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 CT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 CT | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
+CT-N1 | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+CT-N1 | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+CT-N1 | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 CT-N1 | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 CT-N1 | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2599,6 +2626,9 @@ CT-N1 | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | dé
 CT-N1 | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 CT-N1 | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
+DC | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | DELETE /api/categories/:id | categorie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -2888,6 +2918,9 @@ DC | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 DC | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DIR | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+DIR | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+DIR | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 DIR | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 DIR | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 DIR | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
@@ -3177,6 +3210,9 @@ DIR | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défa
 DIR | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 DIR | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 DIR | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+RESP | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+RESP | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 RESP | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3466,6 +3502,9 @@ RESP | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | déf
 RESP | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 RESP | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 RESP | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+RESP-SANS-BRANCHE | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -3755,6 +3794,9 @@ RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | intervention-terminee-
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 RESP-SANS-BRANCHE | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 404 « Intervention introuvable. » inchangé
+SA | DELETE /api/astreintes/:id | astreinte-finie | défaut | 409 « Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré. » inchangé
+SA | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 200 écrit (Astreinte,JournalAdministration)
+SA | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 409 « Une astreinte publiée ne se supprime pas : changez son technicien si besoin. » inchangé
 SA | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 200 écrit (CataloguePrestation)
 SA | DELETE /api/categories/:id | categorie | défaut | 409 « Suppression impossible : 5 achat(s) et 0 ligne(s) de budget utilisent cette catégorie. » inchangé
 SA | DELETE /api/clients/:id | client-actif | défaut | 200 écrit (Client,JournalSaisieChantier)
@@ -4044,6 +4086,9 @@ SA | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défau
 SA | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 200 écrit (Intervention,JournalSaisieChantier)
 SA | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
 SA | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 409 « Seule une intervention terminée porte la marque « à suivre ». » inchangé
+TECH | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | DELETE /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
@@ -4333,6 +4378,9 @@ TECH | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | déf
 TECH | PUT /api/interventions/:id/a-suivre | intervention-terminee-signee | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
 TECH | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=non | 404 « Intervention introuvable. » inchangé
 TECH | PUT /api/interventions/:id/a-suivre | visite-contrat | défaut, corps aSuivre=oui | 403 « Le technicien marque son intervention « à suivre » en la terminant ; il peut seulement retirer la marque ensuite. » inchangé
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | DELETE /api/astreintes/:id | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/catalogue/:family/:id | prestation-catalogue | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | DELETE /api/categories/:id | categorie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/clients/:id | client-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé

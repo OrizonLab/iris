@@ -98,6 +98,8 @@ const NOMS_TYPES: Record<string, string> = {
   // Lot K-6a : financeurs d'une location financée (type FINANCEUR), dernier type du serveur, parmi les autres entrées. Lot K-6b
   // (N-4 de l'issue #1051, écart E9 du lexique) : « financeurs des locations financées ».
   FINANCEUR: 'financeurs des locations financées',
+  // Lot J-2a (astreintes ; cadrage #1065) : type ASTREINTE, dernier type du serveur, parmi les autres entrées.
+  ASTREINTE: 'astreintes',
 };
 const EN_LETTRES = ['', 'un an', 'deux ans', 'trois ans', 'quatre ans', 'cinq ans', 'six ans', 'sept ans', 'huit ans', 'neuf ans', 'dix ans'];
 const ans = (n: number) => EN_LETTRES[n] ?? `${n} ans`;

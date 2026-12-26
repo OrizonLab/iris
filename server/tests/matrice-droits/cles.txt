@@ -1009,6 +1009,7 @@ CLE-SANS-PREFIXE | PUT /api/v1/clients/:clientId/sites/:id | inexistant | défau
 CLE-SANS-PREFIXE | PUT /api/v1/clients/:id | inexistant | défaut | 401 « Clé API Iris requise »
 CLE-SANS-PREFIXE | PUT /api/v1/devis/:id/statut | inexistant | défaut | 401 « Clé API Iris requise »
 CLE-TOUS-SCOPES | DELETE /api/achats/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/catalogue/:family/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1028,6 +1029,8 @@ CLE-TOUS-SCOPES | DELETE /api/users/:id | inexistant | défaut | 401 « Session 
 CLE-TOUS-SCOPES | GET /api/achats | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/admin/api-scopes | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/astreintes | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/astreintes/roulement | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/cas-tva-zero/actifs | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
@@ -1134,6 +1137,7 @@ CLE-TOUS-SCOPES | GET /api/stats/intervenants | — | défaut | 401 « Session e
 CLE-TOUS-SCOPES | GET /api/stats/types-chantiers | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/users | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/achats/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PATCH /api/astreintes/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/chantiers/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/chantiers/:id/commercial | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/chantiers/:id/encaisse | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1163,6 +1167,9 @@ CLE-TOUS-SCOPES | POST /api/achats | — | défaut | 401 « Session expirée ou 
 CLE-TOUS-SCOPES | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/astreintes/echanges | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/astreintes/propositions | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/astreintes/publication | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/cas-tva-zero | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/catalogue/:family | family=prestations | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/catalogue/categories | — | défaut | 401 « Session expirée ou invalide »
@@ -1242,6 +1249,7 @@ CLE-TOUS-SCOPES | POST /api/planning/types | — | défaut | 401 « Session expi
 CLE-TOUS-SCOPES | POST /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/users | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PUT /api/astreintes/roulement | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/cas-tva-zero/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/catalogue/:family/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/categories/:id | inexistant | défaut | 401 « Session expirée ou invalide »

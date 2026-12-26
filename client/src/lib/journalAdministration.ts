@@ -1,7 +1,7 @@
 // Libellés du journal des paramètres et des droits (JournalAdministration.tsx), sortis du composant pour
 // être testés sous tsx --test (lot 6b-2, N3) : pas d'import de roles.ts, qui charge api.ts et
 // import.meta.env, mais de lib/droits.ts, où roleLabel est défini (V-N6).
-import { libelleJoursFeries, libelleJoursOuvres } from './calendrier';
+import { libelleJourSemaine, libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
@@ -39,6 +39,10 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   // Connexion d'un compte lié sous une autre adresse que la sienne : avant, l'adresse du compte Iris, qui ne
   // change pas ; après, celle que Microsoft a renvoyée.
   ADRESSE_MICROSOFT_CHANGEE: 'Changement d’adresse Microsoft détecté',
+  // Astreintes (lot J-2a, type ASTREINTE).
+  ROULEMENT: 'Liste du roulement',
+  PROPOSITION: 'Proposition du roulement',
+  ECHANGE: 'Échange de techniciens',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.
@@ -81,6 +85,12 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   horaireMatinFin: 'Horaires : fin du matin',
   horaireApresMidiDebut: 'Horaires : début de l’après-midi',
   horaireApresMidiFin: 'Horaires : fin de l’après-midi',
+  // Astreintes (lot J-2) : module, relève hebdomadaire, liste du roulement et technicien d'une astreinte.
+  astreintesActives: 'Astreintes',
+  releveAstreinteJour: 'Relève des astreintes : jour',
+  releveAstreinteHeure: 'Relève des astreintes : heure',
+  roulement: 'Liste du roulement',
+  technicien: 'Technicien d’astreinte',
   // Texte de la mention de régularisation d'une facture d'échéance (lot (k), K-1b-1 ; libellé de K-1b-3, choix C13).
   mentionRegularisation: 'Mention de régularisation de fin d’année',
   pasTempsPasseMinutes: 'Pas du temps passé (minutes)',
@@ -201,6 +211,8 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if (champ === 'facturationAutomatiqueDepuis' && (valeur === null || valeur === undefined || valeur === '')) return 'désactivée';
   if (champ === 'joursOuvres' && Array.isArray(valeur)) return libelleJoursOuvres(valeur.filter((v): v is number => typeof v === 'number'));
   if (champ === 'joursFeries' && Array.isArray(valeur)) return libelleJoursFeries(valeur.filter((v): v is string => typeof v === 'string'));
+  if (champ === 'roulement' && Array.isArray(valeur)) return valeur.length ? valeur.map((v, i) => `${i + 1}. ${String(v)}`).join(', ') : 'vide';
+  if (champ === 'releveAstreinteJour' && typeof valeur === 'number') return libelleJourSemaine(valeur);
   if (valeur === null || valeur === undefined || valeur === '') return '—';
   if (champ === 'modeEnvoi' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_MODE_ENVOI, valeur) ? LIBELLES_MODE_ENVOI[valeur] : valeur;
   if (champ === 'categorieEntreprise' && typeof valeur === 'string') return libelleCategorieEntreprise(valeur);

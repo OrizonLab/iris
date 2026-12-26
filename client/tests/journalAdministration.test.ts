@@ -376,3 +376,35 @@ test('au journal, le calendrier de la société se lit « Jours ouvrés » et «
   assert.equal(lisible([], 'permissions'), 'aucune');
   for (const texte of [CHAMPS_JOURNAL.joursOuvres, CHAMPS_JOURNAL.joursFeries]) assert.ok(!texte.includes('\''), texte);
 });
+
+// Lot J-2a (astreintes ; cadrage #1065, réponses de Nelson du 26-12-2026 à Q-J-1, Q-J-2 et Q-J-3). Le module (PUT /api/modules,
+// type MODULES), la relève (PUT /api/parametres, type PARAMETRES : jour ISO 1 = lundi … 7 = dimanche, heure HH:MM) et le
+// tableau (type ASTREINTE : liste du roulement en noms, technicien d'une astreinte) se lisent au journal sous des libellés
+// français : « Liste du roulement : 1. Alice, 2. Bruno → vide ». Lectures écartées : la clé technique faute de libellé ; le
+// numéro du jour (« 5 ») au lieu de son nom ; la liste brute sans rang (« Alice, Bruno »), qui ne dit pas l'ordre du roulement ;
+// « — » ou « aucune » pour une liste vidée, qui laisserait croire à une valeur absente ; « true » au lieu de « oui ».
+test('au journal, le module Astreintes, la relève et le tableau des astreintes se lisent en clair : jour de la relève par son nom, liste du roulement dans l’ordre avec ses rangs, « vide » pour une liste vidée (J-2a)', () => {
+  assert.deepEqual(
+    ['astreintesActives', 'releveAstreinteJour', 'releveAstreinteHeure', 'roulement', 'technicien'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['Astreintes', 'Relève des astreintes : jour', 'Relève des astreintes : heure', 'Liste du roulement', 'Technicien d’astreinte'],
+  );
+  for (const champ of ['releveAstreinteJour', 'releveAstreinteHeure', 'roulement', 'technicien']) {
+    assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((c) => CHAMPS_JOURNAL[c] === CHAMPS_JOURNAL[champ]), [champ], `libellé propre à ${champ}`);
+    assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), 'pas d’apostrophe droite');
+  }
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((jour) => lisible(jour, 'releveAstreinteJour')), ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']);
+  assert.equal(lisible(null, 'releveAstreinteJour'), '—', 'relève effacée');
+  assert.equal(lisible('17:45', 'releveAstreinteHeure'), '17:45');
+  assert.equal(lisible(['TEST Alice', 'TEST Bruno', 'TEST Chloé'], 'roulement'), '1. TEST Alice, 2. TEST Bruno, 3. TEST Chloé');
+  assert.equal(lisible([], 'roulement'), 'vide');
+  assert.equal(lisible('TEST Alice', 'technicien'), 'TEST Alice');
+  assert.equal(lisible(true, 'astreintesActives'), 'oui');
+  assert.equal(lisible(false, 'astreintesActives'), 'non');
+  // Lignes telles que l'écran les compose : libellé du champ, valeur avant, valeur après.
+  assert.equal(`${CHAMPS_JOURNAL.roulement} : ${lisible([], 'roulement')} → ${lisible(['TEST Bruno', 'TEST Alice'], 'roulement')}`, 'Liste du roulement : vide → 1. TEST Bruno, 2. TEST Alice');
+  assert.equal(`${CHAMPS_JOURNAL.releveAstreinteJour} : ${lisible(1, 'releveAstreinteJour')} → ${lisible(5, 'releveAstreinteJour')}`, 'Relève des astreintes : jour : lundi → vendredi');
+  assert.equal(`${CHAMPS_JOURNAL.astreintesActives} : ${lisible(false, 'astreintesActives')} → ${lisible(true, 'astreintesActives')}`, 'Astreintes : non → oui');
+  // Témoins : un autre champ numérique ou une autre liste gardent leur lecture.
+  assert.equal(lisible(5, 'anticipationVisitesJours'), '5');
+  assert.equal(lisible([], 'permissions'), 'aucune');
+});
