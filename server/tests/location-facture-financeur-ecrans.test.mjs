@@ -7,8 +7,10 @@
 // (server/src/domaines/factures/enTete.ts) :
 //  - un brouillon de natures mêlées (au moins une ligne ARTICLE et une ligne PRESTATION) sans catégorie choisie porte le rappel ;
 //  - une catégorie S choisie l'écarte ; B ou M, choisie ou déduite, le garde ;
-//  - textes et autres cas inchangés (SANS_SITE, SANS_SITE_CLOTUREE, SANS_LIEN ; choix par défaut 3 de K-6d, à confirmer : un
-//    rappel, pas de refus d'émission ; le refus sans site attend la réponse de Nelson à CE-1055-1, hors de ce lot).
+//  - autres cas inchangés (SANS_SITE, SANS_SITE_CLOTUREE, SANS_LIEN ; choix par défaut 3 de K-6d : un rappel, pas de refus
+//    d'émission). Depuis la réponse de Nelson du 26-12-2026 à la carte CE-1055-1 (« Oui, bloquer dans ce seul cas » ; réserve
+//    R-1059-2), une facture B ou M liée à une location sans site ne s'émet plus (location-emission-sans-site.test.mjs) ; les
+//    textes de SANS_SITE et de SANS_SITE_CLOTUREE le disent.
 // L'émission d'un brouillon de natures mêlées sans catégorie reste refusée (lot RI-2/C, REFUS_CATEGORIE) : le rappel paraît donc
 // avant le choix de la catégorie, et non juste avant l'émission.
 //
@@ -26,14 +28,18 @@ import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, banc, f
 
 const TITRE = 'Lot K-6d-2 : rappel de l’adresse de livraison pour un brouillon de natures mêlées sans catégorie (R-1055-1, point 3) ; registre et fiche client lus par les écrans';
 
-// Textes exacts du serveur (factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION), apostrophe typographique.
+// Textes exacts du serveur (factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION), apostrophe typographique ; SANS_SITE et
+// SANS_SITE_CLOTUREE changés par le lot du refus sans site (CE-1055-1).
 const SIGNAL = {
-  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.',
-  SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus ; la facture n’imprimera que l’adresse du financeur.',
+  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents) : sans lui, Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).',
+  SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus : Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).',
   SANS_LIEN: 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.',
 };
 // Refus de l'émission sans catégorie (factures/controleFactureElectronique.ts, REFUS_CATEGORIE ; lot RI-2/C).
 const REFUS_CATEGORIE = 'Mention obligatoire manquante : catégorie d’opération (BT-23), que les lignes ne permettent pas de proposer : choisissez-la sur le brouillon (livraison de biens, prestation de services, ou livraison de biens et prestation de services) avant d’émettre.';
+// Refus de l'émission d'une facture B ou M liée à une location active sans site (factures/locationFinancee.ts,
+// REFUS_EMISSION_SANS_SITE_LIVRAISON ; réponse de Nelson du 26-12-2026 à CE-1055-1).
+const REFUS_SANS_SITE = 'Émission refusée : cette facture de livraison de biens (catégorie B ou M) est liée à une location financée sans site de livraison. Renseignez le site de livraison sur la location (écran Contrats récurrents), puis émettez.';
 const SITE = { nom: 'TEST Dépôt du locataire K-6d-2', adresse: '8 allée des Travaux', complementAdresse: 'Porte 2', codePostal: '50000', ville: 'Saint-Lô' };
 const SITE_BIS = { nom: 'TEST Agence belge K-6d-2', adresse: '12 rue du Chantier', codePostal: '1000', ville: 'Bruxelles', codePays: 'BE' };
 
@@ -172,9 +178,9 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Écarte : un rappel figé à la création du brouillon (il suit la catégorie, le lien et le site de la location) ; une catégorie
     // retirée qui laisserait le rappel éteint ; une émission sans catégorie admise pour des natures mêlées (le rappel la
-    // remplacerait) ou qui écrirait quelque chose ; un refus d'émission sans site (choix par défaut 3, CE-1055-1 sans réponse) ; un
-    // rappel laissé sur la pièce émise.
-    test('le rappel suit le brouillon : S choisie l’éteint, la catégorie retirée le rallume, M le garde ; lien retiré → rappel du lien, lien vers une location avec site → aucun ; émission sans catégorie refusée (409) sans écriture, rappel conservé ; émise en M sans site : admise, sans rappel ; site renseigné sur la location : plus de rappel', async () => {
+    // remplacerait) ou qui écrirait quelque chose ; une émission en M sans site admise (refusée depuis CE-1055-1) ; un rappel
+    // laissé sur la pièce émise.
+    test('le rappel suit le brouillon : S choisie l’éteint, la catégorie retirée le rallume, M le garde ; lien retiré → rappel du lien, lien vers une location avec site → aucun ; émission sans catégorie refusée (409) sans écriture, rappel conservé ; en M sans site, émission refusée (CE-1055-1), rappel conservé ; site renseigné sur la location : plus de rappel, émise en M sans rappel', async () => {
       const d = await dossier('suivi');
       const sansSite = await creerLocation(d);
       const avecSite = await creerLocation(d, { siteLivraisonId: d.site.id });
@@ -196,16 +202,20 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await signalDe(f.id), null, 'lié à une location avec site : aucun rappel');
       await patch(f.id, { locationFinanceeId: sansSite.id, categorieOperation: 'M' });
       assert.equal(await signalDe(f.id), SIGNAL.SANS_SITE, 'relié sans site, M : rappel');
-      // Pas de refus d'émission sans site : la pièce s'émet, et la pièce émise ne porte plus de rappel.
-      await b.emise(f.id);
-      const enBase = await b.facture(f.id);
-      assert.deepEqual([enBase.statut, enBase.numero !== null], ['EMISE', true], 'émise et numérotée');
-      assert.equal(await signalDe(f.id), null, 'pièce émise : aucun rappel');
-      // Le site renseigné sur la location éteint le rappel d'un autre brouillon de natures mêlées sans catégorie.
+      // CE-1055-1 : en M sans site, l'émission est refusée avant le numéro, sans écriture ; le rappel demeure.
+      await b.refuse(() => b.emettre(f.id), 409, REFUS_SANS_SITE, 'émission en M sans site');
+      assert.equal(await signalDe(f.id), SIGNAL.SANS_SITE, 'après le refus : rappel');
+      // Le site renseigné sur la location éteint le rappel de ce brouillon et d'un autre, de natures mêlées sans catégorie.
       const autre = await brouillon(d.financeurClient, sansSite.id);
       assert.equal(await signalDe(autre.id), SIGNAL.SANS_SITE, 'autre brouillon : rappel');
       await b.ok(b.appeler('patch', `/contrats-recurrents/${sansSite.id}`, { motif: 'TEST K-6d-2 site renseigné', siteLivraisonId: d.site.id }));
       assert.equal(await signalDe(autre.id), null, 'site renseigné : plus de rappel');
+      assert.equal(await signalDe(f.id), null, 'site renseigné : plus de rappel sur le brouillon en M');
+      // La pièce s'émet alors en M, et la pièce émise ne porte plus de rappel.
+      await b.emise(f.id);
+      const enBase = await b.facture(f.id);
+      assert.deepEqual([enBase.statut, enBase.numero !== null], ['EMISE', true], 'émise et numérotée');
+      assert.equal(await signalDe(f.id), null, 'pièce émise : aucun rappel');
     });
 
     // Écarte : un rappel calculé pour l'administration seule ; une assistante technique qui verrait les brouillons d'un autre poste.

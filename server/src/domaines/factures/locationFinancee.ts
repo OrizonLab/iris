@@ -52,7 +52,8 @@ export async function locationLisible(tx: Prisma.TransactionClient, locationId: 
 // --- Rappels du brouillon : pour une livraison de biens (catégorie B ou M à l'émission, choisie ou déduite des lignes), seule
 // catégorie qui imprime l'adresse de livraison, ou, depuis K-6d-2, pour un brouillon de natures mêlées sans catégorie choisie
 // qui porte une ligne d'article (R-1055-1, point 3 ; ./enTete.ts, livraisonDeBiensPossible). Affichés dans la liste et dans
-// l'en-tête du brouillon (écran Factures, K-6d-2) ; le rappel sans lien l'est aussi dans la confirmation de son émission.
+// l'en-tête du brouillon et dans la confirmation de son émission (écran Factures, K-6d-2), sauf quand l'émission serait refusée
+// (refusLivraisonLocation, ci-dessous) : l'écran affiche alors le refus, sans confirmation.
 // Refus de l'émission sans site (réponse de Nelson du 26-12-2026, 11:14:42 UTC, à la carte CE-1055-1 : « Oui, bloquer dans ce
 // seul cas » ; conséquence affichée : « Iris refuse d'émettre une facture de matériel liée à une location sans site de
 // livraison ; dans les autres cas, il affiche seulement un rappel. » ; réserve R-1059-2 de l'avis de l'expert-comptable sur

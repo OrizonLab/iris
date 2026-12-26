@@ -69,7 +69,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const f = await b.ok(b.appeler('post', '/factures', corpsFacture(d.financeurClient, { locationFinanceeId: location.id })), 201);
       assert.equal(f.locationFinanceeId, location.id, 'lien admis');
       const piece = (await b.ok(b.appeler('get', '/factures'))).find((x) => x.id === f.id);
-      assert.equal(piece.signalLivraison, 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus ; la facture n’imprimera que l’adresse du financeur.', 'rappel de la location clôturée');
+      // Texte changé par le lot du refus sans site (réponse de Nelson du 26-12-2026 à CE-1055-1) : il dit le refus de l'émission.
+      assert.equal(piece.signalLivraison, 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus : Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).', 'rappel de la location clôturée');
       const r = await b.appeler('patch', `/contrats-recurrents/${location.id}`, { siteLivraisonId: d.site.id, motif: 'TEST audit renseigner le site' });
       assert.equal(r.status, 409, `site non renseignable sur une location clôturée : ${r.status} ${JSON.stringify(r.body)}`);
       assert.equal((await b.sql.query('SELECT "siteLivraisonId" FROM "ContratRecurrent" WHERE "id" = $1', [location.id])).rows[0].siteLivraisonId, null);

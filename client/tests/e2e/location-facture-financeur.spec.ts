@@ -11,8 +11,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // point 1, choix de la location sur le brouillon hors affaire et du site de livraison sur la location ; point 2, rappels visibles
 // sur le brouillon et dans la confirmation de l'émission ; point 5, « Factures au financeur (vente du matériel) » sur la fiche de
 // la location. Réponse de Nelson du 25-12-2026 à Q-K6-3 : « Facture hors affaire au financeur ». Choix par défaut de K-6d (#1055),
-// à confirmer : 1 site porté par la location, facultatif ; 2 lien facultatif ; 3 aucun refus d'émission sans site, un rappel
-// (CE-1055-1 sans réponse) ; 4 location annulée non liable, clôturée liable ; B1 : site copié par une facture émise non corrigeable.
+// à confirmer : 1 site porté par la location, facultatif ; 2 lien facultatif ; 3 aucun refus d'émission sans site, un rappel ;
+// 4 location annulée non liable, clôturée liable ; B1 : site copié par une facture émise non corrigeable. Depuis la réponse de
+// Nelson du 26-12-2026 à la carte CE-1055-1 (« Oui, bloquer dans ce seul cas » ; réserve R-1059-2), le choix 3 ne vaut plus
+// pour une facture B ou M liée à une location sans site : « Émettre » affiche le refus du serveur au lieu de la confirmation
+// (parcours détaillé : location-emission-sans-site.spec.ts) ; le rappel du lien reste repris dans la confirmation.
 //
 // Parcours critiques (règle 2 de la méthode : factures figées), dans Chromium, libellés français, dates JJ-MM-AAAA. Aucun montant
 // ne change : les montants saisis ne servent qu'à créer des pièces valides. Base conservée : chaque test crée ses clients, ses
@@ -28,9 +31,12 @@ const AUCUNE_FACTURE = 'Aucune facture au financeur liée.';
 const AIDE_SITE = 'Site du client locataire où le matériel est livré : la facture du matériel au financeur, liée à cette location, l’imprime comme adresse de livraison. Une fois copié par une facture émise, il ne se corrige plus, sauf après l’annulation de cette facture par son avoir.';
 const LISTE_LOCATION = 'Location financée (facultatif)';
 const AIDE_LISTE_LOCATION = 'Si cette facture vend au financeur le matériel d’une de ses locations, choisissez-la : la facture imprimera le site de livraison de la location comme adresse de livraison.';
-const SANS_SITE = 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.';
+const SANS_SITE = 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents) : sans lui, Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).';
 const SANS_LIEN = 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.';
 const QUESTION_EMISSION = 'Émettre cette facture telle quelle ? Une fois émise, elle est numérotée et figée.';
+// Refus de l'émission d'une facture B ou M liée à une location active sans site (CE-1055-1 ; locationFinancee.ts).
+const REFUS_SANS_SITE = 'Émission refusée : cette facture de livraison de biens (catégorie B ou M) est liée à une location financée sans site de livraison. Renseignez le site de livraison sur la location (écran Contrats récurrents), puis émettez.';
+const refusEnTete = (page: Page) => page.getByRole('alert').filter({ hasText: /^Émission refusée/ });
 const REFUS_SITE_COPIE = 'Une ou plusieurs factures émises et non annulées ont déjà copié ce site comme lieu : il ne se corrige qu’une fois chacune annulée par son avoir total (une facture émise à 0,00 € ne compte pas ; une facture émise ne change pas ; une facture qui a reçu un règlement ou un avoir partiel ne peut plus être annulée).';
 const DEBUT_RAPPELS = /Adresse de livraison absente|Ce client est le financeur/;
 
@@ -400,14 +406,17 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 
-  // Cadrage, points 5 et 6 ; R-1055-1, point 2 ; choix par défaut 3. Un brouillon lié à une location sans site porte le rappel
-  // « Adresse de livraison absente… » sous l'origine et dans l'en-tête ; un brouillon du financeur non lié porte le rappel du
-  // lien. « Émettre » demande confirmation en reprenant le rappel : refusée, aucune requête d'émission, la pièce reste brouillon ;
-  // acceptée, la pièce est émise, sans rappel, et la fiche de la location la liste. Dans l'en-tête d'un brouillon, la location se
-  // change puis se retire avec « Enregistrer l'en-tête » (clé `locationFinanceeId`, null pour « Aucune location », avec les autres
-  // champs changés) ; le rappel suit. Lectures écartées : un rappel tu à l'émission ; une émission malgré le refus ; un texte
-  // recomposé ; un retrait envoyé en chaîne vide ; un lien qui ne partirait pas avec les autres champs.
-  test('location sans site : rappel sous l’origine et dans l’en-tête, repris dans la confirmation de l’émission (refusée : rien n’est émis ; acceptée : émise, listée sur la fiche) ; lien changé puis retiré dans l’en-tête du brouillon, le rappel suit', async ({ connexion, request, session, creerClient }) => {
+  // Cadrage, points 5 et 6 ; R-1055-1, point 2 ; choix par défaut 3, et, depuis la réponse de Nelson du 26-12-2026 à CE-1055-1,
+  // refus de l'émission d'une facture B ou M liée à une location sans site. Un brouillon lié à une location sans site porte le
+  // rappel « Adresse de livraison absente… » sous l'origine et dans l'en-tête ; « Émettre » y affiche le refus du serveur en tête
+  // de page, sans confirmation ni requête, et la fiche de la location liste ce brouillon. Un brouillon du financeur non lié porte
+  // le rappel du lien, que « Émettre » reprend dans la confirmation : refusée, aucune requête d'émission, la pièce reste
+  // brouillon ; acceptée, la pièce est émise, sans rappel. Dans l'en-tête d'un brouillon, la location se change puis se retire
+  // avec « Enregistrer l'en-tête » (clé `locationFinanceeId`, null pour « Aucune location », avec les autres champs changés) ; le
+  // rappel suit. Lectures écartées : un rappel tu à l'émission ; une émission malgré le refus ; une confirmation demandée pour
+  // une émission que le serveur refuserait ; un texte recomposé ; un retrait envoyé en chaîne vide ; un lien qui ne partirait pas
+  // avec les autres champs.
+  test('location sans site : rappel sous l’origine et dans l’en-tête, émission refusée en tête de page sans confirmation (brouillon listé sur la fiche) ; rappel du lien repris dans la confirmation de l’émission (refusée : rien n’est émis ; acceptée : émise) ; lien changé puis retiré dans l’en-tête du brouillon, le rappel suit', async ({ connexion, request, session, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
@@ -417,8 +426,10 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     const sansSite = await creerLocation(a, d, `Traceur K6D2 sans site ${suffixe}`);
     const motifSansSite = `Vente du traceur K6D2 ${suffixe}`;
     const motifNonLie = `Vente sans lien K6D2 ${suffixe}`;
+    const motifConfirme = `Vente confirmée sans lien K6D2 ${suffixe}`;
     const fSansSite = await brouillonApi(a, d.clientFinanceur, motifSansSite, sansSite.id);
     const fNonLie = await brouillonApi(a, d.clientFinanceur, motifNonLie);
+    const fConfirme = await brouillonApi(a, d.clientFinanceur, motifConfirme);
     const page = await connexion('SA');
     const erreursPage: string[] = [];
     page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
@@ -437,27 +448,39 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     await expect(liste(panneau, LISTE_LOCATION)).toHaveValue(sansSite.id);
     await panneau.getByRole('button', { name: 'Fermer', exact: true }).click();
 
-    // Confirmation refusée : aucune émission.
-    decisions.push('refuser');
+    // CE-1055-1 : brouillon B lié sans site, « Émettre » affiche le refus du serveur en tête de page, sans confirmation ni requête.
     await ligne.getByRole('button', { name: 'Émettre', exact: true }).click();
-    await expect.poll(() => releves.length).toBe(1);
-    expect(releves[0]).toEqual({ type: 'confirm', message: `${SANS_SITE}\n\n${QUESTION_EMISSION}` });
+    await expect(refusEnTete(page)).toHaveText(REFUS_SANS_SITE);
     await page.waitForLoadState('networkidle');
-    expect(requetes.filter((r) => cheminDe(r).endsWith('/emettre')), 'aucune demande d’émission après le refus').toEqual([]);
+    expect(releves, 'aucune confirmation pour une émission refusée').toEqual([]);
+    expect(requetes.filter((r) => cheminDe(r).endsWith('/emettre')), 'aucune demande d’émission').toEqual([]);
     expect((await pieceApi(a, fSansSite.id)).statut, 'toujours brouillon').toBe('BROUILLON');
     await expect(sousOrigine(ligne).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_SITE]);
 
-    // Confirmation acceptée : émise et figée, sans rappel ; la fiche de la location la liste.
+    // Rappel du lien : confirmation refusée, aucune émission.
+    const ligneConfirme = await ligneDe(page, d.clientFinanceur.raisonSociale, motifConfirme);
+    await expect(sousOrigine(ligneConfirme).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_LIEN]);
+    decisions.push('refuser');
+    await ligneConfirme.getByRole('button', { name: 'Émettre', exact: true }).click();
+    await expect.poll(() => releves.length).toBe(1);
+    expect(releves[0]).toEqual({ type: 'confirm', message: `${SANS_LIEN}\n\n${QUESTION_EMISSION}` });
+    await page.waitForLoadState('networkidle');
+    expect(requetes.filter((r) => cheminDe(r).endsWith('/emettre')), 'aucune demande d’émission après le refus').toEqual([]);
+    expect((await pieceApi(a, fConfirme.id)).statut, 'toujours brouillon').toBe('BROUILLON');
+    await expect(sousOrigine(ligneConfirme).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_LIEN]);
+
+    // Confirmation acceptée : émise et figée, sans rappel ; le refus précédent est effacé.
     decisions.push('accepter');
-    const reponseEmission = page.waitForResponse((r) => cheminDe(r.request()) === `/api/factures/${fSansSite.id}/emettre` && r.request().method() === 'POST');
-    await ligne.getByRole('button', { name: 'Émettre', exact: true }).click();
+    const reponseEmission = page.waitForResponse((r) => cheminDe(r.request()) === `/api/factures/${fConfirme.id}/emettre` && r.request().method() === 'POST');
+    await ligneConfirme.getByRole('button', { name: 'Émettre', exact: true }).click();
     const emission = await reponseEmission;
     expect(emission.status(), await emission.text()).toBe(200);
     expect(releves).toHaveLength(2);
-    expect(releves[1].message).toBe(`${SANS_SITE}\n\n${QUESTION_EMISSION}`);
+    expect(releves[1].message).toBe(`${SANS_LIEN}\n\n${QUESTION_EMISSION}`);
     const emise = await emission.json() as Piece;
     await expect(page.getByText(`Facture ${emise.numero} émise et figée.`, { exact: true })).toBeVisible();
-    expect((await pieceApi(a, fSansSite.id)).statut).toBe('EMISE');
+    await expect(refusEnTete(page)).toHaveCount(0);
+    expect((await pieceApi(a, fConfirme.id)).statut).toBe('EMISE');
     const ligneEmise = await ligneDe(page, d.clientFinanceur.raisonSociale, emise.numero!);
     await expect(ligneEmise.getByText(DEBUT_RAPPELS)).toHaveCount(0);
 
@@ -493,20 +516,21 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     await expect(sousOrigine(ligne).filter({ hasText: DEBUT_RAPPELS })).toHaveCount(0);
     await expect(panneau.getByText(DEBUT_RAPPELS)).toHaveCount(0);
 
-    // Fiche de la location sans site : la facture émise y est listée, l'autre brouillon n'y est plus lié.
+    // Fiche de la location sans site : le brouillon refusé y est listé, l'autre brouillon n'y est plus lié.
     await page.goto(`/contrats-recurrents/${sansSite.id}`, { waitUntil: 'networkidle' });
-    await expect(sectionFactures(page).getByRole('listitem')).toHaveText([`Facture ${emise.numero} · Émise · ${dateDuJour()}`]);
+    await expect(sectionFactures(page).getByRole('listitem')).toHaveText([`Facture sans numéro · Brouillon · ${dateDuJour()}`]);
     await expect(valeurFiche(page, 'Site de livraison')).toHaveText('Non renseigné');
     expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 
   // Cadrage, point 4 ; choix par défaut 1 de #1049 (registre et factures : administration et assistante technique). Une
-  // assistante technique crée le brouillon lié depuis l'écran et voit la confirmation qui reprend le rappel ; sans location choisie,
-  // `locationFinanceeId` ne part pas et le brouillon porte le rappel du lien. Un compte qui
+  // assistante technique crée le brouillon lié depuis l'écran ; sa location étant sans site, « Émettre » affiche le refus du
+  // serveur (CE-1055-1), sans confirmation ; sans location choisie, `locationFinanceeId` ne part pas, le brouillon porte le rappel
+  // du lien, et « Émettre » demande confirmation en le reprenant. Un compte qui
   // recevrait 403 du registre (simulé : aucun type de compte ne gère les factures sans le registre) ne voit aucune liste ni
   // erreur ; une autre panne de lecture s'affiche. Lectures écartées : une liste réservée à l'administration ; une clé envoyée vide
   // ou nulle sans choix ; une erreur affichée pour un refus de droits ; une panne tue.
-  test('assistante technique : brouillon lié à une location sans site créé depuis l’écran, confirmation qui reprend le rappel ; sans choix, aucune clé envoyée et rappel du lien ; sans accès au registre (403 simulé), aucune liste ni erreur ; autre panne de lecture affichée', async ({ connexion, request, session, creerClient }) => {
+  test('assistante technique : brouillon lié à une location sans site créé depuis l’écran, émission refusée en tête de page sans confirmation ; sans choix, aucune clé envoyée, rappel du lien repris dans la confirmation ; sans accès au registre (403 simulé), aucune liste ni erreur ; autre panne de lecture affichée', async ({ connexion, request, session, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
@@ -539,10 +563,11 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     const brouillon = await creation.json() as Piece;
     const ligne = await ligneDe(page, d.clientFinanceur.raisonSociale, motif);
     await expect(sousOrigine(ligne).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_SITE]);
-    decisions.push('refuser');
+    // CE-1055-1 : le refus du serveur en tête de page, sans confirmation.
     await ligne.getByRole('button', { name: 'Émettre', exact: true }).click();
-    await expect.poll(() => releves.length).toBe(1);
-    expect(releves[0].message).toBe(`${SANS_SITE}\n\n${QUESTION_EMISSION}`);
+    await expect(refusEnTete(page)).toHaveText(REFUS_SANS_SITE);
+    await page.waitForLoadState('networkidle');
+    expect(releves, 'aucune confirmation pour une émission refusée').toEqual([]);
     expect((await pieceApi(a, brouillon.id)).statut, 'refus : toujours brouillon').toBe('BROUILLON');
 
     // Sans choix (« Aucune location ») : la clé est absente du corps ; le brouillon porte le rappel du lien.
@@ -559,8 +584,16 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     const sansLien = await reponseSansLien;
     expect(sansLien.status(), await sansLien.text()).toBe(201);
     expect(Object.prototype.hasOwnProperty.call(sansLien.request().postDataJSON(), 'locationFinanceeId'), 'aucune location choisie : clé absente').toBe(false);
-    expect((await pieceApi(a, (await sansLien.json() as Piece).id)).locationFinanceeId).toBeNull();
-    await expect(sousOrigine(await ligneDe(page, d.clientFinanceur.raisonSociale, motifSansLien)).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_LIEN]);
+    const pieceSansLien = await sansLien.json() as Piece;
+    expect((await pieceApi(a, pieceSansLien.id)).locationFinanceeId).toBeNull();
+    const ligneSansLien = await ligneDe(page, d.clientFinanceur.raisonSociale, motifSansLien);
+    await expect(sousOrigine(ligneSansLien).filter({ hasText: DEBUT_RAPPELS })).toHaveText([SANS_LIEN]);
+    // Le rappel du lien est repris dans la confirmation de l'émission ; refusée, la pièce reste brouillon.
+    decisions.push('refuser');
+    await ligneSansLien.getByRole('button', { name: 'Émettre', exact: true }).click();
+    await expect.poll(() => releves.length).toBe(1);
+    expect(releves[0].message).toBe(`${SANS_LIEN}\n\n${QUESTION_EMISSION}`);
+    expect((await pieceApi(a, pieceSansLien.id)).statut, 'confirmation refusée : toujours brouillon').toBe('BROUILLON');
 
     // Registre refusé (403 simulé) : aucune liste, aucune erreur.
     const registre = (url: URL) => url.pathname === '/api/contrats-recurrents';
