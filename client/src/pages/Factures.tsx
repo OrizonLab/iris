@@ -397,6 +397,14 @@ export default function Factures() {
   };
 
   const emettre = async (facture: Facture) => {
+    // Facture B ou M liée à une location sans site de livraison (réponse de Nelson du 26-12-2026 à CE-1055-1) : l'émission
+    // serait refusée ; le refus s'affiche en tête de page, sans confirmation ni appel.
+    if (facture.refusLivraison) {
+      setSucces('');
+      setErreur(facture.refusLivraison);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     // Rappel de l'adresse de livraison d'une facture au financeur (lot K-6d-2 ; R-1055-1, point 2) : repris dans la
     // confirmation de l'émission, qui fige la pièce.
     if (facture.signalLivraison && !window.confirm(confirmationEmissionLivraison(facture.signalLivraison))) return;

@@ -8,7 +8,9 @@
 //  - point 5 : libellé « Factures au financeur (vente du matériel) » sur la fiche de la location.
 // Choix par défaut de K-6d (#1055), à confirmer : 1 site porté par la location, facultatif ; 2 lien facultatif ; 3 aucun refus
 // d'émission sans site, un rappel ; 4 location annulée non liable, clôturée liable. Suivi #1056 : N-D (« ni facture de loyer »),
-// N-E (historique du site, journalisé en MODIFICATION).
+// N-E (historique du site, journalisé en MODIFICATION). Depuis la réponse de Nelson du 26-12-2026 à la carte CE-1055-1 (« Oui,
+// bloquer dans ce seul cas »), le choix 3 ne vaut plus pour une facture B ou M liée à une location sans site : l'écran affiche
+// le refus du serveur (`refusLivraison`) au lieu de la confirmation (parcours location-emission-sans-site.spec.ts).
 //
 // `test:unit` tourne avec TZ=Pacific/Gambier (UTC-9) : une date lue au fuseau du processus, et non telle qu'écrite, s'y voit (la
 // veille). Aucun montant dans ce lot. Chaque attendu écarte une lecture nommée au test.
@@ -40,8 +42,10 @@ const location = (extra: Partial<ContratRecurrent> = {}): ContratRecurrent => ({
 } as unknown as ContratRecurrent);
 const avecSite = (site: SiteLivraison, extra: Partial<ContratRecurrent> = {}) => location({ siteLivraisonId: site.id, siteLivraison: site, ...extra });
 
-// Textes du serveur (server/src/domaines/factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION).
-const SANS_SITE = 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.';
+// Textes du serveur (server/src/domaines/factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION ; SANS_SITE changé par le lot du
+// refus sans site, CE-1055-1). Le rappel SANS_SITE reste repris dans la confirmation pour un brouillon de natures mêlées sans
+// catégorie (aucun refus du lot tant que la catégorie n'est ni choisie ni déduite).
+const SANS_SITE = 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents) : sans lui, Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).';
 const SANS_LIEN = 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.';
 
 // ---------------------------------------------------------------------------------------------------------------------

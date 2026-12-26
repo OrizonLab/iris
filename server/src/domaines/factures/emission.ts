@@ -6,7 +6,8 @@ import { exigerIdentiteClient, IdentiteClientIncompleteError } from '../document
 import { controlerEtFigerEcheance } from '../contratsRecurrents/facturation';
 import { factureInclude, formaterAdresseFacturation, FactureRattachementRefuse, derniereDateFactureNumerotee, refuserOrigineAnnulee } from './metier';
 import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
-import { DatePrestationManquanteError, exigerDatePrestation } from './enTete';
+import { DatePrestationManquanteError, categorieALEmission, exigerDatePrestation, estLivraisonDeBiens } from './enTete';
+import { refusLivraisonLocation } from './locationFinancee';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { copiesEmissionFacture } from './copiesEmission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
@@ -41,6 +42,15 @@ export async function emettreBrouillon(
   // Un brouillon dont l'origine a été annulée depuis sa création ne s'émet pas (choix par défaut validé
   // par Nelson le 29-10-2026) ; faute de route qui l'abandonne, il reste brouillon.
   await refuserOrigineAnnulee(tx, facture);
+  // Facture de matériel au financeur liée à une location sans site de livraison (réponse de Nelson du 26-12-2026 à CE-1055-1,
+  // « Oui, bloquer dans ce seul cas » ; ./locationFinancee.ts) : refusée en catégorie B ou M, choisie ou déduite des lignes.
+  // La location est déjà lue sous verrou partagé par refuserOrigineAnnulee : la pose de son site attend la fin de l'émission.
+  if (facture.origine === 'HORS_AFFAIRE' && facture.locationFinanceeId) {
+    const locationFinancee = await tx.contratRecurrent.findUnique({ where: { id: facture.locationFinanceeId }, select: { siteLivraisonId: true, statut: true } });
+    const livraisonDeBiens = estLivraisonDeBiens(categorieALEmission(facture.lignes.map((ligne) => ligne.nature), facture.categorieOperation));
+    const refus = refusLivraisonLocation({ statut: facture.statut, origine: facture.origine, locationFinancee }, livraisonDeBiens);
+    if (refus) throw new FactureRattachementRefuse(409, refus);
+  }
   const annee = facture.dateEmission.getUTCFullYear();
   const derniereEmise = await derniereDateFactureNumerotee(tx);
   if (derniereEmise && facture.dateEmission < derniereEmise.dateEmission) return { erreur: 'CHRONOLOGY' as const, limite: derniereEmise.dateEmission };

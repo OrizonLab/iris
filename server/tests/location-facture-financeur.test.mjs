@@ -17,6 +17,10 @@
 // Choix par défaut du cadrage, à confirmer : site facultatif, porté par la location (1) ; lien facultatif (2) ; aucun refus
 // d'émission sans site, un signal sur le brouillon (3) ; aucun lien vers une location annulée, une facture émise garde son lien
 // (4) ; site modifiable sur une location active (5, restreint par B1).
+// Depuis la réponse de Nelson du 26-12-2026 à la carte CE-1055-1 (« Oui, bloquer dans ce seul cas » ; réserve R-1059-2), le
+// choix 3 ne vaut plus pour une facture B ou M liée à une location sans site : son émission est refusée avant le numéro
+// (location-emission-sans-site.test.mjs). Les tests ci-dessous qui émettaient une telle facture pour éprouver une autre règle
+// l'émettent désormais en catégorie S (prestations seules), sans changer leur intention.
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier (banc de
 // aides/facture-echeance.mjs : société, comptes de chaque type, paramétrage comptable, mentions publiées, empreinte de toute la
@@ -82,9 +86,10 @@ const BASE = {
   annulation: 'Location financée : elle a une facture au financeur non annulée.',
   figee: MESSAGES.figee,
 };
-// Signal du brouillon (factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION ; choix par défaut 3 de K-6d, à confirmer).
+// Signal du brouillon (factures/locationFinancee.ts, SIGNAL_LIVRAISON_LOCATION ; texte changé par le lot du refus sans site,
+// CE-1055-1, pour dire le refus).
 const SIGNAL = {
-  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.',
+  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents) : sans lui, Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).',
   SANS_LIEN: 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.',
 };
 // Sites du locataire. Le site français porte un complément ; le site belge, un pays autre que la France (imprimé en toutes
@@ -359,14 +364,15 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // B1, V-2/R0 et lecture C3 de V-2 : une facture émise sans lieu copié (location sans site à l'émission) ne bloque pas, et
-    // le site se renseigne de vide à tout moment ; une facture émise à 0,00 € qui a copié le lieu ne bloque pas non plus. Écarte :
+    // le site se renseigne de vide à tout moment ; une facture émise à 0,00 € qui a copié le lieu ne bloque pas non plus. Depuis
+    // CE-1055-1, la facture émise sans site est une facture S (une B y serait refusée). Écarte :
     // un blocage par toute facture émise liée (lieu ou non) ; un blocage par une facture à 0,00 € (elle ne s'annule pas : le site
     // resterait figé sans voie) ; une correction qui toucherait la copie de la facture à 0,00 €.
     test('B1 : une facture émise liée sans lieu copié ne bloque ni le renseignement ni la correction du site ; une facture émise à 0,00 € qui l’a copié ne bloque pas, et garde l’ancien lieu', async () => {
       const d = await dossier('B1 sans lieu');
       const location = await creerLocation(d);
-      const sansLieu = await emise(d.financeurClient, location.id);
-      assert.deepEqual(await o.lieu(sansLieu.id), LIEU_NUL, 'émise sans site : aucun lieu');
+      const sansLieu = await emise(d.financeurClient, location.id, { lignes: [PRESTATION(250)] });
+      assert.deepEqual(await o.lieu(sansLieu.id), LIEU_NUL, 'émise sans site (S) : aucun lieu');
       assert.equal((await b.ok(modifierLocation(location.id, { siteLivraisonId: d.siteFr.id }))).siteLivraisonId, d.siteFr.id, 'renseigné de vide malgré une facture émise');
       const zero = await emise(d.financeurClient, location.id, { lignes: [ARTICLE(0)] });
       assert.deepEqual([(await b.facture(zero.id)).totalTtc, await o.lieu(zero.id)], ['0.00', o.lieuDuSite(d.siteFr)], 'facture à 0,00 € : lieu copié');
@@ -548,7 +554,8 @@ if (!process.env.TEST_DATABASE_URL) {
     test('base : lien refusé sur une autre origine (CHECK), vers la location d’un autre financeur ou d’un autre type, d’un brouillon vers une location annulée (déclencheur) ; lien d’une pièce émise figé (retrait et changement) ; témoins admis', async () => {
       const d = await dossier('base, lien');
       const d2 = await dossier('base, lien, autre financeur');
-      const location = await creerLocation(d);
+      // Location avec site : la pièce émise liée (`liee`) est une facture B, qui ne s'émet qu'avec un site depuis CE-1055-1.
+      const location = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       const autreLocation = await creerLocation(d);
       const locationAutre = await creerLocation(d2);
       const annulee = await creerLocation(d);
@@ -628,7 +635,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Avoir d'annulation et avoir partiel (cadrage : « Un avoir la recopie ») : lien et lieu recopiés de la facture, adresse de
     // livraison imprimée. Écarte : un avoir sans lien (la fiche de la location ne le listerait pas) ; un avoir qui lirait le
     // site vivant de la location (corrigé depuis) au lieu de la copie de sa facture ; un avoir sans adresse de livraison.
-    test('avoir total et avoir partiel d’une facture B liée : lien et lieu recopiés de la facture, « Adresse de livraison » imprimée ; site de la location corrigé après l’avoir total sans effet sur l’avoir ; avoirs d’une facture émise sans lieu sans lieu, même si le site a été renseigné depuis', async () => {
+    test('avoir total et avoir partiel d’une facture B liée : lien et lieu recopiés de la facture, « Adresse de livraison » imprimée ; site de la location corrigé après l’avoir total sans effet sur l’avoir ; avoirs d’une facture émise sans lieu (S, location sans site) sans lieu, même si le site a été renseigné depuis', async () => {
       const d = await dossier('avoirs');
       const location = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       const f = await emise(d.financeurClient, location.id, { lignes: [ARTICLE(1000)] });
@@ -644,12 +651,13 @@ if (!process.env.TEST_DATABASE_URL) {
       const textePartiel = await b.pdf(partiel.id, b.par('AT'));
       assert.ok(textePartiel.includes(LIVRAISON_BE) && occurrences(textePartiel, LIVRAISON) === 1, `avoir partiel : adresse de livraison\n${textePartiel}`);
       // Un avoir recopie le lieu de sa facture, et non le site de la location au jour de l'avoir : facture émise sans site (aucun
-      // lieu), site renseigné ensuite (admis de vide à tout moment), puis avoir partiel et avoir total sans lieu.
+      // lieu), site renseigné ensuite (admis de vide à tout moment), puis avoir partiel et avoir total sans lieu. Depuis CE-1055-1,
+      // une facture B liée sans site ne s'émet plus : les factures émises sans site sont des factures S (prestations seules).
       const sansSite = await creerLocation(d);
-      const f3 = await emise(d.financeurClient, sansSite.id, { lignes: [ARTICLE(1000)] });
-      const f4 = await emise(d.financeurClient, sansSite.id, { lignes: [ARTICLE(1000)] });
+      const f3 = await emise(d.financeurClient, sansSite.id, { lignes: [PRESTATION(1000)] });
+      const f4 = await emise(d.financeurClient, sansSite.id, { lignes: [PRESTATION(1000)] });
       await b.ok(modifierLocation(sansSite.id, { siteLivraisonId: d.siteFr.id }));
-      const partielSansLieu = await avoirPartiel(f3.id, [{ designation: 'TEST K-6d-1 reprise sans lieu', nature: 'ARTICLE', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }]);
+      const partielSansLieu = await avoirPartiel(f3.id, [{ designation: 'TEST K-6d-1 reprise sans lieu', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 100, tauxTva: 20 }]);
       const totalSansLieu = await avoirTotal(f4.id);
       for (const [quoi, avoir] of [['avoir partiel', partielSansLieu], ['avoir total', totalSansLieu]]) {
         assert.deepEqual([await lienEnBase(avoir.id), await o.lieu(avoir.id)], [sansSite.id, LIEU_NUL], `${quoi} d’une facture sans lieu : lien, aucun lieu`);
@@ -660,8 +668,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // RI-3 (réponse de l'expert à Q-24 : le site d'une prestation de services n'est pas une adresse de livraison) : une facture S
     // liée copie le lieu (BG-15) sans imprimer d'adresse de livraison ; sans site, aucun lieu ni ligne. Témoin : une facture hors
     // affaire du financeur sans lien ne porte aucun lieu. Écarte : une ligne imprimée pour tout lieu copié ; un lieu inventé sans
-    // site (site de facturation du locataire) ; un lieu copié sans lien.
-    test('facture S liée : lieu copié, aucune « Adresse de livraison » ; location sans site : aucun lieu, ni ligne, ni lieu au modèle ; facture du financeur sans lien : aucun lieu', async () => {
+    // site (site de facturation du locataire) ; un lieu copié sans lien. Depuis CE-1055-1, la facture émise sur la location sans
+    // site est une facture S (une B y est refusée : location-emission-sans-site.test.mjs).
+    test('facture S liée : lieu copié, aucune « Adresse de livraison » ; location sans site (facture S) : aucun lieu, ni ligne, ni lieu au modèle ; facture du financeur sans lien : aucun lieu', async () => {
       const { mc } = await charger();
       const d = await dossier('S et sans site');
       const avecSite = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
@@ -669,18 +678,19 @@ if (!process.env.TEST_DATABASE_URL) {
       const s = await emise(d.financeurClient, avecSite.id, { lignes: [PRESTATION(300)] });
       assert.deepEqual([(await b.facture(s.id)).origine, await o.lieu(s.id)], ['HORS_AFFAIRE', o.lieuDuSite(d.siteFr)], 'S : lieu copié');
       assert.ok(!(await b.pdf(s.id)).includes(LIVRAISON), 'S : aucune adresse de livraison');
-      const bSansSite = await emise(d.financeurClient, sansSite.id);
-      assert.deepEqual(await o.lieu(bSansSite.id), LIEU_NUL, 'sans site : aucun lieu');
-      assert.equal((await mc.lireModeleCanonique(b.prisma, bSansSite.id)).livraison.lieu, null, 'sans site : aucun lieu au modèle');
-      assert.ok(!(await b.pdf(bSansSite.id)).includes(LIVRAISON), 'sans site : aucune adresse de livraison');
+      const sSansSite = await emise(d.financeurClient, sansSite.id, { lignes: [PRESTATION(300)] });
+      assert.deepEqual(await o.lieu(sSansSite.id), LIEU_NUL, 'sans site : aucun lieu');
+      assert.equal((await mc.lireModeleCanonique(b.prisma, sSansSite.id)).livraison.lieu, null, 'sans site : aucun lieu au modèle');
+      assert.ok(!(await b.pdf(sSansSite.id)).includes(LIVRAISON), 'sans site : aucune adresse de livraison');
       const nonLiee = await emise(d.financeurClient, undefined);
       assert.deepEqual([await lienEnBase(nonLiee.id), await o.lieu(nonLiee.id)], [null, LIEU_NUL], 'sans lien : aucun lieu');
     });
 
     // Le lieu est lu à l'émission, et non à la création du brouillon (Q11 A, copie figée à l'émission). Écarte : une copie prise à
     // la création du brouillon (site FR) ; un lieu gardé alors que le site a été retiré avant l'émission ; un site renseigné après
-    // la création du brouillon ignoré.
-    test('lieu lu à l’émission : site corrigé entre la création du brouillon et l’émission (FR → BE) copié corrigé ; site retiré avant l’émission : aucun lieu ; site renseigné après la création du brouillon : copié', async () => {
+    // la création du brouillon ignoré. Depuis CE-1055-1, le brouillon dont le site est retiré avant l'émission est une facture S
+    // (une B y serait refusée) : une S copie aussi le lieu (BG-15), l'intention est gardée.
+    test('lieu lu à l’émission : site corrigé entre la création du brouillon et l’émission (FR → BE) copié corrigé ; site retiré avant l’émission (facture S) : aucun lieu ; site renseigné après la création du brouillon : copié', async () => {
       const d = await dossier('lu à l’émission');
       const location = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       const f1 = await brouillon(d.financeurClient, location.id);
@@ -688,7 +698,7 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.emise(f1.id);
       assert.deepEqual(await o.lieu(f1.id), o.lieuDuSite(d.siteBe), 'site corrigé avant l’émission');
       await avoirTotal(f1.id);
-      const f2 = await brouillon(d.financeurClient, location.id);
+      const f2 = await brouillon(d.financeurClient, location.id, { lignes: [PRESTATION(300)] });
       await b.ok(modifierLocation(location.id, { siteLivraisonId: null }));
       await b.emise(f2.id);
       assert.deepEqual(await o.lieu(f2.id), LIEU_NUL, 'site retiré avant l’émission');
@@ -839,8 +849,10 @@ if (!process.env.TEST_DATABASE_URL) {
       const close = await creerLocation(dClose);
       await b.ok(changerStatut(close.id, 'TERMINE'));
       await ajouter('B d’un financeur dont la seule location est clôturée', SIGNAL.SANS_LIEN, () => brouillon(dClose.financeurClient, undefined));
-      const aEmettre = await brouillon(d.financeurClient, sansSite.id);
-      assert.equal(await signalDe(aEmettre.id), SIGNAL.SANS_SITE, 'brouillon à émettre : signal');
+      // Pièce émise d'un brouillon qui portait un rappel : depuis CE-1055-1, un brouillon B lié sans site ne s'émet plus ; le
+      // brouillon signalé émis est celui d'un financeur, non lié (rappel du lien).
+      const aEmettre = await brouillon(d.financeurClient, undefined);
+      assert.equal(await signalDe(aEmettre.id), SIGNAL.SANS_LIEN, 'brouillon à émettre : signal');
       await b.emise(aEmettre.id);
       cas.push(['pièce émise d’un brouillon signalé', null, aEmettre]);
       const liste = await b.sansEcriture(() => b.appeler('get', '/factures'), 200, 'liste');
@@ -915,9 +927,10 @@ if (!process.env.TEST_DATABASE_URL) {
       const d = await dossier('base, annulation');
       const avecBrouillon = await creerLocation(d);
       await brouillon(d.financeurClient, avecBrouillon.id);
-      const avecEmise = await creerLocation(d);
+      // Locations avec site : depuis CE-1055-1, une facture B liée ne s'émet qu'avec un site (le site ne change rien à la garde).
+      const avecEmise = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       await emise(d.financeurClient, avecEmise.id);
-      const avecAnnulee = await creerLocation(d);
+      const avecAnnulee = await creerLocation(d, { siteLivraisonId: d.siteBe.id });
       await avoirTotal((await emise(d.financeurClient, avecAnnulee.id)).id);
       const sansFacture = await creerLocation(d);
       const statut = (id, valeur) => ['UPDATE "ContratRecurrent" SET "statut" = $2 WHERE "id" = $1', [id, valeur]];

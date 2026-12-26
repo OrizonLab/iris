@@ -68,6 +68,9 @@ export type Facture = {
   // serveur) et location financée liée (identifiant, null sans lien).
   signalLivraison?: string | null;
   locationFinanceeId?: string | null;
+  // Refus que l'émission opposerait (facture B ou M liée à une location sans site de livraison ; réponse de Nelson du
+  // 26-12-2026 à CE-1055-1) : affiché au lieu de la confirmation, sans appel à l'API.
+  refusLivraison?: string | null;
   // Catégorie imposée d'un brouillon de facture d'une location de matériel en propre (lot K-6c ; « S », null sinon).
   categorieImposee?: string | null;
   client: Client;
