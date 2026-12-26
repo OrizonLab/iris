@@ -341,6 +341,11 @@ export const ROUTES_SESSION = {
   'DELETE /api/intervenants/:id': B('fiche-intervenant'),
   // --- Planning ---
   'GET /api/planning/chantiers': L(),
+  // Calendrier et horaires de la société au planning (lot J-1 ; réponses de Nelson du 26-12-2026 à Q-J-4, « Non », et à
+  // Q-986-1, « Oui, tel quel », #1065) : gardes de GET /api/planning/events (session, refus du commercial et assimilés, planning
+  // actif), même plage de dates fixe (sans elle, 400 pour tous les comptes admis). Ses droits, sa plage et ses jours sont
+  // éprouvés par planning-calendrier-horaires.test.mjs.
+  'GET /api/planning/calendrier': L(null, { requete: 'plage' }),
   // Plage de dates fixe autour du jour de la société (sans elle, 400 pour tous les comptes admis).
   'GET /api/planning/events': L(null, { requete: 'plage' }),
   'POST /api/planning/events': A(),

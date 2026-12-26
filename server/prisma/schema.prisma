@@ -534,6 +534,13 @@ model Parametres {
   // de la facturation automatique n'émet rien un jour non ouvré. Réglé par l'administration (PUT /api/parametres), journalisé.
   joursOuvres Int[]    @default([1, 2, 3, 4, 5])
   joursFeries String[] @default(["JOUR_DE_L_AN", "LUNDI_DE_PAQUES", "FETE_DU_TRAVAIL", "VICTOIRE_1945", "ASCENSION", "LUNDI_DE_PENTECOTE", "FETE_NATIONALE", "ASSOMPTION", "TOUSSAINT", "ARMISTICE", "NOEL"])
+  // Horaires de la société (lot J-1 ; réponse de Nelson du 26-12-2026 à Q-J-4, « Non ») : matin et après-midi, début et fin
+  // (HH:MM), chacune des deux plages entière ou vide ; vides à l'installation. Ils ne servent qu'à proposer des heures au planning
+  // (src/commun/horaires.ts). Réglés par l'administration (PUT /api/parametres), journalisés ; Parametres_horaires_check.
+  horaireMatinDebut     String?
+  horaireMatinFin       String?
+  horaireApresMidiDebut String?
+  horaireApresMidiFin   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

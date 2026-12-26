@@ -85,6 +85,9 @@ const jourDuJeu = (jours) => {
 };
 const REQUETES = {
   'GET /api/planning/events': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
+  // Lot J-1 (#1065) : calendrier et horaires de la société lus par le planning, même plage que les affectations (sans elle, 400
+  // pour tous les comptes admis, et la matrice n'enregistrerait aucune de ses clés).
+  'GET /api/planning/calendrier': () => ({ start: jourDuJeu(-3), end: jourDuJeu(3) }),
   'GET /api/stats/intervenants': () => ({ period: 'week', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/fournisseurs': () => ({ period: 'month', ref: isoDe(jourDuJeu(-1)) }),
   'GET /api/stats/conducteurs/assiduite': () => ({ week: isoDe(jourDuJeu(-7)) }),

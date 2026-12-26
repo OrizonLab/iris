@@ -461,8 +461,9 @@ if (!TEST_DATABASE_URL) {
       // route /api/v1), plus GET /api/devis/taux-abonnement (lot K-5b : taux préremplis de l'abonnement d'un devis, lus avec
       // devis:write, session seulement, aucune route /api/v1 ; choix par défaut, à confirmer), plus les 3 routes du référentiel des
       // financeurs (lot K-6a : liste, ajout, désactivation et réactivation ; garde du registre, session seulement, aucune route
-      // /api/v1).
-      assert.equal(routesSession.length, 262, 'routes de session de la table de D1a-1');
+      // /api/v1), plus GET /api/planning/calendrier (lot J-1, #1065 : calendrier et horaires de la société lus par le planning,
+      // gardes de GET /api/planning/events, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 263, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

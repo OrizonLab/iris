@@ -15,6 +15,8 @@ import { getCompanySettings } from '../administration/metier';
 import { getInterventionFilterForUser, synchroniserAffectationsIntervention, INSTANTANE_CRENEAU, journaliserIntervention, retirerCreneauIntervention } from '../interventions/metier';
 import { interventionDansPerimetre, verrouillerIntervention } from '../interventions/comptesRendus';
 import { interventionDAffaireAnnulee, refusAffaireAnnulee } from '../interventions/affaireAnnulee';
+import { estJourOuvre, jourFerieRetenu, lireCalendrier } from '../../commun/calendrier';
+import { lireHoraires } from '../../commun/horaires';
 import { requirePlanningActif, parsePlanningJour, parsePlanningCouleur, PLANNING_EVENT_INCLUDE, validatePlanningEvent, affaireAnnulee, REFUS_INTERVENTION_AFFAIRE_ANNULEE } from './metier';
 
 // --- Partage public du planning (lien type "OneDrive", sans authentification) ---
@@ -42,6 +44,9 @@ function serializeShare(share: { token: string; active: boolean; updatedAt: Date
   };
 }
 
+// Plage lue par GET /api/planning/calendrier : 62 jours au plus (deux mois ; l'écran lit une semaine).
+const MAX_JOURS_CALENDRIER = 62;
+
 export function enregistrerRoutesPlanning(app: Express): void {
   // Liste des chantiers pour peupler le sélecteur "Chantier suivi" du planning — TOUS les
   // chantiers (pas seulement ceux du conducteur connecté, contrairement à GET /api/chantiers) :
@@ -61,6 +66,29 @@ export function enregistrerRoutesPlanning(app: Express): void {
       res.json(chantiers);
     } catch (error) {
       res.status(500).json({ error: 'Lecture des chantiers du planning impossible.' });
+    }
+  });
+
+  // Calendrier et horaires de la société pour la plage de jours [start, end] (bornes incluses, 62 jours au plus ; lot J-1,
+  // réponses de Nelson du 26-12-2026 à Q-J-4, « Non », et à Q-986-1, « Oui, tel quel ») : pour chaque jour, ouvré ou non et le
+  // code du jour férié retenu qui y tombe (commun/calendrier.ts) ; les horaires du matin et de l'après-midi (commun/horaires.ts).
+  // Ouvert aux lecteurs du planning, technicien compris (mêmes gardes que les affectations) : rien de sensible, et
+  // GET /api/parametres reste réservé à l'administration.
+  app.get('/api/planning/calendrier', requireAuth, blockCommercialEtAssimiles, requirePlanningActif, async (req, res) => {
+    try {
+      const start = parsePlanningJour(req.query.start);
+      const end = parsePlanningJour(req.query.end);
+      if (!start || !end || end < start) return res.status(400).json({ error: 'Plage de dates invalide (start et end requis, au format JJ-MM-AAAA ou AAAA-MM-JJ, la fin après le début).' });
+      const nombre = Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+      if (nombre > MAX_JOURS_CALENDRIER) return res.status(400).json({ error: `Le calendrier se lit sur ${MAX_JOURS_CALENDRIER} jours au plus.` });
+      const [calendrier, horaires] = await Promise.all([lireCalendrier(prisma), lireHoraires(prisma)]);
+      const jours = Array.from({ length: nombre }, (_, i) => {
+        const jour = new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+        return { jour, ouvre: estJourOuvre(jour, calendrier), ferie: jourFerieRetenu(jour, calendrier.joursFeries) };
+      });
+      res.json({ horaires, jours });
+    } catch {
+      res.status(500).json({ error: 'Lecture du calendrier de la société impossible.' });
     }
   });
 

@@ -1116,6 +1116,7 @@ CLE-TOUS-SCOPES | GET /api/mentions-legales | — | défaut | 401 « Session exp
 CLE-TOUS-SCOPES | GET /api/modules | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/parametres | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/parametres/remuneration | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/planning/calendrier | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/planning/chantiers | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/planning/events | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Session expirée ou invalide »

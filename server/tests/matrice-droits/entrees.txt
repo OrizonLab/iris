@@ -331,6 +331,8 @@ AC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux adm
 AC | GET /api/modules | — | défaut | 200
 AC | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/planning/calendrier | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/planning/calendrier | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | GET /api/planning/chantiers | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | GET /api/planning/chantiers | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | GET /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -1255,6 +1257,8 @@ AD | GET /api/mentions-legales | — | défaut | 200
 AD | GET /api/modules | — | défaut | 200
 AD | GET /api/parametres | — | défaut | 200
 AD | GET /api/parametres/remuneration | — | défaut | 200
+AD | GET /api/planning/calendrier | — | défaut | 200
+AD | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | GET /api/planning/chantiers | — | défaut | 200
 AD | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | GET /api/planning/events | — | défaut | 200
@@ -2179,6 +2183,8 @@ AD-COM | GET /api/mentions-legales | — | défaut | 200
 AD-COM | GET /api/modules | — | défaut | 200
 AD-COM | GET /api/parametres | — | défaut | 200
 AD-COM | GET /api/parametres/remuneration | — | défaut | 200
+AD-COM | GET /api/planning/calendrier | — | défaut | 200
+AD-COM | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | GET /api/planning/chantiers | — | défaut | 200
 AD-COM | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | GET /api/planning/events | — | défaut | 200
@@ -2878,6 +2884,7 @@ ANONYME | GET /api/mentions-legales | — | défaut | 401 « Authentification re
 ANONYME | GET /api/modules | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/parametres | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/parametres/remuneration | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/planning/calendrier | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/planning/chantiers | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/planning/events | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Authentification requise »
@@ -3365,6 +3372,8 @@ AT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux adm
 AT | GET /api/modules | — | défaut | 200
 AT | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/planning/calendrier | — | défaut | 200
+AT | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | GET /api/planning/chantiers | — | défaut | 200
 AT | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | GET /api/planning/events | — | défaut | 200
@@ -4289,6 +4298,8 @@ COM | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux ad
 COM | GET /api/modules | — | défaut | 200
 COM | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/planning/calendrier | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/planning/calendrier | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/planning/chantiers | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/planning/chantiers | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
@@ -5213,6 +5224,8 @@ CPT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux ad
 CPT | GET /api/modules | — | défaut | 200
 CPT | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/planning/calendrier | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/planning/calendrier | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | GET /api/planning/chantiers | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | GET /api/planning/chantiers | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | GET /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -6137,6 +6150,8 @@ CPT-FINANCE | GET /api/mentions-legales | — | défaut | 403 « Accès réserv�
 CPT-FINANCE | GET /api/modules | — | défaut | 200
 CPT-FINANCE | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/planning/calendrier | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/planning/calendrier | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | GET /api/planning/chantiers | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | GET /api/planning/chantiers | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | GET /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
@@ -7061,6 +7076,8 @@ CT | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux adm
 CT | GET /api/modules | — | défaut | 200
 CT | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/planning/calendrier | — | défaut | 200
+CT | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | GET /api/planning/chantiers | — | défaut | 200
 CT | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | GET /api/planning/events | — | défaut | 200
@@ -7985,6 +8002,8 @@ CT-N1 | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux 
 CT-N1 | GET /api/modules | — | défaut | 200
 CT-N1 | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/planning/calendrier | — | défaut | 200
+CT-N1 | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | GET /api/planning/chantiers | — | défaut | 200
 CT-N1 | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | GET /api/planning/events | — | défaut | 200
@@ -8909,6 +8928,8 @@ DC | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux adm
 DC | GET /api/modules | — | défaut | 200
 DC | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/planning/calendrier | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/planning/calendrier | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | GET /api/planning/chantiers | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | GET /api/planning/chantiers | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | GET /api/planning/events | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -9608,6 +9629,7 @@ DESACTIVE | GET /api/mentions-legales | — | défaut | 401 COMPTE_DESACTIVE « 
 DESACTIVE | GET /api/modules | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/parametres | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/parametres/remuneration | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/planning/calendrier | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/planning/chantiers | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/planning/events | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/planning/interventions-a-planifier | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10095,6 +10117,8 @@ DIR | GET /api/mentions-legales | — | défaut | 200
 DIR | GET /api/modules | — | défaut | 200
 DIR | GET /api/parametres | — | défaut | 200
 DIR | GET /api/parametres/remuneration | — | défaut | 200
+DIR | GET /api/planning/calendrier | — | défaut | 200
+DIR | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | GET /api/planning/chantiers | — | défaut | 200
 DIR | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | GET /api/planning/events | — | défaut | 200
@@ -10794,6 +10818,7 @@ JETON-INVALIDE | GET /api/mentions-legales | — | défaut | 401 « Session expi
 JETON-INVALIDE | GET /api/modules | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/parametres | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/parametres/remuneration | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/planning/calendrier | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/planning/chantiers | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/planning/events | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Session expirée ou invalide »
@@ -11285,6 +11310,8 @@ RESP | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux a
 RESP | GET /api/modules | — | défaut | 200
 RESP | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/planning/calendrier | — | défaut | 200
+RESP | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | GET /api/planning/chantiers | — | défaut | 200
 RESP | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | GET /api/planning/events | — | défaut | 200
@@ -12209,6 +12236,8 @@ RESP-SANS-BRANCHE | GET /api/mentions-legales | — | défaut | 403 « Accès r�
 RESP-SANS-BRANCHE | GET /api/modules | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | défaut | 200
+RESP-SANS-BRANCHE | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | GET /api/planning/chantiers | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | GET /api/planning/events | — | défaut | 200
@@ -13133,6 +13162,8 @@ SA | GET /api/mentions-legales | — | défaut | 200
 SA | GET /api/modules | — | défaut | 200
 SA | GET /api/parametres | — | défaut | 200
 SA | GET /api/parametres/remuneration | — | défaut | 200
+SA | GET /api/planning/calendrier | — | défaut | 200
+SA | GET /api/planning/calendrier | — | planningActif=non | 200
 SA | GET /api/planning/chantiers | — | défaut | 200
 SA | GET /api/planning/chantiers | — | planningActif=non | 200
 SA | GET /api/planning/events | — | défaut | 200
@@ -13832,6 +13863,7 @@ SUPPRIME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable
 SUPPRIME | GET /api/modules | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/parametres | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/parametres/remuneration | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/planning/calendrier | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/planning/chantiers | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14094,6 +14126,7 @@ SYSTEME | GET /api/mentions-legales | — | défaut | 401 « Compte introuvable 
 SYSTEME | GET /api/modules | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/parametres | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/parametres/remuneration | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/planning/calendrier | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/planning/chantiers | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14581,6 +14614,8 @@ TECH | GET /api/mentions-legales | — | défaut | 403 « Accès réservé aux a
 TECH | GET /api/modules | — | défaut | 200
 TECH | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/planning/calendrier | — | défaut | 200
+TECH | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 TECH | GET /api/planning/chantiers | — | défaut | 403 « La liste des chantiers du planning sert à créer une affectation : elle n’est pas ouverte au technicien. »
 TECH | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 TECH | GET /api/planning/events | — | défaut | 200
@@ -15505,6 +15540,8 @@ TECH-SANS-FICHE | GET /api/mentions-legales | — | défaut | 403 « Accès rés
 TECH-SANS-FICHE | GET /api/modules | — | défaut | 200
 TECH-SANS-FICHE | GET /api/parametres | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/parametres/remuneration | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/planning/calendrier | — | défaut | 200
+TECH-SANS-FICHE | GET /api/planning/calendrier | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 TECH-SANS-FICHE | GET /api/planning/chantiers | — | défaut | 403 « La liste des chantiers du planning sert à créer une affectation : elle n’est pas ouverte au technicien. »
 TECH-SANS-FICHE | GET /api/planning/chantiers | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 TECH-SANS-FICHE | GET /api/planning/events | — | défaut | 200

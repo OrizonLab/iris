@@ -5,8 +5,8 @@ import type { Prisma } from '@prisma/client';
 // un jour férié ? » : « Le jour ouvré suivant ». Quels jours sont ouvrés (Q-984-1 de l'avis de l'expert-comptable sur #984) :
 // option (c), calendrier réglé par la société (règle permanente 1), réglé à l'installation sur l'option (a), du lundi au
 // vendredi hors jours fériés légaux (choix de coordination par défaut, à confirmer : « les fériés nationaux préremplis,
-// réglables »). C'est le calendrier de la société que le lot (j) reprendra (PARAMETRAGE-CIBLE, ligne « Calendrier ») ; seule
-// la facturation automatique le lit aujourd'hui.
+// réglables »), confirmé par Nelson le 26-12-2026 (Q-986-1, « Oui, tel quel »). Lu par la facturation automatique et, depuis le
+// lot J-1, par le planning, qui grise les jours non ouvrés et signale les jours fériés (GET /api/planning/calendrier).
 // - Jours ouvrés : jours de la semaine, numérotés comme la norme ISO (1 = lundi … 7 = dimanche) ; au moins un (CHECK en base).
 // - Jours fériés : liste fermée de treize jours calculés chaque année (choix C2 de K-2c, à confirmer) : les onze jours fériés
 //   légaux (C. trav. L3133-1), retenus à l'installation, et les deux jours propres à l'Alsace-Moselle (C. trav. L3134-13 :
@@ -73,6 +73,12 @@ export function jourDeLaSemaine(jour: string): number {
 export function estJourFerie(jour: string, joursFeries: readonly string[]): boolean {
   const annee = Number(jour.slice(0, 4));
   return JOURS_FERIES.some((f) => joursFeries.includes(f.code) && f.date(annee) === jour);
+}
+
+// Code du jour férié retenu qui tombe ce jour, ou null (lot J-1 : affiché au planning).
+export function jourFerieRetenu(jour: string, joursFeries: readonly string[]): CodeJourFerie | null {
+  const annee = Number(jour.slice(0, 4));
+  return JOURS_FERIES.find((f) => joursFeries.includes(f.code) && f.date(annee) === jour)?.code ?? null;
 }
 
 export function estJourOuvre(jour: string, calendrier: Calendrier): boolean {
