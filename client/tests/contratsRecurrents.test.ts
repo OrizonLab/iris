@@ -319,7 +319,7 @@ test('corps d’une ligne : saisies telles que tapées, unité seulement si écr
 // Lot K-3a-1 : préavis, durée de chaque reconduction et régime du client, vides tant qu'ils ne sont pas saisis.
 const options = (extra: Partial<OptionsSaisies> = {}): OptionsSaisies => ({
   libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '',
-  tauxRemise: '', preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', ...extra,
+  tauxRemise: '', preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', locationMateriel: false, ...extra,
 });
 const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '15-01-2027' };
 
@@ -330,9 +330,10 @@ const entete = { clientId: 'client-1', type: 'ABONNEMENT' as const, dateDebut: '
 test('création : sans engagement, dureeEngagementMois null sans reconduction ; avec engagement, la durée et la reconduction choisies ; un choix non fait n’est pas comblé ; lignes envoyées telles que saisies', () => {
   // Correctif du 05-12-2026 : remise vide dans les options ; la clé tauxRemise est toujours envoyée (null : sans remise).
   // Lot K-3a-1 : trois options vides de plus ; le préavis part toujours, tel que tapé (vide : le serveur dit qu'il manque).
+  // Lot K-6c : la case de la location de matériel en propre, décochée (le serveur lit l'absence comme « non »).
   assert.deepEqual(optionsVides(), {
     libelle: '', dateSignature: '', periodiciteFacturationMois: '', terme: '', engagement: '', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
-    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', locationMateriel: false,
   });
   assert.deepEqual(corpsCreation(entete, options(), []), {
     clientId: 'client-1', type: 'ABONNEMENT', libelle: 'Télésurveillance du siège', dateDebut: '15-01-2027', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', tauxRemise: null, dureeEngagementMois: null,
@@ -385,14 +386,15 @@ const contrat = (extra: Partial<ContratRecurrent> = {}): ContratRecurrent => ({
 test('modification : rien si rien ne change ; seuls les champs changés ; avec → sans engagement (null, sans reconduction), sans → avec (durée et reconduction) ; date de signature effacée envoyée null', () => {
   const avant = optionsDe(contrat());
   // Correctif du 05-12-2026 : la remise du contrat fait partie des options (vide : sans remise). Lot K-3a-1 : un contrat créé avant
-  // le lot (options du cycle de vie absentes) donne trois saisies vides.
+  // le lot (options du cycle de vie absentes) donne trois saisies vides. Lot K-6c : un contrat sans la clé locationMateriel
+  // donne la case décochée.
   assert.deepEqual(avant, {
     libelle: 'Télésurveillance du siège', dateSignature: '20-12-2026', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'AVEC', dureeEngagementMois: '24', reconductionTacite: 'OUI', tauxRemise: '',
-    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', locationMateriel: false,
   });
   assert.deepEqual(optionsDe(contrat({ dureeEngagementMois: null, reconductionTacite: null, dateSignature: null })), {
     libelle: 'Télésurveillance du siège', dateSignature: '', periodiciteFacturationMois: '3', terme: 'A_ECHOIR', engagement: 'SANS', dureeEngagementMois: '', reconductionTacite: '', tauxRemise: '',
-    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '',
+    preavisMois: '', dureeReconductionMois: '', regimeConsommateur: '', locationMateriel: false,
   });
   assert.deepEqual(corpsModification(avant, { ...avant }), {});
   assert.deepEqual(corpsModification(avant, { ...avant, libelle: 'Télésurveillance et astreinte' }), { libelle: 'Télésurveillance et astreinte' });
