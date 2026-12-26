@@ -36,7 +36,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  5. au planning, le bandeau de la semaine et la mention « d’astreinte » dans la fenêtre d'affectation (jours, et non heures ;
 //     « d’astreinte, proposée » pour une astreinte seulement proposée) ;
 //  6. sur téléphone (375 px), le technicien relié à la fiche de la remplaçante ne voit que ses astreintes publiées, au bandeau et
-//     sur « Mes astreintes », en lecture, sans la liste du roulement ;
+//     sur « Mes astreintes », en lecture, sans la liste du roulement (J0 un dimanche, la coupure tombe dans la semaine suivante,
+//     où passe son planning) ;
 //  7. le partage public montre les astreintes publiées de la semaine, jamais une proposition ;
 //  8. le journal d'administration dit le remplacement en français ;
 //  9. le super administrateur désactive le module : rien n'est supprimé, le technicien ne voit plus ni le bandeau ni la page.
@@ -135,6 +136,10 @@ test('astreintes : le super administrateur active le module et règle la relève
   expect(rangJour(J(3))).toBe(releve);
   const P0 = { du: `${fr(J(-4))} 08:00`, au: `${fr(J(3))} 08:00` };
   const coupure = `${fr(J(1))} 19:30`;
+  // La coupure (J1) tombe dans la semaine de J0 (du lundi au dimanche), sauf quand J0 est un dimanche : J1 est alors le lundi de
+  // la semaine suivante, et la part de la remplaçante, de la coupure à J3, n'en chevauche pas la semaine de J0.
+  const coupureDansLaSemaine = rangJour(J0) <= 6;
+  const lundiJ1 = lundiDe(J(1));
   const P1 = { du: P0.au, au: `${fr(J(10))} 08:00` };
   const P2 = { du: P1.au, au: `${fr(J(17))} 08:00` };
   const lireTableau = async () => (await envoyer<Astreinte[]>('get', `/astreintes?start=${J(-14)}&end=${J(30)}`))
@@ -368,11 +373,12 @@ test('astreintes : le super administrateur active le module et règle la relève
     // --- 5. Planning : bandeau de la semaine (E1) et mention « d’astreinte » dans la fenêtre d'affectation (E5). ---
     await pageAT.goto('/planning', { waitUntil: 'networkidle' });
     await expect(pageAT.getByText(`Semaine du ${fr(lundiDe(J0))} au ${fr(decaler(lundiDe(J0), 6))}`, { exact: true })).toBeVisible();
-    // Astreintes qui chevauchent la semaine affichée (du lundi au dimanche de J0) : les deux parts de l'astreinte coupée, et celle
-    // de Bruno si J3 tombe dans la semaine (J0 du lundi au jeudi) ; jamais celle de Chloé de J10, hors de la semaine.
+    // Astreintes qui chevauchent la semaine affichée (du lundi au dimanche de J0) : la part d'Alice, celle de Chloé si J1 tombe
+    // dans la semaine (J0 du lundi au samedi), et celle de Bruno si J3 y tombe (J0 du lundi au jeudi) ; jamais celle de Chloé de
+    // J10, hors de la semaine.
     const bandeauAttendu: Array<{ nom: string; periode: string; remplacement: boolean; etat: string }> = [
       { nom: A.nom, periode: `du ${P0.du} au ${coupure}`, remplacement: false, etat: 'Publiée, en cours' },
-      { nom: C.nom, periode: `du ${coupure} au ${P0.au}`, remplacement: true, etat: 'Publiée' },
+      ...(coupureDansLaSemaine ? [{ nom: C.nom, periode: `du ${coupure} au ${P0.au}`, remplacement: true, etat: 'Publiée' }] : []),
       ...(rangJour(J0) <= 4 ? [{ nom: B.nom, periode: `du ${P1.du} au ${P1.au}`, remplacement: false, etat: 'Publiée' }] : []),
     ];
     const elementsAT = bandeauAT.locator('li');
@@ -422,8 +428,16 @@ test('astreintes : le super administrateur active le module et règle la relève
     const bandeauTech = pageTech.getByRole('region', { name: 'Astreintes de la semaine' });
     await expect(bandeauTech.getByRole('heading', { name: 'Vos astreintes de la semaine', exact: true })).toBeVisible();
     await expect(bandeauTech.getByRole('link', { name: 'Gérer les astreintes' })).toHaveCount(0);
-    // Ni l'astreinte d'Alice, ni celle de Bruno, ni sa propre astreinte proposée : sa part publiée de l'astreinte coupée, sans état.
     const elementsTech = bandeauTech.locator('li');
+    if (!coupureDansLaSemaine) {
+      // J0 un dimanche : sa semaine n'a que la part publiée d'Alice, qu'il ne voit pas ; la part de Chloé est dans la semaine
+      // suivante, où le planning passe avant de vérifier son bandeau.
+      await expect(message(bandeauTech, 'Aucune astreinte publiée pour vous cette semaine.')).toBeVisible();
+      await expect(elementsTech).toHaveCount(0);
+      await pageTech.getByTitle('Semaine suivante').click();
+      await expect(pageTech.getByText(`Semaine du ${fr(lundiJ1)} au ${fr(decaler(lundiJ1, 6))}`, { exact: true })).toBeVisible();
+    }
+    // Ni l'astreinte d'Alice, ni celle de Bruno, ni sa propre astreinte proposée : sa part publiée de l'astreinte coupée, sans état.
     await expect(elementsTech).toHaveCount(1);
     await expect(elementsTech.locator('strong')).toHaveText(C.nom);
     await expect(elementsTech).toContainText(`${C.nom} du ${coupure} au ${P0.au}`);
@@ -451,11 +465,20 @@ test('astreintes : le super administrateur active le module et règle la relève
     const astreintesPubliques = pagePublique.getByRole('region', { name: 'Astreintes de la semaine' });
     await expect(astreintesPubliques.getByRole('heading', { name: 'Astreintes', exact: true })).toBeVisible();
     await expect(astreintesPubliques.locator('li')).toHaveText(bandeauAttendu.map((a) => `${a.nom} ${a.periode}`));
+    let semainesAvancees = 0;
+    if (!coupureDansLaSemaine) {
+      // J0 un dimanche : la semaine de J1 montre les deux parts de l'astreinte coupée (celle d'Alice finit ce lundi-là) et celle
+      // de Bruno, qui commence à J3.
+      await pagePublique.getByTitle('Semaine suivante').click();
+      semainesAvancees = 1;
+      await expect(pagePublique.getByText(`${fr(lundiJ1)} – ${fr(decaler(lundiJ1, 6))}`, { exact: true })).toBeVisible();
+      await expect(astreintesPubliques.locator('li')).toHaveText([`${A.nom} du ${P0.du} au ${coupure}`, `${C.nom} du ${coupure} au ${P0.au}`, `${B.nom} du ${P1.du} au ${P1.au}`]);
+    }
     // Semaine de J10 : l'astreinte publiée de Bruno, qui y finit, et non celle de Chloé, seulement proposée.
     // Lecture écartée : le partage montre toutes les astreintes de la semaine, proposées comprises.
     const lundiJ10 = lundiDe(J(10));
     const semainesPlusTard = Math.round((Date.parse(lundiJ10) - Date.parse(lundiDe(J0))) / (7 * 86_400_000));
-    for (let i = 0; i < semainesPlusTard; i++) await pagePublique.getByTitle('Semaine suivante').click();
+    for (let i = semainesAvancees; i < semainesPlusTard; i++) await pagePublique.getByTitle('Semaine suivante').click();
     await expect(pagePublique.getByText(`${fr(lundiJ10)} – ${fr(decaler(lundiJ10, 6))}`, { exact: true })).toBeVisible();
     await expect(astreintesPubliques.locator('li')).toHaveText([`${B.nom} du ${P1.du} au ${P1.au}`]);
     await expect(astreintesPubliques).not.toContainText(C.nom);
