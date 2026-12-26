@@ -277,5 +277,5 @@ test('historique : modification du numéro de dossier « Numéro de dossier : �
 // la résiliation » : elle n'a ni ligne ni résiliation) ; une annulation muette sur le numéro de dossier libéré.
 test('location financée : aides de la clôture (« Le contrat passera « Terminé » et ne se modifiera plus. ») et de l’annulation (numéro de dossier réutilisable), servies avant celles des autres contrats', () => {
   const source = page('pages/ContratRecurrentDetail.tsx');
-  assert.ok(source.includes("aide={location ? (dialogue === 'TERMINE' ? 'Le contrat passera « Terminé » et ne se modifiera plus.' : 'Le contrat passera « Annulé » et ne se modifiera plus ; son numéro de dossier pourra resservir pour une autre location du même financeur.') :"), 'aides de la location, d’abord');
+  assert.ok(source.includes("aide={location ? (dialogue === 'TERMINE' ? 'Le contrat passera « Terminé » et ne se modifiera plus. Une location financée ne se clôture qu’avec son site de livraison.' : 'Le contrat passera « Annulé » et ne se modifiera plus ; son numéro de dossier pourra resservir pour une autre location du même financeur.') :"), 'aides de la location, d’abord');
 });

@@ -4,6 +4,9 @@
 //     validerait vers une location annulée (le déclencheur ne voit pas l'annulation non validée).
 //  2. Location clôturée sans site de livraison : le lien est admis (choix par défaut 4), mais la location clôturée ne se
 //     modifie plus (409) : le rappel ne propose pas de renseigner le site (SANS_SITE_CLOTUREE, correctif C1 de l'audit).
+//     Depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC, « Refuser la clôture sans adresse » ; réserve R-1066-1), l'API et
+//     la base refusent cette clôture (location-cloture-sans-site.test.mjs) : l'état n'existe plus qu'hérité ; il est posé ici par
+//     une écriture directe en mode réplica (déclencheurs coupés), le code gardant ce rappel pour lui.
 //  3. `locationFinanceeId: null` à la création d'un brouillon d'une autre origine : admis sans lien (201), alors que la
 //     modification du brouillon le refuse (400, choix par défaut 7) : constat, pas une exigence.
 import assert from 'node:assert/strict';
@@ -62,10 +65,11 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await lienEnBase(f.id), null, 'aucun lien vers la location annulée');
     });
 
-    test('location clôturée sans site : lien admis, la location ne se modifie plus (409), rappel propre à la location clôturée (sans « renseignez-le »)', async () => {
+    test('location clôturée sans site (état hérité, posé en mode réplica) : lien admis, la location ne se modifie plus (409), rappel propre à la location clôturée (sans « renseignez-le »)', async () => {
       const d = await dossier('clôturée sans site');
       const location = await creerLocation(d);
-      await b.ok(b.appeler('patch', `/contrats-recurrents/${location.id}/statut`, { statut: 'TERMINE', motif: 'TEST audit clôture' }));
+      // État hérité : l'API refuse désormais cette clôture (réponse de Nelson du 26-12-2026, « Refuser la clôture sans adresse »).
+      await o.sqlReplica([['UPDATE "ContratRecurrent" SET "statut" = \'TERMINE\' WHERE "id" = $1', [location.id]]]);
       const f = await b.ok(b.appeler('post', '/factures', corpsFacture(d.financeurClient, { locationFinanceeId: location.id })), 201);
       assert.equal(f.locationFinanceeId, location.id, 'lien admis');
       const piece = (await b.ok(b.appeler('get', '/factures'))).find((x) => x.id === f.id);

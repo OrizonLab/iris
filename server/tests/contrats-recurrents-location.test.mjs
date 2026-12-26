@@ -43,6 +43,11 @@
 // des champs d'une location nomme aussi le site de livraison ; la fiche porte `facturesFinanceur`, que ni la création, ni la liste,
 // ni la modification, ni le journal ne portent. Le lot est éprouvé par location-facture-financeur.test.mjs.
 //
+// Lot du refus de la clôture sans site (réponse de Nelson du 26-12-2026, 13:28:01 UTC : « Refuser la clôture sans adresse » ;
+// réserve R-1066-1), adaptations seules : chaque location clôturée par ce fichier, par l'API ou en SQL, porte un site de livraison
+// du locataire ; le choix par défaut 8 (« clôture motivée à tout moment ») vaut pour une location qui a son site. Le lot est
+// éprouvé par location-cloture-sans-site.test.mjs.
+//
 // Montants : le loyer est indicatif (Iris ne le facture pas et n'en tire aucun total, Q-K6-1 et Q-K6-2) ; seul compte qu'il soit
 // gardé tel que saisi, au centime, sans arrondi ni conversion. Chaque valeur éprouvée écarte une lecture nommée au test.
 import assert from 'node:assert/strict';
@@ -179,6 +184,17 @@ if (!process.env.TEST_DATABASE_URL) {
       if (!financeurCommun) financeurCommun = await nouveauFinanceur('financeur commun');
       return financeurCommun;
     };
+    // Site de livraison du locataire (b.client), partagé, créé au premier besoin, avant toute mesure d'écriture. Depuis le lot du
+    // refus de la clôture sans site (réponse de Nelson du 26-12-2026, 13:28:01 UTC, à la carte « Location clôturée sans adresse :
+    // que faire, puisque l'émission sera bloquée ? » : « Refuser la clôture sans adresse »), une location financée ne se clôture
+    // qu'avec son site de livraison : les tests de ce fichier qui clôturent une location la créent avec ce site (le refus lui-même
+    // est éprouvé par location-cloture-sans-site.test.mjs).
+    let siteCommun = null;
+    const siteLivraison = async () => {
+      if (!siteCommun) siteCommun = await b.ok(b.appeler('post', `/clients/${b.client.id}/sites`, { nom: 'TEST Dépôt du locataire K-6a', adresse: '5 rue des Locations', codePostal: '14000', ville: 'Caen' }), 201);
+      return siteCommun;
+    };
+    const avecSite = async (extra = {}) => ({ siteLivraisonId: (await siteLivraison()).id, ...extra });
 
     // --- Lectures en base (SQL brut : texte décimal et dates en texte, aucun flottant) ---
     const contratEnBase = async (id) => (await b.sql.query(`SELECT "type", "statut", "clientId", "financeurId", "numeroDossier", "loyerHt"::text AS "loyerHt", "libelle",
@@ -665,7 +681,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const autreFinanceur = await nouveauFinanceur('unicité, autre');
       const autreLocataire = await nouveauClient('autre locataire');
       const numero = `TEST-UNIQUE-${b.suffixe()}`;
-      const premiere = await creerLocation(f.id, { numeroDossier: numero });
+      // Avec son site de livraison : elle est clôturée plus bas (refus de la clôture sans site, réponse de Nelson du 26-12-2026).
+      const premiere = await creerLocation(f.id, await avecSite({ numeroDossier: numero }));
       await b.refuse(() => creer(corpsLocation(f.id, { numeroDossier: numero })), 409, REFUS.dossierEnDouble, 'même financeur, même locataire');
       await b.refuse(() => creer(corpsLocation(f.id, { numeroDossier: numero, clientId: autreLocataire.id }), b.par('AT')), 409, REFUS.dossierEnDouble, 'même financeur, autre locataire');
       await b.refuse(() => creer(corpsLocation(f.id, { numeroDossier: `  ${numero} ` })), 409, REFUS.dossierEnDouble, 'même numéro entouré d’espaces');
@@ -758,7 +775,8 @@ if (!process.env.TEST_DATABASE_URL) {
       const f = await commun();
       const autre = await nouveauFinanceur('modification, autre');
       const c = await creerLocation(f.id, { loyerHt: '1234,56', reconductionTacite: false });
-      const voisine = await creerLocation(f.id);
+      // La voisine porte son site de livraison : elle est clôturée plus bas (refus de la clôture sans site, 26-12-2026).
+      const voisine = await creerLocation(f.id, await avecSite());
       const annulee = await creerLocation(f.id);
       await b.ok(changerStatut(annulee.id, { statut: 'ANNULE', motif: 'TEST annulation de la voisine' }));
       const motif = 'TEST modification refusée';
@@ -800,10 +818,10 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Choix par défaut 3 : « un financeur désactivé reste sur ses contrats ». Écarte : une location dont le financeur est désactivé
     // (ou dont la fiche client du financeur l'est) devenue impossible à modifier ou à clôturer ; un financeur désactivé retiré de la
-    // fiche.
+    // fiche. Location créée avec son site de livraison, qu'exige sa clôture (refus de la clôture sans site, 26-12-2026).
     test('une location dont le financeur est désactivé, puis dont la fiche client du financeur l’est aussi, reste lisible, modifiable et clôturable, et rend son financeur désactivé', async () => {
       const f = await nouveauFinanceur('désactivé après coup');
-      const c = await creerLocation(f.id);
+      const c = await creerLocation(f.id, await avecSite());
       await b.ok(activer(f.id, { actif: false }));
       await desactiverClient(f.clientId);
       assert.deepEqual((await fiche(c.id, b.par('AT'))).financeur, { id: f.id, actif: false, client: { id: f.clientId, raisonSociale: f.client.raisonSociale } }, 'fiche : financeur désactivé');
@@ -824,7 +842,8 @@ if (!process.env.TEST_DATABASE_URL) {
     // une location n'en ayant pas.
     test('gardes de l’API sur une location : ajout de ligne, résiliation, rattachement d’un contrat de maintenance, échéancier, aperçu et création de la facture d’une échéance, taux d’augmentation refusés 409 au message exact, sans rien écrire, pour l’administration et l’assistante technique ; facture de l’engagement restant, information avant reconduction, annulation de la résiliation refusées 409 sans rien écrire', async () => {
       const f = await commun();
-      const c = await creerLocation(f.id, { dateDebut: '15-01-2027' });
+      // Avec son site de livraison : la location est clôturée à la fin du test (refus de la clôture sans site, 26-12-2026).
+      const c = await creerLocation(f.id, await avecSite({ dateDebut: '15-01-2027' }));
       const maintenance = await b.ok(b.appeler('post', '/contrats-maintenance', {
         clientId: b.client.id, titre: `TEST Maintenance K-6a ${b.suffixe()}`, periodiciteMois: 12, dureePrevisionnelleMinutes: 60, dateDebut: '01-03-2027',
       }), 201);
@@ -854,11 +873,13 @@ if (!process.env.TEST_DATABASE_URL) {
     // Choix par défaut 8 (« Clôture motivée à tout moment ») : sans aucun jour facturé, la règle 4 « C » (« un contrat ne se clôt qu'à
     // partir de son dernier jour facturé ») n'a pas d'objet. Écarte : une clôture refusée avant le début ou avant la fin de la durée ;
     // une clôture sans motif ; une annulation refusée ; une entrée absente ou d'une autre action.
-    test('clôture (TERMINE) admise à tout moment avec un motif, même avant le début de la location, par chaque compte admis ; annulation admise ; entrées CLOTURE et ANNULATION ; sans motif 400', async () => {
+    // Depuis la réponse de Nelson du 26-12-2026 (« Refuser la clôture sans adresse »), la location clôturée porte son site de
+    // livraison ; la location annulée n'en a pas (l'annulation n'est pas visée). Le refus sans site : location-cloture-sans-site.test.mjs.
+    test('clôture (TERMINE) admise à tout moment avec un motif, même avant le début de la location, par chaque compte admis, pour une location qui porte son site de livraison ; annulation admise sans site ; entrées CLOTURE et ANNULATION ; sans motif 400', async () => {
       const f = await commun();
       for (const code of ADMIS) {
         for (const [statut, action, debut] of [['TERMINE', 'CLOTURE', '15-01-2027'], ['TERMINE', 'CLOTURE', '01-01-2026'], ['ANNULE', 'ANNULATION', '15-01-2027']]) {
-          const c = await creerLocation(f.id, { dateDebut: debut });
+          const c = await creerLocation(f.id, statut === 'TERMINE' ? await avecSite({ dateDebut: debut }) : { dateDebut: debut });
           await b.refuse(() => changerStatut(c.id, { statut }, b.par(code)), 400, REFUS.motif, `${code} ${statut} : sans motif`);
           const avant = commeAuJournal(await fiche(c.id));
           const motif = `TEST ${action} de la location par ${code}`;
@@ -1016,7 +1037,10 @@ if (!process.env.TEST_DATABASE_URL) {
       // Unicité du numéro par financeur, hors contrat annulé.
       const numero = `TEST-UNIQUE-SQL-${b.suffixe()}`;
       assert.deepEqual(await erreurSql([loc({ numeroDossier: numero }), loc({ numeroDossier: numero })]), ['23505', 'ContratRecurrent_financeurId_numeroDossier_vivant_key'], 'deux locations vivantes au même numéro');
-      assert.deepEqual(await erreurSql([loc({ numeroDossier: numero }), loc({ numeroDossier: numero, statut: 'TERMINE' })]), ['23505', 'ContratRecurrent_financeurId_numeroDossier_vivant_key'], 'une location terminée garde son numéro');
+      // La location terminée porte son site de livraison : sans lui, le déclencheur garder_cloture_location_site la refuserait
+      // (23514) avant l'index unique (réponse de Nelson du 26-12-2026, « Refuser la clôture sans adresse »).
+      const site = await siteLivraison();
+      assert.deepEqual(await erreurSql([loc({ numeroDossier: numero }), loc({ numeroDossier: numero, statut: 'TERMINE', siteLivraisonId: site.id })]), ['23505', 'ContratRecurrent_financeurId_numeroDossier_vivant_key'], 'une location terminée garde son numéro');
       assert.equal(await erreurSql([loc({ numeroDossier: numero, statut: 'ANNULE' }), loc({ numeroDossier: numero }), loc({ numeroDossier: numero, statut: 'ANNULE' })]), null, 'témoin : numéro repris après annulation');
       assert.equal(await erreurSql([loc({ numeroDossier: numero }), inserer('ContratRecurrent', ligneContratSql(autre.id, { numeroDossier: numero }))]), null, 'témoin : même numéro chez un autre financeur');
       // Clés étrangères.

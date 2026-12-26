@@ -21,6 +21,10 @@
 // choix 3 ne vaut plus pour une facture B ou M liée à une location sans site : son émission est refusée avant le numéro
 // (location-emission-sans-site.test.mjs). Les tests ci-dessous qui émettaient une telle facture pour éprouver une autre règle
 // l'émettent désormais en catégorie S (prestations seules), sans changer leur intention.
+// Depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC) à la carte « Location clôturée sans adresse : que faire, puisque
+// l'émission sera bloquée ? » (« Refuser la clôture sans adresse » ; réserve R-1066-1), une location financée ne se clôture
+// qu'avec son site de livraison (location-cloture-sans-site.test.mjs) : les locations que ces tests clôturent, par l'API ou en
+// SQL, portent un site, sans changer leur intention.
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier (banc de
 // aides/facture-echeance.mjs : société, comptes de chaque type, paramétrage comptable, mentions publiées, empreinte de toute la
@@ -75,7 +79,7 @@ const REFUS = {
   // Émission (garde contre une écriture directe en base).
   emissionLocationAnnulee: 'La location financée liée à ce brouillon est annulée : retirez le lien avant d’émettre.',
   // Annulation de la location.
-  annulationFacturee: 'Cette location a une facture au financeur non annulée : retirez le lien de son brouillon (écran Factures), ou annulez par un avoir la facture émise. La location peut aussi se clôturer.',
+  annulationFacturee: 'Cette location a une facture au financeur non annulée : retirez le lien de son brouillon (écran Factures), ou annulez par un avoir la facture émise. La location peut aussi se clôturer, une fois son site de livraison renseigné.',
 };
 // Messages des déclencheurs de la migration 20261226000000_location_facture_financeur (SQLSTATE 23514).
 const BASE = {
@@ -422,7 +426,9 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual([journalFacture[0].action, journalFacture[0].acteurId, journalFacture[0].detail], ['CREATION_BROUILLON', auteur(code).id, `Origine HORS_AFFAIRE ; Location financée : ${lisible(location)}`], `${code} : entrée`);
         assert.ok(!journalFacture[0].detail.includes(location.id), `${code} : l’identifiant de la location n’est pas au journal`);
       }
-      const close = await creerLocation(d);
+      // Location clôturée avec son site de livraison, qu'exige sa clôture (réponse de Nelson du 26-12-2026, « Refuser la clôture
+      // sans adresse ») ; le site ne change rien au lien.
+      const close = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       await b.ok(changerStatut(close.id, 'TERMINE'));
       assert.equal((await brouillon(d.financeurClient, close.id)).locationFinanceeId, close.id, 'location clôturée : lien admis');
       for (const valeur of ['', '  ', null]) {
@@ -846,7 +852,8 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(changerStatut(seuleAnnulee.id, 'ANNULE'));
       await ajouter('B d’un financeur dont la seule location est annulée', null, () => brouillon(dAnnulee.financeurClient, undefined));
       const dClose = await dossier('signal, location clôturée');
-      const close = await creerLocation(dClose);
+      // Avec son site de livraison, qu'exige la clôture (réponse de Nelson du 26-12-2026) ; le rappel du lien n'en dépend pas.
+      const close = await creerLocation(dClose, { siteLivraisonId: dClose.siteFr.id });
       await b.ok(changerStatut(close.id, 'TERMINE'));
       await ajouter('B d’un financeur dont la seule location est clôturée', SIGNAL.SANS_LIEN, () => brouillon(dClose.financeurClient, undefined));
       // Pièce émise d'un brouillon qui portait un rappel : depuis CE-1055-1, un brouillon B lié sans site ne s'émet plus ; le
@@ -925,7 +932,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // clôture, ou l'annulation d'une location dont les factures sont annulées ou n'existent pas.
     test('base : annulation d’une location refusée tant qu’un brouillon ou une facture émise liée vit ; clôture admise ; annulation admise sans facture vivante (témoins)', async () => {
       const d = await dossier('base, annulation');
-      const avecBrouillon = await creerLocation(d);
+      // Avec son site : le témoin la clôture en SQL, que le déclencheur garder_cloture_location_site refuse sans site (réponse de
+      // Nelson du 26-12-2026, « Refuser la clôture sans adresse ») ; le site ne change rien à la garde de l'annulation.
+      const avecBrouillon = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       await brouillon(d.financeurClient, avecBrouillon.id);
       // Locations avec site : depuis CE-1055-1, une facture B liée ne s'émet qu'avec un site (le site ne change rien à la garde).
       const avecEmise = await creerLocation(d, { siteLivraisonId: d.siteFr.id });

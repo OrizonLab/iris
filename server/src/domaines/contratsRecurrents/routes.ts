@@ -40,7 +40,7 @@ import {
 } from './location';
 import { enregistrerRoutesFinanceurs, financeurPourLocation } from './financeurs';
 import {
-  REFUS_ANNULATION_LOCATION_FACTUREE, REFUS_SITE_LIVRAISON_INTROUVABLE, locationAUneFactureVivante, piecesDuFinanceur, siteDuLocataire, siteLivraisonCopie,
+  REFUS_ANNULATION_LOCATION_FACTUREE, REFUS_CLOTURE_LOCATION_SANS_SITE, REFUS_SITE_LIVRAISON_INTROUVABLE, locationAUneFactureVivante, piecesDuFinanceur, siteDuLocataire, siteLivraisonCopie,
 } from './locationFactures';
 import { REFUS_SITE_COPIE } from '../clients/siteRenseigne';
 
@@ -369,6 +369,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (statut === 'ANNULE' && await contratAUneEcheanceFacturee(tx, contrat.id)) return refus(409, REFUS_ANNULATION_FACTUREE);
         // Location financée (lot K-6d-1) : pas d'annulation tant qu'une facture au financeur liée vit (même garde en base).
         if (statut === 'ANNULE' && estLocation(contrat) && await locationAUneFactureVivante(tx, contrat.id)) return refus(409, REFUS_ANNULATION_LOCATION_FACTUREE);
+        // Location financée sans site de livraison : pas de clôture (réponse de Nelson du 26-12-2026 ; ./locationFactures.ts ;
+        // même garde en base). Le site est lu sous le verrou du contrat, que sa pose prend aussi.
+        if (statut === 'TERMINE' && estLocation(contrat) && !contrat.siteLivraisonId) return refus(409, REFUS_CLOTURE_LOCATION_SANS_SITE);
         // Facture de l'engagement restant vivante (lot K-3a-3a ; même garde en base).
         if (statut === 'ANNULE' && await contratAUneFactureEngagementRestantVivante(tx, contrat.id)) {
           return refus(409, 'Ce contrat a une facture de l’engagement restant non annulée : abandonnez d’abord son brouillon (écran Factures), ou annulez par un avoir la facture émise.');

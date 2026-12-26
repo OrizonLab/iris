@@ -22,7 +22,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // mois », mention indicative, aucune section de lignes, d'échéancier, de résiliation, de reconduction ni de maintenance, et aucune
 // requête de ces sections) ; la modifie avec un motif (numéro de dossier, périodicité et loyer ; puis la seule périodicité, le
 // loyer en place part avec elle) et lit l'historique en français ; désactive le financeur (il disparaît de la liste du formulaire de
-// création, et la fiche le dit désactivé) ; clôture la location. Une assistante technique fait le même chemin court : financeur,
+// création, et la fiche le dit désactivé) ; clôture la location, une fois son site de livraison posé par l'API (refus de la
+// clôture sans site, réponse de Nelson du 26-12-2026 : « Refuser la clôture sans adresse »). Une assistante technique fait le même chemin court : financeur,
 // location sans loyer, registre et fiche. Chaque écriture est relue par l'API. Aucune donnée d'un autre fichier n'est lue : chaque
 // test crée ses clients, ses comptes et ses financeurs, nommés d'un suffixe propre.
 
@@ -266,10 +267,18 @@ test('location financée : l’administration ajoute un financeur depuis sa fich
   await expect(selectFinanceur(nouvelle).locator(`option[value="${financeur.id}"]`), 'financeur désactivé : plus proposé').toHaveCount(0);
   expect(await options(selectFinanceur(nouvelle))).not.toContain(clientFinanceur.raisonSociale);
   await nouvelle.getByRole('button', { name: 'Fermer', exact: true }).click();
+  // Depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC) à la carte « Location clôturée sans adresse : que faire, puisque
+  // l'émission sera bloquée ? » (« Refuser la clôture sans adresse »), une location financée ne se clôture qu'avec son site de
+  // livraison : il est posé ici par l'API, avec un motif, avant d'ouvrir la fiche (le refus et la pose du site par l'écran sont
+  // le parcours de location-cloture-sans-site.spec.ts).
+  const siteLivraison = await envoyer('post', `/clients/${locataire.id}/sites`, { nom: `Atelier du locataire K6B ${suffixe}`, adresse: '4 rue des Fours', codePostal: '14000', ville: 'Caen' }) as { id: string };
+  await envoyer('patch', `/contrats-recurrents/${cree.id}`, { siteLivraisonId: siteLivraison.id, motif: `Site de livraison renseigné K6B ${suffixe}` });
   await page.locator('article').filter({ has: page.getByRole('link', { name: libelle, exact: true }) }).getByRole('link', { name: libelle, exact: true }).click();
   await expect(valeurFiche(page, 'Financeur')).toHaveText(`${clientFinanceur.raisonSociale} (désactivé)`);
+  await expect(valeurFiche(page, 'Site de livraison')).toHaveText(`Atelier du locataire K6B ${suffixe} — 4 rue des Fours, 14000 Caen`);
 
-  // 8. Clôture motivée (choix par défaut 8 : à tout moment, même avant le début) : plus aucune action ; l'historique la dit.
+  // 8. Clôture motivée (choix par défaut 8 : à tout moment, même avant le début ; site de livraison posé, que la clôture exige
+  // depuis le 26-12-2026) : plus aucune action ; l'historique la dit.
   await page.getByRole('button', { name: 'Clôturer le contrat', exact: true }).click();
   const dialogue = page.getByRole('dialog', { name: 'Clôturer le contrat récurrent' });
   await expect(dialogue).toContainText('Le contrat passera « Terminé » et ne se modifiera plus.');

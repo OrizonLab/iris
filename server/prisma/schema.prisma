@@ -1726,7 +1726,9 @@ model ContratRecurrent {
   // Site de livraison d'une location financée (lot K-6d-1 ; réserve R-K6-3 de l'expert-comptable, #1049) : site du client
   // locataire où le matériel est livré, facultatif, réservé au type LOCATION (CHECK), du même client (déclencheur). Copié
   // comme lieu (BG-15, adresse de livraison) par l'émission d'une facture hors affaire liée à la location
-  // (Facture.locationFinanceeId) ; corrigé seulement tant qu'aucune facture émise ne l'a copié (règle de V-2).
+  // (Facture.locationFinanceeId) ; corrigé seulement tant qu'aucune facture émise ne l'a copié (règle de V-2). Exigé pour
+  // clôturer la location (réponse de Nelson du 26-12-2026, « Refuser la clôture sans adresse » ; API et déclencheur
+  // garder_cloture_location_site, migration 20261226140000_cloture_location_sans_site).
   siteLivraisonId            String?
   siteLivraison              ClientSite? @relation("ContratRecurrentSiteLivraison", fields: [siteLivraisonId], references: [id], onDelete: Restrict)
   createdById                String

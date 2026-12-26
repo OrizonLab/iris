@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { randomInt } from 'node:crypto';
 import type { APIRequestContext, Dialog, Locator, Page, Request } from '@playwright/test';
 import { test, expect, choisirClient, dateDuJour, horsDuPassageDeMinuit } from './fixtures';
@@ -80,6 +81,31 @@ const creerLocation = (a: Api, d: Dossier, libelle: string, extra: Record<string
   dureeEngagementMois: 36, financeurId: d.financeur.id, numeroDossier: `DOS-${libelle.replace(/\s+/g, '-')}`, loyerHt: '1234,56', ...extra,
 }, 201);
 const changerStatut = (a: Api, id: string, statut: 'TERMINE' | 'ANNULE') => a.envoyer('patch', `/contrats-recurrents/${id}/statut`, { statut, motif: `Passage à ${statut} du parcours K6D2` });
+// Location clôturée sans site : depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC) à la carte « Location clôturée sans
+// adresse : que faire, puisque l'émission sera bloquée ? » (« Refuser la clôture sans adresse » ; réserve R-1066-1), l'API et la
+// base refusent cette clôture (location-cloture-sans-site.spec.ts). L'état n'existe plus qu'hérité ; l'écran garde pour lui
+// l'état « terminé, sans site de livraison » de la liste : il est posé par une écriture directe en mode réplica (déclencheurs
+// coupés), sur la base des parcours (E2E_DATABASE_URL), comme le vieillissement de contrats-recurrents-augmentation-pose.spec.ts.
+type ResultatSql = { rowCount: number | null };
+type ClientPg = { connect(): Promise<void>; query(texte: string, valeurs?: unknown[]): Promise<ResultatSql>; end(): Promise<void> };
+// Pilote PostgreSQL du serveur : le client n'en dépend pas.
+const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
+async function clotureHeritee(locationId: string) {
+  expect(process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL vise la base des parcours').toBeTruthy();
+  const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
+  await pg.connect();
+  try {
+    await pg.query('BEGIN');
+    await pg.query('SET LOCAL session_replication_role = replica');
+    expect((await pg.query('UPDATE "ContratRecurrent" SET "statut" = \'TERMINE\' WHERE "id" = $1 AND "type" = \'LOCATION\' AND "siteLivraisonId" IS NULL', [locationId])).rowCount).toBe(1);
+    await pg.query('COMMIT');
+  } catch (erreur) {
+    await pg.query('ROLLBACK').catch(() => undefined);
+    throw erreur;
+  } finally {
+    await pg.end();
+  }
+}
 // Brouillon hors affaire au financeur, d'une ligne d'article (catégorie B déduite : l'adresse de livraison s'imprime).
 const brouillonApi = (a: Api, client: Client, motif: string, locationFinanceeId?: string) => a.envoyer<Piece>('post', '/factures', {
   clientId: client.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: motif, dateEmission: dateDuJour(), dateEcheance: dateDuJour(),
@@ -318,8 +344,9 @@ test.describe('Adresse de livraison du locataire sur la facture au financeur (lo
     const sansSite = await creerLocation(a, d, `Traceur K6D2 sans site ${suffixe}`);
     const annulee = await creerLocation(a, d, `Plotter K6D2 annulé ${suffixe}`);
     await changerStatut(a, annulee.id, 'ANNULE');
+    // Terminée sans site : état hérité (la clôture sans site est refusée depuis le 26-12-2026), posé en mode réplica.
     const terminee = await creerLocation(a, d, `Scanner K6D2 clôturé ${suffixe}`);
-    await changerStatut(a, terminee.id, 'TERMINE');
+    await clotureHeritee(terminee.id);
     const page = await connexion('SA');
     const erreursPage: string[] = [];
     page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
