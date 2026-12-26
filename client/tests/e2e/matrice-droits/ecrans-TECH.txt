@@ -41,6 +41,7 @@ TECH | route /interventions/:id | intervention-planifiee | défaut | hors menu ;
 TECH | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 TECH | route /performances | — | défaut | hors menu ; redirigée vers /
 TECH | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+TECH | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 TECH | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 TECH | route /reglements | — | défaut | hors menu ; redirigée vers /
 TECH | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

@@ -43,6 +43,7 @@ COM | route /interventions/:id | intervention-planifiee | défaut | hors menu ; 
 COM | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 COM | route /performances | — | défaut | hors menu ; redirigée vers /
 COM | route /planning | — | défaut | hors menu ; redirigée vers /
+COM | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /
 COM | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 COM | route /reglements | — | défaut | hors menu ; redirigée vers /
 COM | route /resultat-commercial | — | défaut | menu « Pilotage › Résultat commercial » ; accessible

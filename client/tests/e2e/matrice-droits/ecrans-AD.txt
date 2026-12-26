@@ -46,6 +46,7 @@ AD | route /interventions/:id | intervention-planifiee | défaut | hors menu ; a
 AD | route /mentions-legales | — | défaut | menu « Facturation › Mentions & CGV » ; accessible
 AD | route /performances | — | défaut | menu « Pilotage › Performances » ; accessible
 AD | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+AD | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 AD | route /prete-a-facturer | — | défaut | menu « Facturation › Prêt à facturer » ; accessible
 AD | route /reglements | — | défaut | menu « Facturation › Règlements » ; accessible
 AD | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

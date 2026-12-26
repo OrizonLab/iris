@@ -1781,5 +1781,41 @@ if (!TEST_DATABASE_URL) {
       assert.equal(octobre[1][1], '2027-11-07T01:30:00.000Z', 'dim. 07-11 02:30 (heure d’hiver)');
       assert.equal(heures(octobre[0][0], octobre[1][1]), 337);
     });
+
+    // T-1 de l'audit des droits de #1076 (mutant « verrou des paramètres retiré du remplacement », survivant) : le remplacement se
+    // met à la file sous le verrou de la ligne des paramètres, comme la publication. Une transaction tient ce verrou et lit les
+    // astreintes proposées, comme POST /api/astreintes/publication ; le remplacement de l'une d'elles attend ; la transaction
+    // publie ce qu'elle a lu et valide ; le remplacement lit alors l'astreinte publiée et crée une suite publiée. Sans le verrou,
+    // le remplacement passerait avant (la ligne n'est pas encore verrouillée par la publication), et la publication ne publierait
+    // que la première partie : la suite resterait proposée, invisible du remplaçant et du partage public. Heure réelle (l'attente
+    // se borne par l'horloge), fuseau de Paris (celui de la société du fichier).
+    test('remplacement à la file sous le verrou des paramètres : il attend la publication qui le tient, puis crée une suite publiée comme la première partie', async () => {
+      await etat({ roulement: ['A', 'B'] });
+      const id = await poser({ h: -24 }, { h: 24 * 6 }, 'A', false);
+      const parties = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(new Date(Date.now() + 3_600_000)).map((p) => [p.type, p.value]));
+      const corps = { jour: `${parties.day}-${parties.month}-${parties.year}`, heure: `${parties.hour}:${parties.minute}`, intervenantId: fiches.B.id };
+      const tenue = new pg.Client({ connectionString: cible.toString() });
+      await tenue.connect();
+      let repondu = false;
+      try {
+        await tenue.query('BEGIN');
+        await tenue.query(`SELECT 1 FROM "Parametres" WHERE "id" = 'singleton' FOR UPDATE`);
+        const proposees = (await tenue.query(`SELECT "id" FROM "Astreinte" WHERE NOT "publiee" AND "fin" > (now() AT TIME ZONE 'UTC')`)).rows.map((r) => r.id);
+        assert.deepEqual(proposees, [id]);
+        const { rows: [{ pid }] } = await tenue.query('SELECT pg_backend_pid() AS pid');
+        const reponse = remplacer(id, corps).then((r) => { repondu = true; return r; });
+        assert.ok(await attendreArbre(sql, pid, { fini: () => repondu }), 'le remplacement attend le verrou des paramètres');
+        await tenue.query(`UPDATE "Astreinte" SET "publiee" = true WHERE "id" = ANY($1::text[])`, [proposees]);
+        await tenue.query('COMMIT');
+        const res = await reponse;
+        assert.equal(res.status, 201, JSON.stringify(res.body));
+        assert.deepEqual(res.body.map((a) => [cleDeFiche(a.intervenant.id), a.publiee, a.remplacement]), [['A', true, false], ['B', true, true]]);
+        assert.deepEqual((await enBaseR()).map(([, , fiche, publiee, marque]) => [fiche, publiee, marque]), [['A', true, false], ['B', true, true]], 'suite publiée comme la première partie');
+      } finally {
+        await tenue.query('ROLLBACK').catch(() => {});
+        await tenue.end().catch(() => {});
+      }
+    });
   });
 }

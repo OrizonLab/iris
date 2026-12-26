@@ -21,8 +21,8 @@ export function valeurJournal(value: unknown): Record<string, unknown> {
 // entrées réservées au super administrateur (reserveSuperAdmin), gardées comme les données sans lien comptable et tant que
 // le client est gelé (TYPE_JOURNAL_TRACE_GEL, plus bas). FINANCEUR : ajout, désactivation et réactivation d'un financeur d'une location
 // financée (lot K-6a, contratsRecurrents/financeurs.ts), gardées comme les autres entrées (aucun prix facturé n'en dépend).
-// ASTREINTE : liste du roulement, proposition, changement de technicien, échange, publication et suppression d'une astreinte
-// (lot J-2, domaines/astreintes/), gardées comme les autres entrées.
+// ASTREINTE : liste du roulement, proposition, changement de technicien, remplacement en cours de période (lot J-2b), échange,
+// publication et suppression d'une astreinte (lot J-2, domaines/astreintes/), gardées comme les autres entrées.
 export const TYPES_JOURNAL_ADMINISTRATION = ['COMPTE', 'PARAMETRES', 'MODULES', 'REMUNERATION', 'PRIME_COMMERCIAL', 'SOCIETE', 'CLE_INTEGRATION', 'PARTAGE_PLANNING', 'CONSERVATION_JOURNAL', 'MAIN_OEUVRE', 'INTERVENANT', 'GEL_CONSERVATION', 'FINANCEUR', 'ASTREINTE'] as const;
 export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[number];
 

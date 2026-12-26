@@ -45,6 +45,7 @@ AT | route /interventions/:id | intervention-planifiee | défaut | hors menu ; a
 AT | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 AT | route /performances | — | défaut | hors menu ; redirigée vers /
 AT | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+AT | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 AT | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 AT | route /reglements | — | défaut | hors menu ; redirigée vers /
 AT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

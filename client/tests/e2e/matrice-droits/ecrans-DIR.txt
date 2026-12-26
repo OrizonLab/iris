@@ -46,6 +46,7 @@ DIR | route /interventions/:id | intervention-planifiee | défaut | hors menu ; 
 DIR | route /mentions-legales | — | défaut | menu « Facturation › Mentions & CGV » ; accessible
 DIR | route /performances | — | défaut | menu « Pilotage › Performances » ; accessible
 DIR | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+DIR | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 DIR | route /prete-a-facturer | — | défaut | menu « Facturation › Prêt à facturer » ; accessible
 DIR | route /reglements | — | défaut | menu « Facturation › Règlements » ; accessible
 DIR | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
