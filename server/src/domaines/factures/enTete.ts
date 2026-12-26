@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { dateSeuleEnJourCivil, jourCivilDeDebut } from '../../commun/dates';
 import { LIBELLES_TYPE_CLIENT, TYPE_CLIENT_PARTICULIER, type TypeClient } from '../clients/metier';
 import { ETATS_MEMBRES_UE, libellePays } from '../clients/pays';
-import { SELECTION_FINANCEUR_LIVRAISON, SELECTION_SIGNAL_LIVRAISON, signalLivraisonLocation } from './locationFinancee';
+import { SELECTION_FINANCEUR_LIVRAISON, SELECTION_SIGNAL_LIVRAISON, refusLivraisonLocation, signalLivraisonLocation } from './locationFinancee';
 import { SITE_FACTURATION_ORDRE } from './metier';
 
 // En-tête de la facture (lot FE-2c-1 ; cadrage FE-2c du 13-12-2026 ; réponses Q9 A, Q11 A, Q12 A, Q1 A et QC2 A de Nelson du
@@ -287,18 +287,22 @@ export const SELECTION_SIGNAUX = {
 // Depuis K-6d-1, `signalLivraison` (./locationFinancee.ts) : adresse de livraison d'une facture hors affaire au financeur.
 // Depuis K-6c, `categorieImposee` : « S » pour un brouillon de facture d'une location de matériel en propre, dont B et M sont
 // refusées (contratsRecurrents/locationMateriel.ts) ; ni proposition ni rappel, l'écran n'offre que S et la proposition.
-export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null; signalLivraison: string | null; categorieImposee: string | null }>> {
+// Depuis le lot du refus sans site (CE-1055-1), `refusLivraison` : le refus que l'émission opposerait à ce brouillon
+// (./locationFinancee.ts, refusLivraisonLocation), texte ou null ; l'écran l'affiche au lieu de demander de confirmer.
+export async function avecSignaux<F extends { id: string; statut: string }>(tx: Tx, factures: F[]): Promise<Array<F & { signalLieuTravaux: string | null; signalTypePays: string | null; signalLivraison: string | null; refusLivraison: string | null; categorieImposee: string | null }>> {
   const ids = factures.filter((f) => f.statut === 'BROUILLON').map((f) => f.id);
   const lus = ids.length ? await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_SIGNAUX }) : [];
   const signaux = new Map(lus.map((piece) => [piece.id, {
     signalLieuTravaux: signalLieuTravaux(piece),
     signalTypePays: piece.statut === 'BROUILLON' ? signalTypePays(piece.client?.typeClient, piece.client?.sites[0]?.codePays) : null,
     signalLivraison: signalLivraisonLocation(piece, livraisonDeBiensPossible(piece.lignes.map((l) => l.nature), piece.categorieOperation)),
+    refusLivraison: refusLivraisonLocation(piece, estLivraisonDeBiens(categorieALEmission(piece.lignes.map((l) => l.nature), piece.categorieOperation))),
     categorieImposee: piece.type === 'FACTURE' && piece.contratRecurrent?.locationMateriel ? 'S' : null,
   }]));
   return factures.map((f) => ({
     ...f, signalLieuTravaux: signaux.get(f.id)?.signalLieuTravaux ?? null, signalTypePays: signaux.get(f.id)?.signalTypePays ?? null,
-    signalLivraison: signaux.get(f.id)?.signalLivraison ?? null, categorieImposee: signaux.get(f.id)?.categorieImposee ?? null,
+    signalLivraison: signaux.get(f.id)?.signalLivraison ?? null, refusLivraison: signaux.get(f.id)?.refusLivraison ?? null,
+    categorieImposee: signaux.get(f.id)?.categorieImposee ?? null,
   }));
 }
 
@@ -347,13 +351,14 @@ export function lieuDesTravauxImprime(piece: PieceLieu): string[] {
 // pour sa mention (NC-3, FAQ Q 3.4 ; choix d'affichage par défaut C1, à confirmer). Une même donnée a ainsi trois noms :
 // lieuExecution* dans la base, livraison.lieu (BG-15) dans le modèle canonique, et ces deux libellés du PDF.
 const CATEGORIES_LIVRAISON_BIENS = ['B', 'M'];
+export const estLivraisonDeBiens = (categorie: string | null) => CATEGORIES_LIVRAISON_BIENS.includes(categorie ?? '');
 // Rappel de l'adresse de livraison d'une facture au financeur (lot K-6d-2 ; point 3 de la réserve R-1055-1 de l'avis de
 // l'expert-comptable sur #1055) : catégorie B ou M à l'émission, ou, sans catégorie choisie ni déduite (natures mêlées, dont
 // l'émission reste refusée tant que la catégorie n'est pas choisie : lot RI-2/C), dès qu'une ligne d'article existe ; le rappel
 // paraît ainsi avant le choix de la catégorie, et non juste avant l'émission. Une catégorie S choisie l'écarte.
 export function livraisonDeBiensPossible(natures: string[], choix: string | null): boolean {
   const categorie = categorieALEmission(natures, choix);
-  return categorie === null ? natures.includes('ARTICLE') : CATEGORIES_LIVRAISON_BIENS.includes(categorie);
+  return categorie === null ? natures.includes('ARTICLE') : estLivraisonDeBiens(categorie);
 }
 const CHAMPS_LIEU_ET_SITE_FACTURATION = [
   ['lieuExecutionAdresse', 'clientSiteAdresse'], ['lieuExecutionComplementAdresse', 'clientSiteComplementAdresse'],

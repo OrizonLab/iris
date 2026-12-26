@@ -261,12 +261,13 @@ Ajoutée le 26-12-2026 par le lot K-6d-2. Réserve R-1055-2 de l'avis de l'`expe
 5. Aucun loyer d'une location financée n'est facturé par la société : les loyers sont facturés au locataire par le financeur.
 6. Une facture émise sans adresse de livraison, ou avec une adresse erronée, est annulée par un avoir total ; le site de la location est renseigné ou corrigé, puis une nouvelle facture est émise.
 
-Sources citées par l'avis : point 3, BOI-TVA-DECLA-30-20-20-10 § 160 ; point 4, BOI-TVA-CHAMP-60-10 § 70 ; point 5, BOI-TVA-DECLA-30-20-20-30 § 350 et 430 ; point 6, même BOI § 380. La seconde phrase du point 2 dépend de la question V-1055-1, posée à Nelson le 26-12-2026 (une facture couvre-t-elle parfois plusieurs locations ?).
+Sources citées par l'avis : point 3, BOI-TVA-DECLA-30-20-20-10 § 160 ; point 4, BOI-TVA-CHAMP-60-10 § 70 ; point 5, BOI-TVA-DECLA-30-20-20-30 § 350 et 430 ; point 6, même BOI § 380. La seconde phrase du point 2 est confirmée par la réponse de Nelson du 26-12-2026 (11:14:49 UTC) à la question V-1055-1, « Une facture de matériel au financeur couvre-t-elle parfois plusieurs locations ? » : « Non, une facture par location ».
 
 Dans Iris (lot K-6d-2) :
 - le site de livraison se choisit dans le formulaire de la location (écran Contrats récurrents), tant que la location est active ; une location clôturée ne se modifie plus ;
 - la location se choisit à la création du brouillon hors affaire ou dans son en-tête (écran Factures) ;
 - le rappel de l'adresse de livraison s'affiche dans la liste des factures, dans l'en-tête du brouillon et dans la confirmation de son émission, pour un brouillon hors affaire adressé au financeur d'une location : catégorie « Livraison de biens » ou « Livraison de biens et prestation de services », choisie ou déduite des lignes, ou, sans catégorie choisie, dès qu'une ligne d'article existe ; une catégorie « Prestation de services » choisie l'écarte (texte proposé par l'avis sur #1059) ;
+- depuis la réponse de Nelson du 26-12-2026 (11:14:42 UTC) à la carte CE-1055-1, « Bloquer l'émission d'une facture de matériel au financeur si la location n'a pas d'adresse de livraison ? » : « Oui, bloquer dans ce seul cas », Iris refuse d'émettre un brouillon lié à une location sans site de livraison quand sa catégorie, choisie ou déduite des lignes, est « Livraison de biens » ou « Livraison de biens et prestation de services » (réserve R-1059-2 de l'avis sur #1059) ; l'écran Factures affiche ce refus au lieu de la confirmation. Le brouillon d'un financeur sans lien à une location garde un simple rappel ;
 - la fiche de la location liste ses factures au financeur, sous « Factures au financeur (vente du matériel) ».
 
 ### 7.3 Location de matériel en propre

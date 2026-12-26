@@ -49,16 +49,22 @@ export async function locationLisible(tx: Prisma.TransactionClient, locationId: 
   return location ? `« ${location.libelle} », dossier n° ${location.numeroDossier ?? '—'}` : '—';
 }
 
-// --- Rappels du brouillon (choix par défaut 3 de K-6d, à confirmer : un signal, pas de refus d'émission, comme les autres
-// signaux du lieu, QL-1) : pour une livraison de biens (catégorie B ou M à l'émission, choisie ou déduite des lignes), seule
+// --- Rappels du brouillon : pour une livraison de biens (catégorie B ou M à l'émission, choisie ou déduite des lignes), seule
 // catégorie qui imprime l'adresse de livraison, ou, depuis K-6d-2, pour un brouillon de natures mêlées sans catégorie choisie
-// qui porte une ligne d'article (R-1055-1, point 3 ; ./enTete.ts, livraisonDeBiensPossible). Affichés dans la liste, dans
-// l'en-tête du brouillon et dans la confirmation de son émission (écran Factures, K-6d-2).
+// qui porte une ligne d'article (R-1055-1, point 3 ; ./enTete.ts, livraisonDeBiensPossible). Affichés dans la liste et dans
+// l'en-tête du brouillon (écran Factures, K-6d-2) ; le rappel sans lien l'est aussi dans la confirmation de son émission.
+// Refus de l'émission sans site (réponse de Nelson du 26-12-2026, 11:14:42 UTC, à la carte CE-1055-1 : « Oui, bloquer dans ce
+// seul cas » ; conséquence affichée : « Iris refuse d'émettre une facture de matériel liée à une location sans site de
+// livraison ; dans les autres cas, il affiche seulement un rappel. » ; réserve R-1059-2 de l'avis de l'expert-comptable sur
+// #1059 : « refuser avant le numéro un brouillon B ou M lié à une location sans site ») : il remplace le choix par défaut 3 de
+// K-6d (un signal, pas de refus) pour ce seul cas ; le lien absent reste un rappel. Refus de l'API avant le numéro
+// (refusLivraisonLocation, appelé par ./emission.ts) et garde en base (Facture_livraison_location_site_check, migration
+// 20261226120000_emission_livraison_sans_site : une facture émise liée à une location, en B ou M, porte un lieu copié).
 export const SIGNAL_LIVRAISON_LOCATION = {
-  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.',
+  SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents) : sans lui, Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).',
   // Location clôturée (le lien reste admis, choix par défaut 4) : elle ne se modifie plus (REFUS_TERMINAL de la modification
   // d'un contrat récurrent), son site ne peut plus être renseigné.
-  SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus ; la facture n’imprimera que l’adresse du financeur.',
+  SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus : Iris refuse d’émettre cette facture en livraison de biens (catégorie B ou M).',
   SANS_LIEN: 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.',
 } as const;
 // `livraisonDeBiens` : calculé par l'appelant (./enTete.ts, avecSignaux et livraisonDeBiensPossible), qui importe ce module.
@@ -74,6 +80,17 @@ export function signalLivraisonLocation(piece: BrouillonLivraison, livraisonDeBi
     return piece.locationFinancee.statut === 'ACTIF' ? SIGNAL_LIVRAISON_LOCATION.SANS_SITE : SIGNAL_LIVRAISON_LOCATION.SANS_SITE_CLOTUREE;
   }
   return (piece.client?.financeur?._count.contratsRecurrents ?? 0) > 0 ? SIGNAL_LIVRAISON_LOCATION.SANS_LIEN : null;
+}
+export const REFUS_EMISSION_SANS_SITE_LIVRAISON = 'Émission refusée : cette facture de livraison de biens (catégorie B ou M) est liée à une location financée sans site de livraison. Renseignez le site de livraison sur la location (écran Contrats récurrents), puis émettez.';
+export const REFUS_EMISSION_SANS_SITE_CLOTUREE = 'Émission refusée : cette facture de livraison de biens (catégorie B ou M) est liée à une location financée clôturée sans site de livraison, qui ne se modifie plus.';
+// Refus de l'émission (CE-1055-1) : brouillon hors affaire lié à une location sans site, catégorie B ou M à l'émission
+// (`livraisonDeBiens`, choisie ou déduite des lignes, calculé par l'appelant : ./enTete.ts, categorieALEmission). Un brouillon
+// de natures mêlées sans catégorie n'est pas visé : son émission reste refusée tant que la catégorie n'est pas choisie (RI-2/C).
+// Rendu aussi par GET /api/factures (`refusLivraison`, ./enTete.ts, avecSignaux) : l'écran le montre sans demander de confirmer.
+export function refusLivraisonLocation(piece: Pick<BrouillonLivraison, 'statut' | 'origine' | 'locationFinancee'>, livraisonDeBiens: boolean): string | null {
+  if (piece.statut !== 'BROUILLON' || piece.origine !== 'HORS_AFFAIRE' || !livraisonDeBiens) return null;
+  if (!piece.locationFinancee || piece.locationFinancee.siteLivraisonId) return null;
+  return piece.locationFinancee.statut === 'ACTIF' ? REFUS_EMISSION_SANS_SITE_LIVRAISON : REFUS_EMISSION_SANS_SITE_CLOTUREE;
 }
 // Lecture propre au rappel : lien, site de livraison et locations non annulées dont le client est le financeur.
 export const SELECTION_SIGNAL_LIVRAISON = {

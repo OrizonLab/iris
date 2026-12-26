@@ -984,7 +984,8 @@ model Facture {
   // Location financée dont cette facture hors affaire vend le matériel au financeur (lot K-6d-1 ; réserve R-K6-3) : origine
   // HORS_AFFAIRE seulement (CHECK), location dont le financeur a pour fiche client le client de la facture (déclencheur),
   // posée sur le brouillon et figée à l'émission. L'émission copie le site de livraison de la location comme lieu. Un avoir
-  // la recopie.
+  // la recopie. Depuis la réponse de Nelson du 26-12-2026 à CE-1055-1, une facture B ou M liée à une location sans site ne
+  // s'émet pas (API et Facture_livraison_location_site_check, migration 20261226120000_emission_livraison_sans_site).
   locationFinanceeId   String?
   locationFinancee     ContratRecurrent? @relation("FactureLocationFinancee", fields: [locationFinanceeId], references: [id], onDelete: Restrict)
   // Période couverte et date de la prestation (dates seules) : obligatoires sur une facture d'échéance ; sur toute autre
