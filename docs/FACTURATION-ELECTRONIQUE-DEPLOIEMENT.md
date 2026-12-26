@@ -238,7 +238,7 @@
 
 ## 7. Procédures écrites de la société (NC-3)
 
-Ajoutée le 14-12-2026 par le lot QL-1. Hors des douze points (choix 6). Ces procédures complètent ce qu'Iris contrôle ; la société les adopte et les applique, et le cabinet les relit avec la non-conformité NC-3 et la réserve RF-3 (avis de l'`expert-comptable` sur #868, levée en partie par celui sur #884 ; section 5 de la [passation](ROADMAP-PASSATION.md#5-préalables-à-la-mise-en-service-et-contrat-dune-pr)). Texte proposé par Claude Code, à adopter par la société (choix par défaut, à confirmer).
+Ajoutée le 14-12-2026 par le lot QL-1. Hors des douze points (choix 6). Ces procédures complètent ce qu'Iris contrôle ; la société les adopte et les applique, et le cabinet les relit avec la non-conformité NC-3 et la réserve RF-3 (avis de l'`expert-comptable` sur #868, levée en partie par celui sur #884 ; section 5 de la [passation](ROADMAP-PASSATION.md#5-préalables-à-la-mise-en-service-et-contrat-dune-pr)). Texte de la section 7.1 proposé par Claude Code, à adopter par la société (choix par défaut, à confirmer). La section 7.2, ajoutée le 26-12-2026, reprend le texte des avis de l'`expert-comptable` sur [#1055](https://github.com/OrizonLab/iris/pull/1055) et [#1059](https://github.com/OrizonLab/iris/pull/1059), et non un texte de Claude Code, sauf sa partie « Dans Iris ».
 
 ### 7.1 Lieu des travaux d'une facture à un particulier
 
@@ -252,9 +252,9 @@ Le lieu des travaux est une mention de la note, ou de la facture qui en tient li
 
 ### 7.2 Vente du matériel au financeur d'une location financée
 
-Ajoutée le 26-12-2026 par le lot K-6d-2. Réserve R-1055-2 de l'avis de l'`expert-comptable` sur [#1055](https://github.com/OrizonLab/iris/pull/1055) ([avis](https://github.com/OrizonLab/iris/pull/1055#issuecomment-8082337893)) : tant que le lien d'une facture à sa location et le site de livraison restent facultatifs, la société adopte une procédure écrite. Texte proposé par l'avis, repris tel quel, à relire par Nelson et à faire adopter par la société (il ne fixe aucune valeur commerciale) ; la réserve se lève par cette adoption, puis un nouvel avis.
+Ajoutée le 26-12-2026 par le lot K-6d-2. Réserve R-1055-2 de l'avis de l'`expert-comptable` sur [#1055](https://github.com/OrizonLab/iris/pull/1055) ([avis](https://github.com/OrizonLab/iris/pull/1055#issuecomment-8082337893)), devenue R-1059-1 dans son avis sur [#1059](https://github.com/OrizonLab/iris/pull/1059) : tant que le lien d'une facture à sa location et le site de livraison restent facultatifs, la société adopte une procédure écrite. Texte proposé par l'avis sur #1055, repris tel quel, avec la seconde phrase du point 1 ajoutée par l'avis sur #1059 (location clôturée) ; à relire par Nelson et à faire adopter par la société (il ne fixe aucune valeur commerciale) ; la réserve se lève par cette adoption, puis un nouvel avis.
 
-1. Avant de facturer le matériel au financeur, la location financée est enregistrée dans Iris avec son site de livraison, le site du locataire où le matériel est livré.
+1. Avant de facturer le matériel au financeur, la location financée est enregistrée dans Iris avec son site de livraison, le site du locataire où le matériel est livré. Une location financée n'est clôturée qu'une fois son site de livraison renseigné et vérifié : dans Iris, une location clôturée ne se modifie plus, et les factures de son matériel ne pourraient plus porter l'adresse de livraison exacte.
 2. Chaque facture du matériel au financeur est une facture hors affaire liée à sa location. Une facture ne porte que le matériel d'une seule location.
 3. Quand la livraison a eu lieu à une autre date que celle de la facture, la date de livraison, celle du procès-verbal signé par le locataire, est saisie comme date de la prestation.
 4. La catégorie est « Livraison de biens » ; « Livraison de biens et prestation de services » seulement si la facture porte aussi des services qui ne sont pas l'accessoire du matériel.
@@ -266,5 +266,5 @@ Sources citées par l'avis : point 3, BOI-TVA-DECLA-30-20-20-10 § 160 ; point 4
 Dans Iris (lot K-6d-2) :
 - le site de livraison se choisit dans le formulaire de la location (écran Contrats récurrents), tant que la location est active ; une location clôturée ne se modifie plus ;
 - la location se choisit à la création du brouillon hors affaire ou dans son en-tête (écran Factures) ;
-- le rappel de l'adresse de livraison s'affiche dans la liste des factures, dans l'en-tête du brouillon et dans la confirmation de son émission, dès qu'une ligne d'article existe ou qu'une catégorie de livraison de biens est retenue ;
+- le rappel de l'adresse de livraison s'affiche dans la liste des factures, dans l'en-tête du brouillon et dans la confirmation de son émission, pour un brouillon hors affaire adressé au financeur d'une location : catégorie « Livraison de biens » ou « Livraison de biens et prestation de services », choisie ou déduite des lignes, ou, sans catégorie choisie, dès qu'une ligne d'article existe ; une catégorie « Prestation de services » choisie l'écarte (texte proposé par l'avis sur #1059) ;
 - la fiche de la location liste ses factures au financeur, sous « Factures au financeur (vente du matériel) ».
