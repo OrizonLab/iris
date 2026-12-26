@@ -50,7 +50,7 @@ import {
   tablesDeLaBase,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, SOCIETE, cheminPour, cibleDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, SOCIETE, cheminPour, cibleDe, construireJeuDeDonnees, jourEtHeureSociete, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_SESSION } from './matrice-droits/routes.mjs';
 import { SCHEMA_INSTANTANE, creerRemiseEnEtat, exigerRoleReplication } from './matrice-droits/remise-en-etat.mjs';
 import {
@@ -815,12 +815,16 @@ if (!TEST_DATABASE_URL) {
       // liste du roulement, proposition, changement de technicien, échange et suppression d'une astreinte proposée, au journal des
       // paramètres et des droits (domaine REGLAGES, type ASTREINTE), au nom de leur auteur ; joués par l'administration et
       // l'assistante technique. Corps de 5a et 5b ; le changement de technicien sur l'astreinte proposée du jeu (fiche libre).
+      // Lot J-2b : le remplacement en cours de période s'y ajoute.
       for (const compte of [SA, 'AD', 'DIR', 'AT']) {
         ajouter(compte, 'PUT /api/astreintes/roulement', SANS_CIBLE, 'défaut, corps liste inversée', () => ({ intervenantIds: [d.ficheLibre, d.ficheTech] }));
         ajouter(compte, 'POST /api/astreintes/propositions', SANS_CIBLE, 'défaut, corps une semaine', () => ({ semaines: 1 }));
         ajouter(compte, 'PATCH /api/astreintes/:id', 'astreinte-proposee', 'défaut, corps technicien changé', () => ({ intervenantId: d.ficheTech }));
         ajouter(compte, 'POST /api/astreintes/echanges', SANS_CIBLE, 'défaut, corps astreinte en cours et proposée', () => ({ premiereId: id('astreinte', 'astreinte-publiee-tech'), secondeId: id('astreinte', 'astreinte-proposee') }));
         ajouter(compte, 'DELETE /api/astreintes/:id', 'astreinte-proposee', 'défaut', corpsVide);
+        // Remplacement en cours de période (lot J-2b) : sur l'astreinte proposée du jeu, trente-six heures après l'instant présent,
+        // par la fiche du technicien (corps de 5b ; entrée REMPLACEMENT).
+        ajouter(compte, 'POST /api/astreintes/:id/remplacement', 'astreinte-proposee', 'défaut, corps remplacement en cours de période', () => ({ ...jourEtHeureSociete(36), intervenantId: d.ficheTech }));
         // Publication (c), jamais jouée en 5a ni en 5b : l'astreinte proposée du jeu, non finie, est publiée (entrée PUBLICATION).
         ajouter(compte, 'POST /api/astreintes/publication', SANS_CIBLE, 'défaut', corpsVide, { source: 'nouvelle' });
       }

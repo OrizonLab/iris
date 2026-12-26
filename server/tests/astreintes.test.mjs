@@ -47,6 +47,23 @@
 // passe à l'heure d'été le 28-03-2027 et à l'heure d'hiver le 31-10-2027 ; America/Miquelon le 14-03-2027 et le 07-11-2027 ;
 // Pacific/Noumea n'a pas d'heure d'été, UTC+11).
 //
+// Lot J-2b (écrans des astreintes et remplacement en cours de période ; cadrage de Claude Code du 26-12-2026, commit de code
+// 70bbd92b sur main a4a2fd2) : réponse de Nelson du 26-12-2026 (20:44:12 UTC) à la carte « Remplacer un technicien d'astreinte en
+// cours de semaine : que garde le tableau ? » : « Couper la période au remplacement » (conséquence affichée, texte de Claude
+// Code : « Vous choisissez le jour et l'heure du remplacement : le premier technicien garde sa part, le remplaçant prend la
+// suite. Le tableau dit qui a vraiment été d'astreinte. », commentaire 8102867605 de #1065). Choix par défaut du cadrage (à
+// confirmer, règle 5) : un instant déjà passé est admis tant que l'astreinte n'est pas finie (1) ; seule la dernière astreinte du
+// tableau se supprime (2, N2 du suivi #1073). Choix du contrôle de cohérence avant code : changer le technicien de toute une
+// astreinte commencée reste une correction d'erreur de saisie (journal MODIFICATION, détail dédié) ; la proposition reprend après
+// le technicien de la dernière astreinte qui n'est pas née d'un remplacement. Ce que la section J-2b prouve (fin du fichier) :
+// remplacement (S1 : cas nominaux publié en cours et proposé à venir, instant passé, bornes de la période, forme, même technicien,
+// fiche inconnue, astreinte finie ou inconnue, ordre des refus, droits de chaque type de compte, module ou planning désactivé,
+// journal REMPLACEMENT, changements d'heure), garde en base redéfinie (fin avancée suivie de sa suite exigée à la validation,
+// fin rallongée, début, marque, suppression de la seule dernière), suppression par l'API (S2), proposition après un remplacement,
+// texte du refus de la relève (S3), relève à 02:30 aux changements d'heure (T1 du suivi #1073). Les tests de J-2a que le lot
+// change (relève absente, clés des réponses, déclencheurs, suppression, garde de la période) sont adaptés là où ils sont, sur
+// instruction de Claude Code.
+//
 // Fichier propre au lot, avec sa base jetable copiée du modèle migré (aides/base-modele.mjs), comme
 // planning-calendrier-horaires.test.mjs dont il reprend les aides. Sans TEST_DATABASE_URL, il s'annonce ignoré : un SKIP n'est
 // pas une réussite.
@@ -57,20 +74,27 @@ import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
 import { attendreArbre } from './aides/verrous.mjs';
 
-const TITRE = 'Lot J-2a : astreintes côté serveur (module, relève, roulement, proposition, publication, gardes en base, partage public)';
+const TITRE = 'Lots J-2a et J-2b : astreintes côté serveur (module, relève, roulement, proposition, publication, remplacement en cours de période, gardes en base, partage public)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 
 // Messages exacts : textes du code du lot (src/domaines/astreintes/metier.ts et routes.ts, administration/routes.ts,
 // utilisateurs/equipes.ts) et des gardes existantes (http/gardes.ts, planning/metier.ts, http/auth.ts).
 const REFUS = {
   desactive: 'Le module Astreintes est désactivé : le super administrateur l’active dans Administration.',
-  releveAbsente: 'Réglez d’abord le jour et l’heure de la relève des astreintes (Administration → Calendrier) : Iris ne propose aucun roulement sans elle.',
+  // Lot J-2b (N5 du suivi #1073) : à la troisième personne, l'assistante technique qui propose le roulement ne réglant pas la
+  // relève. Lecture écartée : l'ancien texte à la deuxième personne (« Réglez d’abord… »).
+  releveAbsente: 'La relève des astreintes n’est pas réglée : l’administration règle son jour et son heure (Administration → Calendrier) ; Iris ne propose aucun roulement sans elle.',
   roulementVide: 'La liste du roulement est vide : ajoutez-y les techniciens d’astreinte, dans l’ordre du roulement.',
   roulementForme: 'La liste du roulement se saisit comme une liste de fiches intervenants, chacune une seule fois.',
   roulementInconnu: 'Une fiche intervenant de la liste du roulement est introuvable.',
   semaines: 'Le nombre de semaines à proposer est un entier de 1 à 13.',
   finie: 'Une astreinte finie ne se modifie ni ne se supprime : elle reste au tableau comme trace de ce qui a été assuré.',
   publieeSuppression: 'Une astreinte publiée ne se supprime pas : changez son technicien si besoin.',
+  // Lot J-2b (src/domaines/astreintes/metier.ts).
+  suppressionDerniere: 'Seule la dernière astreinte du tableau se supprime : au milieu, changez son technicien, pour ne laisser aucune période sans astreinte.',
+  remplacementForme: 'Le remplacement se saisit par un jour (JJ-MM-AAAA), une heure (HH:MM) et la fiche intervenant du remplaçant.',
+  remplacementInstant: 'Le jour et l’heure du remplacement tombent pendant l’astreinte, après son début et avant sa fin. Avant son début, changez simplement son technicien.',
+  remplacementMeme: 'Le remplaçant est un autre technicien que celui de l’astreinte.',
   intervenant: 'Choisissez une fiche intervenant existante pour cette astreinte.',
   echange: 'Un échange porte sur deux astreintes différentes, ni l’une ni l’autre finie.',
   chevauchement: 'Cette période chevauche une autre astreinte : un seul technicien est d’astreinte à la fois.',
@@ -90,12 +114,16 @@ const REFUS = {
   authentification: 'Authentification requise',
   session: 'Session expirée ou invalide',
 };
-// Messages du déclencheur garder_astreinte (migration 20261226180000_astreintes), au mot près.
+// Messages du déclencheur garder_astreinte (migration 20261226180000_astreintes, redéfinie par 20261226210000_astreintes_remplacement
+// au lot J-2b) et de verifier_suite_astreinte (lot J-2b), au mot près.
 const BASE = {
   finie: 'Une astreinte finie ne se modifie ni ne se supprime.',
   publiee: 'Une astreinte publiée ne se supprime pas.',
   depublication: 'Une astreinte publiée ne redevient pas proposée.',
-  periode: 'La période d\'une astreinte ne se modifie pas : changez son technicien ou supprimez-la tant qu\'elle est proposée.',
+  periode: 'La période d\'une astreinte ne se modifie pas : corrigez son technicien, ou remplacez-le à partir d\'un jour et d\'une heure.',
+  marque: 'La marque de remplacement d\'une astreinte ne se modifie pas.',
+  derniere: 'Seule la dernière astreinte du tableau se supprime.',
+  suite: 'Une astreinte raccourcie est suivie de l\'astreinte du remplaçant jusqu\'à son ancienne fin.',
 };
 const H = 3_600_000;
 const heures = (debut, fin) => (Date.parse(fin) - Date.parse(debut)) / H;
@@ -217,6 +245,10 @@ if (!TEST_DATABASE_URL) {
     const roulementEnBase = async () => (await sql.query(`SELECT "intervenantId" AS i, "rang" AS r FROM "AstreinteRoulement" ORDER BY "rang"`)).rows.map((l) => [l.r, cleDeFiche(l.i)]);
     const releveEnBase = async () => (await sql.query(`SELECT "releveAstreinteJour" AS jour, "releveAstreinteHeure" AS heure FROM "Parametres" WHERE "id" = 'singleton'`)).rows[0];
     const depuisReponse = (astreintes) => astreintes.map((a) => [a.debut, a.fin, cleDeFiche(a.intervenant.id), a.publiee]);
+    // Lot J-2b : les mêmes avec la marque `remplacement` (base et réponses).
+    const enBaseR = async () => (await sql.query(`SELECT to_char("debut", ${ISO}) AS d, to_char("fin", ${ISO}) AS f, "intervenantId" AS i, "publiee" AS p, "remplacement" AS r FROM "Astreinte" ORDER BY "debut"`)).rows
+      .map((r) => [r.d, r.f, cleDeFiche(r.i), r.p, r.r]);
+    const depuisReponseR = (astreintes) => astreintes.map((a) => [a.debut, a.fin, cleDeFiche(a.intervenant.id), a.publiee, a.remplacement]);
     // Pose une astreinte en SQL direct. `debut` et `fin` : instant ISO, ou décalage en heures depuis l'heure réelle de la base
     // ({ h: -24 }), pour une astreinte finie ou en cours (l'insertion n'a pas de déclencheur).
     const instantSql = (v, rangParam) => (typeof v === 'string' ? `($${rangParam}::timestamptz AT TIME ZONE 'UTC')` : `((now() AT TIME ZONE 'UTC') + make_interval(mins => $${rangParam}::int))`);
@@ -269,6 +301,10 @@ if (!TEST_DATABASE_URL) {
         await sql.query('ROLLBACK');
       }
     };
+    // Lot J-2b : comme `essai`, mais les contraintes différées (verifier_suite_astreinte) sont vérifiées avant l'annulation,
+    // comme à la validation de la transaction : `SET CONSTRAINTS ALL IMMEDIATE` les joue sur les écritures déjà faites. Sans lui,
+    // l'annulation de `essai` ne les jouerait jamais.
+    const essaiImmediat = (texte, preparer) => essai(`${texte}; SET CONSTRAINTS ALL IMMEDIATE`, preparer);
     const cleTousScopes = async () => {
       if (cleIntegration) return cleIntegration;
       const { scopes } = await ok(appeler('get', '/admin/api-scopes'));
@@ -361,8 +397,9 @@ if (!TEST_DATABASE_URL) {
       ]);
       const contraintes = (await sql.query(`SELECT conname FROM pg_constraint WHERE conname IN ('Parametres_releve_astreinte_check', 'Astreinte_sans_chevauchement', 'Astreinte_periode_check', 'AstreinteRoulement_rang_check')`)).rows.map((r) => r.conname);
       assert.deepEqual(trie(contraintes), trie(['AstreinteRoulement_rang_check', 'Astreinte_periode_check', 'Astreinte_sans_chevauchement', 'Parametres_releve_astreinte_check']));
+      // Depuis le lot J-2b, le déclencheur de contrainte verifier_suite_astreinte s'ajoute (sa forme : section J-2b).
       const declencheur = (await sql.query(`SELECT tgname FROM pg_trigger WHERE tgrelid = '"Astreinte"'::regclass AND NOT tgisinternal`)).rows.map((r) => r.tgname);
-      assert.deepEqual(declencheur, ['garder_astreinte']);
+      assert.deepEqual(trie(declencheur), ['garder_astreinte', 'verifier_suite_astreinte']);
       assert.deepEqual((await sql.query(`SELECT "astreintesActives" AS a, "releveAstreinteJour" AS j, "releveAstreinteHeure" AS h FROM "Parametres"`)).rows, [{ a: false, j: null, h: null }], 'une ligne de réglages, module désactivé, relève vide');
       assert.equal((await sql.query('SELECT count(*)::int AS n FROM "Astreinte"')).rows[0].n, 0, 'tableau vide');
       assert.equal((await sql.query('SELECT count(*)::int AS n FROM "AstreinteRoulement"')).rows[0].n, 0, 'roulement vide');
@@ -573,7 +610,9 @@ if (!TEST_DATABASE_URL) {
         const res = await sansEcriture(() => lire('2027-03-01', '2027-03-31', auth(cle)), 200, undefined, `${cle} : lecture`);
         assert.deepEqual(depuisReponse(res.body), toutes, `${cle} : tout le tableau`);
         for (const a of res.body) {
-          assert.deepEqual(trie(Object.keys(a)), ['debut', 'fin', 'id', 'intervenant', 'publiee'], `${cle} : champs d'une astreinte`);
+          // Lot J-2b : la marque `remplacement` s'ajoute aux champs.
+          assert.deepEqual(trie(Object.keys(a)), ['debut', 'fin', 'id', 'intervenant', 'publiee', 'remplacement'], `${cle} : champs d'une astreinte`);
+          assert.equal(a.remplacement, false, `${cle} : aucune astreinte née d'un remplacement`);
           assert.deepEqual(trie(Object.keys(a.intervenant)), ['id', 'nom'], `${cle} : champs du technicien`);
         }
       }
@@ -774,7 +813,9 @@ if (!TEST_DATABASE_URL) {
       ];
       assert.deepEqual(depuisReponse(res.body), attendu, 'réponse');
       for (const a of res.body) {
-        assert.deepEqual(trie(Object.keys(a)), ['debut', 'fin', 'id', 'intervenant', 'publiee']);
+        // Lot J-2b : la marque `remplacement`, fausse pour une astreinte proposée par le roulement.
+        assert.deepEqual(trie(Object.keys(a)), ['debut', 'fin', 'id', 'intervenant', 'publiee', 'remplacement']);
+        assert.equal(a.remplacement, false);
         assert.equal(a.intervenant.nom, nom(cleDeFiche(a.intervenant.id)));
       }
       assert.deepEqual(await enBase(), attendu, 'base');
@@ -1098,28 +1139,34 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Écarte : une astreinte publiée supprimée (communiquée au technicien : on change son technicien) ; une astreinte finie
-    // supprimée ; une suppression sans trace ; un refus qui écrirait.
-    test('suppression : une astreinte proposée non finie (en cours comprise) se supprime, journal ASTREINTE « SUPPRESSION » avec la période et le technicien ; publiée ou finie refusée 409, inconnue 404, aux messages exacts, sans écriture', async () => {
+    // supprimée ; une suppression sans trace ; un refus qui écrirait. Adapté au lot J-2b (seule la dernière astreinte du tableau
+    // se supprime, N2 du suivi #1073, sur instruction de Claude Code) : la proposée supprimée et l'astreinte en cours supprimée
+    // sont chacune la dernière du tableau ; le refus au milieu est éprouvé par la section J-2b.
+    test('suppression : la dernière astreinte du tableau, proposée non finie (en cours comprise), se supprime, journal ASTREINTE « SUPPRESSION » avec la période et le technicien ; publiée ou finie refusée 409, inconnue 404, aux messages exacts, sans écriture', async () => {
       await etat({ roulement: ['A', 'B'] });
-      const proposee = await poser('2027-03-01T07:00:00.000Z', '2027-03-08T07:00:00.000Z', 'A', false);
-      const enCours = await poser({ h: -24 }, { h: 24 * 6 }, 'B', false);
-      const publiee = await poser('2027-03-08T07:00:00.000Z', '2027-03-15T07:00:00.000Z', 'B', true);
       const finieProposee = await poser({ h: -24 * 14 }, { h: -24 * 7 }, 'A', false);
       const finiePubliee = await poser({ h: -24 * 21 }, { h: -24 * 15 }, 'B', true);
+      const publiee = await poser('2027-03-01T07:00:00.000Z', '2027-03-08T07:00:00.000Z', 'B', true);
+      const proposee = await poser('2027-03-08T07:00:00.000Z', '2027-03-15T07:00:00.000Z', 'A', false);
       const avant = await idsJournal();
-      const { res, tables } = await ecritureAdmise(() => appeler('delete', `/astreintes/${proposee}`, undefined, auth('DIR')), 200, 'proposée');
+      const { res, tables } = await ecritureAdmise(() => appeler('delete', `/astreintes/${proposee}`, undefined, auth('DIR')), 200, 'proposée, dernière du tableau');
       assert.deepEqual(tables, ['Astreinte', 'JournalAdministration']);
       assert.deepEqual(res.body, { success: true });
       assert.deepEqual(await nouvellesEntrees(avant), [{
-        domaine: 'REGLAGES', type: 'ASTREINTE', action: 'SUPPRESSION', cibleId: proposee, cibleLibelle: 'Astreinte du 01-03-2027 08:00 au 08-03-2027 08:00',
+        domaine: 'REGLAGES', type: 'ASTREINTE', action: 'SUPPRESSION', cibleId: proposee, cibleLibelle: 'Astreinte du 08-03-2027 08:00 au 15-03-2027 08:00',
         avant: { technicien: nom('A') }, apres: null, detail: null, auteurId: comptes.DIR.id,
       }]);
-      await ok(appeler('delete', `/astreintes/${enCours}`));
-      assert.ok(!(await idsEnBase()).includes(enCours), 'en cours proposée : supprimée');
-      await sansEcriture(() => appeler('delete', `/astreintes/${publiee}`), 409, REFUS.publieeSuppression, 'publiée');
+      assert.deepEqual(trie(await idsEnBase()), trie([finieProposee, finiePubliee, publiee]), 'seule la proposée a quitté le tableau');
+      await sansEcriture(() => appeler('delete', `/astreintes/${publiee}`), 409, REFUS.publieeSuppression, 'publiée, désormais dernière');
       await sansEcriture(() => appeler('delete', `/astreintes/${finieProposee}`), 409, REFUS.finie, 'finie proposée');
       await sansEcriture(() => appeler('delete', `/astreintes/${finiePubliee}`), 409, REFUS.finie, 'finie publiée : finie d’abord');
       await sansEcriture(() => appeler('delete', `/astreintes/${randomUUID()}`), 404, REFUS.introuvable, 'inconnue');
+      // En cours, proposée, dernière du tableau (après une astreinte finie) : supprimée.
+      await etat({ roulement: ['A', 'B'] });
+      const finieAvant = await poser({ h: -24 * 14 }, { h: -24 * 7 }, 'A', true);
+      const enCours = await poser({ h: -24 }, { h: 24 * 6 }, 'B', false);
+      await ok(appeler('delete', `/astreintes/${enCours}`));
+      assert.deepEqual(await idsEnBase(), [finieAvant], 'en cours proposée : supprimée');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -1130,7 +1177,7 @@ if (!TEST_DATABASE_URL) {
     // accolées refusées (fin exclue) ; une période vide ou à l'envers ; une astreinte finie modifiée (technicien, publication) ou
     // supprimée ; une astreinte publiée supprimée ou remise en proposition ; une période modifiée après coup, même proposée ; à
     // l'inverse, un changement de technicien ou une publication refusés sur une astreinte non finie.
-    test('gardes en base : aucun chevauchement (fin exclue, périodes accolées admises), fin après le début ; déclencheur garder_astreinte : finie ni modifiée ni supprimée, publiée ni supprimée ni dépubliée, période jamais modifiée', async () => {
+    test('gardes en base : aucun chevauchement (fin exclue, périodes accolées admises), fin après le début ; déclencheur garder_astreinte : finie ni modifiée ni supprimée, publiée ni supprimée ni dépubliée, début et fin rallongée jamais modifiés', async () => {
       await etat();
       const inserer = (debut, fin, fiche = 'A') => `INSERT INTO "Astreinte" ("id", "debut", "fin", "intervenantId", "publiee", "updatedAt") VALUES ('${randomUUID()}', ${debut}, ${fin}, '${fiches[fiche].id}', false, now())`;
       const t = (iso) => `'${iso}'::timestamptz AT TIME ZONE 'UTC'`;
@@ -1177,9 +1224,12 @@ if (!TEST_DATABASE_URL) {
         await refuse(maj('"publiee" = false'), cas[nomCas], BASE.depublication, `${nomCas} : dépublication`);
         assert.equal(await essai(maj(`"intervenantId" = '${fiches.B.id}'`), cas[nomCas]), null, `${nomCas} : technicien changé`);
       }
+      // Adapté au lot J-2b (sur instruction de Claude Code) : la fin peut avancer (remplacement en cours de période), sous la
+      // condition vérifiée à la validation par verifier_suite_astreinte (section J-2b) ; le début et une fin rallongée restent
+      // refusés aussitôt, au nouveau message.
       for (const nomCas of ['proposee', 'publiee']) {
         await refuse(maj(`"debut" = "debut" + interval '1 hour'`), cas[nomCas], BASE.periode, `${nomCas} : début`);
-        await refuse(maj(`"fin" = "fin" - interval '1 hour'`), cas[nomCas], BASE.periode, `${nomCas} : fin`);
+        await refuse(maj(`"fin" = "fin" + interval '1 hour'`), cas[nomCas], BASE.periode, `${nomCas} : fin rallongée`);
       }
       assert.equal(await essai(suppression, cas.proposee), null, 'proposée : supprimée');
       assert.equal(await essai(maj('"publiee" = true'), cas.proposee), null, 'proposée : publiée');
@@ -1234,6 +1284,502 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await ok(appeler('get', '/astreintes/roulement'))).intervenants.map((l) => cleDeFiche(l.id)), ['A', 'B']);
       const creees = await sousHorloge('2027-03-10T11:00:00.000Z', async () => ok(proposer(2), 201));
       assert.deepEqual(creees.map((a) => [a.debut, cleDeFiche(a.intervenant.id)]), [['2027-03-08T07:00:00.000Z', 'A'], ['2027-03-15T07:00:00.000Z', 'B']]);
+    });
+
+    // ==================================================================================================================
+    // Lot J-2b : remplacement en cours de période (S1), suppression de la seule dernière astreinte (S2), texte du refus de la
+    // relève (S3). Réponse de Nelson du 26-12-2026 (20:44:12 UTC) : « Couper la période au remplacement » (« le premier technicien
+    // garde sa part, le remplaçant prend la suite. Le tableau dit qui a vraiment été d'astreinte. »).
+    // ==================================================================================================================
+
+    const remplacer = (id, corps, en = admin()) => appeler('post', `/astreintes/${id}/remplacement`, corps, en);
+    const CHAMPS_ASTREINTE = ['debut', 'fin', 'id', 'intervenant', 'publiee', 'remplacement'];
+    // Astreinte de référence de la section : du lundi 08-03-2027 08:00 au lundi 15-03-2027 08:00 (Paris, heure d'hiver, UTC+1),
+    // horloge figée le mercredi 10-03-2027 à 12:00 (Paris) : elle est en cours pour le serveur ; la base, qui lit l'heure réelle,
+    // ne la tient pas pour finie.
+    const DEBUT = '2027-03-08T07:00:00.000Z';
+    const FIN = '2027-03-15T07:00:00.000Z';
+    const MAINTENANT = '2027-03-10T11:00:00.000Z';
+
+    // Écarte : une migration absente ; une marque nulle ou vraie par défaut (une astreinte proposée par le roulement serait tenue
+    // pour un remplacement) ; une vérification de la suite immédiate (la route, qui raccourcit d'abord puis crée la suite, serait
+    // refusée) ou portée par toute mise à jour (un changement de technicien exigerait une suite).
+    test('migration 20261226210000_astreintes_remplacement (J-2b) : colonne `remplacement` booléenne, non nulle, fausse par défaut ; déclencheur de contrainte verifier_suite_astreinte, différé jusqu’à la validation, sur la seule fin avancée', async () => {
+      await etat();
+      const { rows } = await sql.query(`SELECT finished_at, rolled_back_at FROM _prisma_migrations WHERE migration_name = '20261226210000_astreintes_remplacement'`);
+      assert.equal(rows.length, 1, 'migration du lot enregistrée');
+      assert.ok(rows[0].finished_at && !rows[0].rolled_back_at, 'migration terminée, sans retour arrière');
+      const colonne = (await sql.query(`SELECT data_type AS d, is_nullable AS n, column_default AS v FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'Astreinte' AND column_name = 'remplacement'`)).rows;
+      assert.deepEqual(colonne, [{ d: 'boolean', n: 'NO', v: 'false' }]);
+      const [declencheur] = (await sql.query(`SELECT tgconstraint <> 0 AS contrainte, tgdeferrable AS differable, tginitdeferred AS differe, pg_get_triggerdef(oid) AS definition FROM pg_trigger WHERE tgrelid = '"Astreinte"'::regclass AND tgname = 'verifier_suite_astreinte'`)).rows;
+      assert.deepEqual([declencheur?.contrainte, declencheur?.differable, declencheur?.differe], [true, true, true], 'déclencheur de contrainte DEFERRABLE INITIALLY DEFERRED');
+      assert.match(declencheur.definition, /AFTER UPDATE OF fin ON public\."Astreinte"/);
+      assert.match(declencheur.definition, /WHEN \(\(new\.fin < old\.fin\)\)/);
+      // Une astreinte écrite sans la colonne (comme la proposition du roulement) n'est pas un remplacement.
+      await poser(DEBUT, FIN, 'A');
+      assert.deepEqual(await enBaseR(), [[DEBUT, FIN, 'A', false, false]]);
+      // Un changement de technicien (sans fin avancée) n'exige aucune suite, même vérifié aussitôt.
+      assert.equal(await essaiImmediat(`UPDATE "Astreinte" SET "intervenantId" = '${fiches.B.id}'`), null, 'technicien changé sans suite');
+    });
+
+    // Remplacement de A par le technicien relié à son compte (TECH), le vendredi 12-03-2027 à 19:30 (Paris, 18:30 UTC), sur une
+    // astreinte publiée en cours, entre une astreinte publiée qui la précède et une proposée qui la suit. Écarte : une heure lue en
+    // UTC (19:30 UTC) ; une période réécrite en entier au nom du remplaçant (Q de la carte : « Remplacer toute la semaine », non
+    // retenue) ; une suite proposée alors que l'astreinte était publiée, ou non marquée ; une suite qui irait jusqu'à la relève
+    // suivante ou à la fin de la semaine affichée au lieu de l'ancienne fin ; la première partie qui changerait d'identifiant ou de
+    // technicien ; les astreintes voisines touchées ; un journal muet sur l'instant ou les deux parts ; un technicien qui ne lirait
+    // pas sa part publiée, ou qui lirait celle de A ; un partage public qui ne montrerait qu'une ligne ou exposerait la marque.
+    test('remplacement d’une astreinte publiée en cours (J-2b) : 201 avec les deux astreintes, la première garde son début et finit au jour et à l’heure choisis (fuseau de la société), le remplaçant prend la suite jusqu’à l’ancienne fin, publiée et marquée `remplacement` ; journal ASTREINTE « REMPLACEMENT » ; le technicien lit sa part, le partage public les deux lignes', async () => {
+      await etat({ roulement: ['A', 'B'] });
+      const precedente = await poser('2027-03-01T07:00:00.000Z', DEBUT, 'B', true);
+      const id = await poser(DEBUT, FIN, 'A', true);
+      const suivante = await poser(FIN, '2027-03-22T07:00:00.000Z', 'B', false);
+      const avant = await idsJournal();
+      const { res, tables } = await sousHorloge(MAINTENANT, () => ecritureAdmise(() => remplacer(id, { jour: '12-03-2027', heure: '19:30', intervenantId: fiches.TECH.id }), 201, 'remplacement'));
+      assert.deepEqual(tables, ['Astreinte', 'JournalAdministration']);
+      assert.equal(res.body.length, 2, 'les deux astreintes');
+      for (const a of res.body) assert.deepEqual(trie(Object.keys(a)), CHAMPS_ASTREINTE);
+      const [premiere, suite] = res.body;
+      assert.deepEqual(premiere, { id, debut: DEBUT, fin: '2027-03-12T18:30:00.000Z', publiee: true, remplacement: false, intervenant: { id: fiches.A.id, nom: nom('A') } });
+      assert.ok(suite.id && ![id, precedente, suivante].includes(suite.id), 'la suite est une nouvelle astreinte');
+      assert.deepEqual({ ...suite, id: undefined }, { id: undefined, debut: '2027-03-12T18:30:00.000Z', fin: FIN, publiee: true, remplacement: true, intervenant: { id: fiches.TECH.id, nom: nom('TECH') } });
+      assert.deepEqual(await enBaseR(), [
+        ['2027-03-01T07:00:00.000Z', DEBUT, 'B', true, false],
+        [DEBUT, '2027-03-12T18:30:00.000Z', 'A', true, false], // lun. 08-03 08:00 → ven. 12-03 19:30
+        ['2027-03-12T18:30:00.000Z', FIN, 'TECH', true, true], // ven. 12-03 19:30 → lun. 15-03 08:00
+        [FIN, '2027-03-22T07:00:00.000Z', 'B', false, false],
+      ]);
+      assert.deepEqual(await idsEnBase(), [precedente, id, suite.id, suivante], 'la première partie garde son identifiant');
+      assert.deepEqual(await nouvellesEntrees(avant), [{
+        domaine: 'REGLAGES', type: 'ASTREINTE', action: 'REMPLACEMENT', cibleId: id, cibleLibelle: 'Astreinte du 08-03-2027 08:00 au 15-03-2027 08:00',
+        avant: { technicien: nom('A') }, apres: { technicien: nom('TECH') },
+        detail: `Remplacement à partir du 12-03-2027 19:30 : ${nom('A')} d’astreinte du 08-03-2027 08:00 au 12-03-2027 19:30, ${nom('TECH')} du 12-03-2027 19:30 au 15-03-2027 08:00.`,
+        auteurId: secours.id,
+      }]);
+      // Lecture : l'encadrement voit les deux lignes, la seconde marquée ; le technicien ne lit que sa part.
+      assert.deepEqual(depuisReponseR(await ok(lire('2027-03-09', '2027-03-14', auth('AT')))), [
+        [DEBUT, '2027-03-12T18:30:00.000Z', 'A', true, false], ['2027-03-12T18:30:00.000Z', FIN, 'TECH', true, true],
+      ]);
+      assert.deepEqual(depuisReponseR(await ok(lire('2027-03-01', '2027-03-31', auth('TECH')))), [['2027-03-12T18:30:00.000Z', FIN, 'TECH', true, true]], 'technicien : sa seule part');
+      // Partage public : les deux parts publiées, période et nom seulement.
+      const { token } = await ok(appeler('post', '/planning/share', {}));
+      try {
+        const publiques = await ok(request(app).get(`/api/planning/public/${encodeURIComponent(token)}?start=09-03-2027&end=14-03-2027`));
+        assert.deepEqual(publiques.astreintes, [
+          { debut: DEBUT, fin: '2027-03-12T18:30:00.000Z', intervenant: { nom: nom('A') } },
+          { debut: '2027-03-12T18:30:00.000Z', fin: FIN, intervenant: { nom: nom('TECH') } },
+        ]);
+      } finally {
+        await ok(appeler('patch', '/planning/share', { active: false }));
+      }
+    });
+
+    // Remplacement d'une astreinte proposée à venir (du lundi 15-03 08:00 au lundi 22-03 08:00), jour saisi AAAA-MM-JJ (forme
+    // qu'envoie l'écran, planningDayToIso) le mercredi 17-03-2027 à 06:00 (Paris, 05:00 UTC). Écarte : une suite publiée d'office ;
+    // un remplacement refusé sur une astreinte qui n'a pas commencé (l'instant tombe pendant elle) ; une première partie qui
+    // resterait supprimable alors qu'une astreinte la suit (trou au milieu, S2) ; une publication qui laisserait la suite proposée
+    // ou effacerait la marque.
+    test('remplacement d’une astreinte proposée à venir (J-2b) : deux astreintes proposées, la suite marquée ; jour AAAA-MM-JJ admis ; la première partie, désormais au milieu, ne se supprime plus ; la publication publie les deux', async () => {
+      await etat({ roulement: ['B', 'C'] });
+      const id = await poser(FIN, '2027-03-22T07:00:00.000Z', 'B', false);
+      const avant = await idsJournal();
+      const [premiere, suite] = await sousHorloge(MAINTENANT, async () => ok(remplacer(id, { jour: '2027-03-17', heure: '06:00', intervenantId: fiches.C.id }), 201));
+      assert.deepEqual(depuisReponseR([premiere, suite]), [
+        [FIN, '2027-03-17T05:00:00.000Z', 'B', false, false], ['2027-03-17T05:00:00.000Z', '2027-03-22T07:00:00.000Z', 'C', false, true],
+      ]);
+      assert.equal(premiere.id, id);
+      assert.deepEqual(await enBaseR(), [[FIN, '2027-03-17T05:00:00.000Z', 'B', false, false], ['2027-03-17T05:00:00.000Z', '2027-03-22T07:00:00.000Z', 'C', false, true]]);
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.action, e.cibleId, e.cibleLibelle, e.avant, e.apres, e.detail]), [[
+        'REMPLACEMENT', id, 'Astreinte du 15-03-2027 08:00 au 22-03-2027 08:00', { technicien: nom('B') }, { technicien: nom('C') },
+        `Remplacement à partir du 17-03-2027 06:00 : ${nom('B')} d’astreinte du 15-03-2027 08:00 au 17-03-2027 06:00, ${nom('C')} du 17-03-2027 06:00 au 22-03-2027 08:00.`,
+      ]]);
+      await sansEcriture(() => appeler('delete', `/astreintes/${id}`), 409, REFUS.suppressionDerniere, 'première partie, suivie de la suite');
+      assert.deepEqual(await ok(appeler('post', '/astreintes/publication', {})), { publiees: 2 });
+      assert.deepEqual((await enBaseR()).map((l) => l.slice(2)), [['B', true, false], ['C', true, true]]);
+    });
+
+    // Choix par défaut 1 du cadrage (à confirmer) : « Un remplacement à un instant déjà passé est admis tant que l'astreinte n'est
+    // pas finie » (« Le tableau dit qui a vraiment été d'astreinte »). Horloge figée le 10-03 à 12:00 : remplacement saisi la veille
+    // à 22:15. Puis en temps réel (sans horloge figée, la base lisant aussi l'heure réelle) : une astreinte en cours depuis deux jours,
+    // remplacée il y a vingt-quatre heures. Écarte : un instant passé refusé ; un instant ramené à maintenant ; une base qui
+    // refuserait une fin avancée dans le passé ; une première partie, finie une fois coupée, encore modifiable (elle devient trace).
+    test('remplacement à un instant déjà passé (J-2b, choix par défaut 1) : admis tant que l’astreinte n’est pas finie, à l’instant saisi ; la part écoulée du premier technicien devient une astreinte finie, non modifiable', async () => {
+      await etat();
+      const id = await poser(DEBUT, FIN, 'A', true);
+      await sousHorloge(MAINTENANT, async () => {
+        const [premiere, suite] = await ok(remplacer(id, { jour: '09-03-2027', heure: '22:15', intervenantId: fiches.B.id }), 201);
+        assert.deepEqual([premiere.fin, suite.debut, suite.fin], ['2027-03-09T21:15:00.000Z', '2027-03-09T21:15:00.000Z', FIN]);
+        await sansEcriture(() => appeler('patch', `/astreintes/${id}`, { intervenantId: fiches.C.id }), 409, REFUS.finie, 'part écoulée : finie');
+        await sansEcriture(() => remplacer(id, { jour: '09-03-2027', heure: '12:00', intervenantId: fiches.C.id }), 409, REFUS.finie, 'part écoulée : plus de remplacement');
+      });
+      // Temps réel.
+      await etat();
+      const enCours = await poser({ h: -48 }, { h: 24 * 5 }, 'A', true);
+      const parisLocal = (instant) => {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(instant).map((x) => [x.type, x.value]));
+        return { jour: `${p.day}-${p.month}-${p.year}`, heure: `${p.hour}:${p.minute}` };
+      };
+      let cible = new Date(Math.floor((Date.now() - 24 * H) / 60_000) * 60_000);
+      // Hors des heures de la nuit où l'heure change (une heure absente ou double déplacerait l'instant).
+      if (['02', '03'].includes(parisLocal(cible).heure.slice(0, 2))) cible = new Date(cible.getTime() - 3 * H);
+      const [premiere, suite] = await ok(remplacer(enCours, { ...parisLocal(cible), intervenantId: fiches.B.id }), 201);
+      assert.deepEqual([premiere.fin, suite.debut, premiere.publiee, suite.publiee, suite.remplacement], [cible.toISOString(), cible.toISOString(), true, true, true]);
+      assert.equal((await enBaseR()).length, 2);
+    });
+
+    // Bornes de la période (lundi 08-03 08:00 → lundi 15-03 08:00, Paris) : au début exact, à la fin exacte, une minute avant le
+    // début, une minute après la fin, la veille et le lendemain : refusés ; une minute après le début, puis, sur la suite ainsi
+    // créée, une minute avant la fin : admis. Écarte : des bornes incluses (une suite vide, ou une première partie vide) ; une heure
+    // lue en UTC (08:00 UTC, soit 09:00 à Paris, tomberait pendant l'astreinte et serait admise ; 07:59 UTC, avant 08:00 à Paris, de
+    // même) ; un remplacement d'un remplacement refusé. Puis, sur une astreinte à venir, un instant avant son début : le message
+    // renvoie au changement de technicien.
+    test('remplacement hors de la période (J-2b) : refusé 400 au message exact, sans écriture, au début exact, à la fin exacte, avant et après ; une minute après le début et une minute avant la fin, admis (remplacement d’un remplacement compris)', async () => {
+      await etat();
+      const id = await poser(DEBUT, FIN, 'A', true);
+      await sousHorloge(MAINTENANT, async () => {
+        for (const [jour, heure, quoi] of [
+          ['08-03-2027', '08:00', 'début exact'], ['15-03-2027', '08:00', 'fin exacte'], ['08-03-2027', '07:59', 'une minute avant le début'],
+          ['15-03-2027', '08:01', 'une minute après la fin'], ['07-03-2027', '20:00', 'la veille'], ['16-03-2027', '08:00', 'le lendemain'], ['08-03-2026', '12:00', 'un an plus tôt'],
+        ]) {
+          await sansEcriture(() => remplacer(id, { jour, heure, intervenantId: fiches.B.id }), 400, REFUS.remplacementInstant, quoi);
+        }
+        const [, suite] = await ok(remplacer(id, { jour: '08-03-2027', heure: '08:01', intervenantId: fiches.B.id }), 201);
+        assert.deepEqual([suite.debut, suite.fin], ['2027-03-08T07:01:00.000Z', FIN]);
+        const [premiereDeLaSuite, derniere] = await ok(remplacer(suite.id, { jour: '15-03-2027', heure: '07:59', intervenantId: fiches.C.id }), 201);
+        assert.deepEqual([premiereDeLaSuite.id, premiereDeLaSuite.fin, derniere.debut, derniere.fin], [suite.id, '2027-03-15T06:59:00.000Z', '2027-03-15T06:59:00.000Z', FIN]);
+      });
+      assert.deepEqual(await enBaseR(), [
+        [DEBUT, '2027-03-08T07:01:00.000Z', 'A', true, false],
+        ['2027-03-08T07:01:00.000Z', '2027-03-15T06:59:00.000Z', 'B', true, true],
+        ['2027-03-15T06:59:00.000Z', FIN, 'C', true, true],
+      ]);
+      // Astreinte à venir : un instant avant son début est refusé (on change simplement son technicien).
+      await etat();
+      const aVenir = await poser(FIN, '2027-03-22T07:00:00.000Z', 'A', false);
+      await sousHorloge(MAINTENANT, () => sansEcriture(() => remplacer(aVenir, { jour: '12-03-2027', heure: '10:00', intervenantId: fiches.B.id }), 400, REFUS.remplacementInstant, 'avant le début d’une astreinte à venir'));
+    });
+
+    // Écarte : un corps lu en partie (un remplaçant sans jour, un jour sans heure) ; un jour impossible (30-02), à l'année courte, à
+    // barres obliques, numérique ; une date-heure (le jour et l'heure se saisissent à part, l'heure dans le fuseau de la société, et
+    // non un instant UTC) ; une heure hors du format HH:MM ; une fiche vide ou non textuelle. Le refus de forme vient avant la lecture
+    // de l'astreinte (inconnue : 400, et non 404).
+    test('remplacement refusé 400 pour une forme invalide (J-2b) : jour, heure ou fiche absents ou mal formés, date-heure refusée, au message exact, sans écriture, avant la lecture de l’astreinte', async () => {
+      await etat();
+      const id = await poser(DEBUT, FIN, 'A', true);
+      const B = fiches.B.id;
+      const corps = [
+        {}, [], { heure: '19:30', intervenantId: B }, { jour: '12-03-2027', intervenantId: B }, { jour: '12-03-2027', heure: '19:30' },
+        { jour: null, heure: '19:30', intervenantId: B }, { jour: '30-02-2027', heure: '19:30', intervenantId: B }, { jour: '12-03-27', heure: '19:30', intervenantId: B },
+        { jour: '12/03/2027', heure: '19:30', intervenantId: B }, { jour: 20270312, heure: '19:30', intervenantId: B }, { jour: ' 12-03-2027', heure: '19:30', intervenantId: B },
+        { jour: '2027-03-12T19:30:00.000Z', heure: '19:30', intervenantId: B }, { jour: '2027-03-12T19:30', heure: '19:30', intervenantId: B },
+        { jour: '12-03-2027 19:30', heure: '19:30', intervenantId: B },
+        { jour: '12-03-2027', heure: '7:30', intervenantId: B }, { jour: '12-03-2027', heure: '24:00', intervenantId: B }, { jour: '12-03-2027', heure: '19:60', intervenantId: B },
+        { jour: '12-03-2027', heure: '19:30:00', intervenantId: B }, { jour: '12-03-2027', heure: '19h30', intervenantId: B }, { jour: '12-03-2027', heure: 1930, intervenantId: B },
+        { jour: '12-03-2027', heure: null, intervenantId: B }, { jour: '12-03-2027', heure: '19:30', intervenantId: '' }, { jour: '12-03-2027', heure: '19:30', intervenantId: 3 },
+        { jour: '12-03-2027', heure: '19:30', intervenantId: null }, { jour: '12-03-2027', heure: '19:30', intervenantId: [B] },
+      ];
+      await sousHorloge(MAINTENANT, async () => {
+        for (const c of corps) await sansEcriture(() => remplacer(id, c), 400, REFUS.remplacementForme, `corps ${JSON.stringify(c)}`);
+        await sansEcriture(() => remplacer(randomUUID(), { jour: '12-03-2027', heure: '7:30', intervenantId: B }), 400, REFUS.remplacementForme, 'astreinte inconnue, forme invalide : la forme d’abord');
+      });
+    });
+
+    // Écarte : un remplaçant identique au technicien (rien ne changerait, mais une ligne de plus) ; une fiche inconnue admise ; une
+    // astreinte finie coupée après coup (trace de ce qui a été assuré), selon l'horloge du serveur (figée après la fin) comme en temps
+    // réel ; une astreinte inconnue sans 404. Ordre des refus (code de la route) : forme (400), astreinte inconnue (404), finie (409),
+    // instant (400), fiche inconnue (400), même technicien (400).
+    test('remplacement refusé (J-2b) : même technicien et fiche inconnue (400), astreinte inconnue (404), astreinte finie (409, horloge figée après sa fin comme en temps réel), aux messages exacts, sans écriture, dans l’ordre du code', async () => {
+      await etat();
+      const id = await poser(DEBUT, FIN, 'A', true);
+      const finieReelle = await poser({ h: -24 * 14 }, { h: -24 * 7 }, 'B', true);
+      const corpsValide = { jour: '12-03-2027', heure: '19:30', intervenantId: fiches.B.id };
+      await sousHorloge(MAINTENANT, async () => {
+        await sansEcriture(() => remplacer(id, { ...corpsValide, intervenantId: fiches.A.id }), 400, REFUS.remplacementMeme, 'même technicien');
+        for (const inconnu of [randomUUID(), 'pas-un-identifiant']) await sansEcriture(() => remplacer(id, { ...corpsValide, intervenantId: inconnu }), 400, REFUS.intervenant, `fiche ${inconnu}`);
+        await sansEcriture(() => remplacer(randomUUID(), corpsValide), 404, REFUS.introuvable, 'astreinte inconnue');
+        // Instant hors période et fiche inconnue : l'instant d'abord.
+        await sansEcriture(() => remplacer(id, { jour: '16-03-2027', heure: '08:00', intervenantId: randomUUID() }), 400, REFUS.remplacementInstant, 'instant avant fiche');
+      });
+      // Temps réel (horloge du serveur non figée) : une astreinte finie il y a une semaine, instant hors période : finie d'abord.
+      await sansEcriture(() => remplacer(finieReelle, corpsValide), 409, REFUS.finie, 'finie en temps réel, instant hors période : finie d’abord');
+      // Horloge figée après la fin (lundi 15-03 08:00) : finie pour le serveur, d'abord, même avec un instant pendant elle.
+      await sousHorloge('2027-03-15T07:00:00.000Z', () => sansEcriture(() => remplacer(id, corpsValide), 409, REFUS.finie, 'finie à sa fin exacte'));
+      await sousHorloge('2027-03-20T11:00:00.000Z', () => sansEcriture(() => remplacer(id, { ...corpsValide, intervenantId: randomUUID() }), 409, REFUS.finie, 'finie, fiche inconnue : finie d’abord'));
+      // Une minute avant la fin : encore en cours, admis.
+      await sousHorloge('2027-03-15T06:59:00.000Z', async () => ok(remplacer(id, corpsValide), 201));
+      assert.equal((await enBaseR()).length, 3);
+    });
+
+    // Droits (choix par défaut du cadrage, règle 5 : garde d'écriture du planning, comme les autres écritures du tableau). Écarte :
+    // un remplacement ouvert au technicien, même à celui dont c'est l'astreinte ; refusé à l'assistante technique, au responsable ou au
+    // conducteur de travaux ; ouvert aux types sans planning, sans session, par clé d'intégration ou sur /api/v1 ; une route qui
+    // ignorerait le module Astreintes ou le Planning ; un journal au nom d'un autre compte.
+    test('remplacement : admis au super administrateur, à l’administration, au directeur, au responsable, au conducteur de travaux et à l’assistante technique (journal à leur nom) ; 403 au technicien (le sien compris) et aux types sans planning, 401 sans session ou par clé, 404 sur /api/v1 ; module ou planning désactivé : 403, sauf le super administrateur ; sans écriture', async () => {
+      const corps = { jour: '12-03-2027', heure: '19:30', intervenantId: fiches.B.id };
+      for (const cle of ECRIVAINS) {
+        await etat();
+        const id = await poser(DEBUT, FIN, 'A', true);
+        const avant = await idsJournal();
+        await sousHorloge(MAINTENANT, async () => ok(remplacer(id, corps, auth(cle)), 201));
+        assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.type, e.action, e.cibleId, e.auteurId]), [['ASTREINTE', 'REMPLACEMENT', id, comptes[cle].id]], `${cle} : journal à son nom`);
+        assert.equal((await enBaseR()).length, 2, `${cle} : deux astreintes`);
+      }
+      await etat();
+      const id = await poser(DEBUT, FIN, 'TECH', true);
+      const cle = await cleTousScopes();
+      const corpsTech = { ...corps, intervenantId: fiches.A.id };
+      await sousHorloge(MAINTENANT, async () => {
+        for (const tech of ['TECH', 'TECH-SANS-FICHE']) await sansEcriture(() => remplacer(id, corpsTech, auth(tech)), 403, REFUS.technicien, `${tech}`);
+        for (const [compte, message] of SANS_PLANNING()) await sansEcriture(() => remplacer(id, corpsTech, auth(compte)), 403, message, compte);
+        await sansEcriture(() => remplacer(id, corpsTech, null), 401, REFUS.authentification, 'sans session');
+        await sansEcriture(() => remplacer(id, corpsTech, entete(jwt.sign({ id: comptes.AD.id }, 'autre-secret'))), 401, REFUS.session, 'jeton d’un autre secret');
+        await sansEcriture(() => remplacer(id, corpsTech, entete(cle)), 401, REFUS.session, 'clé d’intégration');
+        await sansEcriture(() => appeler('post', `/v1/astreintes/${id}/remplacement`, corpsTech, entete(cle)), 404, undefined, 'clé d’intégration sur /api/v1');
+      });
+      // Module Astreintes désactivé : 403 ASTREINTES_DESACTIVEES (après la garde du technicien) ; le super administrateur prépare.
+      await etat({ module: false });
+      const coupe = await poser(DEBUT, FIN, 'A', true);
+      await sousHorloge(MAINTENANT, async () => {
+        for (const compte of ['AD', 'DIR', 'RESP', 'CT', 'AT']) await sansEcriture(() => remplacer(coupe, corps, auth(compte)), 403, REFUS.desactive, `${compte} : module désactivé`, 'ASTREINTES_DESACTIVEES');
+        await sansEcriture(() => remplacer(coupe, corps, auth('TECH')), 403, REFUS.technicien, 'TECH : garde du technicien d’abord');
+        await ok(remplacer(coupe, corps), 201);
+      });
+      // Planning désactivé : 403 PLANNING_DESACTIVE, avant la garde du module.
+      await etat({ planning: false, module: false });
+      const sansPlanning = await poser(DEBUT, FIN, 'A', true);
+      await sousHorloge(MAINTENANT, async () => {
+        for (const compte of ['AD', 'AT']) await sansEcriture(() => remplacer(sansPlanning, corps, auth(compte)), 403, REFUS.planningCoupe, `${compte} : planning désactivé`, 'PLANNING_DESACTIVE');
+      });
+      await etat();
+    });
+
+    // Garde en base (S1) : « Une fin raccourcie seule ouvrirait un trou. » La fin d'une astreinte ne peut qu'avancer, et le
+    // déclencheur de contrainte différé exige à la validation une astreinte qui prend exactement la suite : de la nouvelle fin à
+    // l'ancienne, dans le même état, marquée remplacement. Témoin : la même fin avancée, annulée sans validation, n'est pas refusée
+    // (vérification différée, sur laquelle la route compte : elle raccourcit d'abord, puis crée la suite). Écarte : une fin avancée
+    // sans suite ; une suite non marquée, d'un autre état, qui laisse un trou avant ou après, ou qui déborde l'ancienne fin ; une
+    // vérification qui ne jouerait qu'à SET CONSTRAINTS et non au COMMIT réel.
+    test('garde en base (J-2b) : une fin avancée sans l’astreinte du remplaçant qui prend exactement la suite (même état, marquée, jusqu’à l’ancienne fin) est refusée à la validation (SET CONSTRAINTS ALL IMMEDIATE, puis COMMIT réel), au message exact ; avec elle, admise ; vérification différée', async () => {
+      await etat();
+      const t = (iso) => `'${iso}'::timestamptz AT TIME ZONE 'UTC'`;
+      const inserer = ({ id = randomUUID(), debut, fin, fiche = 'B', publiee = false, remplacement = true }) => `INSERT INTO "Astreinte" ("id", "debut", "fin", "intervenantId", "publiee", "remplacement", "updatedAt") VALUES ('${id}', ${t(debut)}, ${t(fin)}, '${fiches[fiche].id}', ${publiee}, ${remplacement}, now())`;
+      const X = randomUUID();
+      const COUPURE = '2027-03-12T18:30:00.000Z';
+      const poserX = (publiee) => async () => { await sql.query(inserer({ id: X, debut: DEBUT, fin: FIN, fiche: 'A', publiee, remplacement: false })); };
+      const raccourcir = `UPDATE "Astreinte" SET "fin" = ${t(COUPURE)} WHERE "id" = '${X}'`;
+      const refuseALaValidation = async (texte, preparer, quoi) => {
+        const erreur = await essaiImmediat(texte, preparer);
+        assert.equal(erreur?.code, '23514', `${quoi} : ${erreur?.message ?? 'admis'}`);
+        assert.equal(erreur.message, BASE.suite, quoi);
+      };
+      for (const publiee of [false, true]) {
+        const etatX = publiee ? 'publiée' : 'proposée';
+        assert.equal(await essai(raccourcir, poserX(publiee)), null, `${etatX} : fin avancée, annulée sans validation (vérification différée)`);
+        await refuseALaValidation(raccourcir, poserX(publiee), `${etatX} : fin avancée sans suite`);
+        assert.equal(await essaiImmediat(`${raccourcir}; ${inserer({ debut: COUPURE, fin: FIN, publiee })}`, poserX(publiee)), null, `${etatX} : suite exacte admise`);
+        for (const [suite, quoi] of [
+          [{ debut: COUPURE, fin: FIN, publiee, remplacement: false }, 'suite non marquée'],
+          [{ debut: COUPURE, fin: FIN, publiee: !publiee }, 'suite d’un autre état'],
+          [{ debut: COUPURE, fin: '2027-03-14T07:00:00.000Z', publiee }, 'suite qui finit avant l’ancienne fin'],
+          [{ debut: '2027-03-12T19:30:00.000Z', fin: FIN, publiee }, 'suite qui commence après la nouvelle fin'],
+          [{ debut: COUPURE, fin: '2027-03-16T07:00:00.000Z', publiee }, 'suite qui déborde l’ancienne fin'],
+        ]) {
+          await refuseALaValidation(`${raccourcir}; ${inserer(suite)}`, poserX(publiee), `${etatX} : ${quoi}`);
+        }
+      }
+      // COMMIT réel : refusé sans suite (l'astreinte garde sa fin), admis avec elle.
+      await sql.query(inserer({ id: X, debut: DEBUT, fin: FIN, fiche: 'A', publiee: true, remplacement: false }));
+      await sql.query('BEGIN');
+      let erreur = null;
+      try {
+        await sql.query(raccourcir);
+        await sql.query('COMMIT');
+      } catch (e) {
+        erreur = e;
+      } finally {
+        await sql.query('ROLLBACK').catch(() => {});
+      }
+      assert.equal(erreur?.code, '23514', `COMMIT sans suite : ${erreur?.message ?? 'admis'}`);
+      assert.equal(erreur.message, BASE.suite);
+      assert.deepEqual(await enBaseR(), [[DEBUT, FIN, 'A', true, false]], 'COMMIT refusé : fin inchangée');
+      await sql.query('BEGIN');
+      await sql.query(raccourcir);
+      await sql.query(inserer({ debut: COUPURE, fin: FIN, publiee: true }));
+      await sql.query('COMMIT');
+      assert.deepEqual(await enBaseR(), [[DEBUT, COUPURE, 'A', true, false], [COUPURE, FIN, 'B', true, true]], 'COMMIT avec la suite');
+      await etat();
+    });
+
+    // Garde en base redéfinie (S1, S2) : début et fin rallongée refusés aussitôt (adaptation du test J-2a plus haut, pour la fin) ;
+    // marque `remplacement` figée dans les deux sens ; suppression d'une astreinte suivie d'une autre (accolée ou après un trou)
+    // refusée, publiée et finie d'abord par leurs propres refus ; la dernière se supprime, une astreinte antérieure ne la retenant
+    // pas. Écarte : une suite de remplacement retirée de sa marque (la proposition repartirait d'elle) ou une astreinte du roulement
+    // marquée après coup ; un trou ouvert au milieu par une écriture directe.
+    test('garde en base (J-2b) : marque de remplacement non modifiable ; seule la dernière astreinte du tableau se supprime (suivie, même après un trou : refusée au message exact) ; publiée ou finie : leur refus d’abord', async () => {
+      await etat();
+      const t = (iso) => `'${iso}'::timestamptz AT TIME ZONE 'UTC'`;
+      const inserer = (id, debut, fin, { publiee = false, remplacement = false, finie = false } = {}) => (finie
+        ? `INSERT INTO "Astreinte" ("id", "debut", "fin", "intervenantId", "publiee", "remplacement", "updatedAt") VALUES ('${id}', (now() AT TIME ZONE 'UTC') - interval '14 days', (now() AT TIME ZONE 'UTC') - interval '7 days', '${fiches.A.id}', ${publiee}, ${remplacement}, now())`
+        : `INSERT INTO "Astreinte" ("id", "debut", "fin", "intervenantId", "publiee", "remplacement", "updatedAt") VALUES ('${id}', ${t(debut)}, ${t(fin)}, '${fiches.A.id}', ${publiee}, ${remplacement}, now())`);
+      const refuse = async (texte, preparer, message, quoi) => {
+        const erreur = await essai(texte, preparer);
+        assert.equal(erreur?.code, '23514', `${quoi} : ${erreur?.message ?? 'admis'}`);
+        assert.equal(erreur.message, message, quoi);
+      };
+      const [X1, X2, X3] = [randomUUID(), randomUUID(), randomUUID()];
+      const poserTout = (...requetes) => async () => { for (const r of requetes) await sql.query(r); };
+      // Marque.
+      await refuse(`UPDATE "Astreinte" SET "remplacement" = true WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN)), BASE.marque, 'astreinte du roulement marquée');
+      await refuse(`UPDATE "Astreinte" SET "remplacement" = false WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN, { remplacement: true })), BASE.marque, 'marque retirée');
+      await refuse(`UPDATE "Astreinte" SET "remplacement" = false WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN, { remplacement: true, publiee: true })), BASE.marque, 'marque retirée, publiée');
+      assert.equal(await essai(`UPDATE "Astreinte" SET "intervenantId" = '${fiches.B.id}' WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN, { remplacement: true }))), null, 'suite : technicien changé');
+      await refuse(`UPDATE "Astreinte" SET "debut" = "debut" - interval '1 minute' WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN, { remplacement: true })), BASE.periode, 'suite : début avancé');
+      await refuse(`UPDATE "Astreinte" SET "fin" = "fin" + interval '1 minute' WHERE "id" = '${X1}'`, poserTout(inserer(X1, DEBUT, FIN, { remplacement: true })), BASE.periode, 'suite : fin rallongée');
+      // Suppression : seule la dernière.
+      const accolees = poserTout(inserer(X1, '2027-03-01T07:00:00.000Z', DEBUT), inserer(X2, DEBUT, FIN));
+      await refuse(`DELETE FROM "Astreinte" WHERE "id" = '${X1}'`, accolees, BASE.derniere, 'suivie d’une astreinte accolée');
+      assert.equal(await essai(`DELETE FROM "Astreinte" WHERE "id" = '${X2}'`, accolees), null, 'la dernière, précédée d’une autre');
+      const apresUnTrou = poserTout(inserer(X1, '2027-03-01T07:00:00.000Z', DEBUT), inserer(X3, '2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z'));
+      await refuse(`DELETE FROM "Astreinte" WHERE "id" = '${X1}'`, apresUnTrou, BASE.derniere, 'suivie d’une astreinte après un trou');
+      await refuse(`DELETE FROM "Astreinte" WHERE "id" = '${X1}'`, poserTout(inserer(X1, '2027-03-01T07:00:00.000Z', DEBUT, { publiee: true }), inserer(X2, DEBUT, FIN)), BASE.publiee, 'publiée au milieu : publiée d’abord');
+      await refuse(`DELETE FROM "Astreinte" WHERE "id" = '${X1}'`, poserTout(inserer(X1, null, null, { finie: true }), inserer(X2, DEBUT, FIN)), BASE.finie, 'finie au milieu : finie d’abord');
+      assert.equal((await sql.query('SELECT count(*)::int AS n FROM "Astreinte"')).rows[0].n, 0, 'essais annulés');
+    });
+
+    // Suppression par l'API (S2, N2 du suivi #1073, choix par défaut 2 du cadrage) : « seule la dernière astreinte du tableau (la
+    // plus tardive) se supprime, et seulement proposée ; au milieu, on change son technicien ». Écarte : une proposée au milieu
+    // supprimée (trou qu'aucune proposition ne comblerait) ; une astreinte suivie après un trou tenue pour la dernière ; un refus qui
+    // masquerait celui de la publication ; une astreinte antérieure qui empêcherait de supprimer la dernière ; l'assistante
+    // technique refusée.
+    test('suppression (J-2b) : une astreinte proposée suivie d’une autre (accolée, après un trou, ou en cours) est refusée 409 au message exact, sans écriture ; publiée au milieu : refus de la publication ; la dernière se supprime, puis l’avant-dernière devenue dernière', async () => {
+      await etat();
+      const p1 = await poser('2027-03-01T07:00:00.000Z', DEBUT, 'A', false);
+      const p2 = await poser(DEBUT, FIN, 'B', false);
+      const p3 = await poser('2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z', 'C', false); // après un trou d'une semaine
+      for (const [id, quoi] of [[p1, 'première, suivie d’une astreinte accolée'], [p2, 'deuxième, suivie après un trou']]) {
+        for (const cle of ['SA', 'AT']) await sansEcriture(() => appeler('delete', `/astreintes/${id}`, undefined, auth(cle)), 409, REFUS.suppressionDerniere, `${cle} : ${quoi}`);
+      }
+      await ok(appeler('delete', `/astreintes/${p3}`, undefined, auth('AT')));
+      assert.deepEqual(await idsEnBase(), [p1, p2], 'la dernière supprimée');
+      await ok(appeler('delete', `/astreintes/${p2}`));
+      assert.deepEqual(await idsEnBase(), [p1], 'l’avant-dernière, devenue dernière, supprimée');
+      await etat();
+      const publiee = await poser('2027-03-01T07:00:00.000Z', DEBUT, 'A', true);
+      await poser(DEBUT, FIN, 'B', false);
+      await sansEcriture(() => appeler('delete', `/astreintes/${publiee}`), 409, REFUS.publieeSuppression, 'publiée au milieu : publiée d’abord');
+      await etat();
+      const enCours = await poser({ h: -24 }, { h: 24 * 6 }, 'A', false);
+      await poser(DEBUT, FIN, 'B', false);
+      await sansEcriture(() => appeler('delete', `/astreintes/${enCours}`), 409, REFUS.suppressionDerniere, 'en cours, suivie d’une astreinte à venir');
+    });
+
+    // Choix du contrôle de cohérence avant code : « la proposition du roulement reprend après le technicien de la dernière astreinte
+    // qui n'est pas née d'un remplacement (colonne Astreinte.remplacement) : avec la liste A, B, C, si C remplace B en cours de la
+    // dernière semaine, la semaine suivante va à C (après B), pas à A ». Puis un remplaçant hors de la liste (D), lui-même remplacé
+    // (E) : la suite reprend après B (C). Écarte : la suite du technicien de la dernière astreinte (A après C ; tête de liste pour D
+    // ou E, absents de la liste) ; un compteur de rotation (trois astreintes au tableau : A) ; une proposition qui repartirait de la
+    // fin de la première partie (chevauchement) au lieu de l'ancienne fin.
+    test('proposition après un remplacement (J-2b) : elle part de la fin de la dernière astreinte et reprend après le technicien de la dernière astreinte qui n’est pas née d’un remplacement (liste A, B, C : C remplace B, la semaine suivante va à C) ; remplaçant hors liste, remplacé à son tour : même reprise', async () => {
+      await etat({ releve: { jour: 1, heure: '08:00' }, roulement: ['A', 'B', 'C'] });
+      await sousHorloge(MAINTENANT, async () => {
+        const [, b] = await ok(proposer(2), 201);
+        await ok(remplacer(b.id, { jour: '18-03-2027', heure: '12:00', intervenantId: fiches.C.id }), 201);
+        const suite = await ok(proposer(1), 201);
+        // lun. 22-03 08:00 CET → lun. 29-03 08:00 CEST (passage à l'heure d'été le 28-03).
+        assert.deepEqual(depuisReponseR(suite), [['2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z', 'C', false, false]], 'après B vient C');
+      });
+      assert.deepEqual(await enBaseR(), [
+        [DEBUT, FIN, 'A', false, false],
+        [FIN, '2027-03-18T11:00:00.000Z', 'B', false, false],
+        ['2027-03-18T11:00:00.000Z', '2027-03-22T07:00:00.000Z', 'C', false, true],
+        ['2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z', 'C', false, false],
+      ]);
+      await etat({ releve: { jour: 1, heure: '08:00' }, roulement: ['A', 'B', 'C'] });
+      await sousHorloge(MAINTENANT, async () => {
+        const [, b] = await ok(proposer(2), 201);
+        const [, d] = await ok(remplacer(b.id, { jour: '18-03-2027', heure: '12:00', intervenantId: fiches.D.id }), 201);
+        await ok(remplacer(d.id, { jour: '20-03-2027', heure: '09:00', intervenantId: fiches.E.id }), 201);
+        assert.deepEqual(depuisReponseR(await ok(proposer(1), 201)), [['2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z', 'C', false, false]], 'après B vient C, malgré D puis E');
+      });
+      assert.deepEqual((await enBaseR()).map((l) => [l[2], l[4]]), [['A', false], ['B', false], ['D', true], ['E', true], ['C', false]]);
+    });
+
+    // S3 (N5 du suivi #1073) : le refus « relève absente » s'adresse aussi à l'assistante technique, qui propose le roulement sans
+    // régler la relève : il dit qui la règle, à la troisième personne. Écarte : l'ancien texte (« Réglez d’abord… »).
+    test('relève absente (J-2b) : la proposition refusée 409 au texte à la troisième personne, pour l’assistante technique comme pour l’administration, sans écriture', async () => {
+      await etat({ roulement: ['A', 'B'] });
+      for (const cle of ['AT', 'RESP', 'AD', 'SA']) await sansEcriture(() => proposer(1, auth(cle)), 409, REFUS.releveAbsente, `${cle} : relève absente`);
+      assert.ok(!REFUS.releveAbsente.includes('Réglez'), 'texte à la troisième personne');
+    });
+
+    // Choix du contrôle de cohérence avant code : changer le technicien de toute une astreinte commencée reste possible, comme
+    // correction d'une erreur de saisie (journal MODIFICATION, détail « Correction du technicien de toute la période, astreinte
+    // déjà commencée. ») ; le remplacement en est une action distincte. Bornes : l'astreinte qui commence à l'instant même est
+    // commencée, celle qui commence dans une minute ne l'est pas. Écarte : une correction qui couperait la période (deux lignes) ou
+    // la marquerait remplacement ; un détail sur une astreinte à venir ; une comparaison stricte au début (`<` au lieu de `<=`).
+    test('changement du technicien de toute la période (J-2b) : sur une astreinte commencée, correction journalisée MODIFICATION avec le détail dédié, période entière et non marquée ; à venir, sans détail ; commencée à l’instant même', async () => {
+      await etat();
+      const commencee = await poser(DEBUT, FIN, 'A', true);
+      const aVenir = await poser(FIN, '2027-03-22T07:00:00.000Z', 'B', false);
+      const detail = 'Correction du technicien de toute la période, astreinte déjà commencée.';
+      let avant = await idsJournal();
+      await sousHorloge(MAINTENANT, async () => {
+        await ok(appeler('patch', `/astreintes/${commencee}`, { intervenantId: fiches.C.id }));
+        await ok(appeler('patch', `/astreintes/${aVenir}`, { intervenantId: fiches.D.id }));
+      });
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.action, e.cibleId, e.avant, e.apres, e.detail]), [
+        ['MODIFICATION', commencee, { technicien: nom('A') }, { technicien: nom('C') }, detail],
+        ['MODIFICATION', aVenir, { technicien: nom('B') }, { technicien: nom('D') }, null],
+      ]);
+      assert.deepEqual(await enBaseR(), [[DEBUT, FIN, 'C', true, false], [FIN, '2027-03-22T07:00:00.000Z', 'D', false, false]], 'périodes entières, aucune marque');
+      avant = await idsJournal();
+      await sousHorloge('2027-03-15T06:59:00.000Z', async () => ok(appeler('patch', `/astreintes/${aVenir}`, { intervenantId: fiches.E.id })));
+      await sousHorloge(FIN, async () => ok(appeler('patch', `/astreintes/${aVenir}`, { intervenantId: fiches.B.id })));
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => e.detail), [null, detail], 'une minute avant le début : à venir ; au début exact : commencée');
+    });
+
+    // T1 du suivi #1073 (contrôle de cohérence de #1072) et consigne de Claude Code (« un remplacement à 02:30 un dimanche de
+    // changement d'heure »). Le remplacement suit le calcul de la relève (cadrage S1 : « même calcul que la relève » ; commentaire
+    // d'instantEntreprise : « Une heure qui n'existe pas (passage à l'heure d'été) tombe une heure plus tard ; une heure qui existe
+    // deux fois (retour à l'heure d'hiver) prend l'une des deux »). Dimanche 28-03-2027 : 02:30 n'existe pas à Paris, il tombe à
+    // 03:30 (heure d'été, 01:30 UTC). Dimanche 31-10-2027 : 02:30 existe deux fois (00:30 et 01:30 UTC) : l'une des deux, la période
+    // restant continue. Relève le dimanche à 02:30 (test proposé par T1) : en mars, du 21-03 02:30 (01:30 UTC) au 28-03 03:30 (01:30
+    // UTC), 168 heures, puis jusqu'au 04-04 02:30 (00:30 UTC), 167 heures ; en octobre, du 24-10 02:30 (00:30 UTC) à la relève du 31-10
+    // (l'une des deux), puis au 07-11 02:30 (01:30 UTC), 337 heures en tout. Écarte : un refus ou une erreur 500 sur une heure absente
+    // ou double ; une heure lue en UTC (02:30 UTC) ; des périodes discontinues ; des semaines de 168 heures fixes.
+    test('changements d’heure (J-2b, T1 du suivi #1073) : remplacement saisi à 02:30 le dimanche du passage à l’heure d’été (03:30) et du retour à l’heure d’hiver (l’une des deux), période continue ; relève le dimanche à 02:30 : périodes continues autour des deux changements', async () => {
+      await etat();
+      const ete = await poser('2027-03-22T07:00:00.000Z', '2027-03-29T06:00:00.000Z', 'A', true);
+      let avant = await idsJournal();
+      const [p1, s1] = await sousHorloge('2027-03-24T12:00:00.000Z', async () => ok(remplacer(ete, { jour: '28-03-2027', heure: '02:30', intervenantId: fiches.B.id }), 201));
+      assert.deepEqual([p1.fin, s1.debut, s1.fin], ['2027-03-28T01:30:00.000Z', '2027-03-28T01:30:00.000Z', '2027-03-29T06:00:00.000Z']);
+      assert.ok((await nouvellesEntrees(avant))[0].detail.startsWith(`Remplacement à partir du 28-03-2027 03:30 : ${nom('A')} d’astreinte du 22-03-2027 08:00 au 28-03-2027 03:30, `));
+      await etat();
+      const hiver = await poser('2027-10-25T06:00:00.000Z', '2027-11-01T07:00:00.000Z', 'A', true);
+      avant = await idsJournal();
+      const [p2, s2] = await sousHorloge('2027-10-27T12:00:00.000Z', async () => ok(remplacer(hiver, { jour: '31-10-2027', heure: '02:30', intervenantId: fiches.B.id }), 201));
+      assert.ok(['2027-10-31T00:30:00.000Z', '2027-10-31T01:30:00.000Z'].includes(p2.fin), `02:30 du 31-10, l’une des deux : ${p2.fin}`);
+      assert.deepEqual([s2.debut, s2.fin], [p2.fin, '2027-11-01T07:00:00.000Z'], 'période continue');
+      assert.ok((await nouvellesEntrees(avant))[0].detail.startsWith('Remplacement à partir du 31-10-2027 02:30 : '));
+      // Relève le dimanche à 02:30.
+      await etat({ releve: { jour: 7, heure: '02:30' }, roulement: ['A', 'B'] });
+      avant = await idsJournal();
+      await sousHorloge('2027-03-24T12:00:00.000Z', async () => ok(proposer(2), 201));
+      assert.deepEqual(await enBase(), [
+        ['2027-03-21T01:30:00.000Z', '2027-03-28T01:30:00.000Z', 'A', false],
+        ['2027-03-28T01:30:00.000Z', '2027-04-04T00:30:00.000Z', 'B', false],
+      ]);
+      assert.deepEqual([heures('2027-03-21T01:30:00.000Z', '2027-03-28T01:30:00.000Z'), heures('2027-03-28T01:30:00.000Z', '2027-04-04T00:30:00.000Z')], [168, 167]);
+      assert.equal((await nouvellesEntrees(avant))[0].detail, `2 astreinte(s) proposée(s) : du 21-03-2027 02:30 au 28-03-2027 03:30, ${nom('A')} ; du 28-03-2027 03:30 au 04-04-2027 02:30, ${nom('B')}.`);
+      await etat({ releve: { jour: 7, heure: '02:30' }, roulement: ['A', 'B'] });
+      await sousHorloge('2027-10-27T12:00:00.000Z', async () => ok(proposer(2), 201));
+      const octobre = await enBase();
+      assert.equal(octobre.length, 2);
+      assert.equal(octobre[0][0], '2027-10-24T00:30:00.000Z', 'dim. 24-10 02:30 (heure d’été)');
+      assert.ok(['2027-10-31T00:30:00.000Z', '2027-10-31T01:30:00.000Z'].includes(octobre[0][1]), `relève du 31-10, l’une des deux : ${octobre[0][1]}`);
+      assert.equal(octobre[1][0], octobre[0][1], 'périodes accolées');
+      assert.equal(octobre[1][1], '2027-11-07T01:30:00.000Z', 'dim. 07-11 02:30 (heure d’hiver)');
+      assert.equal(heures(octobre[0][0], octobre[1][1]), 337);
     });
   });
 }

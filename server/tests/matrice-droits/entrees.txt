@@ -542,6 +542,18 @@ AC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
@@ -1501,6 +1513,18 @@ AD | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 AD | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+AD | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+AD | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+AD | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+AD | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 AD | POST /api/astreintes/echanges | — | défaut | 400
 AD | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -2460,6 +2484,18 @@ AD-COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409
 AD-COM | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 AD-COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+AD-COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AD-COM | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+AD-COM | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 AD-COM | POST /api/astreintes/echanges | — | défaut | 400
 AD-COM | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -3034,6 +3070,7 @@ ANONYME | POST /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/astreintes/echanges | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/astreintes/propositions | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/astreintes/publication | — | défaut | 401 « Authentification requise »
@@ -3690,6 +3727,18 @@ AT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 AT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 AT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+AT | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+AT | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+AT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+AT | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+AT | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 AT | POST /api/astreintes/echanges | — | défaut | 400
 AT | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -4649,6 +4698,18 @@ COM | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 COM | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 COM | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
@@ -5608,6 +5669,18 @@ CPT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 «
 CPT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
@@ -6567,6 +6640,18 @@ CPT-FINANCE | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut 
 CPT-FINANCE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CPT-FINANCE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
@@ -7526,6 +7611,18 @@ CT | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 CT | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+CT | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+CT | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+CT | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+CT | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 CT | POST /api/astreintes/echanges | — | défaut | 400
 CT | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -8485,6 +8582,18 @@ CT-N1 | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 
 CT-N1 | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 CT-N1 | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+CT-N1 | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+CT-N1 | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+CT-N1 | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 CT-N1 | POST /api/astreintes/echanges | — | défaut | 400
 CT-N1 | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -9444,6 +9553,18 @@ DC | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 « 
 DC | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 DC | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/astreintes/echanges | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/astreintes/echanges | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
@@ -10018,6 +10139,7 @@ DESACTIVE | POST /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte
 DESACTIVE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/astreintes/echanges | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/astreintes/propositions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/astreintes/publication | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10674,6 +10796,18 @@ DIR | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 «
 DIR | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 DIR | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+DIR | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+DIR | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+DIR | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+DIR | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+DIR | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 DIR | POST /api/astreintes/echanges | — | défaut | 400
 DIR | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -11248,6 +11382,7 @@ JETON-INVALIDE | POST /api/achats | — | défaut | 401 « Session expirée ou i
 JETON-INVALIDE | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/astreintes/echanges | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/astreintes/propositions | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/astreintes/publication | — | défaut | 401 « Session expirée ou invalide »
@@ -11909,6 +12044,18 @@ RESP | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 404 �
 RESP | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+RESP | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+RESP | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+RESP | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+RESP | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 RESP | POST /api/astreintes/echanges | — | défaut | 400
 RESP | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -12868,6 +13015,18 @@ RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | achat-chantier-termine | d�
 RESP-SANS-BRANCHE | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+RESP-SANS-BRANCHE | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 ASTREINTES_DESACTIVEES « Le module Astreintes est désactivé : le super administrateur l’active dans Administration. »
 RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | défaut | 400
 RESP-SANS-BRANCHE | POST /api/astreintes/echanges | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
@@ -13827,6 +13986,18 @@ SA | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 409 « 
 SA | POST /api/achats/:id/restaurer | inexistant | défaut | 404 « Achat introuvable. »
 SA | POST /api/admin/api-keys | — | défaut | 400
 SA | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 404 « Clé API introuvable. »
+SA | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 400
+SA | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 400
+SA | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 400
+SA | POST /api/astreintes/:id/remplacement | inexistant | défaut | 400
+SA | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 400
 SA | POST /api/astreintes/echanges | — | astreintesActives=non | 400
 SA | POST /api/astreintes/echanges | — | défaut | 400
 SA | POST /api/astreintes/echanges | — | planningActif=non | 400
@@ -14401,6 +14572,7 @@ SUPPRIME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révo
 SUPPRIME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/astreintes/echanges | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/astreintes/propositions | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/astreintes/publication | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14672,6 +14844,7 @@ SYSTEME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révoq
 SYSTEME | POST /api/achats/:id/restaurer | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/astreintes/:id/remplacement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/astreintes/echanges | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/astreintes/propositions | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/astreintes/publication | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15328,6 +15501,18 @@ TECH | POST /api/achats/:id/restaurer | achat-chantier-termine | défaut | 403 �
 TECH | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/astreintes/echanges | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/astreintes/echanges | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
@@ -16287,6 +16472,18 @@ TECH-SANS-FICHE | POST /api/achats/:id/restaurer | achat-chantier-termine | déf
 TECH-SANS-FICHE | POST /api/achats/:id/restaurer | inexistant | défaut | 403 « Permission requise : chantiers:archive »
 TECH-SANS-FICHE | POST /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/admin/api-keys/:id/revoke | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-finie | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-finie | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-finie | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-proposee | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | astreinte-publiee-tech | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | inexistant | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/astreintes/:id/remplacement | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/astreintes/echanges | — | astreintesActives=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/astreintes/echanges | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/astreintes/echanges | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »

@@ -7,6 +7,10 @@ import { projectionDAffaireAnnulee, libelleEvent, type Intervenant, type Chantie
 import { jourFrancais } from '../lib/dateFormatting';
 import { interventionRemettable } from '../lib/remiseAPlanifier';
 import { RemiseAPlanifier } from './RemiseAPlanifier';
+import { planningDayToIso } from '../lib/contractPlanningDate';
+import { mentionAstreinte } from '../lib/astreintes';
+import { useAstreintes } from './astreintes/useAstreintes';
+import { useCompanyTimezone } from '../companyTimezoneContext';
 
 export type ModalState =
   | { mode: 'create'; date: string; intervenantId?: string }
@@ -37,6 +41,7 @@ export const EventModal = ({
   chantiers,
   types,
   horaires,
+  astreintesActives,
   onClose,
   onSaved,
   onDelete,
@@ -49,6 +54,8 @@ export const EventModal = ({
   types: PlanningType[];
   // Horaires de la société (lot J-1) : libellés du matin et de l'après-midi, plage proposée des heures précises.
   horaires: Horaires;
+  // Module Astreintes actif pour le compte (lot J-2b) : le choix des techniciens signale celui qui est d'astreinte ces jours-là.
+  astreintesActives: boolean;
   onClose: () => void;
   onSaved: () => void;
   onDelete: (ev: PlanningEvent) => void;
@@ -80,6 +87,13 @@ export const EventModal = ({
   const enSaisie = (jourIso: string) => (jourIso ? jourFrancais(jourIso) : '');
   const defaultDebut = enSaisie(isEdit ? event!.dateDebut.slice(0, 10) : modal.date);
   const defaultFin = enSaisie(isEdit ? event!.dateFin.slice(0, 10) : modal.date);
+  // Jours saisis, relus à chaque frappe pour la mention « d'astreinte » (une date incomplète n'en donne aucune).
+  const [jours, setJours] = useState({ debut: defaultDebut, fin: defaultFin });
+  const premierJour = planningDayToIso(jours.debut);
+  const dernierJour = planningDayToIso(jours.fin) ?? premierJour;
+  const fuseau = useCompanyTimezone();
+  const { astreintes } = useAstreintes(premierJour, dernierJour, astreintesActives);
+  const mentionDe = (id: string) => (premierJour && dernierJour ? mentionAstreinte(id, astreintes, premierJour, dernierJour, fuseau) : '');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,6 +291,7 @@ export const EventModal = ({
                     defaultChecked={isEdit ? event!.intervenants.some((x) => x.id === i.id) : modal.intervenantId === i.id}
                   />
                   {i.nom}
+                  {mentionDe(i.id) && <span className="text-xs font-normal text-indigo-700">({mentionDe(i.id)})</span>}
                 </label>
               ))}
             </div>
@@ -286,11 +301,11 @@ export const EventModal = ({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="form-group mb-0">
               <label className="form-label">Du</label>
-              <input required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="dateDebut" className="form-input" defaultValue={defaultDebut} />
+              <input required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="dateDebut" className="form-input" defaultValue={defaultDebut} onChange={(e) => setJours((j) => ({ ...j, debut: e.target.value }))} />
             </div>
             <div className="form-group mb-0">
               <label className="form-label">Au (inclus)</label>
-              <input type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="dateFin" className="form-input" defaultValue={defaultFin} />
+              <input type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="dateFin" className="form-input" defaultValue={defaultFin} onChange={(e) => setJours((j) => ({ ...j, fin: e.target.value }))} />
             </div>
           </div>
 

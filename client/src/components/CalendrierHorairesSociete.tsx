@@ -3,15 +3,18 @@ import { apiFetch } from '../api';
 import { CalendrierSociete } from './CalendrierSociete';
 import { libelleHoraires, type Horaires } from '../lib/horaires';
 import type { Calendrier } from '../lib/calendrier';
+import { ReleveAstreintes } from './astreintes/ReleveAstreintes';
 
 // ---------------------------------------------------------------------------
 // Administration → Calendrier (lot J-1) : seul éditeur du calendrier de la société (jours ouvrés et jours fériés retenus, lot
 // K-2c, auparavant réglés depuis la facturation automatique) et des horaires du matin et de l'après-midi (réponse de Nelson du
 // 26-12-2026 à Q-J-4, « Non » : ils servent au planning). Lus par GET /api/parametres et réglés par PUT /api/parametres,
-// réservés à l'administration et journalisés. Le planning les lit par GET /api/planning/calendrier.
+// réservés à l'administration et journalisés. Le planning les lit par GET /api/planning/calendrier. Depuis le lot J-2b, la relève
+// des astreintes s'y règle aussi.
 // ---------------------------------------------------------------------------
 type ParametresCalendrier = Calendrier & {
   horaireMatinDebut: string | null; horaireMatinFin: string | null; horaireApresMidiDebut: string | null; horaireApresMidiFin: string | null;
+  releveAstreinteJour: number | null; releveAstreinteHeure: string | null;
 };
 const horairesDe = (p: ParametresCalendrier): Horaires => ({
   matin: p.horaireMatinDebut && p.horaireMatinFin ? { debut: p.horaireMatinDebut, fin: p.horaireMatinFin } : null,
@@ -43,6 +46,7 @@ export function CalendrierHorairesSociete() {
     {parametres && <>
       <CalendrierSociete calendrier={{ joursOuvres: parametres.joursOuvres, joursFeries: parametres.joursFeries }} modifiable onEnregistre={enregistre} />
       <HorairesSociete horaires={horairesDe(parametres)} onEnregistre={enregistre} />
+      <ReleveAstreintes releve={parametres.releveAstreinteJour && parametres.releveAstreinteHeure ? { jour: parametres.releveAstreinteJour, heure: parametres.releveAstreinteHeure } : null} onEnregistre={enregistre} />
     </>}
   </section>;
 }

@@ -5,15 +5,24 @@ import type { Intervenant } from '../planningUtils';
 import { planningDayToIso } from '../lib/contractPlanningDate';
 import { type ContractQueueItem, dateDue } from '../lib/fileAPlanifier';
 import { heurePlacementProposee, type Horaires } from '../lib/horaires';
+import { mentionAstreinte } from '../lib/astreintes';
+import { useAstreintes } from './astreintes/useAstreintes';
+import { useCompanyTimezone } from '../companyTimezoneContext';
 
 // Durée proposée pour placer une curative, modifiable avant de confirmer (choix par défaut).
 const DUREE_CURATIVE_MINUTES = 60;
 
 // Heure de début proposée : début du matin de la société (lot J-1), sinon 09:00 comme avant le lot.
-export const ContractPlacement = ({ item, intervenants, horaires, onClose, onSaved }: {
-  item: ContractQueueItem; intervenants: Intervenant[]; horaires: Horaires; onClose: () => void; onSaved: () => void;
+// Module Astreintes actif (lot J-2b) : le choix du technicien signale celui qui est d'astreinte le jour saisi.
+export const ContractPlacement = ({ item, intervenants, horaires, astreintesActives, onClose, onSaved }: {
+  item: ContractQueueItem; intervenants: Intervenant[]; horaires: Horaires; astreintesActives: boolean; onClose: () => void; onSaved: () => void;
 }) => {
   const [saving, setSaving] = useState(false);
+  const [jourSaisi, setJourSaisi] = useState(dateDue(item));
+  const jour = planningDayToIso(jourSaisi);
+  const fuseau = useCompanyTimezone();
+  const { astreintes } = useAstreintes(jour, jour, astreintesActives);
+  const mention = (id: string) => { const m = jour ? mentionAstreinte(id, astreintes, jour, jour, fuseau) : ''; return m ? ` (${m})` : ''; };
   const [error, setError] = useState('');
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -49,8 +58,8 @@ export const ContractPlacement = ({ item, intervenants, horaires, onClose, onSav
       <h2 className="font-bold mb-2">Planifier {item.reference}</h2>
       <p className="text-sm mb-4">{item.titre} — {item.client.raisonSociale}</p>
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <label>Technicien<select required name="technicienId" className="form-input" defaultValue=""><option value="" disabled>Choisir</option>{intervenants.map(i => <option key={i.id} value={i.id}>{i.nom}</option>)}</select></label>
-        <label>Jour<input required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="jour" className="form-input" defaultValue={dateDue(item)} /></label>
+        <label>Technicien<select required name="technicienId" className="form-input" defaultValue=""><option value="" disabled>Choisir</option>{intervenants.map(i => <option key={i.id} value={i.id}>{i.nom}{mention(i.id)}</option>)}</select></label>
+        <label>Jour<input required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" name="jour" className="form-input" defaultValue={dateDue(item)} onChange={(e) => setJourSaisi(e.target.value)} /></label>
         <label>Heure de début<input required type="time" name="heureDebut" className="form-input" defaultValue={heurePlacementProposee(horaires)} /></label>
         <label>Durée (minutes)<input required type="number" name="duree" min="1" max="1439" className="form-input" defaultValue={item.dureePrevisionnelleMinutes ?? DUREE_CURATIVE_MINUTES} /></label>
         {error && <p role="alert" className="text-red-700">{error}</p>}

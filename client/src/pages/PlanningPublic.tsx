@@ -10,6 +10,7 @@ import {
 import { formatCompanyDateTime, jourFrancais, jourSemaineFrancais } from '../lib/dateFormatting';
 import { NOM_APPLICATION } from '../lib/marque';
 import { retablirCouleursIris } from '../lib/couleursInterface';
+import { type AstreintePublique, periodeAstreinte } from '../lib/astreintes';
 
 // Plage de la semaine au format JJ-MM-AAAA : « 13-07-2026 – 19-07-2026 ».
 function formatPlageSemaine(debut: string, fin: string): string {
@@ -41,6 +42,8 @@ const PlanningPublic = () => {
   const [societe, setSociete] = useState<Societe | null>(null);
   const [events, setEvents] = useState<PlanningEvent[]>([]);
   const [intervenants, setIntervenants] = useState<Intervenant[]>([]);
+  // Astreintes publiées de la semaine (lot J-2), quand le module est actif : période et nom du technicien seulement.
+  const [astreintes, setAstreintes] = useState<AstreintePublique[]>([]);
   const [selectedTech, setSelectedTech] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +83,7 @@ const PlanningPublic = () => {
         setError(null);
         setEvents(Array.isArray(data.events) ? data.events : []);
         setIntervenants(Array.isArray(data.intervenants) ? data.intervenants : []);
+        setAstreintes(Array.isArray(data.astreintes) ? data.astreintes : []);
         if (data.fuseauHoraire && data.aujourdhui) setSociete({ fuseauHoraire: data.fuseauHoraire, aujourdhui: data.aujourdhui });
         setLastUpdated(new Date());
       }
@@ -168,6 +172,15 @@ const PlanningPublic = () => {
         <div className="text-center text-xs font-semibold text-gray-500 mt-1.5 mb-4">
           {jours.length > 0 ? formatPlageSemaine(jours[0], jours[6]) : '…'}
         </div>
+
+        {astreintes.length > 0 && societe && (
+          <section aria-label="Astreintes de la semaine" className="bg-white rounded-xl shadow-sm border border-gray-100 px-3 py-2 mb-4 text-sm">
+            <h2 className="font-bold text-gray-800 mb-1">Astreintes</h2>
+            <ul className="space-y-1">
+              {astreintes.map((a) => <li key={`${a.debut}-${a.intervenant.nom}`}><strong>{a.intervenant.nom}</strong> {periodeAstreinte(a, societe.fuseauHoraire)}</li>)}
+            </ul>
+          </section>
+        )}
 
         {loading && events.length === 0 ? (
           <div className="text-center text-gray-400 py-10 animate-pulse">Chargement du planning...</div>

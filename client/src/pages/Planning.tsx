@@ -21,6 +21,8 @@ import { EventModal, type ModalState } from '../components/PlanningModaleAffecta
 import { HORAIRES_VIDES, type CalendrierPlanning, type JourCalendrier } from '../lib/horaires';
 import { libelleJourFerie } from '../lib/calendrier';
 import { TypesModal } from '../components/PlanningModaleTypes';
+import { AstreintesSemaine } from '../components/astreintes/AstreintesSemaine';
+import { useAstreintes } from '../components/astreintes/useAstreintes';
 
 // ---------------------------------------------------------------------------
 // Planning d'intervention (réservé aux administrateurs).
@@ -47,7 +49,7 @@ const Planning = () => {
   // Module désactivé par un super administrateur : la page n'est plus atteignable que par
   // lui (cf. App.tsx), d'où l'avertissement ci-dessous — il doit savoir que ce qu'il
   // prépare ici n'est visible de personne d'autre tant que le module reste coupé.
-  const { planningActifGlobal } = useModules();
+  const { planningActifGlobal, astreintesActives } = useModules();
 
   const [intervenants, setIntervenants] = useState<Intervenant[]>([]);
   const [chantiers, setChantiers] = useState<ChantierLite[]>([]);
@@ -168,6 +170,8 @@ const Planning = () => {
     return () => { actif = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartStr]);
+  // Astreintes de la semaine affichée (lot J-2b), quand le module est actif pour le compte.
+  const { astreintes, lues: astreintesLues } = useAstreintes(weekStartStr, weekEndStr, astreintesActives);
   const joursCalendrier = new Map<string, JourCalendrier>((calendrier?.semaine === weekStartStr ? calendrier.donnees.jours : []).map((j) => [j.jour, j]));
   const horaires = calendrier?.donnees.horaires ?? HORAIRES_VIDES;
   const jourNonOuvre = (jour: string) => { const lu = joursCalendrier.get(jour); return lu ? !lu.ouvre : estWeekEnd(jour); };
@@ -336,6 +340,8 @@ const Planning = () => {
         <h2 className="text-base font-bold text-gray-800 m-0 text-right">{labelSemaine}</h2>
       </div>
 
+      {astreintesActives && <AstreintesSemaine astreintes={astreintes} lues={astreintesLues} lectureSeule={lectureSeule} fuseau={fuseau} />}
+
       {lectureSeule && !equipeIllisible && !ficheReliee && lignes.length > 0 && (
         <p className="mb-4 text-sm text-muted">Aucune fiche intervenant n'est reliée à votre compte : seules les affectations des chantiers dont vous êtes titulaire s'affichent.</p>
       )}
@@ -455,7 +461,7 @@ const Planning = () => {
       )}
 
       {aSuivre && <CreationSuite intervention={{ ...aSuivre, horsContrat: !aSuivre.contratMaintenance }} onClose={() => setASuivre(null)} onCreee={(suite) => { setASuivre(null); setSuiteCreee(`Suite ${suite.reference} créée : elle est dans la file, à placer.`); fetchQueue(); fetchEvents(); }} />}
-      {toPlace && <ContractPlacement item={toPlace} intervenants={intervenants} horaires={horaires} onClose={() => setToPlace(null)} onSaved={() => { setToPlace(null); fetchQueue(); fetchEvents(); }} />}
+      {toPlace && <ContractPlacement item={toPlace} intervenants={intervenants} horaires={horaires} astreintesActives={astreintesActives} onClose={() => setToPlace(null)} onSaved={() => { setToPlace(null); fetchQueue(); fetchEvents(); }} />}
 
       {modal && (
         <EventModal
@@ -465,6 +471,7 @@ const Planning = () => {
           chantiers={chantiers}
           types={types}
           horaires={horaires}
+          astreintesActives={astreintesActives}
           onClose={() => setModal(null)}
           onSaved={() => { setModal(null); fetchEvents(); }}
           onDelete={handleDelete}

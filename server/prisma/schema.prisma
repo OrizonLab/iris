@@ -2359,7 +2359,9 @@ model AstreinteRoulement {
 // Elle couvre soirs, nuits et week-end d'un seul tenant (réponse à Q-J-5, conséquence affichée : « Les astreintes, elles, couvrent la nuit dans tous
 // les cas. ») : elle ne suit pas la règle du planning qui coupe une affectation à minuit (B-29). Ni relevé ni montant (Q-J-1).
 // Gardes en base (migration 20261226180000_astreintes) : fin après le début, aucun chevauchement (Astreinte_sans_chevauchement),
-// astreinte finie ni modifiée ni supprimée, astreinte publiée non supprimée ni dépubliée (garder_astreinte).
+// astreinte finie ni modifiée ni supprimée, astreinte publiée non supprimée ni dépubliée (garder_astreinte) ; depuis le lot J-2b
+// (migration 20261226210000_astreintes_remplacement), fin seulement avancée par un remplacement, avec sa suite exigée à la
+// validation (verifier_suite_astreinte), et suppression de la seule dernière astreinte.
 model Astreinte {
   id            String      @id @default(uuid())
   debut         DateTime
@@ -2367,6 +2369,9 @@ model Astreinte {
   intervenantId String
   intervenant   Intervenant @relation(fields: [intervenantId], references: [id], onDelete: Restrict)
   publiee       Boolean     @default(false)
+  // Astreinte née d'un remplacement en cours de période (lot J-2b) : elle prend la suite de l'astreinte raccourcie, jusqu'à
+  // son ancienne fin. La proposition du roulement reprend après le technicien de la dernière astreinte qui n'en est pas une.
+  remplacement  Boolean     @default(false)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
