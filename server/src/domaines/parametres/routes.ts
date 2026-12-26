@@ -6,6 +6,7 @@ import { nombreDecimalNonNegatif } from '../../commun/validation';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { REFUS_JOURS_FERIES, REFUS_JOURS_OUVRES, lireJoursFeries, lireJoursOuvres } from '../../commun/calendrier';
 import { lireSaisieHoraires } from '../../commun/horaires';
+import { lireSaisieReleve } from '../astreintes/metier';
 import { getParametres, parametresLisibles, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
@@ -303,6 +304,14 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         const horaires = lireSaisieHoraires(req.body.horaires);
         if (typeof horaires === 'string') return res.status(400).json({ error: horaires });
         Object.assign(data, horaires);
+      }
+      // Relève des astreintes (lot J-2 ; réponse de Nelson du 26-12-2026 à Q-J-2, « Une semaine » : « la relève se fait au jour et
+      // à l'heure que vous réglez. ») : { jour (1 = lundi … 7 = dimanche), heure HH:MM } ou null ; vide à l'installation, Iris ne
+      // propose alors aucun roulement. Elle ne change aucune astreinte déjà au tableau. CHECK en base.
+      if ('releveAstreinte' in req.body) {
+        const releve = lireSaisieReleve(req.body.releveAstreinte);
+        if (typeof releve === 'string') return res.status(400).json({ error: releve });
+        Object.assign(data, releve);
       }
       // Destinataires du suivi de rentabilité (cf. voitRentabilite) : chaque case absente du
       // corps garde sa valeur ; une valeur présente doit être un vrai booléen, pour qu'une

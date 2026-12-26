@@ -20,6 +20,8 @@ export const LIBELLES_TYPES_JOURNAL: Record<string, string> = {
   GEL_CONSERVATION: 'Gel en cas de litige',
   // Lot K-6a : ajout, désactivation et réactivation d'un financeur d'une location financée.
   FINANCEUR: 'Financeurs des locations financées',
+  // Lot J-2 : liste du roulement, proposition, changement de technicien, échange, publication et suppression d'une astreinte.
+  ASTREINTE: 'Astreintes',
 };
 
 // Type des entrées d'un gel en cas de litige (pose et levée) : gardées comme les entrées sans lien comptable, et jamais

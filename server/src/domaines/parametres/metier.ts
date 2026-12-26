@@ -17,6 +17,8 @@ export interface Parametres {
   joursOuvres: number[]; joursFeries: string[];
   // Horaires de la société (lot J-1 ; commun/horaires.ts) : HH:MM ou null.
   horaireMatinDebut: string | null; horaireMatinFin: string | null; horaireApresMidiDebut: string | null; horaireApresMidiFin: string | null;
+  // Astreintes (lot J-2 ; domaines/astreintes/) : module, relève hebdomadaire (jour ISO et heure HH:MM, ou null).
+  astreintesActives: boolean; releveAstreinteJour: number | null; releveAstreinteHeure: string | null;
 }
 
 // Réglage unique (singleton) créé à sa première lecture. Avec un `update` vide, Prisma

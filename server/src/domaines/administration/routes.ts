@@ -156,13 +156,14 @@ export function enregistrerRoutesModules(app: Express): void {
   // est rendu tel quel.
   app.get('/api/modules', requireAuth, async (req, res) => {
     try {
-      const { planningActif, modeEnvoi } = await getParametres();
+      const { planningActif, modeEnvoi, astreintesActives } = await getParametres();
       const isSuper = isSuperAdminRole((req as AuthRequest).user?.role);
       // Le libellé du barème réduit voyage avec les modules : c'est le seul réglage lu par
       // TOUS les comptes (la route /parametres/remuneration, elle, est réservée aux admins),
       // et il s'affiche sur la fiche chantier comme sur les écrans commerciaux.
       const { libelleBaremeReduit } = await getReglesRemuneration();
-      res.json({ planningActif: isSuper || planningActif, planningActifGlobal: planningActif, libelleBaremeReduit, modeEnvoi });
+      // Module Astreintes (lot J-2) : même visibilité effective que le planning (le super administrateur y garde accès).
+      res.json({ planningActif: isSuper || planningActif, planningActifGlobal: planningActif, astreintesActives: isSuper || astreintesActives, astreintesActivesGlobal: astreintesActives, libelleBaremeReduit, modeEnvoi });
     } catch (error) {
       res.status(500).json({ error: 'Lecture des modules impossible.' });
     }
@@ -175,14 +176,20 @@ export function enregistrerRoutesModules(app: Express): void {
   //   - planningActif : un vrai booléen (choix le plus restrictif, à confirmer, comme PUT /api/parametres) ;
   //   - modeEnvoi : le mode d'envoi des documents, MICROSOFT_365 ou MESSAGERIE (lot 6b-1b ; réglé par le
   //     super administrateur seul, choix le plus restrictif, à confirmer).
+  //   - astreintesActives : le module Astreintes (lot J-2 ; désactivé à l'installation, activé par le super administrateur,
+  //     choix par défaut du cadrage #1065, à confirmer) : un vrai booléen. Désactivé, rien n'est supprimé.
   // Chaque réglage changé a sa propre ligne au journal d'administration.
   app.put('/api/modules', requireAuth, requireSuperAdmin, async (req, res) => {
     try {
       const corps = req.body ?? {};
-      const data: { planningActif?: boolean; modeEnvoi?: string } = {};
+      const data: { planningActif?: boolean; modeEnvoi?: string; astreintesActives?: boolean } = {};
       if ('planningActif' in corps) {
         if (typeof corps.planningActif !== 'boolean') return res.status(400).json({ error: 'L’activation du planning se règle par oui ou non.' });
         data.planningActif = corps.planningActif;
+      }
+      if ('astreintesActives' in corps) {
+        if (typeof corps.astreintesActives !== 'boolean') return res.status(400).json({ error: 'L’activation des astreintes se règle par oui ou non.' });
+        data.astreintesActives = corps.astreintesActives;
       }
       if ('modeEnvoi' in corps) {
         if (!MODES_ENVOI.includes(corps.modeEnvoi)) return res.status(400).json({ error: 'Mode d’envoi des documents inconnu : choisissez MICROSOFT_365 ou MESSAGERIE.' });
@@ -198,11 +205,13 @@ export function enregistrerRoutesModules(app: Express): void {
         });
         const planning = changementsJournal(avant, apres, ['planningActif']);
         if (planning) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'MODULES', action: apres.planningActif ? 'ACTIVATION' : 'DESACTIVATION', cibleLibelle: 'Planning', ...planning });
+        const astreintes = changementsJournal(avant, apres, ['astreintesActives']);
+        if (astreintes) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'MODULES', action: apres.astreintesActives ? 'ACTIVATION' : 'DESACTIVATION', cibleLibelle: 'Astreintes', ...astreintes });
         const mode = changementsJournal(avant, apres, ['modeEnvoi']);
         if (mode) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'MODULES', action: 'MODIFICATION', cibleLibelle: 'Mode d’envoi des documents', ...mode });
         return apres;
       });
-      res.json({ planningActif: true, planningActifGlobal: p.planningActif, modeEnvoi: p.modeEnvoi });
+      res.json({ planningActif: true, planningActifGlobal: p.planningActif, astreintesActives: true, astreintesActivesGlobal: p.astreintesActives, modeEnvoi: p.modeEnvoi });
     } catch (error) {
       res.status(500).json({ error: 'Réglage des modules impossible.' });
     }

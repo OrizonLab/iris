@@ -203,6 +203,12 @@ export function enregistrerRoutesEquipes(app: Express): void {
       if (affecte > 0) {
         return res.status(409).json({ error: `Suppression impossible : cet intervenant est affecté à ${affecte} intervention(s) SAV.` });
       }
+      // Une fiche inscrite au tableau des astreintes (lot J-2) reste : le tableau garde qui a été ou sera d'astreinte. Sa place
+      // dans la liste du roulement, elle, part avec la fiche.
+      const astreintes = await prisma.astreinte.count({ where: { intervenantId: id } });
+      if (astreintes > 0) {
+        return res.status(409).json({ error: `Suppression impossible : cet intervenant a ${astreintes} astreinte(s) au tableau.` });
+      }
       const affectationsSolo = await prisma.planningEvent.findMany({
         where: { intervenants: { some: { id }, every: { id } } },
         select: { id: true },
