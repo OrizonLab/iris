@@ -256,7 +256,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         }
         const bornes = await tx.parametres.findUniqueOrThrow({ where: { id: 'singleton' }, select: { engagementMinMois: true, engagementMaxMois: true } });
         // Location financée (lot K-6a) : libellé, date de signature, numéro de dossier, loyer, périodicité, terme et durée
-        // (location.ts) ; ni ligne, ni facture, ni résiliation ne la figent (elle n'en a pas).
+        // (location.ts) ; ni ligne, ni facture d'échéance, ni résiliation ne la figent (elle n'en a pas). Une facture au financeur
+        // liée (K-6d-1) ne fige que son site de livraison, une fois copié (plus bas).
         if (estLocation(contrat)) {
           const donneesLocation = lireModificationLocation(body, bornes);
           if (modificationLocationSansEffet(donneesLocation, contrat)) return refus(409, 'Le contrat est inchangé.');

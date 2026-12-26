@@ -6,7 +6,7 @@ import { gereLesFactures } from '../lib/droits';
 import { DialogueMotif } from '../components/DialogueMotif';
 import { FormulaireContratRecurrent } from '../components/FormulaireContratRecurrent';
 import { FormulaireLocation } from '../components/FormulaireLocation';
-import { lignesFicheLocation } from '../lib/financeurs';
+import { AIDE_FACTURES_FINANCEUR, LIBELLE_FACTURES_FINANCEUR, lignesFicheLocation, MENTION_LOYERS_LOCATION, pieceFinanceurLisible } from '../lib/financeurs';
 import { LignesContratRecurrent } from '../components/LignesContratRecurrent';
 import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecurrent';
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
@@ -42,7 +42,7 @@ import {
 // passée) ; « Date d’effet corrigée le … par … (motif : …) » lu dans l'historique ; avertissements titrés pour la correction.
 // Location financée (K-6b) : financeur, dossier, date de fin et loyer indicatif ; ni lignes, ni échéancier (non demandé au
 // serveur, qui le refuse), ni résiliation, ni augmentation, ni reconduction, ni maintenance rattachée ; modification
-// (FormulaireLocation), clôture et annulation motivées.
+// (FormulaireLocation), clôture et annulation motivées. Depuis K-6d-2 : site de livraison et factures au financeur liées.
 // ---------------------------------------------------------------------------
 export default function ContratRecurrentDetail() {
   const { id = '' } = useParams();
@@ -139,7 +139,15 @@ export default function ContratRecurrentDetail() {
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
         {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
-      {location && <p className="text-sm text-gray-600 m-0">Les loyers sont facturés au client par le financeur : cette location n’a ni lignes de prix, ni échéancier, ni facture dans Iris.</p>}
+      {location && <p className="text-sm text-gray-600 m-0">{MENTION_LOYERS_LOCATION}</p>}
+      {/* Lot K-6d-2 (R-1055-1, point 5) : pièces au financeur liées, que le compte voit, sous un libellé distinct du loyer indicatif. */}
+      {location && <div aria-labelledby="titre-factures-financeur" className="space-y-1">
+        <h2 id="titre-factures-financeur" className="text-base font-semibold m-0">{LIBELLE_FACTURES_FINANCEUR}</h2>
+        <p className="text-sm text-gray-600 m-0">{AIDE_FACTURES_FINANCEUR}</p>
+        {contrat.facturesFinanceur && contrat.facturesFinanceur.length > 0
+          ? <ul className="list-disc pl-5 text-sm m-0">{contrat.facturesFinanceur.map((piece) => <li key={piece.id}>{pieceFinanceurLisible(piece)}</li>)}</ul>
+          : <p className="text-sm m-0">Aucune facture au financeur liée.</p>}
+      </div>}
       {actif && !formulaireOuvert && location && <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>

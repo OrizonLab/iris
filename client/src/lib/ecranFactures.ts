@@ -21,7 +21,9 @@ export type Trace = {
     intervention: { id: string; reference: string; titre: string; chantierId: string | null } | null;
     contratMaintenance: { id: string; titre: string; dateDebut: string | null; site: { nom: string } | null } | null;
     // K-1b-3 : rendus au seul compte qui gère les contrats récurrents ; période de l'échéancier, et non période couverte (N5).
-    contratRecurrent?: { id: string; libelle: string } | null; echeancesFacturees?: EcheanceTracee[] };
+    contratRecurrent?: { id: string; libelle: string } | null; echeancesFacturees?: EcheanceTracee[];
+    // Lot K-6d-1 : location financée liée, rendue au seul compte qui gère les contrats récurrents (absente sinon).
+    locationFinancee?: { id: string; libelle: string; numeroDossier: string | null; statut: string; siteLivraisonId: string | null; client: { id: string; raisonSociale: string } } | null };
   devis: { id: string; numero: string; objet: string } | null;
   devisAmbigu: boolean;
   interventionsLiees: { id: string; reference: string; titre: string }[];
@@ -62,10 +64,17 @@ export type Facture = {
   // Signal des données obligatoires de la facture électronique manquantes, ou de la mention du numéro de TVA du client (lot
   // FE-2d-3a ; même route, server/src/domaines/factures/signalFactureElectronique.ts).
   signalFactureElectronique?: string | null;
+  // Rappel de l'adresse de livraison d'une facture hors affaire au financeur (lot K-6d-1 ; même route, ./locationFinancee.ts du
+  // serveur) et location financée liée (identifiant, null sans lien).
+  signalLivraison?: string | null;
+  locationFinanceeId?: string | null;
   client: Client;
   // Lignes enregistrées, avec leur unité, leur cas et, une fois la pièce émise, leurs copies (lot FE-2b-2).
   lignes: LigneTva[];
 };
+
+// Confirmation de l'émission d'un brouillon qui porte le rappel de l'adresse de livraison (lot K-6d-2 ; R-1055-1, point 2).
+export const confirmationEmissionLivraison = (rappel: string) => `${rappel}\n\nÉmettre cette facture telle quelle ? Une fois émise, elle est numérotée et figée.`;
 
 export const nouvelleLigne = (): Ligne => ({ designation: '', nature: 'PRESTATION', quantite: '1', prixUnitaireHt: '', tauxTva: '20', unite: '', casTvaZeroId: '' });
 export const formatDate = (date: string) => formatDateOnly(date);

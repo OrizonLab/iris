@@ -5,8 +5,8 @@ import { MOTIF_ENTIER_POSITIF, TITRE_ENTIER_POSITIF } from '../lib/saisiesDecima
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { LIBELLES_PERIODICITE, LIBELLES_TERME, type ContratRecurrent, type TermeContrat } from '../lib/contratsRecurrents';
 import {
-  AIDE_LOCATION, AIDE_LOYER, corpsCreationLocation, corpsModificationLocation, LIBELLE_DUREE_LOCATION, LIBELLE_FINANCEUR, LIBELLE_LOYER,
-  LIBELLE_NUMERO_DOSSIER, saisieLocationDe, saisieLocationVide, type Financeur, type SaisieLocation,
+  AIDE_LOCATION, AIDE_LOYER, AIDE_SITE_LIVRAISON, corpsCreationLocation, corpsModificationLocation, LIBELLE_DUREE_LOCATION, LIBELLE_FINANCEUR, LIBELLE_LOYER,
+  LIBELLE_NUMERO_DOSSIER, LIBELLE_SITE_LIVRAISON, saisieLocationDe, saisieLocationVide, type Financeur, type SaisieLocation,
 } from '../lib/financeurs';
 
 // ---------------------------------------------------------------------------
@@ -15,6 +15,9 @@ import {
 // date de début, durée, périodicité et terme des loyers, loyer indicatif facultatif, date de signature facultative. En
 // modification, le client, le financeur et la date de début sont figés ; seuls les champs changés partent, avec un motif et la
 // version lue. Les bornes de la durée sont les paramètres d'engagement de la société : le serveur les rappelle dans son refus.
+// Depuis K-6d-2 : site de livraison facultatif, parmi les sites du client locataire (fiche client, GET /api/clients/:id) ; un
+// autre client locataire le vide. Le serveur refuse un site d'un autre client (404) et la correction d'un site déjà copié par
+// une facture émise (409) : l'écran affiche ses refus.
 // ---------------------------------------------------------------------------
 export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
   contrat?: ContratRecurrent; onFait: (contrat: ContratRecurrent) => void; onAnnuler: () => void;
@@ -31,7 +34,30 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
   const [erreurFinanceurs, setErreurFinanceurs] = useState('');
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [sites, setSites] = useState<{ id: string; nom: string; ville: string }[] | null>(null);
+  const [erreurSites, setErreurSites] = useState('');
   const champ = <K extends keyof SaisieLocation>(cle: K, valeur: SaisieLocation[K]) => setSaisie((s) => ({ ...s, [cle]: valeur }));
+  const locataireId = contrat ? contrat.client.id : clientId;
+
+  // Sites du client locataire, relus à chaque changement de client.
+  useEffect(() => {
+    setSites(null);
+    setErreurSites('');
+    if (!locataireId) return undefined;
+    let actif = true;
+    (async () => {
+      try {
+        const reponse = await apiFetch(`/clients/${encodeURIComponent(locataireId)}`);
+        const data = await reponse.json().catch(() => null);
+        if (!actif) return;
+        if (!reponse.ok) { setSites([]); setErreurSites(data?.error || 'Sites du client indisponibles.'); return; }
+        setSites(Array.isArray(data?.sites) ? (data.sites as { id: string; nom: string; ville: string }[]).map((site) => ({ id: site.id, nom: site.nom, ville: site.ville })) : []);
+      } catch {
+        if (actif) { setSites([]); setErreurSites('Sites du client indisponibles.'); }
+      }
+    })();
+    return () => { actif = false; };
+  }, [locataireId]);
 
   useEffect(() => {
     if (modification) return undefined;
@@ -85,7 +111,7 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
       <h2 className="font-semibold">{modification ? 'Modifier la location financée' : 'Nouvelle location financée'}</h2>
       {!modification && <p className="text-sm text-gray-600 m-0">{AIDE_LOCATION}</p>}
       {!modification && <>
-        <SelecteurClient id="client-location" name="clientId" label="Client locataire" required valeur={clientId} onChange={(c) => setClientId(c?.id ?? '')} />
+        <SelecteurClient id="client-location" name="clientId" label="Client locataire" required valeur={clientId} onChange={(c) => { setClientId(c?.id ?? ''); champ('siteLivraisonId', ''); }} />
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm text-gray-700">{LIBELLE_FINANCEUR}
             <select required className="form-input mt-1" value={financeurId} onChange={(e) => setFinanceurId(e.target.value)}>
@@ -124,6 +150,17 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
             <option value="">Choisir…</option>
             {Object.entries(LIBELLES_TERME).map(([code, libelle]) => <option key={code} value={code}>{libelle}</option>)}
           </select>
+        </label>
+        <label className="text-sm text-gray-700 sm:col-span-2">{LIBELLE_SITE_LIVRAISON} (facultatif)
+          <select className="form-input mt-1" value={saisie.siteLivraisonId} disabled={!locataireId || sites === null} onChange={(e) => champ('siteLivraisonId', e.target.value)}>
+            <option value="">{!locataireId ? 'Choisissez d’abord le client locataire' : sites === null ? 'Chargement des sites…' : 'Aucun site de livraison'}</option>
+            {/* Site actuel absent de la liste relue (accès refusé) : gardé pour ne pas le retirer sans le vouloir. */}
+            {saisie.siteLivraisonId && sites !== null && !sites.some((site) => site.id === saisie.siteLivraisonId) && contrat?.siteLivraison
+              && <option value={contrat.siteLivraison.id}>{contrat.siteLivraison.nom} — {contrat.siteLivraison.ville}</option>}
+            {(sites ?? []).map((site) => <option key={site.id} value={site.id}>{site.nom} — {site.ville}</option>)}
+          </select>
+          <span className="block text-xs text-gray-500 mt-1">{AIDE_SITE_LIVRAISON}</span>
+          {erreurSites && <span role="alert" className="block text-xs text-red-700 mt-1">{erreurSites}</span>}
         </label>
         <label className="text-sm text-gray-700">{LIBELLE_LOYER} (facultatif, €)
           <input inputMode="decimal" className="form-input mt-1" value={saisie.loyerHt} onChange={(e) => champ('loyerHt', e.target.value)} />

@@ -7,6 +7,7 @@ import {
   naturesDesLignes, saisieDeLaPiece, type PieceEnTete, type SaisieEnTete,
 } from '../lib/enTeteFacture';
 import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
+import { ChoixLocationFinancee, LocationFinanceeLue } from './ChoixLocationFinancee';
 
 // Panneau « En-tête de la facture » d'une pièce (lot FE-2c-2 ; cadrage v2, § 2), sous la liste des factures, comme « Lignes et
 // TVA » : toute pièce, brouillon ou non (MC-23, choix par défaut, à confirmer).
@@ -16,7 +17,9 @@ import { LIBELLES_MENTIONS } from '../lib/factureEcheance';
 //   « Mentions de l’échéance » (MC-26). Contrôles des dates avant l'envoi, aux messages du serveur ; un refus de l'API s'affiche
 //   tel quel, et un 404 ou un 409 relit la liste (pièce émise ou sortie du périmètre entre-temps).
 // - Autre pièce : catégorie retenue à l'émission, référence, période et date, en lecture.
-export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; engagementRestant?: boolean };
+// - Depuis K-6d-2 : location financée liée d'une pièce hors affaire, au choix sur le brouillon (clé `locationFinanceeId` de la
+//   même route, null pour retirer le lien), en lecture sinon ; rappel de l'adresse de livraison (`signalLivraison`).
+export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; signalLivraison?: string | null; engagementRestant?: boolean; locationFinanceeId?: string | null; client?: { id: string } };
 
 export function BoutonEnTeteFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
   return <button type="button" className="btn btn-secondary" aria-label={`En-tête de ${libellePiece}`} aria-expanded={ouvert} aria-controls="en-tete-facture" onClick={onBasculer}><FileText size={16} /> En-tête</button>;
@@ -35,6 +38,10 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const [enregistre, setEnregistre] = useState<string[] | null>(null);
+  const horsAffaire = piece.origine === 'HORS_AFFAIRE';
+  const locationInitiale = piece.locationFinanceeId ?? '';
+  const [location, setLocation] = useState(locationInitiale);
+  useEffect(() => { setLocation(locationInitiale); }, [locationInitiale]);
 
   // Pièce relue (enregistrement, « Actualiser », émission) : la saisie repart de ses valeurs.
   useEffect(() => {
@@ -51,7 +58,10 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
   const etat = etatCategorie(natures, saisie.categorieOperation || null);
   // Rappel du refus (lot RI-2/C) : d'après la catégorie enregistrée, que l'émission lira.
   const aChoisirEnregistre = etatCategorie(natures, piece.categorieOperation ?? null).aChoisir;
-  const modifications = champsEnTeteModifies(initiales, saisie, echeance);
+  const modifications: Record<string, unknown> = {
+    ...champsEnTeteModifies(initiales, saisie, echeance),
+    ...(horsAffaire && location !== locationInitiale ? { locationFinanceeId: location || null } : {}),
+  };
   const rienAEnvoyer = Object.keys(modifications).length === 0;
 
   const enregistrer = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -92,6 +102,8 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
       {piece.statut === 'BROUILLON' && piece.signalLieuTravaux && <p className="text-sm text-amber-800">{piece.signalLieuTravaux}</p>}
       {piece.statut === 'BROUILLON' && piece.signalTypePays && <p className="text-sm text-amber-800">{piece.signalTypePays}</p>}
       {piece.statut === 'BROUILLON' && piece.signalFactureElectronique && <p className="text-sm text-amber-800">{piece.signalFactureElectronique}</p>}
+      {piece.statut === 'BROUILLON' && piece.signalLivraison && <p className="text-sm text-amber-800">{piece.signalLivraison}</p>}
+      {!brouillon && horsAffaire && piece.client && <LocationFinanceeLue clientId={piece.client.id} locationId={piece.locationFinanceeId} />}
       {!brouillon && (
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
           {lectureEnTete(piece).map((entree) => (
@@ -117,6 +129,7 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
             {aChoisirEnregistre && <p className="text-sm text-amber-800 m-0">{RAPPEL_A_CHOISIR}</p>}
             <p className="text-sm text-gray-600 m-0">{AIDE_CATEGORIE}</p>
           </fieldset>
+          {horsAffaire && piece.client && <ChoixLocationFinancee clientId={piece.client.id} valeur={location} onChange={setLocation} />}
           <div className="space-y-1 min-w-0">
             <label htmlFor={`${id}-reference`} className="block text-sm font-medium">Référence du bon de commande</label>
             <input id={`${id}-reference`} className="form-input w-full" value={saisie.referenceAchat}
