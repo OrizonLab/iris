@@ -28,7 +28,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 const NBSP = '\u00a0'; // espace insécable d'Intl avant « € »
 const NNBSP = '\u202f'; // espace fine insécable d'Intl, séparateur des milliers en fr-FR
-const MENTION = 'Les loyers sont facturés au client par le financeur : cette location n’a ni lignes de prix, ni échéancier, ni facture dans Iris.';
+// Lot K-6d-2 (N-D de #1056) : « ni facture de loyer dans Iris », la vente du matériel au financeur se facturant dans Iris depuis K-6d.
+const MENTION = 'Les loyers sont facturés au client par le financeur : cette location n’a ni lignes de prix, ni échéancier, ni facture de loyer dans Iris.';
 const AIDE_LOYER = 'Indicatif, par période : les loyers sont facturés au client par le financeur, pas par Iris.';
 const SECTIONS_ABSENTES = ['Lignes de prix', 'Échéancier de facturation (prévisionnel)', 'Information avant reconduction', 'Confirmation de la résiliation au client', 'Contrat de maintenance rattaché'];
 const ACTIONS_ABSENTES = ['Noter une résiliation', 'Modifier l’augmentation annuelle', 'Ajouter une ligne', 'Rattacher', 'Annuler la résiliation'];
@@ -110,7 +111,8 @@ test('location financée : l’administration ajoute un financeur depuis sa fich
   const { section, ligne: ligneFinanceur, financeur } = await ajouterFinanceur(page, clientFinanceur);
   expect((await lire('/financeurs') as Financeur[]).find((f) => f.id === financeur.id), 'financeur relu par l’API').toMatchObject({ actif: true, client: { id: clientFinanceur.id, raisonSociale: clientFinanceur.raisonSociale } });
 
-  // 3. Nouvelle location financée : onze champs, aucun prérempli (« pas de valeurs par defaut ») ; le financeur ajouté est proposé.
+  // 3. Nouvelle location financée : douze champs (dont le site de livraison, lot K-6d-2), aucun prérempli (« pas de valeurs par
+  // defaut ») ; le financeur ajouté est proposé.
   await page.getByRole('button', { name: 'Nouvelle location financée', exact: true }).click();
   const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouvelle location financée' }) });
   await expect(formulaire).toBeVisible();
@@ -118,7 +120,7 @@ test('location financée : l’administration ajoute un financeur depuis sa fich
   await expect(formulaire).toContainText(AIDE_LOYER);
   await expect(selectFinanceur(formulaire).locator(`option[value="${financeur.id}"]`)).toHaveCount(1);
   const champsCreation = await valeurs(formulaire);
-  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(11);
+  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(12);
   for (const [nom, valeur] of champsCreation) expect(valeur, `création : ${nom} non prérempli`).toBe('');
   expect(await options(liste(formulaire, 'Périodicité des loyers'))).toEqual(['Choisir…', 'Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle']);
   expect(await options(liste(formulaire, 'Terme des loyers'))).toEqual(['Choisir…', 'À échoir', 'Échu']);

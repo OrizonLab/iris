@@ -822,7 +822,9 @@ if (!process.env.TEST_DATABASE_URL) {
         const f = await brouillon(d.financeurClient, sansSite.id);
         return b.ok(patchBrouillon(f.id, { categorieOperation: 'S' }));
       });
-      await ajouter('natures mêlées sans catégorie, lié sans site', null, () => brouillon(d.financeurClient, sansSite.id, { lignes: [ARTICLE(), PRESTATION()] }));
+      // Lot K-6d-2 (cadrage, point 7 ; point 3 de la réserve R-1055-1 de l'avis sur #1055) : le rappel paraît aussi pour des natures
+      // mêlées sans catégorie choisie (null avant K-6d-2) ; cas détaillés dans location-facture-financeur-ecrans.test.mjs.
+      await ajouter('natures mêlées sans catégorie, lié sans site', SIGNAL.SANS_SITE, () => brouillon(d.financeurClient, sansSite.id, { lignes: [ARTICLE(), PRESTATION()] }));
       await ajouter('B lié avec site', null, () => brouillon(d.financeurClient, avecSite.id));
       await ajouter('B non lié du financeur', SIGNAL.SANS_LIEN, () => brouillon(d.financeurClient, undefined));
       await ajouter('S non lié du financeur', null, () => brouillon(d.financeurClient, undefined, { lignes: [PRESTATION()] }));

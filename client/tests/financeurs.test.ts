@@ -72,19 +72,22 @@ test('libellés : « Location financée » pour le type LOCATION (registre et é
 // ---------------------------------------------------------------------------------------------------------------------
 
 // « Pas de valeurs par defaut » (28-11-2026). Écarte : une périodicité, un terme ou une durée proposés d'avance.
-test('création : aucune valeur proposée (libellé, signature, dossier, loyer, périodicité, terme, durée vides)', () => {
+// Lot K-6d-2 (cadrage, point 1) : site de livraison facultatif, vide à la création (aucun site proposé d'avance).
+test('création : aucune valeur proposée (libellé, signature, dossier, loyer, périodicité, terme, durée, site de livraison vides)', () => {
   assert.deepEqual(saisieLocationVide(), {
     libelle: '', dateSignature: '', numeroDossier: '', loyerHt: '', periodiciteFacturationMois: '', terme: '', dureeEngagementMois: '',
+    siteLivraisonId: '',
   });
 });
 
 // Écarte : une date relue au fuseau du processus (19-12-2026 au lieu du 20-12-2026 sous UTC-9) ou en ISO ; un loyer resaisi au
 // point décimal (« 1234.5 », refusé à la relecture d'un Français) ou complété d'un zéro inventé ; un loyer absent écrit « null »
-// ou « 0 » ; une durée absente écrite « null ».
-test('modification : la saisie reprend la location (signature JJ-MM-AAAA sans recul de fuseau, loyer à la virgule, périodicité et durée en texte) ; loyer et signature absents donnent des champs vides', () => {
+// ou « 0 » ; une durée absente écrite « null ». Lot K-6d-2 : une location sans site de livraison (clé absente, comme ici) reprend
+// un site vide (le cas d'un site renseigné : adresseLivraisonLocation.test.ts).
+test('modification : la saisie reprend la location (signature JJ-MM-AAAA sans recul de fuseau, loyer à la virgule, périodicité et durée en texte, site de livraison vide sans site) ; loyer et signature absents donnent des champs vides', () => {
   assert.deepEqual(saisieLocationDe(location({ loyerHt: 1234.5 })), {
     libelle: 'TEST Location du four', dateSignature: '20-12-2026', numeroDossier: 'DOS-2027-0001', loyerHt: '1234,5',
-    periodiciteFacturationMois: '3', terme: 'A_ECHOIR', dureeEngagementMois: '36',
+    periodiciteFacturationMois: '3', terme: 'A_ECHOIR', dureeEngagementMois: '36', siteLivraisonId: '',
   });
   const sansLoyer = saisieLocationDe(location({ loyerHt: null, dateSignature: null, numeroDossier: null }));
   assert.deepEqual([sansLoyer.loyerHt, sansLoyer.dateSignature, sansLoyer.numeroDossier], ['', '', '']);
@@ -92,7 +95,7 @@ test('modification : la saisie reprend la location (signature JJ-MM-AAAA sans re
 
 const SAISIE: SaisieLocation = {
   libelle: 'TEST Location du four', dateSignature: ' 20-12-2026 ', numeroDossier: 'DOS-2027-0001', loyerHt: ' 1234,56 ',
-  periodiciteFacturationMois: '3', terme: 'A_ECHOIR', dureeEngagementMois: '36',
+  periodiciteFacturationMois: '3', terme: 'A_ECHOIR', dureeEngagementMois: '36', siteLivraisonId: '',
 };
 
 // Corps de POST /api/contrats-recurrents (serveur de K-6a : lireSaisieLocation). Écarte : une option d'abonnement envoyée
@@ -183,13 +186,14 @@ test('loyer lisible : au centime, au format français, « HT » et sa période (
 // anniversaire (15-01-2030) ; un financeur désactivé non signalé ; un financeur affiché par son identifiant ; un loyer sans sa
 // période ; « Engagement », « Reconduction tacite », « Préavis », « Régime », « Remise » ou « Augmentation » montrés pour une
 // location (choix par défaut 6 de #1049 et NK-16 : elle n'en a pas) ; « Périodicité de facturation » ou « Terme » seuls, qui
-// laisseraient croire qu'Iris facture les loyers.
-test('fiche d’une location : client, type « Location financée », financeur (« (désactivé) » s’il l’est), numéro de dossier, début, fin (du serveur), durée, signature en JJ-MM-AAAA sans recul de fuseau, loyer indicatif avec sa période, périodicité et terme des loyers ; aucune option d’abonnement ; « — » ou « Non renseigné » pour l’absent', () => {
+// laisseraient croire qu'Iris facture les loyers. Lot K-6d-2 (cadrage, point 2) : ligne « Site de livraison », « Non renseigné » sans
+// site (le site renseigné : adresseLivraisonLocation.test.ts).
+test('fiche d’une location : client, type « Location financée », financeur (« (désactivé) » s’il l’est), numéro de dossier, site de livraison, début, fin (du serveur), durée, signature en JJ-MM-AAAA sans recul de fuseau, loyer indicatif avec sa période, périodicité et terme des loyers ; aucune option d’abonnement ; « — » ou « Non renseigné » pour l’absent', () => {
   const lignes = (c: ContratRecurrent) => new Map(lignesFicheLocation(c));
   const fiche = lignes(location());
   const attendu: [string, string][] = [
     ['Client', 'TEST Boulangerie du Port'], ['Type', 'Location financée'], ['Financeur', 'TEST Financement Normand'], ['Numéro de dossier', 'DOS-2027-0001'],
-    ['Date de début', '15-01-2027'], ['Date de fin', '14-01-2030'], ['Durée de la location', '36 mois'], ['Date de signature', '20-12-2026'],
+    ['Site de livraison', 'Non renseigné'], ['Date de début', '15-01-2027'], ['Date de fin', '14-01-2030'], ['Durée de la location', '36 mois'], ['Date de signature', '20-12-2026'],
     ['Loyer indicatif HT', `1${NNBSP}234,56${NBSP}€ HT par trimestre`], ['Périodicité des loyers', 'Trimestrielle'], ['Terme des loyers', 'À échoir'],
   ];
   for (const [terme, valeur] of attendu) assert.equal(fiche.get(terme), valeur, terme);
