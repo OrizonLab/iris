@@ -46,6 +46,7 @@ SA | route /interventions/:id | intervention-planifiee | défaut | hors menu ; a
 SA | route /mentions-legales | — | défaut | menu « Facturation › Mentions & CGV » ; accessible
 SA | route /performances | — | défaut | menu « Pilotage › Performances » ; accessible
 SA | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+SA | route /planning/astreintes | — | défaut | hors menu ; accessible
 SA | route /prete-a-facturer | — | défaut | menu « Facturation › Prêt à facturer » ; accessible
 SA | route /reglements | — | défaut | menu « Facturation › Règlements » ; accessible
 SA | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

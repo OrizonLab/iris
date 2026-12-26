@@ -54,7 +54,7 @@ import {
   tablesDeLaBase,
 } from './matrice-droits/outils.mjs';
 import { COMPTES_JOUES, creerComptes } from './matrice-droits/comptes.mjs';
-import { FAMILLES, INEXISTANT, SOCIETE, cheminPour, cibleDe, cibleSansFamille, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
+import { FAMILLES, INEXISTANT, SOCIETE, cheminPour, cibleDe, cibleSansFamille, construireJeuDeDonnees, jourEtHeureSociete, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_SESSION } from './matrice-droits/routes.mjs';
 import { creerRemiseEnEtat, exigerRoleReplication } from './matrice-droits/remise-en-etat.mjs';
 
@@ -323,6 +323,12 @@ const CORPS = {
   'POST /api/astreintes/propositions': () => [{ nom: 'une semaine', corps: () => ({ semaines: 1 }) }],
   'PATCH /api/astreintes/:id': (cible, d) => [{ nom: 'technicien changé', corps: () => ({ intervenantId: cible.ids.id === d.astreintePublieeTech ? d.ficheLibre : d.ficheTech }) }],
   'POST /api/astreintes/echanges': (_cible, d) => [{ nom: 'astreinte en cours et proposée', corps: () => ({ premiereId: d.astreintePublieeTech, secondeId: d.astreinteProposee }) }],
+  // Remplacement en cours de période (lot J-2b ; réponse de Nelson du 26-12-2026, « Couper la période au remplacement ») : jour et
+  // heure de la société (à la minute) de l'instant présent pour l'astreinte publiée en cours (de deux jours avant à un jour après
+  // l'instant du jeu), par la fiche libre ; trente-six heures plus tard pour la proposée (du lendemain au surlendemain), par la
+  // fiche du technicien (écrit : la première partie raccourcie, la suite créée, entrée REMPLACEMENT) ; la finie : 409, son refus
+  // venant avant celui de l'instant ; l'identifiant absent : 404.
+  'POST /api/astreintes/:id/remplacement': (cible, d) => [{ nom: 'remplacement en cours de période', corps: () => ({ ...jourEtHeureSociete(cible.ids.id === d.astreinteProposee ? 36 : 0), intervenantId: cible.ids.id === d.astreintePublieeTech ? d.ficheLibre : d.ficheTech }) }],
   // --- Comptabilité (paramètres fixes cle=CLIENT, taux=20 ; versions relues en base avant la matrice) ---
   'POST /api/comptabilite/comptes': () => [{ nom: 'compte de fournisseurs', corps: () => ({ code: '401000', libelle: 'TEST Fournisseurs matrice', nature: 'PASSIF' }) }],
   'PATCH /api/comptabilite/comptes/:id': (_cible, d) => [{ nom: 'libellé, motif et version', corps: () => ({ libelle: 'TEST Clients matrice renommé', motif: motif('renommage'), expectedUpdatedAt: d.compta.compteClientsMaj }) }],
@@ -832,11 +838,11 @@ if (!TEST_DATABASE_URL) {
     // de la date d'effet d'une résiliation notée (101, dont 88 jouées) ; lot K-3b-3 : la confirmation notée de la résiliation et
     // son annulation (103, dont 90 jouées) ; lot K-6a : l'ajout d'un financeur et sa désactivation ou réactivation (105, dont 92
     // jouées) ; lot J-2a (#1065) : la liste du roulement des astreintes, la proposition, le changement de technicien et l'échange
-    // (109, dont 96 jouées).
-    testPrepare('périmètre : les 109 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 109, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées).
+    testPrepare('périmètre : les 110 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 110, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 96, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 97, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

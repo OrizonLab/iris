@@ -149,7 +149,7 @@ AD | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AD | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
-AD | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AD | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 AD | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 AD | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 AD | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -1366,7 +1366,7 @@ AD-COM | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-re
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AD-COM | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
-AD-COM | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AD-COM | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 AD-COM | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 AD-COM | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 AD-COM | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -2583,7 +2583,7 @@ AT | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp |
 AT | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 AT | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 AT | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
-AT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+AT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 AT | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 AT | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 AT | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -4214,7 +4214,7 @@ CT | GET /api/achats | — | défaut | clés [].fournisseur | contact, createdAt
 CT | GET /api/achats | — | défaut | montants achat-chantier-ct | montantHT=présent
 CT | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 CT | GET /api/achats | — | défaut | éléments [] | achat-chantier-ct, achat-chantier-termine
-CT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+CT | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 CT | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 CT | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 CT | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -4520,7 +4520,7 @@ CT | GET /api/stats/intervenants | — | défaut | éléments .intervenants[] | 
 CT | GET /api/stats/types-chantiers | — | défaut | clés . | period, periodEnd, periodStart, totalChantiers, types
 CT | GET /api/stats/types-chantiers | — | défaut | clés .types[] | count, pct, type
 CT-N1 | GET /api/achats | — | défaut | éléments [] | (aucun)
-CT-N1 | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+CT-N1 | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 CT-N1 | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 CT-N1 | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 CT-N1 | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -4757,7 +4757,7 @@ DIR | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp 
 DIR | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 DIR | GET /api/achats | — | défaut | montants achat-chantier-termine | montantHT=présent
 DIR | GET /api/achats | — | défaut | éléments [] | achat-chantier-autre, achat-chantier-ct, achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp, achat-chantier-termine
-DIR | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+DIR | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 DIR | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 DIR | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 DIR | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -5985,7 +5985,7 @@ RESP | GET /api/achats | — | défaut | clés [].fournisseur | contact, created
 RESP | GET /api/achats | — | défaut | montants achat-chantier-ct-branche-resp | montantHT=présent
 RESP | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=présent
 RESP | GET /api/achats | — | défaut | éléments [] | achat-chantier-ct-branche-resp, achat-chantier-tech-branche-resp
-RESP | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+RESP | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 RESP | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 RESP | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 RESP | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -6218,7 +6218,7 @@ RESP | GET /api/stats/intervenants | — | défaut | éléments .intervenants[] 
 RESP | GET /api/stats/types-chantiers | — | défaut | clés . | period, periodEnd, periodStart, totalChantiers, types
 RESP | GET /api/stats/types-chantiers | — | défaut | clés .types[] | count, pct, type
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | éléments [] | (aucun)
-RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 RESP-SANS-BRANCHE | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 RESP-SANS-BRANCHE | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -6307,7 +6307,7 @@ SA | GET /api/admin/api-keys | — | défaut | valeurs CLE equipements:read+fina
 SA | GET /api/admin/api-keys | — | défaut | valeurs cle-active | actif=oui ; scopes=clients:read
 SA | GET /api/admin/api-keys | — | défaut | éléments [] | CLE catalogue:read, CLE catalogue:read+finances:read, CLE chantiers:read, CLE chantiers:read+finances:read, CLE clients:read, CLE clients:read+finances:read, CLE company:read, CLE company:read+finances:read, CLE devis:read, CLE devis:read+finances:read, CLE equipements:read, CLE equipements:read+finances:read, cle-active
 SA | GET /api/admin/api-scopes | — | défaut | clés . | scopes
-SA | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+SA | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 SA | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 SA | GET /api/astreintes | — | défaut | éléments [] | astreinte-finie, astreinte-proposee, astreinte-publiee-tech
 SA | GET /api/astreintes/roulement | — | défaut | clés . | intervenants, releve
@@ -7524,7 +7524,7 @@ TECH | GET /api/achats | — | défaut | clés [].chantier | client, id, nom, st
 TECH | GET /api/achats | — | défaut | clés [].fournisseur | contact, createdAt, id, nom, updatedAt
 TECH | GET /api/achats | — | défaut | montants achat-chantier-tech-branche-resp | montantHT=absent
 TECH | GET /api/achats | — | défaut | éléments [] | achat-chantier-tech-branche-resp
-TECH | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee
+TECH | GET /api/astreintes | — | défaut | clés [] | debut, fin, id, intervenant, publiee, remplacement
 TECH | GET /api/astreintes | — | défaut | clés [].intervenant | id, nom
 TECH | GET /api/astreintes | — | défaut | éléments [] | astreinte-publiee-tech
 TECH | GET /api/categories | — | défaut | clés [] | description, id, nom

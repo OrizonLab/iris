@@ -43,6 +43,7 @@ RESP | route /interventions/:id | intervention-planifiee | défaut | hors menu ;
 RESP | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 RESP | route /performances | — | défaut | hors menu ; redirigée vers /
 RESP | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+RESP | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 RESP | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 RESP | route /reglements | — | défaut | hors menu ; redirigée vers /
 RESP | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

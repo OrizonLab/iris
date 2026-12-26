@@ -1,4 +1,5 @@
 import { ModeEnvoiDocuments } from './ModeEnvoiDocuments';
+import { ModuleAstreintes } from './astreintes/ModuleAstreintes';
 
 export function AdminModules({ planningActif, modulesMessage, handleModulePlanning }: {
   planningActif: boolean | null;
@@ -64,6 +65,9 @@ export function AdminModules({ planningActif, modulesMessage, handleModulePlanni
             cet accès.
           </p>
         </div>
+
+        {/* Module Astreintes (lot J-2b) : son propre bloc, qui lit et règle son état. */}
+        <ModuleAstreintes />
 
         {/* Mode d'envoi des documents (lot 6b-2) : son propre bloc, avec son introduction. */}
         <ModeEnvoiDocuments />

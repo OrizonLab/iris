@@ -1,4 +1,4 @@
-// Modules activables de l'application (aujourd'hui : le Planning d'intervention).
+// Modules activables de l'application : le Planning d'intervention et, depuis le lot J-2, les Astreintes.
 // L'état est piloté par un SUPERADMIN depuis Administration > Modules et lu ici par tous
 // les comptes pour savoir quelles entrées de menu et quelles pages afficher.
 //
@@ -18,12 +18,17 @@ export interface Modules {
    *  Affiché sur la fiche chantier et dans les écrans commerciaux : l'application ne
    *  connaît aucun libellé métier en dur. */
   libelleBaremeReduit: string;
+  /** Astreintes visibles pour le compte connecté (lot J-2 ; toujours vrai pour un superadmin). */
+  astreintesActives: boolean;
+  /** Réglage global des astreintes (identique à astreintesActives sauf pour un superadmin). */
+  astreintesActivesGlobal: boolean;
 }
 
 const CACHE_KEY = 'modules';
 // Par défaut tout est actif : si l'API est momentanément injoignable, on n'ampute pas
-// l'application d'un module — le serveur refusera de toute façon les appels non autorisés.
-const DEFAUT: Modules = { planningActif: true, planningActifGlobal: true, libelleBaremeReduit: 'Barème réduit' };
+// l'application d'un module — le serveur refusera de toute façon les appels non autorisés. Exception : les astreintes, désactivées
+// à l'installation, restent masquées tant que le serveur ne les a pas dites actives.
+const DEFAUT: Modules = { planningActif: true, planningActifGlobal: true, libelleBaremeReduit: 'Barème réduit', astreintesActives: false, astreintesActivesGlobal: false };
 
 export function readCachedModules(): Modules {
   try {
@@ -34,6 +39,8 @@ export function readCachedModules(): Modules {
       planningActif: parsed.planningActif !== false,
       planningActifGlobal: parsed.planningActifGlobal !== false,
       libelleBaremeReduit: parsed.libelleBaremeReduit || DEFAUT.libelleBaremeReduit,
+      astreintesActives: parsed.astreintesActives === true,
+      astreintesActivesGlobal: parsed.astreintesActivesGlobal === true,
     };
   } catch {
     return DEFAUT;
@@ -54,6 +61,8 @@ export async function refreshModules(): Promise<Modules> {
       planningActif: data.planningActif !== false,
       planningActifGlobal: data.planningActifGlobal !== false,
       libelleBaremeReduit: data.libelleBaremeReduit || DEFAUT.libelleBaremeReduit,
+      astreintesActives: data.astreintesActives === true,
+      astreintesActivesGlobal: data.astreintesActivesGlobal === true,
     };
     localStorage.setItem(CACHE_KEY, JSON.stringify(modules));
     return modules;

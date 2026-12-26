@@ -43,6 +43,7 @@ CPT | route /interventions/:id | intervention-planifiee | défaut | hors menu ; 
 CPT | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 CPT | route /performances | — | défaut | hors menu ; redirigée vers /
 CPT | route /planning | — | défaut | hors menu ; redirigée vers /
+CPT | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /
 CPT | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 CPT | route /reglements | — | défaut | hors menu ; redirigée vers /
 CPT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

@@ -61,6 +61,15 @@ export function jourSociete(jours = 0, fuseau = SOCIETE.fuseauHoraire, instant =
   return `${deux(jour.getUTCDate())}-${deux(jour.getUTCMonth() + 1)}-${jour.getUTCFullYear()}`;
 }
 
+// Jour (JJ-MM-AAAA) et heure (HH:MM) dans le fuseau de la société de l'instant présent décalé d'un nombre d'heures, à la minute :
+// corps du remplacement d'une astreinte en cours de période (lot J-2b), joué par les matrices des écritures et des journaux.
+export function jourEtHeureSociete(decalageHeures = 0, fuseau = SOCIETE.fuseauHoraire) {
+  const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(Date.now() + decalageHeures * 3_600_000));
+  const v = (type) => parties.find((partie) => partie.type === type).value;
+  return { jour: `${v('day')}-${v('month')}-${v('year')}`, heure: `${v('hour')}:${v('minute')}` };
+}
+
 // Veille, jour et lendemain de la société, lus sur une seule lecture de l'horloge (#700) : un passage de minuit entre deux lectures
 // ne peut pas rendre la veille égale au jour. À appeler au moment où le cas est joué.
 export function joursDuMoment(instant = new Date(), fuseau = SOCIETE.fuseauHoraire) {

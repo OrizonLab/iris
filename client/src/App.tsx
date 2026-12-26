@@ -16,6 +16,7 @@ import Performances from './pages/Performances';
 import MesCommerciaux from './pages/MesCommerciaux';
 import Planning from './pages/Planning';
 import PlanningPublic from './pages/PlanningPublic';
+import Astreintes from './pages/Astreintes';
 import Clients from './pages/Clients';
 import ClientDetail from './pages/ClientDetail';
 import ApiKeys from './pages/ApiKeys';
@@ -86,6 +87,12 @@ const PrivateRoute = ({ children, requiredRoles, planning, administration }: { c
 const PlanningRoute = () => {
   const { planningActif } = useModules();
   return planningActif ? <Planning /> : <Navigate to="/" replace />;
+};
+
+// Tableau des astreintes (lot J-2b) : module Planning et module Astreintes actifs pour le compte ; sinon retour au planning.
+const AstreintesRoute = () => {
+  const { planningActif, astreintesActives } = useModules();
+  return planningActif && astreintesActives ? <Astreintes /> : <Navigate to="/planning" replace />;
 };
 
 const RouteDevis = () => {
@@ -266,6 +273,11 @@ function App() {
         <Route path="/planning" element={
           <PrivateRoute planning>
             <PlanningRoute />
+          </PrivateRoute>
+        } />
+        <Route path="/planning/astreintes" element={
+          <PrivateRoute planning>
+            <AstreintesRoute />
           </PrivateRoute>
         } />
 

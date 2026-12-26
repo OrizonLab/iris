@@ -43,6 +43,7 @@ AC | route /interventions/:id | intervention-planifiee | défaut | hors menu ; r
 AC | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 AC | route /performances | — | défaut | hors menu ; redirigée vers /
 AC | route /planning | — | défaut | hors menu ; redirigée vers /
+AC | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /
 AC | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 AC | route /reglements | — | défaut | hors menu ; redirigée vers /
 AC | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

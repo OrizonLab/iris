@@ -43,6 +43,7 @@ DC | route /interventions/:id | intervention-planifiee | défaut | hors menu ; r
 DC | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 DC | route /performances | — | défaut | hors menu ; redirigée vers /
 DC | route /planning | — | défaut | hors menu ; redirigée vers /
+DC | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /
 DC | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 DC | route /reglements | — | défaut | hors menu ; redirigée vers /
 DC | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /

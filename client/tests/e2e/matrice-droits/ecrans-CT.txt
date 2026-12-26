@@ -43,6 +43,7 @@ CT | route /interventions/:id | intervention-planifiee | défaut | hors menu ; a
 CT | route /mentions-legales | — | défaut | hors menu ; redirigée vers /
 CT | route /performances | — | défaut | hors menu ; redirigée vers /
 CT | route /planning | — | défaut | menu « Chantiers › Planning » ; accessible
+CT | route /planning/astreintes | — | défaut | hors menu ; redirigée vers /planning
 CT | route /prete-a-facturer | — | défaut | hors menu ; redirigée vers /
 CT | route /reglements | — | défaut | hors menu ; redirigée vers /
 CT | route /resultat-commercial | — | défaut | hors menu ; redirigée vers /
