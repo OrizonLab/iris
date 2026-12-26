@@ -267,7 +267,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
             return refus(400, REFUS_LOYER_EXIGE);
           }
           // Site de livraison (lot K-6d-1 ; locationFactures.ts) : un site du client locataire ; corrigé seulement tant qu'aucune
-          // facture émise liée ne l'a copié comme lieu (règle de V-2) ; renseigné depuis vide à tout moment.
+          // facture émise liée ne l'a copié comme lieu (règle de V-2) ; renseigné depuis vide à tout moment tant que la location
+          // est active (REFUS_TERMINAL, plus haut).
           if (donneesLocation.siteLivraisonId !== undefined && donneesLocation.siteLivraisonId !== contrat.siteLivraisonId) {
             if (donneesLocation.siteLivraisonId !== null && !await siteDuLocataire(tx, donneesLocation.siteLivraisonId, contrat.clientId)) {
               return refus(404, REFUS_SITE_LIVRAISON_INTROUVABLE);

@@ -9,7 +9,7 @@
 // Corrections du contrôle avant le lot, appliquées :
 //  - B1 : le site de livraison se corrige seulement tant qu'aucune facture émise liée ne l'a copié comme lieu (règle de V-2 :
 //    cartes V-2 « Oui, avant toute facture émise », V-2/R « Oui, après annulation », V-2/R0 « Oui, l'ignorer » pour une facture
-//    à 0,00 €) ; renseigné de vide à un site à tout moment ;
+//    à 0,00 €) ; renseigné de vide à un site à tout moment tant que la location est active ;
 //  - B2 : l'annulation d'une location est refusée tant qu'une facture liée vit (brouillon ou émise), comme un devis dont
 //    l'abonnement a une facture (réponse de Nelson du 24-12-2026, « Non, refusée tant qu'une facture vit ») ; même garde en
 //    base ; la clôture reste admise ;
@@ -696,6 +696,23 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(modifierLocation(location.id, { siteLivraisonId: d.siteFr.id }));
       await b.emise(f3.id);
       assert.deepEqual(await o.lieu(f3.id), o.lieuDuSite(d.siteFr), 'site renseigné après la création du brouillon');
+    });
+
+    // Choix par défaut 4 de K-6d (« une location clôturée en reçoit un : le matériel peut se facturer après la clôture ») : la
+    // clôture ne bloque ni l'émission d'un brouillon lié, créé avant ou après elle, ni la copie du site de livraison ; seule
+    // l'annulation est refusée (refuserOrigineAnnulee). Écarte : une émission refusée pour toute location qui n'est plus active
+    // (lecture « contrat terminé ») ; une copie du lieu réservée à une location active. Audit des montants de #1055, T1.
+    test('location clôturée : un brouillon lié, créé avant ou après la clôture, s’émet et copie le site de livraison', async () => {
+      const d = await dossier('clôturée, émission');
+      const location = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
+      const avant = await brouillon(d.financeurClient, location.id);
+      await b.ok(changerStatut(location.id, 'TERMINE'));
+      assert.equal(await statutContrat(location.id), 'TERMINE', 'location clôturée');
+      const apres = await brouillon(d.financeurClient, location.id);
+      for (const [quoi, f] of [['brouillon d’avant la clôture', avant], ['brouillon d’après la clôture', apres]]) {
+        await b.emise(f.id);
+        assert.deepEqual([await lienEnBase(f.id), await o.lieu(f.id)], [location.id, o.lieuDuSite(d.siteFr)], `${quoi} : lien et lieu copiés`);
+      }
     });
 
     // Garde de l'émission contre une écriture directe en base (refuserOrigineAnnulee, location lue FOR SHARE) : la location est

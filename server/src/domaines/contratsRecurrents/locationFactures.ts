@@ -9,7 +9,8 @@ import { facturesVisibles } from '../factures/droits';
 //   par la modification motivée. Une fois copié comme lieu par une facture émise liée, il ne se corrige plus tant que cette
 //   facture n'est pas annulée par son avoir total : même règle que le site d'une intervention ou d'un contrat de maintenance
 //   (carte V-2 choisie par Nelson le 15-12-2026, « Oui, avant toute facture émise », puis V-2/R, « Oui, après annulation » ;
-//   clients/siteRenseigne.ts, siteCopieParPieceEmise). Le passage de vide à un site reste admis.
+//   clients/siteRenseigne.ts, siteCopieParPieceEmise). Le passage de vide à un site reste admis tant que la location est active (une
+//   location clôturée ou annulée ne se modifie plus).
 // - Annulation : refusée tant qu'une facture liée vit (brouillon, émise ou réglée), comme un contrat dont la facture de
 //   l'engagement restant vit, ou un devis dont l'abonnement a une facture (réponse de Nelson du 24-12-2026, « Non, refusée
 //   tant qu'une facture vit ») ; même garde en base (garder_annulation_location_facturee). La clôture reste admise.

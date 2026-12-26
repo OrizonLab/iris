@@ -9,10 +9,11 @@ import { FactureRattachementRefuse } from './metier';
 // au financeur ; l'émission copie alors comme lieu (BG-15) le site de livraison de la location, imprimé « Adresse de
 // livraison » pour une livraison de biens (catégorie B ou M, lot RI-3 ; ./enTete.ts). Le lien est facultatif (choix par
 // défaut 2 de K-6d, à confirmer) : un rappel le propose sur le brouillon d'un client qui finance une location.
-// Refus (et mêmes gardes en base, migration 20261226000000_location_facture_financeur) : autre origine que hors affaire (400) ;
-// location introuvable, d'un autre type ou dont le financeur n'est pas le client de la facture (404, sans dire laquelle) ;
-// location annulée (409) ; fiche client du financeur devenue celle d'un particulier (409, comme à la création d'une location,
-// contratsRecurrents/financeurs.ts). La location est lue en partage : son annulation et la correction de son site, sous son
+// Refus (et mêmes gardes en base pour les trois premiers, migration 20261226000000_location_facture_financeur) : autre origine
+// que hors affaire (400) ; location introuvable, d'un autre type ou dont le financeur n'est pas le client de la facture (404,
+// sans dire laquelle) ; location annulée (409, brouillon seulement) ; fiche client du financeur devenue celle d'un particulier
+// (409, par l'API seule, comme à la création d'une location, contratsRecurrents/financeurs.ts). La location est lue en
+// partage : son annulation et la correction de son site, sous son
 // verrou exclusif, attendent la fin de la création, de la modification ou de l'émission.
 // ---------------------------------------------------------------------------------------------------------------------------
 
@@ -53,23 +54,29 @@ export async function locationLisible(tx: Prisma.TransactionClient, locationId: 
 // catégorie qui imprime l'adresse de livraison.
 export const SIGNAL_LIVRAISON_LOCATION = {
   SANS_SITE: 'Adresse de livraison absente : la location financée liée n’a pas de site de livraison ; renseignez-le sur la location (écran Contrats récurrents), sinon la facture n’imprimera que l’adresse du financeur.',
+  // Location clôturée (le lien reste admis, choix par défaut 4) : elle ne se modifie plus (REFUS_TERMINAL de la modification
+  // d'un contrat récurrent), son site ne peut plus être renseigné.
+  SANS_SITE_CLOTUREE: 'Adresse de livraison absente : la location financée liée est clôturée sans site de livraison et ne se modifie plus ; la facture n’imprimera que l’adresse du financeur.',
   SANS_LIEN: 'Ce client est le financeur d’une location financée : si cette facture lui vend le matériel d’une location, liez-la à cette location pour imprimer l’adresse de livraison chez le locataire.',
 } as const;
 // `livraisonDeBiens` : catégorie B ou M à l'émission, calculée par l'appelant (./enTete.ts, avecSignaux), qui importe ce module.
 export type BrouillonLivraison = {
   statut: string; origine: string;
-  locationFinancee: { siteLivraisonId: string | null } | null;
+  locationFinancee: { siteLivraisonId: string | null; statut: string } | null;
   client: { financeur: { _count: { contratsRecurrents: number } } | null } | null;
 };
 export function signalLivraisonLocation(piece: BrouillonLivraison, livraisonDeBiens: boolean): string | null {
   if (piece.statut !== 'BROUILLON' || piece.origine !== 'HORS_AFFAIRE' || !livraisonDeBiens) return null;
-  if (piece.locationFinancee) return piece.locationFinancee.siteLivraisonId ? null : SIGNAL_LIVRAISON_LOCATION.SANS_SITE;
+  if (piece.locationFinancee) {
+    if (piece.locationFinancee.siteLivraisonId) return null;
+    return piece.locationFinancee.statut === 'ACTIF' ? SIGNAL_LIVRAISON_LOCATION.SANS_SITE : SIGNAL_LIVRAISON_LOCATION.SANS_SITE_CLOTUREE;
+  }
   return (piece.client?.financeur?._count.contratsRecurrents ?? 0) > 0 ? SIGNAL_LIVRAISON_LOCATION.SANS_LIEN : null;
 }
 // Lecture propre au rappel : lien, site de livraison et locations non annulées dont le client est le financeur.
 export const SELECTION_SIGNAL_LIVRAISON = {
   categorieOperation: true, lignes: { select: { nature: true } },
-  locationFinancee: { select: { siteLivraisonId: true } },
+  locationFinancee: { select: { siteLivraisonId: true, statut: true } },
 } as const;
 // À joindre à la lecture du client de la pièce (client.select).
 export const SELECTION_FINANCEUR_LIVRAISON = {
