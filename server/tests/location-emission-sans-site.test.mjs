@@ -18,6 +18,9 @@
 //  - garde en base Facture_livraison_location_site_check (migration 20261226120000_emission_livraison_sans_site) : une
 //    facture émise, réglée ou annulée liée à une location, en B ou M, porte un lieu ; un avoir n'est pas visé.
 // Aucun montant ne change : les prix saisis ne servent qu'à créer des pièces valides (règle 2 : facture figée et numérotation).
+// Lot suivant (réponse de Nelson du 26-12-2026, 13:28:01 UTC : « Refuser la clôture sans adresse » ; réserve R-1066-1) : une
+// location financée ne se clôture plus sans site (location-cloture-sans-site.test.mjs) ; la location clôturée sans site de ce
+// fichier est un état hérité, posé en mode réplica.
 //
 // Requêtes HTTP réelles sur une base PostgreSQL jetable propre au fichier (banc de aides/facture-echeance.mjs : société,
 // comptes de chaque type, paramétrage comptable, mentions publiées, empreinte de toute la base). Chaque refus est vérifié par
@@ -80,7 +83,11 @@ if (!process.env.TEST_DATABASE_URL) {
       periodiciteFacturationMois: 3, terme: 'A_ECHOIR', dureeEngagementMois: 36, financeurId: d.financeur.id, numeroDossier: `TEST-CE1055-${b.suffixe()}`, loyerHt: '1234,56', ...extra,
     }, auth), 201);
     const modifierLocation = (id, corps, auth = b.par('SA')) => b.appeler('patch', `/contrats-recurrents/${id}`, { motif: 'TEST CE-1055-1 site de livraison', ...corps }, auth);
-    const cloturer = (id) => b.ok(b.appeler('patch', `/contrats-recurrents/${id}/statut`, { statut: 'TERMINE', motif: 'TEST CE-1055-1 clôture' }));
+    // Location clôturée sans site : depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC) à la carte « Location clôturée sans
+    // adresse : que faire, puisque l'émission sera bloquée ? » (« Refuser la clôture sans adresse » ; réserve R-1066-1), l'API et la
+    // base refusent cette clôture (location-cloture-sans-site.test.mjs). L'état n'existe plus qu'hérité ; le code garde pour lui
+    // son refus et son rappel propres : il est posé par une écriture directe en mode réplica (déclencheurs coupés).
+    const clotureHeritee = (id) => o.sqlReplica([['UPDATE "ContratRecurrent" SET "statut" = \'TERMINE\' WHERE "id" = $1', [id]]]);
 
     // --- Brouillons hors affaire au financeur ---
     const ARTICLE = () => ({ designation: `TEST CE-1055-1 matériel loué ${b.suffixe()}`, nature: 'ARTICLE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 });
@@ -179,14 +186,15 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // Location clôturée sans site (le lien reste admis, choix par défaut 4 de K-6d) : son site ne se renseigne plus, d'où un texte
-    // sans remède. Écarte : le texte de la location active (« Renseignez le site… », impossible ici) ; une émission admise pour
+    // sans remède. Depuis le refus de la clôture sans site (réponse de Nelson du 26-12-2026, 13:28:01 UTC), cet état n'existe plus
+    // qu'hérité : il est posé en mode réplica (clotureHeritee). Écarte : le texte de la location active (« Renseignez le site… », impossible ici) ; une émission admise pour
     // une location qui n'est plus active (lecture « clôturée = hors du refus ») ; un refus qui ne vaudrait que pour un brouillon
     // créé après la clôture.
-    test('location clôturée sans site : refus 409 au texte propre (B déduite, B et M choisies), brouillon créé avant ou après la clôture, rappel « clôturée », rien d’écrit ; S choisie : admise, sans lieu', async () => {
+    test('location clôturée sans site (état hérité, posé en mode réplica) : refus 409 au texte propre (B déduite, B et M choisies), brouillon créé avant ou après la clôture, rappel « clôturée », rien d’écrit ; S choisie : admise, sans lieu', async () => {
       const d = await dossier('refus, clôturée');
       const location = await creerLocation(d);
       const avant = await brouillon(d.financeurClient, location.id);
-      await cloturer(location.id);
+      await clotureHeritee(location.id);
       const cas = [
         ['B déduite, brouillon d’avant la clôture', avant],
         ['B déduite, brouillon d’après la clôture', await brouillon(d.financeurClient, location.id)],
@@ -354,7 +362,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const sansSite = await creerLocation(d);
       const avecSite = await creerLocation(d, { siteLivraisonId: d.siteFr.id });
       const close = await creerLocation(d);
-      await cloturer(close.id);
+      await clotureHeritee(close.id);
       const emise = await b.emise((await brouillon(d.financeurClient, avecSite.id)).id);
       const avoir = (await b.ok(b.avoirTotal(emise.id))).avoir;
       const emiseS = await b.emise((await brouillon(d.financeurClient, sansSite.id, { lignes: [PRESTATION()] })).id);

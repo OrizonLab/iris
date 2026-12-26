@@ -193,7 +193,7 @@ export default function ContratRecurrentDetail() {
     {dialogue && <DialogueMotif
       titre={dialogue === 'TERMINE' ? 'Clôturer le contrat récurrent' : 'Annuler le contrat récurrent'}
       aide={location
-        ? (dialogue === 'TERMINE' ? 'Le contrat passera « Terminé » et ne se modifiera plus.' : 'Le contrat passera « Annulé » et ne se modifiera plus ; son numéro de dossier pourra resservir pour une autre location du même financeur.')
+        ? (dialogue === 'TERMINE' ? 'Le contrat passera « Terminé » et ne se modifiera plus. Une location financée ne se clôture qu’avec son site de livraison.' : 'Le contrat passera « Annulé » et ne se modifiera plus ; son numéro de dossier pourra resservir pour une autre location du même financeur.')
         : dialogue === 'TERMINE' && resilie && contrat.resiliationJusquAuTerme === true
         ? 'Le contrat passera « Terminé » et ne se modifiera plus. La date d’effet de la résiliation doit être atteinte, la facture de l’engagement restant doit être émise (sauf s’il n’y a rien à facturer jusqu’au terme), et aucune facture ne doit couvrir un jour après le terme de l’engagement. Ses lignes encore ouvertes prendront pour date de fin le terme (la veille de leur début pour une ligne qui commence après) ; une ligne déjà clôturée garde sa date. Un contrat de maintenance actif ou suspendu rattaché doit d’abord être détaché ou clôturé.'
         : dialogue === 'TERMINE' && resilie

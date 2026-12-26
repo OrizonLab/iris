@@ -25,6 +25,7 @@
 import assert from 'node:assert/strict';
 import test, { describe } from 'node:test';
 import { ADMINISTRATION, ASSISTANTES, AUTRES_TYPES, REFUS as REFUS_BANC, banc, fr } from './aides/facture-echeance.mjs';
+import { outilsFe2c } from './aides/en-tete-facture.mjs';
 
 const TITRE = 'Lot K-6d-2 : rappel de l’adresse de livraison pour un brouillon de natures mêlées sans catégorie (R-1055-1, point 3) ; registre et fiche client lus par les écrans';
 
@@ -50,6 +51,7 @@ if (!process.env.TEST_DATABASE_URL) {
 } else {
   describe(TITRE, () => {
     const b = banc('k6d2');
+    const o = outilsFe2c(b);
     const ADMIS = [...ADMINISTRATION, ...ASSISTANTES];
 
     // --- Dossier : un financeur (fiche client complète), un locataire et son site de livraison ---
@@ -123,10 +125,14 @@ if (!process.env.TEST_DATABASE_URL) {
       const d = await dossier('mêlées');
       const sansSite = await creerLocation(d);
       const avecSite = await creerLocation(d, { siteLivraisonId: d.site.id });
+      // Location clôturée sans site : depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC, « Refuser la clôture sans adresse » ;
+      // réserve R-1066-1), l'API et la base refusent cette clôture ; l'état n'existe plus qu'hérité, posé ici en mode réplica
+      // (déclencheurs coupés), le code gardant le rappel « clôturée » pour lui.
       const close = await creerLocation(d);
-      await changerStatut(close.id, 'TERMINE');
+      await o.sqlReplica([['UPDATE "ContratRecurrent" SET "statut" = \'TERMINE\' WHERE "id" = $1', [close.id]]]);
+      // Seule location d'un financeur, clôturée avec son site (la clôture l'exige) : le rappel du lien n'en dépend pas.
       const dClose = await dossier('mêlées, seule location clôturée');
-      await changerStatut((await creerLocation(dClose)).id, 'TERMINE');
+      await changerStatut((await creerLocation(dClose, { siteLivraisonId: dClose.site.id })).id, 'TERMINE');
       const dAnnulee = await dossier('mêlées, seule location annulée');
       await changerStatut((await creerLocation(dAnnulee)).id, 'ANNULE');
       const ordinaire = await b.nouveauClient('K-6d-2 client ordinaire');

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { randomInt } from 'node:crypto';
 import type { APIRequestContext, Dialog, Locator, Page, Request } from '@playwright/test';
 import { test, expect, dateDuJour, horsDuPassageDeMinuit, jetonPour } from './fixtures';
@@ -46,6 +47,32 @@ function outilsApi(request: APIRequestContext, token: string) {
 }
 type Api = ReturnType<typeof outilsApi>;
 const suffixeUnique = () => `${Date.now()}-${randomInt(1_000_000)}`;
+
+// Location clôturée sans site : depuis la réponse de Nelson du 26-12-2026 (13:28:01 UTC) à la carte « Location clôturée sans
+// adresse : que faire, puisque l'émission sera bloquée ? » (« Refuser la clôture sans adresse » ; réserve R-1066-1), l'API et la
+// base refusent cette clôture (location-cloture-sans-site.spec.ts). L'état n'existe plus qu'hérité ; le code garde pour lui son
+// refus et son rappel propres : il est posé par une écriture directe en mode réplica (déclencheurs coupés), sur la base des
+// parcours (E2E_DATABASE_URL), comme le vieillissement de contrats-recurrents-augmentation-pose.spec.ts.
+type ResultatSql = { rowCount: number | null };
+type ClientPg = { connect(): Promise<void>; query(texte: string, valeurs?: unknown[]): Promise<ResultatSql>; end(): Promise<void> };
+// Pilote PostgreSQL du serveur : le client n'en dépend pas.
+const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
+async function clotureHeritee(locationId: string) {
+  expect(process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL vise la base des parcours').toBeTruthy();
+  const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
+  await pg.connect();
+  try {
+    await pg.query('BEGIN');
+    await pg.query('SET LOCAL session_replication_role = replica');
+    expect((await pg.query('UPDATE "ContratRecurrent" SET "statut" = \'TERMINE\' WHERE "id" = $1 AND "type" = \'LOCATION\' AND "siteLivraisonId" IS NULL', [locationId])).rowCount).toBe(1);
+    await pg.query('COMMIT');
+  } catch (erreur) {
+    await pg.query('ROLLBACK').catch(() => undefined);
+    throw erreur;
+  } finally {
+    await pg.end();
+  }
+}
 
 // Dossier : un financeur (fiche client professionnelle complète), un locataire et son site de livraison.
 async function dossier(a: Api, creerClient: (libelle: string, avecSite?: boolean) => Promise<Client>, libelle: string) {
@@ -253,18 +280,20 @@ test.describe('Refus de l’émission d’une facture de matériel au financeur 
     expect(erreursPage, 'aucune erreur de la page').toEqual([]);
   });
 
-  // Une assistante technique, sur une location clôturée sans site (son site ne se renseigne plus) : une facture S liée s'émet
+  // Une assistante technique, sur une location clôturée sans site (son site ne se renseigne plus ; état hérité, posé en mode
+  // réplica depuis le refus de la clôture sans site du 26-12-2026) : une facture S liée s'émet
   // (message de succès), puis « Émettre » sur le brouillon B affiche le refus propre à la location clôturée, à la place du message
   // de succès, sans confirmation ni requête. Lectures écartées : le texte de la location active (remède impossible) ; un refus
   // réservé à l'administration ; un message de succès laissé à côté du refus ; une confirmation demandée.
-  test('assistante technique, location clôturée sans site : facture S émise, puis « Émettre » sur le brouillon B affiche le refus propre à la location clôturée à la place du succès, sans confirmation ni requête ; le brouillon reste brouillon', async ({ connexion, request, session, creerClient }) => {
+  test('assistante technique, location clôturée sans site (état hérité) : facture S émise, puis « Émettre » sur le brouillon B affiche le refus propre à la location clôturée à la place du succès, sans confirmation ni requête ; le brouillon reste brouillon', async ({ connexion, request, session, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
     const suffixe = suffixeUnique();
     const d = await dossier(a, creerClient, `clôturée ${suffixe}`);
     const location = await creerLocation(a, d, `Traceur CE1055 clôturé ${suffixe}`);
-    await a.envoyer('patch', `/contrats-recurrents/${location.id}/statut`, { statut: 'TERMINE', motif: `Clôture du parcours CE1055 ${suffixe}` });
+    await clotureHeritee(location.id);
+    expect(await a.lire<Location>(`/contrats-recurrents/${location.id}`), 'location clôturée sans site, relue par l’API').toMatchObject({ statut: 'TERMINE', siteLivraisonId: null });
     const assistante = await a.envoyer<{ id: string }>('post', '/users', { email: `ce1055.at.${suffixe}@iris.test`, name: `Assistante CE1055 ${suffixe}`, role: 'ASSISTANTE_TECHNIQUE' });
     // Brouillons de l'assistante (créés avec son jeton : ceux de l'administration ne sont pas dans sa liste).
     const aAt = outilsApi(request, jetonPour(assistante.id));

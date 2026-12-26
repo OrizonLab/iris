@@ -28,7 +28,7 @@ export const REFUS_SITE_LIVRAISON_INTROUVABLE = 'Site de livraison introuvable p
 // refusLivraisonLocation). Refus de l'API (PATCH /api/contrats-recurrents/:id/statut) et garde en base
 // (garder_cloture_location_site, migration 20261226140000_cloture_location_sans_site). L'annulation n'est pas visée.
 export const REFUS_CLOTURE_LOCATION_SANS_SITE = 'Une location financée ne se clôture qu’avec son site de livraison : renseignez-le sur la location (« Modifier »), puis clôturez-la. Une location clôturée ne se modifie plus.';
-export const REFUS_ANNULATION_LOCATION_FACTUREE = 'Cette location a une facture au financeur non annulée : retirez le lien de son brouillon (écran Factures), ou annulez par un avoir la facture émise. La location peut aussi se clôturer.';
+export const REFUS_ANNULATION_LOCATION_FACTUREE = 'Cette location a une facture au financeur non annulée : retirez le lien de son brouillon (écran Factures), ou annulez par un avoir la facture émise. La location peut aussi se clôturer, une fois son site de livraison renseigné.';
 
 export async function siteDuLocataire(tx: Prisma.TransactionClient, siteId: string, clientId: string): Promise<boolean> {
   return (await tx.clientSite.count({ where: { id: siteId, clientId } })) > 0;
