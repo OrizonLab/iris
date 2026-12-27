@@ -1025,6 +1025,8 @@ CLE-TOUS-SCOPES | DELETE /api/intervenants/:id | inexistant | défaut | 401 « S
 CLE-TOUS-SCOPES | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | DELETE /api/users/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/achats | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
@@ -1125,6 +1127,8 @@ CLE-TOUS-SCOPES | GET /api/planning/events | — | défaut | 401 « Session expi
 CLE-TOUS-SCOPES | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/planning/types | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/plans-commerciaux | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/registry/companies | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/stats/chantiers-repartition | — | défaut | 401 « Session expirée ou invalide »
@@ -1158,6 +1162,7 @@ CLE-TOUS-SCOPES | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant 
 CLE-TOUS-SCOPES | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -1247,6 +1252,9 @@ CLE-TOUS-SCOPES | POST /api/mentions-legales/:version/publier | version=999 | d�
 CLE-TOUS-SCOPES | POST /api/planning/events | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/planning/types | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/plans-commerciaux | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/plans-commerciaux/attributions | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/users | — | défaut | 401 « Session expirée ou invalide »
@@ -1279,6 +1287,7 @@ CLE-TOUS-SCOPES | PUT /api/modules | — | défaut | 401 « Session expirée ou 
 CLE-TOUS-SCOPES | PUT /api/parametres | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/parametres/remuneration | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PUT /api/plans-commerciaux/reglages | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Session expirée ou invalide »
 COM | DELETE /api/v1/catalogue/:family/:id | inexistant | défaut | 401 « Clé API Iris requise »
 COM | DELETE /api/v1/clients/:id | inexistant | défaut | 401 « Clé API Iris requise »

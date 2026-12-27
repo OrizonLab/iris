@@ -15,6 +15,10 @@ AC | DELETE /api/planning/events/:id | affectation-evenement | défaut | 403 « 
 AC | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
 AC | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. » inchangé
+AC | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AC | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+AC | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AC | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -307,6 +311,10 @@ AD | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 éc
 AD | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 AD | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+AD | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Vous ne pouvez pas supprimer votre propre compte. » inchangé
 AD | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
 AD | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
@@ -599,6 +607,10 @@ AD-COM | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200
 AD-COM | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AD-COM | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 AD-COM | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+AD-COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD-COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD-COM | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AD-COM | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | DELETE /api/users/:id | compte-administrateur | défaut | 200 écrit (Chantier,JournalAdministration,User)
 AD-COM | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
 AD-COM | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
@@ -891,6 +903,10 @@ AT | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 éc
 AT | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 AT | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 AT | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+AT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+AT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+AT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1183,6 +1199,10 @@ COM | DELETE /api/planning/events/:id | affectation-evenement | défaut | 403 «
 COM | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
 COM | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte commercial. » inchangé
+COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+COM | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+COM | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1475,6 +1495,10 @@ CPT | DELETE /api/planning/events/:id | affectation-evenement | défaut | 403 «
 CPT | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -1767,6 +1791,10 @@ CPT-FINANCE | DELETE /api/planning/events/:id | affectation-evenement | défaut 
 CPT-FINANCE | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
 CPT-FINANCE | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte comptable. » inchangé
+CPT-FINANCE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT-FINANCE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT-FINANCE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CPT-FINANCE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2059,6 +2087,10 @@ CT | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 éc
 CT | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 404 « Affectation introuvable. » inchangé
 CT | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 CT | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+CT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2351,6 +2383,10 @@ CT-N1 | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 
 CT-N1 | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 404 « Affectation introuvable. » inchangé
 CT-N1 | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 404 « Affectation introuvable. » inchangé
 CT-N1 | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+CT-N1 | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT-N1 | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT-N1 | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+CT-N1 | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2643,6 +2679,10 @@ DC | DELETE /api/planning/events/:id | affectation-evenement | défaut | 403 « 
 DC | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
 DC | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte directeur commercial. » inchangé
+DC | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+DC | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+DC | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+DC | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -2935,6 +2975,10 @@ DIR | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 é
 DIR | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 DIR | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 DIR | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+DIR | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+DIR | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+DIR | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+DIR | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | DELETE /api/users/:id | compte-administrateur | défaut | 200 écrit (Chantier,JournalAdministration,User)
 DIR | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
 DIR | DELETE /api/users/:id | compte-superadmin | défaut | 404 « Utilisateur introuvable. » inchangé
@@ -3227,6 +3271,10 @@ RESP | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 �
 RESP | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 404 « Affectation introuvable. » inchangé
 RESP | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 404 « Affectation introuvable. » inchangé
 RESP | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+RESP | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -3519,6 +3567,10 @@ RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | affectation-evenement | d�
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 404 « Affectation introuvable. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 404 « Affectation introuvable. » inchangé
 RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -3811,6 +3863,10 @@ SA | DELETE /api/planning/events/:id | affectation-evenement | défaut | 200 éc
 SA | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 200 écrit (InterventionAffectation,JournalSaisieChantier,PlanningEvent,_PlanningEventIntervenants)
 SA | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 409 « Suppression impossible : cette projection est liée à une intervention SAV. Modifiez ou annulez le dossier SAV. » inchangé
 SA | DELETE /api/planning/types/:id | type-planning | défaut | 409 « Suppression impossible : 1 affectation(s) du planning utilisent ce type. » inchangé
+SA | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 200 écrit (JournalAdministration,VersionPlanCommercial)
+SA | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 409 « Une version déjà en vigueur ou passée ne se supprime pas : créez une nouvelle version à partir d’une date à venir. » inchangé
+SA | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 204 écrit (AttributionPlanCommercial,JournalAdministration)
+SA | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 409 « Une attribution déjà en vigueur ou passée ne se supprime pas : attribuez un autre plan à partir d’une date à venir. » inchangé
 SA | DELETE /api/users/:id | compte-administrateur | défaut | 200 écrit (Chantier,JournalAdministration,User)
 SA | DELETE /api/users/:id | compte-commercial | défaut | 200 écrit (Chantier,JournalAdministration,User)
 SA | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Vous ne pouvez pas supprimer votre propre compte. » inchangé
@@ -4103,6 +4159,10 @@ TECH | DELETE /api/planning/events/:id | affectation-evenement | défaut | 403 �
 TECH | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé
@@ -4395,6 +4455,10 @@ TECH-SANS-FICHE | DELETE /api/planning/events/:id | affectation-evenement | déf
 TECH-SANS-FICHE | DELETE /api/planning/events/:id | projection-intervention-affaire-annulee | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/planning/events/:id | projection-intervention-chantier-ct | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
 TECH-SANS-FICHE | DELETE /api/planning/types/:id | type-planning | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. » inchangé
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | version-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-a-venir | défaut | 403 « Accès réservé au super administrateur » inchangé
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/attributions/:id | attribution-plan-du-jour | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | DELETE /api/users/:id | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | DELETE /api/users/:id | compte-commercial | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | DELETE /api/users/:id | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs » inchangé

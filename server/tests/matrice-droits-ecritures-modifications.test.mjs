@@ -347,6 +347,21 @@ const CORPS = {
     { nom: 'bornes de l’engagement resserrées', corps: () => ({ engagementMinMois: 24, engagementMaxMois: 36 }) },
   ],
   'PUT /api/parametres/remuneration': (_cible, d) => [{ nom: 'barèmes relus, libellé changé', corps: () => ({ ...d.remuneration, libelleBaremeReduit: 'TEST Barème réduit de la matrice' }) }],
+  // --- Plans commerciaux versionnés (lot I-1a, #1080 ; réponses de Nelson du 27-12-2026, Q-I-1 « versions datées » ; écriture
+  // du super administrateur seul). Dates en JJ-MM-AAAA au jour de la société, lu au moment du cas. Création d'un plan avec sa
+  // première version du jour ; renommage du plan du jeu de données (écrit), et sa désactivation, refusée tant qu'il est attribué
+  // (attribution du jour à AD-COM : 409) ; nouvelle version dans dix jours (le jeu n'en porte qu'au jour même et dans cinq jours) ;
+  // attribution du plan à AD-COM dans sept jours (le jeu lui retire le plan dans trois jours : l'attribution change, donc s'écrit).
+  // Barème standard d'une seule tranche, sans plafond, comme le jeu, et barème réduit vide (un tableau est exigé) ; les montants
+  // absents valent zéro. Les montants sont prouvés par
+  // plans-commerciaux.test.mjs, et non par cette matrice. ---
+  'POST /api/plans-commerciaux': () => [{ nom: 'nom et première version du jour', corps: () => ({ nom: 'TEST Plan commercial créé par la matrice', version: { dateEffet: jourSociete(0), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }) }],
+  'PATCH /api/plans-commerciaux/:id': () => [
+    { nom: 'nom', corps: () => ({ nom: 'TEST Plan commercial matrice renommé' }) },
+    { nom: 'actif=non, plan attribué', s: true, corps: () => ({ actif: false }) },
+  ],
+  'POST /api/plans-commerciaux/:id/versions': () => [{ nom: 'version à venir', corps: () => ({ dateEffet: jourSociete(10), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] }) }],
+  'POST /api/plans-commerciaux/attributions': (_cible, d) => [{ nom: 'plan du jeu à AD-COM, à venir', corps: () => ({ commercialId: d.comptes['AD-COM'].id, planId: cibleDe('plan-commercial', 'plan-commercial').ids.id, dateEffet: jourSociete(7) }) }],
   'PUT /api/modules': () => [{ nom: 'modeEnvoi=MESSAGERIE', corps: () => ({ modeEnvoi: 'MESSAGERIE' }) }],
   'PUT /api/company': () => [{ nom: 'identité, téléphone changé', corps: () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }) }],
   'PUT /api/company/logo': () => [{ nom: 'logo JPEG', corps: () => ({ fichier: `data:image/jpeg;base64,${LOGO.toString('base64')}` }) }],
@@ -838,11 +853,12 @@ if (!TEST_DATABASE_URL) {
     // de la date d'effet d'une résiliation notée (101, dont 88 jouées) ; lot K-3b-3 : la confirmation notée de la résiliation et
     // son annulation (103, dont 90 jouées) ; lot K-6a : l'ajout d'un financeur et sa désactivation ou réactivation (105, dont 92
     // jouées) ; lot J-2a (#1065) : la liste du roulement des astreintes, la proposition, le changement de technicien et l'échange
-    // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées).
-    testPrepare('périmètre : les 110 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 110, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées) ; lot I-1a (#1080) : la création
+    // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées).
+    testPrepare('périmètre : les 114 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 114, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 97, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 101, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

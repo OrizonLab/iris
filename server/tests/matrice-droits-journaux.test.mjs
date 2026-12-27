@@ -829,6 +829,20 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'POST /api/astreintes/publication', SANS_CIBLE, 'défaut', corpsVide, { source: 'nouvelle' });
       }
 
+      // Plans commerciaux versionnés (lot I-1a, #1080 ; réponses de Nelson du 27-12-2026, Q-I-1 « versions datées », Q-I-3 « un seul
+      // jour de coupure pour la société ») : création d'un plan avec sa première version, renommage, nouvelle version, suppression
+      // d'une version à venir, attribution et suppression d'une attribution à venir, au journal des paramètres et des droits (domaine
+      // REGLAGES, type REMUNERATION), au nom du super administrateur, seul à les écrire. Corps de 5a et 5b. Les réglages des
+      // commissions (route (c), jamais jouée en 5a ni en 5b) : fait générateur et jour de coupure posés, alors vides. Les montants
+      // des versions, en base et dans l'entrée, sont prouvés par plans-commerciaux.test.mjs.
+      ajouter(SA, 'POST /api/plans-commerciaux', SANS_CIBLE, 'défaut, corps nom et première version du jour', () => ({ nom: 'TEST Plan commercial créé par la matrice des journaux', version: { dateEffet: jourSociete(0), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }));
+      ajouter(SA, 'PATCH /api/plans-commerciaux/:id', 'plan-commercial', 'défaut, corps nom', () => ({ nom: 'TEST Plan commercial renommé par la matrice des journaux' }));
+      ajouter(SA, 'POST /api/plans-commerciaux/:id/versions', 'plan-commercial', 'défaut, corps version à venir', () => ({ dateEffet: jourSociete(10), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] }));
+      ajouter(SA, 'DELETE /api/plans-commerciaux/:id/versions/:versionId', 'version-plan-a-venir', 'défaut', corpsVide);
+      ajouter(SA, 'POST /api/plans-commerciaux/attributions', SANS_CIBLE, 'défaut, corps plan du jeu à AD-COM, à venir', () => ({ commercialId: C['AD-COM'].id, planId: id('plan-commercial', 'plan-commercial'), dateEffet: jourSociete(7) }));
+      ajouter(SA, 'DELETE /api/plans-commerciaux/attributions/:id', 'attribution-plan-a-venir', 'défaut', corpsVide);
+      ajouter(SA, 'PUT /api/plans-commerciaux/reglages', SANS_CIBLE, 'défaut, corps fait générateur et jour de coupure', () => ({ faitGenerateur: 'COMMANDE', jourCoupure: 20 }), { source: 'nouvelle' });
+
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.
       for (const compte of [SA, 'AD', 'DIR']) {

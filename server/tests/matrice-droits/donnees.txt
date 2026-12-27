@@ -1279,6 +1279,19 @@ AD | GET /api/planning/interventions-a-planifier | — | défaut | éléments []
 AD | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 AD | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 AD | GET /api/planning/types | — | défaut | éléments [] | type-planning
+AD | GET /api/plans-commerciaux | — | défaut | clés . | attributions, commerciaux, jour, plans, reglages
+AD | GET /api/plans-commerciaux | — | défaut | clés .attributions[] | commercial, createdAt, dateEffet, id, plan
+AD | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commercial | actif, id, name
+AD | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
+AD | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
+AD | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
+AD | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
+AD | GET /api/plans-commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
+AD | GET /api/plans-commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
+AD | GET /api/plans-commerciaux | — | défaut | éléments .plans[] | plan-commercial
+AD | GET /api/plans-commerciaux | — | défaut | éléments .plans[].versions[] | version-plan-a-venir, version-plan-du-jour
 AD | GET /api/reglements | — | défaut | clés . | items, page, pageSize, total
 AD | GET /api/reglements | — | défaut | clés .items[] | affectations, client, clientId, contrepasseLe, contrepassePar, contrepasseParId, createdAt, createdBy, createdById, dateReglement, id, montant, motifContrepassation, moyen, reference, statut
 AD | GET /api/reglements | — | défaut | clés .items[].affectations[] | facture, id, montant
@@ -2496,6 +2509,28 @@ AD-COM | GET /api/planning/interventions-a-planifier | — | défaut | élément
 AD-COM | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 AD-COM | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 AD-COM | GET /api/planning/types | — | défaut | éléments [] | type-planning
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés . | attributions, commerciaux, jour, plans, reglages
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .attributions[] | commercial, createdAt, dateEffet, id, plan
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commercial | actif, id, name
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD-COM | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
+AD-COM | GET /api/plans-commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
+AD-COM | GET /api/plans-commerciaux | — | défaut | éléments .plans[] | plan-commercial
+AD-COM | GET /api/plans-commerciaux | — | défaut | éléments .plans[].versions[] | version-plan-a-venir, version-plan-du-jour
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés . | attribution, attributionsAVenir, jour, version, versionsAVenir
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attribution | dateEffet, plan
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attribution.plan | id, nom
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attributionsAVenir[] | dateEffet, plan
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .version | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .version.baremeStandard[] | plafond, taux
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .versionsAVenir[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .versionsAVenir[].baremeStandard[] | plafond, taux
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .versionsAVenir[] | version-plan-a-venir
 AD-COM | GET /api/reglements | — | défaut | clés . | items, page, pageSize, total
 AD-COM | GET /api/reglements | — | défaut | clés .items[] | affectations, client, clientId, contrepasseLe, contrepassePar, contrepasseParId, createdAt, createdBy, createdById, dateReglement, id, montant, motifContrepassation, moyen, reference, statut
 AD-COM | GET /api/reglements | — | défaut | clés .items[].affectations[] | facture, id, montant
@@ -3940,6 +3975,9 @@ COM | GET /api/modules | — | astreintesActives=non | valeurs | planningActif=o
 COM | GET /api/modules | — | défaut | clés . | astreintesActives, astreintesActivesGlobal, libelleBaremeReduit, modeEnvoi, planningActif, planningActifGlobal
 COM | GET /api/modules | — | défaut | valeurs | planningActif=oui ; planningActifGlobal=oui ; astreintesActives=oui ; astreintesActivesGlobal=oui
 COM | GET /api/modules | — | planningActif=non | valeurs | planningActif=non ; planningActifGlobal=non ; astreintesActives=oui ; astreintesActivesGlobal=oui
+COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés . | attribution, attributionsAVenir, jour, version, versionsAVenir
+COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .attributionsAVenir[] | (aucun)
+COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .versionsAVenir[] | (aucun)
 COM | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
 COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
 COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
@@ -5901,6 +5939,19 @@ DIR | GET /api/planning/interventions-a-planifier | — | défaut | éléments [
 DIR | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 DIR | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 DIR | GET /api/planning/types | — | défaut | éléments [] | type-planning
+DIR | GET /api/plans-commerciaux | — | défaut | clés . | attributions, commerciaux, jour, plans, reglages
+DIR | GET /api/plans-commerciaux | — | défaut | clés .attributions[] | commercial, createdAt, dateEffet, id, plan
+DIR | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commercial | actif, id, name
+DIR | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
+DIR | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
+DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
+DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
+DIR | GET /api/plans-commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+DIR | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
+DIR | GET /api/plans-commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
+DIR | GET /api/plans-commerciaux | — | défaut | éléments .plans[] | plan-commercial
+DIR | GET /api/plans-commerciaux | — | défaut | éléments .plans[].versions[] | version-plan-a-venir, version-plan-du-jour
 DIR | GET /api/reglements | — | défaut | clés . | items, page, pageSize, total
 DIR | GET /api/reglements | — | défaut | clés .items[] | affectations, client, clientId, contrepasseLe, contrepassePar, contrepasseParId, createdAt, createdBy, createdById, dateReglement, id, montant, motifContrepassation, moyen, reference, statut
 DIR | GET /api/reglements | — | défaut | clés .items[].affectations[] | facture, id, montant
@@ -7440,6 +7491,19 @@ SA | GET /api/planning/interventions-a-planifier | — | défaut | éléments []
 SA | GET /api/planning/share | — | défaut | clés . | active, published, token, updatedAt
 SA | GET /api/planning/types | — | défaut | clés [] | couleur, createdAt, id, nom, updatedAt
 SA | GET /api/planning/types | — | défaut | éléments [] | type-planning
+SA | GET /api/plans-commerciaux | — | défaut | clés . | attributions, commerciaux, jour, plans, reglages
+SA | GET /api/plans-commerciaux | — | défaut | clés .attributions[] | commercial, createdAt, dateEffet, id, plan
+SA | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commercial | actif, id, name
+SA | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
+SA | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
+SA | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
+SA | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif
+SA | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
+SA | GET /api/plans-commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+SA | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
+SA | GET /api/plans-commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
+SA | GET /api/plans-commerciaux | — | défaut | éléments .plans[] | plan-commercial
+SA | GET /api/plans-commerciaux | — | défaut | éléments .plans[].versions[] | version-plan-a-venir, version-plan-du-jour
 SA | GET /api/reglements | — | défaut | clés . | items, page, pageSize, total
 SA | GET /api/reglements | — | défaut | clés .items[] | affectations, client, clientId, contrepasseLe, contrepassePar, contrepasseParId, createdAt, createdBy, createdById, dateReglement, id, montant, motifContrepassation, moyen, reference, statut
 SA | GET /api/reglements | — | défaut | clés .items[].affectations[] | facture, id, montant

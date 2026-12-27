@@ -3547,6 +3547,8 @@ SA | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-archive-suite-a
 SA | PATCH /api/interventions/:id/couts/:type/:coutId | materiel-suite-affaire-close | défaut, corps montantHT et motif | 200 écrit (CoutInterventionAchat,JournalSaisieChantier)
 SA | PATCH /api/planning/share | — | défaut, corps active=non | 200 écrit (JournalAdministration,PlanningPublicShare)
 SA | PATCH /api/planning/share | — | défaut, corps active=oui | 200 écrit (PlanningPublicShare)
+SA | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut, corps actif=non, plan attribué | 409 « Ce plan est attribué à un commercial, aujourd’hui ou à une date à venir : attribuez-lui un autre plan avant de le désactiver. » inchangé
+SA | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut, corps nom | 200 écrit (JournalAdministration,PlanCommercial)
 SA | POST /api/achats/:id/restaurer | achat-archive-chantier-ct | défaut, corps motif de restauration | 200 écrit (AchatReel,JournalSaisieChantier)
 SA | POST /api/achats/:id/restaurer | achat-chantier-autre | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
 SA | POST /api/achats/:id/restaurer | achat-chantier-ct | défaut, corps motif de restauration | 409 « Cet achat est déjà actif. » inchangé
@@ -3727,6 +3729,9 @@ SA | POST /api/planning/events | chantierId=chantier-tech-branche-resp | défaut
 SA | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
+SA | POST /api/plans-commerciaux | — | défaut, corps nom et première version du jour | 201 écrit (JournalAdministration,PlanCommercial,VersionPlanCommercial)
+SA | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut, corps version à venir | 201 écrit (JournalAdministration,VersionPlanCommercial)
+SA | POST /api/plans-commerciaux/attributions | — | défaut, corps plan du jeu à AD-COM, à venir | 201 écrit (AttributionPlanCommercial,JournalAdministration)
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)
 SA | POST /api/users | — | défaut, corps compte commercial, accesFinance=oui | 201 écrit (JournalAdministration,User) ; accesFinance=oui
 SA | POST /api/users | — | défaut, corps role=SUPERADMIN | 201 écrit (JournalAdministration,User)

@@ -516,6 +516,25 @@ export const ROUTES_SESSION = {
   'GET /api/stats/fournisseurs': L(),
   'GET /api/stats/types-chantiers': L(),
   'GET /api/stats/commerciaux': L(),
+  // Plans commerciaux (lot (i), sous-lot I-1a ; cadrage #1080, réponses de Nelson du 27-12-2026, règle 10 : écritures par le super
+  // administrateur, lecture par l'administration, le commercial lit son plan) : session seulement, aucune route /api/v1. La liste
+  // (requireAdmin) et « mon plan » (commercial ou « aussi commercial », 403 sinon) sont des lectures. La création d'un plan,
+  // l'attribution (corps vide : 400 du nom ou de la date d'effet, sans écriture), le renommage ou l'activation (corps vide : rien ne
+  // change, aucune écriture) et la nouvelle version (corps vide : 400 de la date d'effet) sont des (a). La suppression d'une
+  // version à venir et celle d'une attribution à venir s'exécutent sans corps : (b), sur les cibles du jeu de données (version à
+  // venir et première version du jour ; attribution à venir et attribution du jour). Les réglages du fait générateur et du jour de
+  // coupure refusent le corps vide (400, rien n'est écrit, depuis la correction de #1081) : classés (c) par exception à la règle
+  // de classement en tête de fichier (une écriture qu'un corps vide n'exécute pas est en (a)), à reclasser en (a). Leurs règles,
+  // refus et journaux sont éprouvés par plans-commerciaux.test.mjs.
+  'GET /api/plans-commerciaux': L(),
+  'GET /api/plans-commerciaux/mon-plan': L(),
+  'POST /api/plans-commerciaux': A(),
+  'PATCH /api/plans-commerciaux/:id': A('plan-commercial'),
+  'POST /api/plans-commerciaux/:id/versions': A('plan-commercial'),
+  'DELETE /api/plans-commerciaux/:id/versions/:versionId': B('version-plan-commercial'),
+  'POST /api/plans-commerciaux/attributions': A(),
+  'DELETE /api/plans-commerciaux/attributions/:id': B('attribution-plan-commercial'),
+  'PUT /api/plans-commerciaux/reglages': C3(),
   // --- Analyse d'un chantier (bouchon 410) ---
   'POST /api/chantiers/:id/analyze': A('chantier'),
 };

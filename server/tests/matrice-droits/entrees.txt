@@ -43,6 +43,8 @@ AC | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non 
 AC | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/achats | — | défaut | 200
 AC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -352,6 +354,8 @@ AC | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admin
 AC | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 AC | GET /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | GET /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 AC | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -503,6 +507,8 @@ AC | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Accès non a
 AC | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+AC | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 AC | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AC | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AC | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -863,6 +869,10 @@ AC | POST /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 AC | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 AC | POST /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | POST /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -963,6 +973,7 @@ AC | PUT /api/planning/types/:id | inexistant | défaut | 403 « Accès non auto
 AC | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | PUT /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte assistante commerciale. »
 AC | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Accès non autorisé pour un compte assistante commerciale. »
+AC | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AC | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AC | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -1014,6 +1025,8 @@ AD | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation
 AD | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 AD | GET /api/achats | — | défaut | 200
 AD | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -1323,6 +1336,8 @@ AD | GET /api/planning/share | — | défaut | 200
 AD | GET /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | GET /api/planning/types | — | défaut | 200
 AD | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | GET /api/plans-commerciaux | — | défaut | 200
+AD | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 AD | GET /api/registry/companies | — | défaut | 400
 AD | GET /api/reglements | — | défaut | 200
 AD | GET /api/stats/chantiers-repartition | — | défaut | 200
@@ -1474,6 +1489,8 @@ AD | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectation 
 AD | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | PATCH /api/planning/share | — | défaut | 400
 AD | PATCH /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AD | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -1834,6 +1851,10 @@ AD | POST /api/planning/share | — | défaut | 200 écrit
 AD | POST /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 AD | POST /api/planning/types | — | défaut | 400
 AD | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/reglements | — | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
@@ -1934,6 +1955,7 @@ AD | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événem
 AD | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD | PUT /api/planning/types/:id | type-planning | défaut | 200
 AD | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -1985,6 +2007,8 @@ AD-COM | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affecta
 AD-COM | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AD-COM | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 AD-COM | GET /api/achats | — | défaut | 200
 AD-COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -2294,6 +2318,8 @@ AD-COM | GET /api/planning/share | — | défaut | 200
 AD-COM | GET /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | GET /api/planning/types | — | défaut | 200
 AD-COM | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | GET /api/plans-commerciaux | — | défaut | 200
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | 200
 AD-COM | GET /api/registry/companies | — | défaut | 400
 AD-COM | GET /api/reglements | — | défaut | 200
 AD-COM | GET /api/stats/chantiers-repartition | — | défaut | 200
@@ -2445,6 +2471,8 @@ AD-COM | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectat
 AD-COM | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | PATCH /api/planning/share | — | défaut | 400
 AD-COM | PATCH /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -2805,6 +2833,10 @@ AD-COM | POST /api/planning/share | — | défaut | 200 écrit
 AD-COM | POST /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 AD-COM | POST /api/planning/types | — | défaut | 400
 AD-COM | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/reglements | — | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 AD-COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
@@ -2905,6 +2937,7 @@ AD-COM | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'év�
 AD-COM | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AD-COM | PUT /api/planning/types/:id | type-planning | défaut | 200
 AD-COM | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AD-COM | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -2928,6 +2961,8 @@ ANONYME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Authentif
 ANONYME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 « Authentification requise »
+ANONYME | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | DELETE /api/users/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/achats | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/admin/api-keys | — | défaut | 401 « Authentification requise »
@@ -3028,6 +3063,8 @@ ANONYME | GET /api/planning/events | — | défaut | 401 « Authentification req
 ANONYME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/planning/share | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/planning/types | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/plans-commerciaux | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/registry/companies | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/reglements | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/stats/chantiers-repartition | — | défaut | 401 « Authentification requise »
@@ -3061,6 +3098,7 @@ ANONYME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défau
 ANONYME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/planning/events/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/planning/share | — | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Authentification requise »
@@ -3150,6 +3188,9 @@ ANONYME | POST /api/mentions-legales/:version/publier | version=999 | défaut | 
 ANONYME | POST /api/planning/events | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/planning/share | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/planning/types | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/plans-commerciaux | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 « Authentification requise »
+ANONYME | POST /api/plans-commerciaux/attributions | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/reglements | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/users | — | défaut | 401 « Authentification requise »
@@ -3182,6 +3223,7 @@ ANONYME | PUT /api/modules | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/parametres | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/parametres/remuneration | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/planning/types/:id | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PUT /api/plans-commerciaux/reglages | — | défaut | 401 « Authentification requise »
 ANONYME | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Authentification requise »
 AT | DELETE /api/achats/:id | achat-archive-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 AT | DELETE /api/achats/:id | achat-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -3228,6 +3270,8 @@ AT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation
 AT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 AT | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/achats | — | défaut | 200
 AT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -3537,6 +3581,8 @@ AT | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admin
 AT | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 AT | GET /api/planning/types | — | défaut | 200
 AT | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 AT | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -3688,6 +3734,8 @@ AT | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectation 
 AT | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+AT | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 AT | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AT | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AT | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -4048,6 +4096,10 @@ AT | POST /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 AT | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 AT | POST /api/planning/types | — | défaut | 400
 AT | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -4148,6 +4200,7 @@ AT | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événem
 AT | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 AT | PUT /api/planning/types/:id | type-planning | défaut | 200
 AT | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+AT | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 AT | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -4199,6 +4252,8 @@ COM | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non
 COM | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 COM | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/achats | — | défaut | 200
 COM | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -4508,6 +4563,8 @@ COM | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 COM | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 COM | GET /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | GET /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/plans-commerciaux/mon-plan | — | défaut | 200
 COM | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4659,6 +4716,8 @@ COM | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Accès non 
 COM | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+COM | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 COM | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 COM | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 COM | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -5019,6 +5078,10 @@ COM | POST /api/planning/share | — | défaut | 403 « Accès réservé aux adm
 COM | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 COM | POST /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | POST /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -5119,6 +5182,7 @@ COM | PUT /api/planning/types/:id | inexistant | défaut | 403 « Accès non aut
 COM | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
 COM | PUT /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte commercial. »
 COM | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Accès non autorisé pour un compte commercial. »
+COM | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 COM | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 COM | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -5170,6 +5234,8 @@ CPT | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non
 CPT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/achats | — | défaut | 200
 CPT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -5479,6 +5545,8 @@ CPT | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 CPT | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | GET /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 CPT | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5630,6 +5698,8 @@ CPT | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Accès non 
 CPT | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+CPT | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CPT | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -5990,6 +6060,10 @@ CPT | POST /api/planning/share | — | défaut | 403 « Accès réservé aux adm
 CPT | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 CPT | POST /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | POST /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -6090,6 +6164,7 @@ CPT | PUT /api/planning/types/:id | inexistant | défaut | 403 « Accès non aut
 CPT | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT | PUT /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CPT | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -6141,6 +6216,8 @@ CPT-FINANCE | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Ac
 CPT-FINANCE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/achats | — | défaut | 200
 CPT-FINANCE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -6450,6 +6527,8 @@ CPT-FINANCE | GET /api/planning/share | — | défaut | 403 « Accès réservé 
 CPT-FINANCE | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | GET /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 CPT-FINANCE | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6601,6 +6680,8 @@ CPT-FINANCE | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Acc
 CPT-FINANCE | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -6961,6 +7042,10 @@ CPT-FINANCE | POST /api/planning/share | — | défaut | 403 « Accès réservé
 CPT-FINANCE | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | POST /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | POST /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -7061,6 +7146,7 @@ CPT-FINANCE | PUT /api/planning/types/:id | inexistant | défaut | 403 « Accès
 CPT-FINANCE | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | PUT /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte comptable. »
 CPT-FINANCE | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Accès non autorisé pour un compte comptable. »
+CPT-FINANCE | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -7112,6 +7198,8 @@ CT | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation
 CT | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/achats | — | défaut | 200
 CT | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -7421,6 +7509,8 @@ CT | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admin
 CT | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 CT | GET /api/planning/types | — | défaut | 200
 CT | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 CT | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7572,6 +7662,8 @@ CT | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectation 
 CT | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+CT | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CT | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -7932,6 +8024,10 @@ CT | POST /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 CT | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 CT | POST /api/planning/types | — | défaut | 400
 CT | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -8032,6 +8128,7 @@ CT | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événem
 CT | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT | PUT /api/planning/types/:id | type-planning | défaut | 200
 CT | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -8083,6 +8180,8 @@ CT-N1 | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectat
 CT-N1 | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 CT-N1 | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/achats | — | défaut | 200
 CT-N1 | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -8392,6 +8491,8 @@ CT-N1 | GET /api/planning/share | — | défaut | 403 « Accès réservé aux ad
 CT-N1 | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/planning/types | — | défaut | 200
 CT-N1 | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 CT-N1 | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8543,6 +8644,8 @@ CT-N1 | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectati
 CT-N1 | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+CT-N1 | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -8903,6 +9006,10 @@ CT-N1 | POST /api/planning/share | — | défaut | 403 « Accès réservé aux a
 CT-N1 | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | POST /api/planning/types | — | défaut | 400
 CT-N1 | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -9003,6 +9110,7 @@ CT-N1 | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'évé
 CT-N1 | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 CT-N1 | PUT /api/planning/types/:id | type-planning | défaut | 200
 CT-N1 | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+CT-N1 | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -9054,6 +9162,8 @@ DC | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Accès non 
 DC | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DC | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/achats | — | défaut | 200
 DC | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -9363,6 +9473,8 @@ DC | GET /api/planning/share | — | défaut | 403 « Accès réservé aux admin
 DC | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 DC | GET /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | GET /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 DC | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -9514,6 +9626,8 @@ DC | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Accès non a
 DC | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+DC | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 DC | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 DC | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 DC | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -9874,6 +9988,10 @@ DC | POST /api/planning/share | — | défaut | 403 « Accès réservé aux admi
 DC | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 DC | POST /api/planning/types | — | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | POST /api/planning/types | — | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -9974,6 +10092,7 @@ DC | PUT /api/planning/types/:id | inexistant | défaut | 403 « Accès non auto
 DC | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | PUT /api/planning/types/:id | type-planning | défaut | 403 « Accès non autorisé pour un compte directeur commercial. »
 DC | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Accès non autorisé pour un compte directeur commercial. »
+DC | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 DC | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -9997,6 +10116,8 @@ DESACTIVE | DELETE /api/intervenants/:id | inexistant | défaut | 401 COMPTE_DES
 DESACTIVE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/planning/events/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/planning/types/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | DELETE /api/users/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/admin/api-keys | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10097,6 +10218,8 @@ DESACTIVE | GET /api/planning/events | — | défaut | 401 COMPTE_DESACTIVE « C
 DESACTIVE | GET /api/planning/interventions-a-planifier | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/planning/share | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/planning/types | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/plans-commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/registry/companies | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/reglements | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/stats/chantiers-repartition | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10130,6 +10253,7 @@ DESACTIVE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | déf
 DESACTIVE | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/planning/events/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/planning/share | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/actif | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10219,6 +10343,9 @@ DESACTIVE | POST /api/mentions-legales/:version/publier | version=999 | défaut 
 DESACTIVE | POST /api/planning/events | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/planning/share | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/planning/types | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/plans-commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/plans-commerciaux/attributions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/reglements | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/users | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10251,6 +10378,7 @@ DESACTIVE | PUT /api/modules | — | défaut | 401 COMPTE_DESACTIVE « Ce compte
 DESACTIVE | PUT /api/parametres | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/parametres/remuneration | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/planning/types/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PUT /api/plans-commerciaux/reglages | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PUT /api/users/:id/permissions | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DIR | DELETE /api/achats/:id | achat-archive-chantier-ct | défaut | 409 « Cet achat est déjà archivé. »
 DIR | DELETE /api/achats/:id | achat-chantier-autre | défaut | 400
@@ -10297,6 +10425,8 @@ DIR | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectatio
 DIR | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 DIR | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DIR | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 DIR | GET /api/achats | — | défaut | 200
 DIR | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -10606,6 +10736,8 @@ DIR | GET /api/planning/share | — | défaut | 200
 DIR | GET /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | GET /api/planning/types | — | défaut | 200
 DIR | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | GET /api/plans-commerciaux | — | défaut | 200
+DIR | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 DIR | GET /api/registry/companies | — | défaut | 400
 DIR | GET /api/reglements | — | défaut | 200
 DIR | GET /api/stats/chantiers-repartition | — | défaut | 200
@@ -10757,6 +10889,8 @@ DIR | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectation
 DIR | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | PATCH /api/planning/share | — | défaut | 400
 DIR | PATCH /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 DIR | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 DIR | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 DIR | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -11117,6 +11251,10 @@ DIR | POST /api/planning/share | — | défaut | 200 écrit
 DIR | POST /api/planning/share | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. » inchangé
 DIR | POST /api/planning/types | — | défaut | 400
 DIR | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/reglements | — | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 DIR | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
@@ -11217,6 +11355,7 @@ DIR | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événe
 DIR | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 DIR | PUT /api/planning/types/:id | type-planning | défaut | 200
 DIR | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+DIR | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 DIR | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -11240,6 +11379,8 @@ JETON-INVALIDE | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Se
 JETON-INVALIDE | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | DELETE /api/users/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/achats | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/admin/api-keys | — | défaut | 401 « Session expirée ou invalide »
@@ -11340,6 +11481,8 @@ JETON-INVALIDE | GET /api/planning/events | — | défaut | 401 « Session expir
 JETON-INVALIDE | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/planning/types | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/plans-commerciaux | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/registry/companies | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/stats/chantiers-repartition | — | défaut | 401 « Session expirée ou invalide »
@@ -11373,6 +11516,7 @@ JETON-INVALIDE | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant |
 JETON-INVALIDE | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/planning/events/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -11462,6 +11606,9 @@ JETON-INVALIDE | POST /api/mentions-legales/:version/publier | version=999 | dé
 JETON-INVALIDE | POST /api/planning/events | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/planning/share | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/planning/types | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/plans-commerciaux | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/plans-commerciaux/attributions | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/reglements | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/users | — | défaut | 401 « Session expirée ou invalide »
@@ -11494,6 +11641,7 @@ JETON-INVALIDE | PUT /api/modules | — | défaut | 401 « Session expirée ou i
 JETON-INVALIDE | PUT /api/parametres | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/parametres/remuneration | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/planning/types/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PUT /api/plans-commerciaux/reglages | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Session expirée ou invalide »
 PUBLIC | GET /api/planning/public/:token | jeton-invalide | partage actif | 404 « Ce lien de planning n'est plus disponible. Contactez votre administrateur. »
 PUBLIC | GET /api/planning/public/:token | jeton-valide | astreintesActives=non | 200
@@ -11545,6 +11693,8 @@ RESP | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectati
 RESP | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/achats | — | défaut | 200
 RESP | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -11854,6 +12004,8 @@ RESP | GET /api/planning/share | — | défaut | 403 « Accès réservé aux adm
 RESP | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/planning/types | — | défaut | 200
 RESP | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 RESP | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -12005,6 +12157,8 @@ RESP | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectatio
 RESP | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+RESP | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 RESP | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -12365,6 +12519,10 @@ RESP | POST /api/planning/share | — | défaut | 403 « Accès réservé aux ad
 RESP | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 RESP | POST /api/planning/types | — | défaut | 400
 RESP | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -12465,6 +12623,7 @@ RESP | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'évén
 RESP | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP | PUT /api/planning/types/:id | type-planning | défaut | 200
 RESP | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -12516,6 +12675,8 @@ RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | défaut | 404
 RESP-SANS-BRANCHE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 RESP-SANS-BRANCHE | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/achats | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -12825,6 +12986,8 @@ RESP-SANS-BRANCHE | GET /api/planning/share | — | défaut | 403 « Accès rés
 RESP-SANS-BRANCHE | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/planning/types | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 RESP-SANS-BRANCHE | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -12976,6 +13139,8 @@ RESP-SANS-BRANCHE | PATCH /api/planning/events/:id | inexistant | défaut | 404 
 RESP-SANS-BRANCHE | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -13336,6 +13501,10 @@ RESP-SANS-BRANCHE | POST /api/planning/share | — | défaut | 403 « Accès ré
 RESP-SANS-BRANCHE | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | POST /api/planning/types | — | défaut | 400
 RESP-SANS-BRANCHE | POST /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -13436,6 +13605,7 @@ RESP-SANS-BRANCHE | PUT /api/planning/types/:id | inexistant | défaut | 404 « 
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | type-planning | défaut | 200
 RESP-SANS-BRANCHE | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+RESP-SANS-BRANCHE | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -13487,6 +13657,8 @@ SA | DELETE /api/planning/events/:id | inexistant | défaut | 404 « Affectation
 SA | DELETE /api/planning/events/:id | inexistant | planningActif=non | 404 « Affectation introuvable. »
 SA | DELETE /api/planning/types/:id | inexistant | défaut | 404 « Type d'événement introuvable. »
 SA | DELETE /api/planning/types/:id | inexistant | planningActif=non | 404 « Type d'événement introuvable. »
+SA | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 404 « Version introuvable. »
+SA | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 404 « Attribution introuvable. »
 SA | DELETE /api/users/:id | inexistant | défaut | 404 « Utilisateur introuvable. »
 SA | GET /api/achats | — | défaut | 200
 SA | GET /api/admin/api-keys | — | défaut | 200
@@ -13796,6 +13968,8 @@ SA | GET /api/planning/share | — | défaut | 200
 SA | GET /api/planning/share | — | planningActif=non | 200
 SA | GET /api/planning/types | — | défaut | 200
 SA | GET /api/planning/types | — | planningActif=non | 200
+SA | GET /api/plans-commerciaux | — | défaut | 200
+SA | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 SA | GET /api/registry/companies | — | défaut | 400
 SA | GET /api/reglements | — | défaut | 200
 SA | GET /api/stats/chantiers-repartition | — | défaut | 200
@@ -13947,6 +14121,8 @@ SA | PATCH /api/planning/events/:id | inexistant | défaut | 404 « Affectation 
 SA | PATCH /api/planning/events/:id | inexistant | planningActif=non | 404 « Affectation introuvable. »
 SA | PATCH /api/planning/share | — | défaut | 400
 SA | PATCH /api/planning/share | — | planningActif=non | 400
+SA | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 404 « Plan introuvable. »
+SA | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 200
 SA | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 400 validation-avant-droit
@@ -14307,6 +14483,10 @@ SA | POST /api/planning/share | — | défaut | 200 écrit
 SA | POST /api/planning/share | — | planningActif=non | 200 écrit
 SA | POST /api/planning/types | — | défaut | 400
 SA | POST /api/planning/types | — | planningActif=non | 400
+SA | POST /api/plans-commerciaux | — | défaut | 400
+SA | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 400
+SA | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 400
+SA | POST /api/plans-commerciaux/attributions | — | défaut | 400
 SA | POST /api/reglements | — | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | inexistant | défaut | 400
 SA | POST /api/reglements/:id/contrepasser | reglement | défaut | 400
@@ -14407,6 +14587,7 @@ SA | PUT /api/planning/types/:id | inexistant | défaut | 404 « Type d'événem
 SA | PUT /api/planning/types/:id | inexistant | planningActif=non | 404 « Type d'événement introuvable. »
 SA | PUT /api/planning/types/:id | type-planning | défaut | 200
 SA | PUT /api/planning/types/:id | type-planning | planningActif=non | 200
+SA | PUT /api/plans-commerciaux/reglages | — | défaut | 400 inchangé
 SA | PUT /api/users/:id/permissions | compte-administrateur | défaut | 400
 SA | PUT /api/users/:id/permissions | compte-commercial | défaut | 400
 SA | PUT /api/users/:id/permissions | compte-superadmin | défaut | 400
@@ -14430,6 +14611,8 @@ SUPPRIME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte i
 SUPPRIME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14530,6 +14713,8 @@ SUPPRIME | GET /api/planning/events | — | défaut | 401 « Compte introuvable 
 SUPPRIME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/planning/types | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/plans-commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/registry/companies | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/stats/chantiers-repartition | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14563,6 +14748,7 @@ SUPPRIME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défa
 SUPPRIME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14652,6 +14838,9 @@ SUPPRIME | POST /api/mentions-legales/:version/publier | version=999 | défaut |
 SUPPRIME | POST /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/planning/types | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/plans-commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/plans-commerciaux/attributions | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14684,6 +14873,7 @@ SUPPRIME | PUT /api/modules | — | défaut | 401 « Compte introuvable ou révo
 SUPPRIME | PUT /api/parametres | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/parametres/remuneration | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PUT /api/plans-commerciaux/reglages | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/achats/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/astreintes/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14702,6 +14892,8 @@ SYSTEME | DELETE /api/intervenants/:id | inexistant | défaut | 401 « Compte in
 SYSTEME | DELETE /api/journal-administration/gels-conservation/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | DELETE /api/users/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/admin/api-keys | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14802,6 +14994,8 @@ SYSTEME | GET /api/planning/events | — | défaut | 401 « Compte introuvable o
 SYSTEME | GET /api/planning/interventions-a-planifier | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/planning/types | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/plans-commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/plans-commerciaux/mon-plan | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/registry/companies | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/stats/chantiers-repartition | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14835,6 +15029,7 @@ SYSTEME | PATCH /api/interventions/:id/couts/:type/:coutId | inexistant | défau
 SYSTEME | PATCH /api/interventions/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/planning/events/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -14924,6 +15119,9 @@ SYSTEME | POST /api/mentions-legales/:version/publier | version=999 | défaut | 
 SYSTEME | POST /api/planning/events | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/planning/share | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/planning/types | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/plans-commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/plans-commerciaux/attributions | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/reglements | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/reglements/:id/contrepasser | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/users | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14956,6 +15154,7 @@ SYSTEME | PUT /api/modules | — | défaut | 401 « Compte introuvable ou révoq
 SYSTEME | PUT /api/parametres | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/parametres/remuneration | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/planning/types/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PUT /api/plans-commerciaux/reglages | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PUT /api/users/:id/permissions | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 TECH | DELETE /api/achats/:id | achat-archive-chantier-ct | défaut | 403 « Permission requise : chantiers:archive »
 TECH | DELETE /api/achats/:id | achat-chantier-autre | défaut | 403 « Permission requise : chantiers:archive »
@@ -15002,6 +15201,8 @@ TECH | DELETE /api/planning/events/:id | inexistant | défaut | 403 « Un techni
 TECH | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/achats | — | défaut | 200
 TECH | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -15311,6 +15512,8 @@ TECH | GET /api/planning/share | — | défaut | 403 « Accès réservé aux adm
 TECH | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/planning/types | — | défaut | 200
 TECH | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+TECH | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 TECH | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -15462,6 +15665,8 @@ TECH | PATCH /api/planning/events/:id | inexistant | défaut | 403 « Un technic
 TECH | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+TECH | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 TECH | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -15822,6 +16027,10 @@ TECH | POST /api/planning/share | — | défaut | 403 « Accès réservé aux ad
 TECH | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 TECH | POST /api/planning/types | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | POST /api/planning/types | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -15922,6 +16131,7 @@ TECH | PUT /api/planning/types/:id | inexistant | défaut | 403 « Un technicien
 TECH | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | PUT /api/planning/types/:id | type-planning | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 TECH | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -15973,6 +16183,8 @@ TECH-SANS-FICHE | DELETE /api/planning/events/:id | inexistant | défaut | 403 �
 TECH-SANS-FICHE | DELETE /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/planning/types/:id | inexistant | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | DELETE /api/planning/types/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/:id/versions/:versionId | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | DELETE /api/plans-commerciaux/attributions/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | DELETE /api/users/:id | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/achats | — | défaut | 200
 TECH-SANS-FICHE | GET /api/admin/api-keys | — | défaut | 403 « Accès réservé au super administrateur »
@@ -16282,6 +16494,8 @@ TECH-SANS-FICHE | GET /api/planning/share | — | défaut | 403 « Accès réser
 TECH-SANS-FICHE | GET /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/planning/types | — | défaut | 200
 TECH-SANS-FICHE | GET /api/planning/types | — | planningActif=non | 403 PLANNING_DESACTIVE « Le module Planning est désactivé par l'administration. »
+TECH-SANS-FICHE | GET /api/plans-commerciaux | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/plans-commerciaux/mon-plan | — | défaut | 403 « Accès réservé aux commerciaux. »
 TECH-SANS-FICHE | GET /api/registry/companies | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/stats/chantiers-repartition | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -16433,6 +16647,8 @@ TECH-SANS-FICHE | PATCH /api/planning/events/:id | inexistant | défaut | 403 «
 TECH-SANS-FICHE | PATCH /api/planning/events/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | PATCH /api/planning/share | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/plans-commerciaux/:id | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PATCH /api/users/:id/acces-finance | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PATCH /api/users/:id/acces-finance | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PATCH /api/users/:id/acces-finance | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
@@ -16793,6 +17009,10 @@ TECH-SANS-FICHE | POST /api/planning/share | — | défaut | 403 « Accès rése
 TECH-SANS-FICHE | POST /api/planning/share | — | planningActif=non | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | POST /api/planning/types | — | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | POST /api/planning/types | — | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | POST /api/plans-commerciaux | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/plans-commerciaux/:id/versions | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/plans-commerciaux/attributions | — | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/reglements | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | inexistant | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/reglements/:id/contrepasser | reglement | défaut | 403 « Accès réservé aux administrateurs »
@@ -16893,6 +17113,7 @@ TECH-SANS-FICHE | PUT /api/planning/types/:id | inexistant | défaut | 403 « Un
 TECH-SANS-FICHE | PUT /api/planning/types/:id | inexistant | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | PUT /api/planning/types/:id | type-planning | défaut | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
 TECH-SANS-FICHE | PUT /api/planning/types/:id | type-planning | planningActif=non | 403 « Un technicien ne modifie ni le planning ni les référentiels. »
+TECH-SANS-FICHE | PUT /api/plans-commerciaux/reglages | — | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | PUT /api/users/:id/permissions | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PUT /api/users/:id/permissions | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PUT /api/users/:id/permissions | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »

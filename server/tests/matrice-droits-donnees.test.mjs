@@ -462,7 +462,8 @@ if (!TEST_DATABASE_URL) {
           if (cible.nom === INEXISTANT || cible.nom === 'heures-tech-sous-intervention-autre') continue;
           // Couple d'un parent et d'un objet (coût SAV, ligne de prix d'un contrat récurrent, lot K-1a-2) : la cible nomme
           // l'objet, non son parent, qui garde son propre nom.
-          registre.ajouter(cible.ids.coutId ?? cible.ids.ligneId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
+          // Lot I-1a : la version d'un plan commercial (couple plan et version) nomme la version.
+          registre.ajouter(cible.ids.coutId ?? cible.ids.ligneId ?? cible.ids.versionId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
         }
       }
       for (const cible of CIBLES_COMPLEMENTAIRES.intervention) registre.ajouter(cible.ids.id, cible.nom);

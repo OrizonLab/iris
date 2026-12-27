@@ -5,8 +5,8 @@
 // Tests seuls : ce fichier enregistre le comportement actuel, sans rien corriger (cadrage §1 et §7). Il reprend les
 // outils, les comptes, le jeu de données et la table des routes de D1a-1 (server/tests/matrice-droits/), et ajoute
 // l'outil de remise en état (matrice-droits/remise-en-etat.mjs, avenant section 1, approche A3). Il enregistre :
-//  - les 21 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587, 17 avant le lot FE-2b-1, 19 depuis le
-//    lot C-b, 20 depuis le lot K-3a-2b, 21 depuis le lot J-2a), jouées à corps vide
+//  - les 23 routes (b) de session (action sans corps, avec un paramètre ; 20 avant le lot #587, 17 avant le lot FE-2b-1, 19 depuis le
+//    lot C-b, 20 depuis le lot K-3a-2b, 21 depuis le lot J-2a, 23 depuis le lot I-1a), jouées à corps vide
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
@@ -425,8 +425,12 @@ if (!TEST_DATABASE_URL) {
     // le périmètre du poste (marque validation-avant-droit, sans effet à corps vide).
     // Lot J-2a (astreintes, #1065) : la suppression d'une astreinte proposée (DELETE /api/astreintes/:id) rejoint les (b), 21 ; ses
     // cibles réelles : l'astreinte publiée en cours (409, publiée), la proposée (écrit), la finie (409, finie).
-    testPrepare('périmètre : les 21 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_B.length, 21, `routes (b) : ${ROUTES_B.join(', ')}`);
+    // Lot I-1a (plans commerciaux versionnés, #1080) : la suppression d'une version (DELETE
+    // /api/plans-commerciaux/:id/versions/:versionId) et celle d'une attribution (DELETE /api/plans-commerciaux/attributions/:id),
+    // super administrateur seul, rejoignent les (b), 23 ; leurs cibles réelles : l'élément du jour (409, en vigueur) et l'élément à
+    // venir (écrit, avec son entrée au journal d'administration).
+    testPrepare('périmètre : les 23 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_B.length, 23, `routes (b) : ${ROUTES_B.join(', ')}`);
       assert.equal(ROUTES_MARQUEES.length, 24, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');

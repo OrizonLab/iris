@@ -59,6 +59,11 @@ model User {
   chantiersGeres          Chantier[]                 @relation("ChantierResponsable") // Liaison pour restreindre la vue des chefs de chantier
   chantiersCommercialises Chantier[]                 @relation("ChantierCommercial") // Chantiers vendus par ce commercial
   primesMensuelles        PrimeMensuelleCommercial[] // Primes "suivi administratif" validées par mois, si commercial
+  // Plans commerciaux (lot (i), I-1a) : plans attribués au commercial, et auteur des plans, versions et attributions.
+  plansCommerciaux                AttributionPlanCommercial[] @relation("AttributionPlanCommercial")
+  plansCommerciauxCrees           PlanCommercial[]            @relation("PlanCommercialCreePar")
+  versionsPlanCommercialCrees     VersionPlanCommercial[]     @relation("VersionPlanCommercialCreePar")
+  attributionsPlanCommercialCrees AttributionPlanCommercial[] @relation("AttributionPlanCommercialCreePar")
   profilIntervenant       Intervenant?               @relation("IntervenantCompte")
   rapportsIntervention    InterventionRapport[]
   reglementsSaisis        Reglement[]                @relation("ReglementAuteur")
@@ -2156,8 +2161,74 @@ model ParametresRemuneration {
   // administrateur (cf. PrimeMensuelleCommercial) — elle ne se déduit d'aucune donnée.
   primeSuiviAdministratif Decimal @default(0) @db.Decimal(12, 2)
 
+  // Plan commercial (lot (i), sous-lot I-1a ; cadrage #1080) : fait générateur des commissions (COMMANDE | FIN_TRAVAUX |
+  // PAIEMENT_COMPLET ; réglage général, décision A5 du 16-10-2026 confirmée le 13-12-2026) et jour de coupure (1 à 28 ; un
+  // seul pour la société, réponse de Nelson du 27-12-2026 à Q-I-3). Vides à l'installation ; ce que le calcul fait tant
+  // qu'ils sont vides relève du sous-lot I-2. CHECK en base. Réglés par le super administrateur, journalisés.
+  commissionFaitGenerateur String?
+  commissionJourCoupure    Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// Plans commerciaux (lot (i), sous-lot I-1a ; cadrage #1080, réponse de Nelson du 27-12-2026 à Q-I-1, « Règles actuelles,
+// versions datées »). Un plan porte un nom et des versions datées ; chaque version reprend la structure des règles actuelles
+// (barème progressif standard et réduit sur la base du mois, objectifs mensuels et leurs primes, prime de suivi). Nom unique à
+// la casse et aux espaces de bord près (index PlanCommercial_nom_casse_key en base). Un plan désactivé ne s'attribue plus ; il
+// ne se désactive pas tant qu'un commercial l'a ou l'aura. Aucune suppression.
+model PlanCommercial {
+  id          String   @id @default(uuid())
+  nom         String
+  actif       Boolean  @default(true)
+  createdById String
+  createdBy   User     @relation("PlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  versions     VersionPlanCommercial[]
+  attributions AttributionPlanCommercial[]
+}
+
+// Version d'un plan, en vigueur de sa date d'effet (jour civil de la société) jusqu'à la version suivante. Non rétroactive
+// (A5) : elle prend effet le jour même ou plus tard ; elle ne se modifie jamais ; elle ne se supprime qu'avant sa date, et
+// jamais la première du plan (déclencheur garder_version_plan_commercial). Barèmes : tranches { plafond, taux }, plafond null
+// pour la dernière tranche (cf. parametres/metier.ts, validerBareme et serialiseBareme).
+model VersionPlanCommercial {
+  id                      String         @id @default(uuid())
+  planId                  String
+  plan                    PlanCommercial @relation(fields: [planId], references: [id], onDelete: Restrict)
+  dateEffet               DateTime       @db.Date
+  baremeStandard          Json
+  baremeReduit            Json
+  objectifCaMensuel       Decimal        @default(0) @db.Decimal(12, 2)
+  primeObjectifCa         Decimal        @default(0) @db.Decimal(12, 2)
+  objectifMargeMensuel    Decimal        @default(0) @db.Decimal(12, 2)
+  primeObjectifMarge      Decimal        @default(0) @db.Decimal(12, 2)
+  primeSuiviAdministratif Decimal        @default(0) @db.Decimal(12, 2)
+  createdById             String
+  createdBy               User           @relation("VersionPlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt               DateTime       @default(now())
+
+  @@unique([planId, dateEffet])
+}
+
+// Attribution d'un plan à un commercial à partir d'une date (A5 : non rétroactive, à la date d'affectation). Plan vide : le
+// commercial n'a plus de plan à partir de cette date. Mêmes gardes que les versions (déclencheur
+// garder_attribution_plan_commercial) ; une attribution suit une version du plan déjà en vigueur à sa date.
+model AttributionPlanCommercial {
+  id           String          @id @default(uuid())
+  commercialId String
+  commercial   User            @relation("AttributionPlanCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
+  planId       String?
+  plan         PlanCommercial? @relation(fields: [planId], references: [id], onDelete: Restrict)
+  dateEffet    DateTime        @db.Date
+  createdById  String
+  createdBy    User            @relation("AttributionPlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime        @default(now())
+
+  @@unique([commercialId, dateEffet])
+  @@index([planId])
 }
 
 // Partage public en lecture seule du planning d'intervention (singleton) — lien de type

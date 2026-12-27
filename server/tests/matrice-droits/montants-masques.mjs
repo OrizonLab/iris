@@ -217,6 +217,14 @@ export const RENTABILITE_ASSISTANTES_TECHNIQUES = {
 export const CHAMPS_MASQUES_HORS_MONTANTS = {
   'GET /api/stats/global . nbTerminesNonEncaisses': 'compteur de chantiers, réservé à l’administration (statistiques/routes.ts:77-81)',
   'GET /api/stats/global . heuresTotal': 'heures, et non montant : ni l’administration ni le commercial ne le reçoivent (statistiques/routes.ts:89-92)',
+  // Lot I-1a (plans commerciaux, #1080) : « mon plan » est une réponse propre au demandeur, et non un objet commun lu par
+  // plusieurs comptes. Le code ne retire ni ne met à null aucun champ selon le type de compte : l'attribution et la version en
+  // vigueur sont celles du commercial qui lit, nulles quand aucun plan ne lui est attribué ce jour. Le jeu de données n'attribue
+  // un plan qu'à AD-COM : une attribution à COM, compte-commercial des routes des comptes, rendrait sa suppression impossible et
+  // changerait ces lignes des matrices. La version porte des montants (barèmes, objectifs, primes) que le commercial lit pour son
+  // propre plan, jamais pour celui d'un autre : plans-commerciaux.test.mjs le prouve (« mon plan »).
+  'GET /api/plans-commerciaux/mon-plan . attribution': 'réponse propre au demandeur : son attribution en vigueur, nulle sans plan attribué ce jour (COM dans le jeu de données), aucun masquage selon le type de compte (plansCommerciaux/routes.ts, GET /api/plans-commerciaux/mon-plan)',
+  'GET /api/plans-commerciaux/mon-plan . version': 'réponse propre au demandeur : la version en vigueur de son propre plan, nulle sans plan attribué ce jour (COM dans le jeu de données), aucun masquage selon le type de compte (plansCommerciaux/routes.ts, GET /api/plans-commerciaux/mon-plan)',
 };
 
 // Montants masqués par une MISE À ZÉRO, et non par null ou absent, selon un réglage : un zéro est un nombre

@@ -4,6 +4,7 @@
 import { libelleJourSemaine, libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
+import { LIBELLES_FAIT_GENERATEUR } from './plansCommerciaux';
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
@@ -45,6 +46,10 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   ECHANGE: 'Échange de techniciens',
   // Remplacement en cours de période (lot J-2b).
   REMPLACEMENT: 'Remplacement en cours de période',
+  // Plans commerciaux (lot (i), I-1a, type REMUNERATION).
+  VERSION_PLAN: 'Nouvelle version d’un plan commercial',
+  ATTRIBUTION_PLAN: 'Attribution d’un plan commercial',
+  RETRAIT_PLAN: 'Retrait du plan commercial',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.
@@ -105,6 +110,20 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   // Mode d'envoi des documents (lot 6b-1b, C-N1 de #411).
   modeEnvoi: 'Mode d’envoi des documents',
   suiviAdministratif: 'Prime de suivi administratif',
+  // Plans commerciaux (lot (i), I-1a) : fait générateur, jour de coupure, plan, contenu d'une version et date d'effet ; `version` garde le libellé commun, plus bas.
+  commissionFaitGenerateur: 'Fait générateur des commissions',
+  commissionJourCoupure: 'Jour de coupure des commissions',
+  plan: 'Plan commercial',
+  dateEffet: 'Date d’effet',
+  attributionsAVenir: 'Attributions à venir',
+  baremeStandard: 'Barème standard',
+  baremeReduit: 'Barème réduit',
+  objectifCaMensuel: 'Objectif de CA mensuel',
+  primeObjectifCa: 'Prime d’objectif de CA',
+  objectifMargeMensuel: 'Objectif de marge mensuel',
+  primeObjectifMarge: 'Prime d’objectif de marge',
+  primeSuiviAdministratif: 'Prime de suivi administratif (montant)',
+  libelleBaremeReduit: 'Libellé du barème réduit',
   journalConservationJours: 'Conservation (jours)',
   conservationSansLienComptableAns: 'Conservation des entrées de journal sans lien comptable (années)',
   conservationComptesRendusSupplementAns: 'Durée supplémentaire des comptes rendus (années)',
@@ -222,7 +241,16 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
-  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis' || champ === 'dateEffet') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  // Plans commerciaux (lot (i), I-1a) : fait générateur en clair, attributions annulées « JJ-MM-AAAA : plan ».
+  if (champ === 'commissionFaitGenerateur' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_FAIT_GENERATEUR, valeur) ? LIBELLES_FAIT_GENERATEUR[valeur] : valeur;
+  if (champ === 'attributionsAVenir' && Array.isArray(valeur)) {
+    return valeur.map((a) => {
+      const { dateEffet, plan } = (a ?? {}) as { dateEffet?: unknown; plan?: unknown };
+      const jour = typeof dateEffet === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateEffet) ? jourFrancais(dateEffet) : String(dateEffet ?? '');
+      return `${jour} : ${typeof plan === 'string' && plan ? plan : 'aucun plan'}`;
+    }).join(', ') || 'aucune';
+  }
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';
