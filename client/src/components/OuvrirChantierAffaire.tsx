@@ -75,7 +75,8 @@ export default function OuvrirChantierAffaire({ onOuvert }: { onOuvert: () => vo
   const choisirDevis = (id: string) => {
     setDevisId(id);
     const commercial = devis?.find((d) => d.id === id)?.commercial;
-    if (commercial && commerciaux.some((c) => c.id === commercial.id)) setCommercialId(commercial.id);
+    // Sinon le choix revient à vide : le commercial proposé pour le devis précédent n'est pas reporté sur celui-ci.
+    setCommercialId(commercial && commerciaux.some((c) => c.id === commercial.id) ? commercial.id : '');
   };
 
   const ouvrir = async (e: FormEvent<HTMLFormElement>) => {

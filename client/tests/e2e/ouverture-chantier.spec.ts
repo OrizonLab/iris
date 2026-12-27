@@ -616,3 +616,22 @@ test('l’écran Devis ne donne le lien vers la fiche du chantier ouvert qu’à
   await expect(ligneAdmin).not.toContainText('Chantier issu de ce devis');
   await expect(ligneAdmin.getByRole('link', { name: 'voir la fiche' })).toHaveAttribute('href', `/chantiers/${ouvert.id}`);
 });
+
+// Commercial du devis (#1087) : la présélection suit le devis choisi ; celle d'un devis précédent n'est pas gardée.
+test('changer de devis ne garde pas le commercial proposé par le devis précédent', async ({ allerSurPageAdmin, creerClient, request, session }) => {
+  const { commercial } = await preparer(request, session.token, creerClient, 'preselection');
+  const admin = await allerSurPageAdmin('/admin');
+  const faux = (id: string, c: { id: string; name: string } | null) => ({ id, numero: id, version: 1, objet: id, totalHt: 1, client: { id: 'c', raisonSociale: 'Client' }, commercial: c });
+  await admin.route('**/api/devis/a-convertir', (route) => route.fulfill({ json: [
+    faux('AVEC', { id: commercial.id, name: 'Actif' }), faux('SANS', null), faux('PARTI', { id: 'parti', name: 'Parti' }),
+  ] }));
+  await admin.reload();
+  const liste = admin.getByLabel('Devis signé de l’affaire');
+  const champ = admin.getByLabel('Commercial rattaché');
+  for (const suivant of ['SANS', 'PARTI']) {
+    await liste.selectOption('AVEC');
+    await expect(champ).toHaveValue(commercial.id);
+    await liste.selectOption(suivant);
+    await expect(champ, `après ${suivant}, le choix reste à faire`).toHaveValue('');
+  }
+});

@@ -6021,7 +6021,7 @@ if (!TEST_DATABASE_URL) {
         const proposes = await aConvertir();
         const propose = proposes.find((d) => d.id === devis.id);
         assert.ok(propose, 'un devis accepté et signé est proposé à l’ouverture');
-        assert.deepEqual(Object.keys(propose).sort(), ['client', 'dossierId', 'id', 'numero', 'objet', 'totalHt', 'version']);
+        assert.deepEqual(Object.keys(propose).sort(), ['client', 'commercial', 'dossierId', 'id', 'numero', 'objet', 'totalHt', 'version']);
         assert.equal(propose.client.raisonSociale, 'TEST Client cycle');
 
         const ouvert = await ouvrir(devis.id, {
