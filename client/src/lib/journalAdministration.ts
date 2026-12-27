@@ -118,6 +118,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   // Plans commerciaux (lot (i), I-1a) : fait générateur, jour de coupure, plan, contenu d'une version et date d'effet ; `version` garde le libellé commun, plus bas.
   commissionFaitGenerateur: 'Fait générateur des commissions',
   commissionJourCoupure: 'Jour de coupure des commissions',
+  commercialObligatoireDevis: 'Commercial obligatoire pour signer un devis',
   plan: 'Plan commercial',
   dateEffet: 'Date d’effet',
   attributionsAVenir: 'Attributions à venir',

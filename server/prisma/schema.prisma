@@ -83,6 +83,7 @@ model User {
   coutsInterventionHeuresArchives CoutInterventionHeure[] @relation("CoutInterventionHeureArchivePar")
   coutsInterventionAchatsArchives CoutInterventionAchat[] @relation("CoutInterventionAchatArchivePar")
   signaturesDevisEnregistrees DevisSignature[]        @relation("DevisSignatureEnregistreePar")
+  devisCommercial         Devis[]                     @relation("DevisCommercial")
   signaturesInterventionEnregistrees InterventionSignature[] @relation("InterventionSignatureEnregistreePar")
 
   createdAt DateTime @default(now())
@@ -749,6 +750,13 @@ model Devis {
   totalHt            Decimal      @db.Decimal(12, 2)
   totalTva           Decimal      @db.Decimal(12, 2)
   totalTtc           Decimal      @db.Decimal(12, 2)
+  // Commercial de l'affaire (sous-lot I-1c ; réponses de Nelson du 27-12-2026 à I-1c et Q-I-13, #1080) : un commercial ne
+  // choisit que lui-même, proposé d'office à la création ; les autres comptes qui écrivent les devis, en session, choisissent
+  // tout commercial actif ; une clé d'intégration ne le choisit pas. Modifiable jusqu'à la signature, puis figé avec le devis
+  // signé (figer_contenu_devis_signe) et repris au chantier à la conversion. RESTRICT : un commercial nommé sur un devis ne
+  // se supprime plus, il se désactive (#729).
+  commercialId       String?
+  commercial         User?        @relation("DevisCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
   lignes             DevisLigne[]
   // Abonnement porté par le devis (lot K-5a-1 ; réponses de Nelson du 24-12-2026, issue #1033) : conditions et lignes à
   // prix mensuel, à part des lignes à prix unique ; le total et l'acompte du devis ne les comptent pas.
@@ -810,6 +818,7 @@ model Devis {
   @@index([clientId])
   @@index([numero])
   @@index([origineDevisId])
+  @@index([commercialId])
 }
 
 model DevisLigne {
@@ -2167,6 +2176,11 @@ model ParametresRemuneration {
   // qu'ils sont vides relève du sous-lot I-2. CHECK en base. Réglés par le super administrateur, journalisés.
   commissionFaitGenerateur String?
   commissionJourCoupure    Int?
+  // Commercial obligatoire pour signer un devis (sous-lot I-1c ; réponse de Nelson du 27-12-2026, « Oui, obligatoire pour
+  // signer » : « Réglage de la société : pas de signature sans commercial »). Activé par défaut, valeur choisie par Nelson
+  // (règle permanente 1) ; garde en base à l'enregistrement d'une signature (déclencheur exiger_commercial_devis_signe).
+  // Réglé par le super administrateur, journalisé (REMUNERATION).
+  commercialObligatoireDevis Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -19,6 +19,7 @@ type Donnees = {
 function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissions; isSuper: boolean; recharger: () => Promise<void> }) {
   const [faitGenerateur, setFaitGenerateur] = useState(reglages.faitGenerateur ?? '');
   const [jourCoupure, setJourCoupure] = useState(reglages.jourCoupure ? String(reglages.jourCoupure) : '');
+  const [commercialObligatoireDevis, setCommercialObligatoireDevis] = useState(reglages.commercialObligatoireDevis);
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
   const alertes = alertesFaitGenerateur(reglages.faitGenerateur, faitGenerateur || null);
@@ -28,7 +29,7 @@ function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissi
     setErreur(''); setMessage('');
     try {
       const res = await apiFetch('/plans-commerciaux/reglages', {
-        method: 'PUT', body: JSON.stringify({ faitGenerateur: faitGenerateur || null, jourCoupure: jourCoupure.trim() || null }),
+        method: 'PUT', body: JSON.stringify({ faitGenerateur: faitGenerateur || null, jourCoupure: jourCoupure.trim() || null, commercialObligatoireDevis }),
       });
       if (!res.ok) { setErreur(await messageRefus(res, 'Enregistrement des réglages impossible.')); return; }
       await recharger();
@@ -56,6 +57,11 @@ function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissi
           <p className="text-xs text-muted mt-1">Jusqu’à ce jour inclus, le fait générateur compte dans le mois ; après, dans le mois suivant.</p>
         </div>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" disabled={!isSuper} checked={commercialObligatoireDevis} onChange={(e) => setCommercialObligatoireDevis(e.target.checked)} />
+        <span>Commercial obligatoire pour signer un devis
+          <span className="block text-xs text-muted">Un devis sans commercial ne se signe pas, dès qu’un commercial actif existe.</span></span>
+      </label>
       {alertes.map((a) => <p key={a} role="note" className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded p-3">{a}</p>)}
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
       {message && <p className="text-sm text-emerald-700">{message}</p>}

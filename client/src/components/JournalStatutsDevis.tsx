@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { horodatageEntree } from '../lib/contratsRecurrents';
-import { changementStatutDevis, type EntreeJournalDevis } from '../lib/statutsDevis';
+import { changementJournalDevis, type EntreeJournalDevis } from '../lib/statutsDevis';
 
 // ---------------------------------------------------------------------------
 // Historique des statuts d'un devis (journal du cycle de vie, réponse de Nelson du 13-12-2026) : chaque changement de
 // statut, le plus récent d'abord, avec sa date (JJ-MM-AAAA) et son heure au fuseau de la société, son auteur, le statut
 // avant et après en clair et, pour une annulation, son motif. Lu par GET /api/devis/:id/journal-saisies (droit de lecture
-// des devis, en session).
+// des devis, en session). Depuis le sous-lot I-1c, il montre aussi chaque changement du commercial du devis.
 // ---------------------------------------------------------------------------
 export default function JournalStatutsDevis({ devisId, numero, version, onFermer }: { devisId: string; numero: string; version: number; onFermer: () => void }) {
   const fuseau = useCompanyTimezone();
@@ -42,7 +42,7 @@ export default function JournalStatutsDevis({ devisId, numero, version, onFermer
         : entrees.length === 0
           ? <p className="mt-3 text-sm text-gray-500">Aucun changement de statut.</p>
           : <ol className="mt-3 space-y-2 list-none p-0">{entrees.map(e => <li key={e.id} className="border-l-2 border-blue-200 pl-3 text-sm break-words">
-              <span className="font-medium">{changementStatutDevis(e)}</span> · {horodatageEntree(e, fuseau)} · {e.auteurNom}
+              <span className="font-medium">{changementJournalDevis(e)}</span> · {horodatageEntree(e, fuseau)} · {e.auteurNom}
               {e.motif && <span className="block text-gray-600">Motif : {e.motif}</span>}
             </li>)}</ol>}
   </section>;
