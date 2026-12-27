@@ -155,9 +155,11 @@ export function jetonPour(userId: string) {
 // assurerReglagesRemuneration, server/src/domaines/plansCommerciaux/routes.ts). Même requête que
 // server/tests/aides/commercial-devis.mjs ; la valeur relue est vérifiée. Pilote PostgreSQL du serveur, comme astreintes.spec.ts.
 type ClientPg = { connect(): Promise<void>; query(texte: string): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> };
-const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
+// Pilote chargé à l'appel, et non au chargement du module : les tests unitaires du client importent ce fichier
+// (dateDuJour.test.ts) dans le travail « Frontend — build et lint », où les dépendances du serveur ne sont pas installées.
 async function desactiverCommercialObligatoireDevis() {
   expect(process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL vise la base des parcours').toBeTruthy();
+  const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
   const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
   await pg.connect();
   try {

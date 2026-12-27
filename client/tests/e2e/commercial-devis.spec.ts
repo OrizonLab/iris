@@ -167,6 +167,19 @@ test('réglages des commissions : la case « Commercial obligatoire pour signer 
   await expect(caseReglage(formulaireSa)).not.toBeChecked();
   await expect(caseReglage(formulaireSa)).toBeEnabled();
   await expect(formulaireSa.getByText(AIDE_REGLAGE, { exact: true })).toBeVisible();
+  // Cocher la case l'envoie au serveur (PUT /api/plans-commerciaux/reglages). La requête est interceptée et sa réponse simulée :
+  // le parcours ne réactive pas le réglage sur la base partagée (préparation commune, fixtures.ts), et rien n'y est écrit.
+  const pageSa = formulaireSa.page();
+  await pageSa.route('**/api/plans-commerciaux/reglages', (route) => (route.request().method() === 'PUT'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
+    : route.fallback()));
+  await caseReglage(formulaireSa).check();
+  const envoi = pageSa.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux/reglages' && r.method() === 'PUT');
+  await formulaireSa.getByRole('button', { name: 'Enregistrer les réglages' }).click();
+  expect((await envoi).postDataJSON(), 'la case cochée est envoyée').toMatchObject({ commercialObligatoireDevis: true });
+  await pageSa.unroute('**/api/plans-commerciaux/reglages');
+  const relu = await appel<{ reglages: { commercialObligatoireDevis: boolean } }>(request, session.token, 'get', '/plans-commerciaux');
+  expect(relu.reglages.commercialObligatoireDevis, 'réponse simulée : le réglage des parcours reste désactivé').toBe(false);
 
   const administrateur = await appel<Compte>(request, session.token, 'post', '/users', { email: `e2e.commercial.devis.admin.${s}@iris.test`, name: `E2E Administrateur réglages ${s}`, role: 'ADMIN' });
   const formulaireAd = await ouvrirOnglet(await connexion(administrateur));

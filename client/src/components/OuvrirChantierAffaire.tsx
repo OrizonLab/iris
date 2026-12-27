@@ -6,7 +6,8 @@ import { useCompanyTimezone, useFuseauSocieteConnu } from '../companyTimezoneCon
 import { companyDateInputValue } from '../lib/dateFormatting';
 import { fmtEuroCentime } from '../lib/formats';
 
-type DevisAConvertir = { id: string; numero: string; version: number; objet: string; totalHt: number; client: { id: string; raisonSociale: string } };
+// `commercial` : commercial du devis (sous-lot I-1c), proposé d'office à l'ouverture s'il est encore un commercial actif.
+type DevisAConvertir = { id: string; numero: string; version: number; objet: string; totalHt: number; client: { id: string; raisonSociale: string }; commercial?: { id: string; name: string } | null };
 type Compte = { id: string; name: string };
 type Resultat = { ok: boolean; texte: string; chantierId?: string };
 
@@ -67,6 +68,15 @@ export default function OuvrirChantierAffaire({ onOuvert }: { onOuvert: () => vo
   }, [jourParDefaut]);
 
   const choisi = devis?.find((d) => d.id === devisId);
+  // Commercial du devis (sous-lot I-1c) : le chantier le reprend ; il est proposé d'office s'il est encore un commercial actif,
+  // et reste modifiable. Désactivé depuis, il n'est pas proposé : le choix reste à faire, la mention le signale.
+  const commercialDuDevis = choisi?.commercial ?? null;
+  const commercialDuDevisActif = !!commercialDuDevis && commerciaux.some((c) => c.id === commercialDuDevis.id);
+  const choisirDevis = (id: string) => {
+    setDevisId(id);
+    const commercial = devis?.find((d) => d.id === id)?.commercial;
+    if (commercial && commerciaux.some((c) => c.id === commercial.id)) setCommercialId(commercial.id);
+  };
 
   const ouvrir = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -152,7 +162,7 @@ export default function OuvrirChantierAffaire({ onOuvert }: { onOuvert: () => vo
         <form ref={formulaire} onSubmit={ouvrir} className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="form-group mb-0 md:col-span-2">
             <label className="form-label" htmlFor="ouverture-devis">Devis signé de l’affaire</label>
-            <select id="ouverture-devis" required className="form-input" value={devisId} onChange={(e) => setDevisId(e.target.value)}>
+            <select id="ouverture-devis" required className="form-input" value={devisId} onChange={(e) => choisirDevis(e.target.value)}>
               <option value="" disabled>Sélectionner un devis…</option>
               {devis.map((d) => (
                 <option key={d.id} value={d.id}>{d.numero} (v{d.version}) — {d.client.raisonSociale} — {d.objet}</option>
@@ -182,6 +192,11 @@ export default function OuvrirChantierAffaire({ onOuvert }: { onOuvert: () => vo
               <option value="" disabled>Sélectionner un commercial…</option>
               {commerciaux.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+            {commercialDuDevis && (
+              <p className="text-sm text-gray-600 mt-1" data-testid="ouverture-commercial-devis">
+                Commercial du devis : {commercialDuDevis.name}{commercialDuDevisActif ? '' : ' (désactivé ou n’est plus commercial : choisissez un commercial actif)'}
+              </p>
+            )}
           </div>
           <div className="form-group mb-0">
             <label className="form-label" htmlFor="ouverture-date">Date de début</label>

@@ -398,10 +398,12 @@ export function enregistrerRoutesDevis(app: Express): void {
   // intervention, en contrat ou en abonnement y reste, pour une conversion de plus (lot 4 suite, lot K-5a-2).
   // Ils alimentent le formulaire « Ouvrir le chantier d'une affaire » de l'Administration. Réservé à l'interface, comme le formulaire. Un devis d'un client désactivé n'y figure
   // pas : sa conversion est refusée (décision de Nelson du 04-12-2026).
+  // Le commercial du devis (sous-lot I-1c) est rendu pour être proposé d'office à l'ouverture (Administration > Ouvrir le chantier
+  // d'une affaire) : le chantier le reprend, sauf autre choix de l'administration ou de l'assistante technique.
   app.get('/api/devis/a-convertir', requireAuth, requirePermission('devis:read'), requirePermission('devis:write'), async (_req, res) => { try {
     const candidats = await prisma.devis.findMany({
       where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }], client: { actif: true }, lignes: { some: {} } },
-      select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } } },
+      select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } }, commercial: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     });
     const versions = await prisma.devis.groupBy({

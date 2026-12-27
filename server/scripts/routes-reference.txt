@@ -177,7 +177,7 @@ PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulem
 PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
 GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e3d05b933906
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
-DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c9aa819aebc9
+DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#02765ef2c449
 PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#35c741de5c13
 PATCH /api/users/:id/responsable-hierarchique requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
 PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#db2a729c4d6a
@@ -286,25 +286,25 @@ GET /api/devis/taux-abonnement requireAuth#a7a161b93d66 > <anonymous>{permission
 GET /api/devis/catalogue requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#eb08907e9f54
 GET /api/devis requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > listerDevis#1b0df21d4732
 GET /api/v1/devis <anonymous>{scope="devis:read"}#4aeb6d464b38 > listerDevis#1b0df21d4732
-POST /api/devis requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerDevis#c975412fe7b9
-POST /api/v1/devis <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerDevis#c975412fe7b9
-PATCH /api/devis/:id requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > modifierDevis#eeff6597362a
-PATCH /api/v1/devis/:id <anonymous>{scope="devis:write"}#4aeb6d464b38 > modifierDevis#eeff6597362a
-POST /api/devis/:id/revisions requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerRevision#bc8b7d0ba2d4
-POST /api/v1/devis/:id/revisions <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerRevision#bc8b7d0ba2d4
-POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#4ff736b911b2
+POST /api/devis requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerDevis#82e12e88e0ad
+POST /api/v1/devis <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerDevis#82e12e88e0ad
+PATCH /api/devis/:id requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > modifierDevis#40b5bb6f468f
+PATCH /api/v1/devis/:id <anonymous>{scope="devis:write"}#4aeb6d464b38 > modifierDevis#40b5bb6f468f
+POST /api/devis/:id/revisions requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > creerRevision#8d30047be6b1
+POST /api/v1/devis/:id/revisions <anonymous>{scope="devis:write"}#4aeb6d464b38 > creerRevision#8d30047be6b1
+POST /api/devis/:id/signature requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > signerDevis#bd601b153938
 GET /api/devis/:id/document.pdf requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > imprimerDevis#1a5d3834cffa
 GET /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > lireEnvoisDevis#6c5946c461d1
 POST /api/devis/:id/envois requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > envoyerDevis#fc8eeecb7ba0
 GET /api/devis/:id/journal-saisies requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > lireJournalDevis#660ed6e322ba
 PUT /api/devis/:id/statut requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > changerStatutDevis#b1756550a064
 PUT /api/v1/devis/:id/statut <anonymous>{scope="devis:write"}#4aeb6d464b38 > changerStatutDevis#b1756550a064
-POST /api/devis/:id/convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > convertirDevis#e9a49d7fd7ff
-POST /api/v1/devis/:id/convertir <anonymous>{scope="devis:write"}#4aeb6d464b38 > convertirDevis#e9a49d7fd7ff
-GET /api/devis/a-convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#35771629e90c
+POST /api/devis/:id/convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > convertirDevis#46edc89315b2
+POST /api/v1/devis/:id/convertir <anonymous>{scope="devis:write"}#4aeb6d464b38 > convertirDevis#46edc89315b2
+GET /api/devis/a-convertir requireAuth#a7a161b93d66 > <anonymous>{permission="devis:read"}#c4dc4769916b > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#eefe84f08983
 POST /api/devis/:id/acompte requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#14cfccb639e7
 POST /api/devis/:id/annulation requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#4177370b8648
-POST /api/devis/:id/duplication requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#f896e253cc0b
+POST /api/devis/:id/duplication requireAuth#a7a161b93d66 > <anonymous>{permission="devis:write"}#c4dc4769916b > <anonymous>#4481eeb05730
 GET /api/company requireAuth#a7a161b93d66 > <anonymous>#980cb4285e0b
 PUT /api/company requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#1961fbaf3065
 GET /api/company/exercices requireAuth#a7a161b93d66 > <anonymous>#ba131843bc3b
@@ -345,7 +345,7 @@ POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuper
 DELETE /api/plans-commerciaux/:id/versions/:versionId requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#449d3e92c4cf
 POST /api/plans-commerciaux/attributions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#2ac839b4d8c4
 DELETE /api/plans-commerciaux/attributions/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#b14cb798e09c
-PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ad4bb7f57afb
+PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#085c7ae5303e
 POST /api/chantiers/:id/analyze requireAuth#a7a161b93d66 > <anonymous>#0c1d287413d9
 USE / transmettreErreurReduite#a1032d3acaca
 EXPORT alerteGenerationVisites

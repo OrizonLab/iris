@@ -591,6 +591,18 @@ if (!TEST_DATABASE_URL) {
       await reactiver(partant);
     });
 
+    // Proposé par le controleur-coherence (#1087, R1) : la liste des devis à convertir de l'Administration rend le commercial du
+    // devis, pour le proposer d'office à l'ouverture du chantier.
+    test('ouverture depuis l’Administration : GET /api/devis/a-convertir rend le commercial du devis { id, name }, null sans commercial', async () => {
+      const avec = await devisSigne(comptes.COM2);
+      const sans = await devisSigne(null).catch(() => null);
+      const liste = await ok(appeler('get', '/api/devis/a-convertir', undefined, auth('AD')));
+      const ligneAvec = liste.find((d) => d.id === avec.id);
+      assert.ok(ligneAvec, 'devis signé avec commercial proposé à l’ouverture');
+      assert.deepEqual(ligneAvec.commercial, resume(comptes.COM2));
+      if (sans) assert.equal(liste.find((d) => d.id === sans.id)?.commercial ?? null, null);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Signature (I-1c, « Oui, obligatoire pour signer »).
     // ------------------------------------------------------------------------------------------------------------------
