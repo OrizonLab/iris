@@ -53,6 +53,7 @@ import { fileURLToPath } from 'node:url';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
 
 const TITRE = 'FE-1c : identité fiscale des clients et des sites (type de client, SIRET, TVA, adresse électronique de facturation, code pays)';
 const TITRE_MIGRATION = 'FE-1c : transposition des clients « Pas de SIRET » et des sites existants par la migration du lot';
@@ -350,6 +351,10 @@ if (!TEST_DATABASE_URL) {
       jwt = (await import('jsonwebtoken')).default;
       await serveur.initDb();
       await serveur.ensureSuperAdmins();
+      // Sous-lot I-1c (#1080) : ce fichier signe des devis sans commercial alors que ses comptes comptent un commercial ; le
+      // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé sur sa base (comportement
+      // d'avant le lot ; aides/commercial-devis.mjs). Les règles du lot sont prouvées par commercial-devis.test.mjs.
+      await desactiverCommercialObligatoireDevis(prisma);
       const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
       assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
       const compteSecours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true, name: true, role: true } });

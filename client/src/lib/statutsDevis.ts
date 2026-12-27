@@ -26,3 +26,14 @@ export function changementStatutDevis(e: Pick<EntreeJournalDevis, 'avant' | 'apr
   const lire = (valeur: unknown) => { const statut = statutDe(valeur); return statut ? libelleStatutDevis(statut) : '—'; };
   return `${lire(e.avant)} → ${lire(e.apres)}`;
 }
+
+// Changement du commercial du devis (sous-lot I-1c, action CHANGEMENT_COMMERCIAL) : « Commercial : Aucun commercial → Jeanne
+// Martin », les noms étant ceux de l'acte.
+const nomCommercialDe = (valeur: unknown) => {
+  const nom = (valeur as { commercialNom?: unknown } | null | undefined)?.commercialNom;
+  return typeof nom === 'string' && nom ? nom : 'Aucun commercial';
+};
+export function changementJournalDevis(e: Pick<EntreeJournalDevis, 'action' | 'avant' | 'apres'>): string {
+  if (e.action === 'CHANGEMENT_COMMERCIAL') return `Commercial : ${nomCommercialDe(e.avant)} → ${nomCommercialDe(e.apres)}`;
+  return changementStatutDevis(e);
+}

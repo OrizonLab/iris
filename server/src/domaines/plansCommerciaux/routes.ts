@@ -81,9 +81,12 @@ async function lireAttributions(where: Prisma.AttributionPlanCommercialWhereInpu
   return attributions.map((a) => ({ ...a, dateEffet: jourDe(a.dateEffet) }));
 }
 
+const SELECTION_REGLAGES = { commissionFaitGenerateur: true, commissionJourCoupure: true, commercialObligatoireDevis: true } as const;
+
 async function lireReglages() {
-  const r = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } });
-  return { faitGenerateur: r?.commissionFaitGenerateur ?? null, jourCoupure: r?.commissionJourCoupure ?? null };
+  const r = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: SELECTION_REGLAGES });
+  // Ligne absente : le commercial du devis est exigé, comme la valeur par défaut de la colonne (sous-lot I-1c).
+  return { faitGenerateur: r?.commissionFaitGenerateur ?? null, jourCoupure: r?.commissionJourCoupure ?? null, commercialObligatoireDevis: r?.commercialObligatoireDevis ?? true };
 }
 
 // Plan relu sous verrou de la ligne (désactivation, version), ou refus 404.
@@ -356,18 +359,26 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
   });
 
   // Fait générateur des commissions et jour de coupure (réglages généraux, vides à l'installation). Tant qu'aucune commission n'est
-  // calculée ni aucun mois arrêté (sous-lot I-2), un changement ne déplace aucun montant.
+  // calculée ni aucun mois arrêté (sous-lot I-2), un changement ne déplace aucun montant. Avec eux, le commercial obligatoire
+  // pour signer un devis (sous-lot I-1c, activé par défaut).
   app.put('/api/plans-commerciaux/reglages', ...ecriture, async (req, res) => {
     try {
       const corps = (req.body ?? {}) as Record<string, unknown>;
       // Les deux réglages sont attendus : un corps vide ou incomplet ne les efface pas par mégarde.
       if (!('faitGenerateur' in corps) || !('jourCoupure' in corps)) throw new RefusPlanCommercial(400, REFUS_REGLAGES_INCOMPLETS);
-      const data = { commissionFaitGenerateur: lireFaitGenerateur(corps.faitGenerateur), commissionJourCoupure: lireJourCoupure(corps.jourCoupure) };
+      const data: { commissionFaitGenerateur: string | null; commissionJourCoupure: number | null; commercialObligatoireDevis?: boolean } = {
+        commissionFaitGenerateur: lireFaitGenerateur(corps.faitGenerateur), commissionJourCoupure: lireJourCoupure(corps.jourCoupure),
+      };
+      // Commercial obligatoire pour signer un devis (sous-lot I-1c) : facultatif dans le corps ; absent, il ne change pas.
+      if ('commercialObligatoireDevis' in corps) {
+        if (typeof corps.commercialObligatoireDevis !== 'boolean') throw new RefusPlanCommercial(400, 'Le réglage « commercial obligatoire pour signer un devis » est oui ou non.');
+        data.commercialObligatoireDevis = corps.commercialObligatoireDevis;
+      }
       await assurerReglagesRemuneration();
       await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'ParametresRemuneration');
-        const avant = await tx.parametresRemuneration.findUniqueOrThrow({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } });
-        const apres = await tx.parametresRemuneration.update({ where: { id: 'singleton' }, data, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } });
+        const avant = await tx.parametresRemuneration.findUniqueOrThrow({ where: { id: 'singleton' }, select: SELECTION_REGLAGES });
+        const apres = await tx.parametresRemuneration.update({ where: { id: 'singleton' }, data, select: SELECTION_REGLAGES });
         const changements = changementsJournal(avant, apres, Object.keys(data));
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', ...changements });
       });

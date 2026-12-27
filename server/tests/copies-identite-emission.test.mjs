@@ -33,6 +33,7 @@ import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
+import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
 
 const TITRE = 'FE-2a-2 : copies figées des identités de l’émetteur et du client à l’émission d’une facture et d’un avoir';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -86,7 +87,12 @@ const COLONNES_POSTERIEURES = {
 };
 // Colonne de facture de K-3a-3a (20261223160000_facture_engagement_restant) : ajoutée NOT NULL avec la valeur par défaut false,
 // écartée de l'empreinte d'après la migration et vérifiée à false sur les pièces d'avant (aucune reprise à true).
-const COLONNES_POSTERIEURES_DEFAUT = { Facture: ['engagementRestant'] };
+// Colonne des réglages de rémunération du sous-lot I-1c (20261227200000_commercial_devis : commercial obligatoire pour signer un
+// devis ; réponse de Nelson du 27-12-2026 à I-1c, « Oui, obligatoire pour signer », réglage de la société activé par défaut,
+// règle permanente 1 ; #1080) : ajoutée NOT NULL avec la valeur par défaut true, écartée de l'empreinte d'après la migration et
+// vérifiée à true sur la ligne des réglages d'avant (la valeur par défaut choisie par Nelson vaut aussi pour une installation
+// existante ; aucune autre colonne réécrite).
+const COLONNES_POSTERIEURES_DEFAUT = { Facture: ['engagementRestant'], ParametresRemuneration: ['commercialObligatoireDevis'] };
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
@@ -446,6 +452,7 @@ if (!TEST_DATABASE_URL) {
           regimeSociete: (await db.query(`SELECT "regimeTva" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
           couleursSociete: (await db.query(`SELECT ${COLONNES_COULEURS_INTERFACE.map((c) => `"${c}"`).join(', ')} FROM "CompanySettings"`)).rows,
           reglagesCommissions: (await db.query(`SELECT ${COLONNES_REGLAGES_COMMISSIONS.map((c) => `"${c}"`).join(', ')} FROM "ParametresRemuneration"`)).rows,
+          commercialObligatoireDevis: (await db.query(`SELECT "commercialObligatoireDevis" AS v FROM "ParametresRemuneration"`)).rows.map((r) => r.v),
         };
       } finally {
         await db.end().catch(() => {});
@@ -468,6 +475,10 @@ if (!TEST_DATABASE_URL) {
       jwt = (await import('jsonwebtoken')).default;
       await serveur.initDb();
       await serveur.ensureSuperAdmins();
+      // Sous-lot I-1c (#1080) : ce fichier signe des devis sans commercial alors que ses comptes comptent un commercial ; le
+      // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé sur sa base (comportement
+      // d'avant le lot ; aides/commercial-devis.mjs). Les règles du lot sont prouvées par commercial-devis.test.mjs.
+      await desactiverCommercialObligatoireDevis(prisma);
       const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
       assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
       const compteSecours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true, name: true, role: true } });
@@ -561,6 +572,11 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(etatApresMigration.reglagesCommissions, [Object.fromEntries(COLONNES_REGLAGES_COMMISSIONS.map((c) => [c, null]))], 'aucun fait générateur ni jour de coupure posé sur les réglages d’avant');
       assert.deepEqual((await colonnes('ParametresRemuneration')).commissionFaitGenerateur, ['text', 'YES', null], 'ParametresRemuneration.commissionFaitGenerateur');
       assert.deepEqual((await colonnes('ParametresRemuneration')).commissionJourCoupure, ['integer', 'YES', null], 'ParametresRemuneration.commissionJourCoupure');
+      // Commercial obligatoire pour signer un devis (sous-lot I-1c) : la ligne des réglages d'avant le porte activé, valeur par
+      // défaut de la colonne choisie par Nelson (et non false, ni nul) ; relevé juste après la migration, avant que la préparation
+      // de ce fichier ne le désactive pour ses signatures.
+      assert.deepEqual(etatApresMigration.commercialObligatoireDevis, [true], 'réglage « commercial obligatoire pour signer un devis » activé sur la ligne d’avant (I-1c)');
+      assert.deepEqual((await colonnes('ParametresRemuneration')).commercialObligatoireDevis, ['boolean', 'NO', 'true'], 'ParametresRemuneration.commercialObligatoireDevis');
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, ['Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_codePays_check', 'IdentiteEmetteur_obligatoires_check']);

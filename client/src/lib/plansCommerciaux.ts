@@ -17,7 +17,8 @@ export type VersionPlan = {
 };
 export type PlanCommercial = { id: string; nom: string; actif: boolean; versions: VersionPlan[] };
 export type AttributionPlan = { id: string; dateEffet: string; commercial: { id: string; name: string; actif: boolean }; plan: { id: string; nom: string } | null };
-export type ReglagesCommissions = { faitGenerateur: string | null; jourCoupure: number | null };
+// `commercialObligatoireDevis` : pas de signature d'un devis sans commercial (sous-lot I-1c ; activé par défaut).
+export type ReglagesCommissions = { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean };
 
 // Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent.
 export const CHAMPS_MONTANTS_VERSION = [

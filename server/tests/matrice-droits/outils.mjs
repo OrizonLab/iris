@@ -20,6 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { creerBaseMigree } from '../aides/base-modele.mjs';
+import { desactiverCommercialObligatoireDevis } from '../aides/commercial-devis.mjs';
 
 export const DOSSIER_SERVEUR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const DOSSIER_MATRICES = dirname(fileURLToPath(import.meta.url));
@@ -89,6 +90,10 @@ export async function chargerApplication(base) {
   const jwt = (await import('jsonwebtoken')).default;
   await serveur.initDb();
   await serveur.ensureSuperAdmins();
+  // Sous-lot I-1c (#1080) : les matrices signent des devis sans commercial alors que leurs comptes comptent des commerciaux ; le
+  // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé avant le jeu de données
+  // (comportement d'avant le lot, sur lequel les références ont été relevées ; aides/commercial-devis.mjs).
+  await desactiverCommercialObligatoireDevis(prisma);
   // Un seul serveur HTTP pour tous les appels (supertest en ouvrirait un par requête) : la matrice compte des
   // milliers d'appels. Port choisi par le système sur la boucle locale ; fermé à la fin du fichier.
   const http = await new Promise((ok, ko) => {

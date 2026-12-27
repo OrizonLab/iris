@@ -291,7 +291,7 @@ const SIGNATURE_DEVIS_EXPOSEE = { id: true, devisId: true, enregistreParId: true
 // Les conversions du devis (lot 4 suite : deux au plus, de types différents), dans leur ordre.
 // L'abonnement du devis (lot K-5a-1), avec ses lignes dans leur ordre.
 export const abonnementDevisInclude = { include: { lignes: { orderBy: { ordre: 'asc' as const } } } };
-export const devisInclude = { lignes: { orderBy: { ordre: 'asc' as const } }, client: true, conversions: { orderBy: { rang: 'asc' as const } }, signature: { select: SIGNATURE_DEVIS_EXPOSEE }, abonnement: abonnementDevisInclude };
+export const devisInclude = { lignes: { orderBy: { ordre: 'asc' as const } }, client: true, commercial: { select: { id: true, name: true } }, conversions: { orderBy: { rang: 'asc' as const } }, signature: { select: SIGNATURE_DEVIS_EXPOSEE }, abonnement: abonnementDevisInclude };
 function montantDevisFige(value: Prisma.Decimal | number | string | null, decimales: number): string | null {
   return value === null ? null : new Prisma.Decimal(value).toFixed(decimales);
 }

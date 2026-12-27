@@ -152,7 +152,7 @@ Chaque permission accordée porte un périmètre parmi quatre, comme le demande 
 - **chantiers** : titulaire (`responsableId`), commercial (`commercialId`) ;
 - **interventions** : intervenant affecté (par sa fiche), créateur, titulaire du chantier lié ;
 - **planning** : intervenant affecté à l'événement (`PlanningEvent.intervenants`, par sa fiche), intervention affectée projetée, chantier dont il est titulaire. Pour le technicien, les relations retenues sont l'intervenant affecté à l'événement (#275) et le chantier dont il est titulaire (décision de Nelson du 21-10-2026, #279), sans l'intervention affectée projetée, qui reste soumise au périmètre SAV (note 11) ;
-- **devis** : aucune relation n'existe aujourd'hui (le devis n'a ni commercial ni auteur).
+- **devis** : aucune relation n'existait à la proposition (le devis n'avait ni commercial ni auteur). Depuis le sous-lot I-1c du lot (i) ([#1080](https://github.com/OrizonLab/iris/issues/1080), réponses de Nelson du 27-12-2026), le devis porte son commercial (`commercialId`), décrit par [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md) ; aucun périmètre de lecture des devis ne s'appuie encore sur lui, et le devis n'a toujours pas d'auteur.
 
 « Son équipe » et « sa branche » appliquent les mêmes relations aux collaborateurs concernés.
 
@@ -337,12 +337,12 @@ Ce sont des propositions. Chaque modèle reste modifiable après son application
 | **Comptabilité** | factures, avoirs, comptabilité, export ; chantiers et devis en lecture ; toute l'entreprise. Les règlements, réservés aujourd'hui à l'administration (choix par défaut de `MODELE-DROITS-COMPTES.md`), font partie de ce modèle : saisir, affecter et contre-passer un règlement est le travail de la comptabilité (décision 14). Le rôle prédéfini Comptable d'« Iris actuel » ne change pas. |
 | **Directeur commercial** | devis et affaires de son équipe ou de sa branche ; statistiques commerciales de son équipe |
 | **Commercial** | ses affaires ; ses statistiques |
-| **Assistante commerciale** | devis de tous les commerciaux ; choix traçable du commercial porteur (décrit par `MODELE-DROITS-COMPTES.md`, non implémenté) |
+| **Assistante commerciale** | devis de tous les commerciaux ; choix traçable du commercial porteur (décrit par `MODELE-DROITS-COMPTES.md`, implémenté par le sous-lot I-1c du lot (i) : choix au journal du devis, `CHANGEMENT_COMMERCIAL`) |
 | **Responsable travaux** | chantiers, saisies, interventions et planning de sa branche ; statistiques Travaux de sa branche |
 | **Conducteur de travaux** | ses chantiers, ses saisies, les interventions qu'il crée ou qui le concernent ; planning |
 | **Technicien** | comme en petite équipe |
 
-Trois de ces rôles décrivent un comportement qui n'existe pas encore : l'équipe du directeur commercial, les devis rattachés à un commercial, le choix traçable par l'assistante. Le devis n'a pas de commercial aujourd'hui : ces rôles ne s'appliqueront qu'avec le lot qui les rend possibles.
+Trois de ces rôles décrivaient, à la proposition, un comportement qui n'existait pas : l'équipe du directeur commercial, les devis rattachés à un commercial, le choix traçable par l'assistante. Depuis le sous-lot I-1c du lot (i), le devis porte son commercial, que l'assistante choisit, tracé au journal du devis ; l'équipe du directeur commercial et un périmètre des devis fondé sur leur commercial n'existent pas encore : ces rôles ne s'appliqueront qu'avec le lot qui les rend possibles.
 
 ### 5.3 « Iris actuel »
 

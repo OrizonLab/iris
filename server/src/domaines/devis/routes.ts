@@ -38,6 +38,7 @@ import { envoiDevis } from './envois';
 import { REFUS_CLE_STATUT_DEVIS, estCleIntegration, journaliserStatutDevis, lireJournalDevis } from './journal';
 import { convertirDevis, limiteConversions } from './conversion';
 import { devisErreur } from './erreurs';
+import { commercialDuplicata, exigerCommercialSignature, journaliserCommercialDevis, lireCommercialDevis } from './commercial';
 
 // La quantité de la ligne au temps passé suit le minimum et le pas que le devis fige (./tempsPasse.ts).
 function exigerLigneAuPas(payload: ReturnType<typeof devisPayload>, reglages: ReglagesTempsPasseDevis) {
@@ -84,9 +85,11 @@ const creerDevis: express.RequestHandler = async (req, res) => { try {
   const abonnement = lireAbonnementDevis(body, parametres, !!(req as ApiRequest).apiKey);
   exigerAcompteSurPrixUniques(lignes.length, acompteExige);
   const donneesAbonnement = abonnement ? await donneesAbonnementDevis(prisma, abonnement, null) : null;
+  // Commercial du devis (sous-lot I-1c, ./commercial.ts) : contrôlé avant la numérotation, comme le reste de la saisie.
+  const commercialId = await lireCommercialDevis(prisma, req, body, null);
   const numero = await nouveauNumeroDevis();
   const devis = await transactionVerifiee(tx => tx.devis.create({
-    data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse,
+    data: { dossierId: crypto.randomUUID(), numero, version: 1, clientId: payload.clientId, objet: payload.objet, commercialId, ...totaux, acompteExige, tauxAcompte, auTempsPasse, ...reglagesTempsPasse,
       lignes: { create: lignes }, ...(donneesAbonnement ? { abonnement: { create: donneesAbonnement } } : {}) },
     include: devisInclude,
   }));
@@ -130,11 +133,14 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
     const acompte = acompteDevisPayload(body, tauxAcompteDefaut, precedent);
     const lignes = await resoudreLignesDevis(tx, payload, precedent.lignes, ecritPrixAchatDevis(req));
     exigerAcompteSurPrixUniques(lignes.length, acompte.acompteExige);
+    // Commercial (sous-lot I-1c) : sans la clé, le devis garde le sien ; un changement s'écrit au journal du devis.
+    const commercialId = await lireCommercialDevis(tx, req, body, precedent);
     await tx.devis.update({
       where: { id: precedent.id },
-      data: { clientId: payload.clientId, objet: payload.objet, ...totauxDevis(lignes), ...acompte, auTempsPasse, ...reglagesTempsPasse,
+      data: { clientId: payload.clientId, objet: payload.objet, commercialId, ...totauxDevis(lignes), ...acompte, auTempsPasse, ...reglagesTempsPasse,
         lignes: { deleteMany: {}, create: lignes } },
     });
+    await journaliserCommercialDevis(tx, req, precedent.id, precedent.commercialId, commercialId);
     await remplacerAbonnementDevis(tx, precedent.id, abonnement, precedent.abonnement);
     return tx.devis.findUniqueOrThrow({ where: { id: precedent.id }, include: devisInclude });
   });
@@ -154,6 +160,8 @@ const creerRevision: express.RequestHandler = async (req, res) => { try {
     const version = ((await tx.devis.aggregate({ where: { dossierId: precedent.dossierId }, _max: { version: true } }))._max.version ?? 0) + 1;
     return tx.devis.create({ data: {
       dossierId: precedent.dossierId, numero: precedent.numero, version, clientId: precedent.clientId, objet: precedent.objet,
+      // Le commercial du devis signé aussi (sous-lot I-1c), même désactivé depuis : il se change sur la révision brouillon.
+      commercialId: precedent.commercialId,
       totalHt: precedent.totalHt, totalTva: precedent.totalTva, totalTtc: precedent.totalTtc,
       acompteExige: precedent.acompteExige, tauxAcompte: precedent.tauxAcompte,
       // Une révision reprend le devis signé à l'identique : marqueur, pas et minimum figés du temps
@@ -178,6 +186,9 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     if (devis.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être signé.');
     if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') throw new DevisConflitError('Ce devis ne peut plus être signé dans son état actuel.');
     if (!await clientDuDevisActif(tx, devis.clientId)) throw new DevisConflitError(refusClientDesactive('il ne peut pas être signé'));
+    // Commercial du devis (sous-lot I-1c ; réponse de Nelson du 27-12-2026, « Oui, obligatoire pour signer ») : exigé tant que
+    // le réglage de la société l'est, et encore commercial actif s'il est choisi (./commercial.ts).
+    await exigerCommercialSignature(tx, devis);
     // Début de l'abonnement d'un particulier (lot K-5a-2 ; avis de l'expert-comptable sur #1034, R-1034-3) : le devis le date
     // avant sa signature (réponse de Nelson du 25-12-2026, 00:31:52 UTC, « Date de début obligatoire »).
     if (devis.abonnement && !devis.abonnement.dateDebutPrevue && (await tx.client.findUnique({ where: { id: devis.clientId }, select: { typeClient: true } }))?.typeClient === 'PARTICULIER') {
@@ -387,10 +398,12 @@ export function enregistrerRoutesDevis(app: Express): void {
   // intervention, en contrat ou en abonnement y reste, pour une conversion de plus (lot 4 suite, lot K-5a-2).
   // Ils alimentent le formulaire « Ouvrir le chantier d'une affaire » de l'Administration. Réservé à l'interface, comme le formulaire. Un devis d'un client désactivé n'y figure
   // pas : sa conversion est refusée (décision de Nelson du 04-12-2026).
+  // Le commercial du devis (sous-lot I-1c) est rendu pour être proposé d'office à l'ouverture (Administration > Ouvrir le chantier
+  // d'une affaire) : le chantier le reprend, sauf autre choix de l'administration ou de l'assistante technique.
   app.get('/api/devis/a-convertir', requireAuth, requirePermission('devis:read'), requirePermission('devis:write'), async (_req, res) => { try {
     const candidats = await prisma.devis.findMany({
       where: { statut: 'ACCEPTE', signature: { isNot: null }, conversions: { none: { cibleType: 'CHANTIER' } }, OR: [{ acompteExige: false }, { acompteRecuLe: { not: null } }], client: { actif: true }, lignes: { some: {} } },
-      select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } } },
+      select: { id: true, dossierId: true, numero: true, version: true, objet: true, totalHt: true, client: { select: { id: true, raisonSociale: true } }, commercial: { select: { id: true, name: true } } },
       orderBy: { createdAt: 'desc' },
     });
     const versions = await prisma.devis.groupBy({
@@ -538,6 +551,8 @@ export function enregistrerRoutesDevis(app: Express): void {
           auTempsPasse: source.auTempsPasse,
           ...reglagesTempsPasse,
           origineDevisId: source.id,
+          // Commercial du duplicata, nouvelle affaire (sous-lot I-1c, ./commercial.ts).
+          commercialId: await commercialDuplicata(tx, req, source),
           lignes: { create: source.lignes.map(copieLigneDevis) },
           abonnement: copieAbonnementDevis(source.abonnement),
         },

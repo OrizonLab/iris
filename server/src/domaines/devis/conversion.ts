@@ -223,7 +223,9 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
     const chantier = await tx.chantier.create({ data: {
       nom: devis.objet, client: devis.client.raisonSociale, clientId: devis.clientId, numeroDevis: devis.numero,
       dateDebut: ouverture.dateDebut ?? debutParDefaut, budgetGlobalVendu: devis.totalHt, budgetMaterielVendu, budgetMainOeuvreVendu, heuresVendues, coutMaterielPrevu,
-      responsableId: ouverture.responsableId, commercialId: ouverture.commercialId, types: ouverture.types,
+      // Commercial : celui que l'administration ou l'assistante technique choisit à l'ouverture, sinon celui du devis (sous-lot
+      // I-1c ; repris tel quel, même désactivé depuis la signature : il se change ensuite depuis la fiche du chantier).
+      responsableId: ouverture.responsableId, commercialId: 'commercialId' in ouverture ? ouverture.commercialId : devis.commercialId, types: ouverture.types,
     } });
     await tx.devisConversion.create({ data: { ...conversion, cibleType: 'CHANTIER', cibleId: chantier.id } });
     // Devis qui a déjà créé son intervention : elle et ses suites sont rattachées au chantier (rattachement.ts).

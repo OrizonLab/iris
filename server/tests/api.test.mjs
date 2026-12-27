@@ -12,6 +12,7 @@ import { cpus } from 'node:os';
 import test, { after, afterEach, before, describe, mock } from 'node:test';
 import { PDFParse } from 'pdf-parse';
 import { attendreArbre, attendrePublication, ECHEANCE_VERROU_MS, arbreDeBlocage, tenirVerrou } from './aides/verrous.mjs';
+import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
 
 // Fige l'horloge du processus (Date seulement : ni les minuteries ni la base) au dernier 21 h UTC
 // passé : Wallis y est déjà au lendemain, si bien que le jour de la société diffère toujours de
@@ -434,6 +435,10 @@ if (!TEST_DATABASE_URL) {
     END $$`);
     await initDb();
     await ensureSuperAdmins();
+    // Sous-lot I-1c (#1080) : ces tests signent des devis sans commercial alors que leurs comptes comptent des commerciaux ; le
+    // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé une fois sur la base partagée
+    // (comportement d'avant le lot ; aides/commercial-devis.mjs). Ses règles sont prouvées par commercial-devis.test.mjs.
+    await desactiverCommercialObligatoireDevis(prisma);
     // Le test du dernier super administrateur désactive le compte de secours le temps d'un test :
     // une exécution interrompue ne doit pas le laisser désactivé (le démarrage promeut sans réactiver).
     await prisma.user.update({ where: { email: 'secours@iris.test' }, data: { actif: true } });
@@ -4562,8 +4567,12 @@ if (!TEST_DATABASE_URL) {
     // Depuis le lot « Journal du cycle de vie d'un devis » (réponse de Nelson du 13-12-2026), un compte qui change le statut
     // d'un devis (statut, signature, envoi d'un brouillon, constat de l'acompte, annulation) en est l'auteur au journal des
     // saisies, dont la clé vers le compte est RESTRICT : ses entrées partent avant lui (base jetable seulement).
+    // Depuis le sous-lot I-1c (#1080), le commercial qui crée un devis en est le commercial, proposé d'office, et la clé du
+    // commercial d'un devis vers le compte est RESTRICT : il est retiré de ses devis non signés de test avant d'être supprimé (base
+    // jetable seulement ; un devis signé garde son commercial, figé, et retiendrait le compte).
     const supprimerComptes438 = async (emails) => {
       await purgerJournalSaisie({ auteur: { email: { in: emails } } });
+      await prisma.devis.updateMany({ where: { commercial: { email: { in: emails } }, signature: null }, data: { commercialId: null } });
       await prisma.user.deleteMany({ where: { email: { in: emails } } });
     };
     const numerosAffaire = async () => (await prisma.sequenceAffaire.findMany({ orderBy: { annee: 'asc' } })).map((s) => `${s.annee}:${s.dernierNumero}`).join(',');
@@ -6012,7 +6021,7 @@ if (!TEST_DATABASE_URL) {
         const proposes = await aConvertir();
         const propose = proposes.find((d) => d.id === devis.id);
         assert.ok(propose, 'un devis accepté et signé est proposé à l’ouverture');
-        assert.deepEqual(Object.keys(propose).sort(), ['client', 'dossierId', 'id', 'numero', 'objet', 'totalHt', 'version']);
+        assert.deepEqual(Object.keys(propose).sort(), ['client', 'commercial', 'dossierId', 'id', 'numero', 'objet', 'totalHt', 'version']);
         assert.equal(propose.client.raisonSociale, 'TEST Client cycle');
 
         const ouvert = await ouvrir(devis.id, {
@@ -21649,9 +21658,10 @@ if (!TEST_DATABASE_URL) {
         lignes: [{ ordre: 0, designation: devis.lignes[0].designation, nature: 'MAIN_OEUVRE', reference: mo.elec.reference, unite: 'heure', quantite: '2.000', prixUnitaireHt: '45.50', tauxTva: '20.00', totalHt: '91.00', totalTtc: '109.20', tempsPasse: true, tarifTempsPasse: 'HORS_CONTRAT' }],
       };
       assert.equal(signature.empreinte, createHash('sha256').update(JSON.stringify(contenu), 'utf8').digest('hex'));
-      // Figé en base : le pas, le minimum, le marqueur et la ligne au temps passé.
-      await assert.rejects(prisma.devis.update({ where: { id: devis.id }, data: { pasTempsPasseMinutes: 30 } }), /temps passé \(marqueur, pas et minimum\) sont figés/);
-      await assert.rejects(prisma.devis.update({ where: { id: devis.id }, data: { tempsMinimumMinutes: 120 } }), /temps passé \(marqueur, pas et minimum\) sont figés/);
+      // Figé en base : le pas, le minimum, le marqueur et la ligne au temps passé. Message de figer_contenu_devis_signe complété
+      // par le sous-lot I-1c (« … et commercial sont figés », migration 20261227200000_commercial_devis).
+      await assert.rejects(prisma.devis.update({ where: { id: devis.id }, data: { pasTempsPasseMinutes: 30 } }), /temps passé \(marqueur, pas et minimum\) et commercial sont figés/);
+      await assert.rejects(prisma.devis.update({ where: { id: devis.id }, data: { tempsMinimumMinutes: 120 } }), /temps passé \(marqueur, pas et minimum\) et commercial sont figés/);
       await assert.rejects(prisma.$executeRaw`UPDATE "Devis" SET "auTempsPasse" = false, "pasTempsPasseMinutes" = NULL WHERE "id" = ${devis.id}`, /sont figés/);
       await assert.rejects(prisma.devisLigne.updateMany({ where: { devisId: devis.id }, data: { quantite: 3, totalHt: 136.5, totalTtc: 163.8 } }), /lignes sont figées/);
       const modification = await envoyer('patch', `/api/devis/${devis.id}`, admin, corpsDevis([ligneTp(mo.elec, { ligneId: devis.lignes[0].id, quantite: 3 })]));
@@ -22151,7 +22161,7 @@ if (!TEST_DATABASE_URL) {
       };
       assert.equal(signature.empreinte, createHash('sha256').update(JSON.stringify(contenu), 'utf8').digest('hex'));
       // Signé, il ne reçoit pas de minimum : la base le refuse.
-      await assert.rejects(prisma.devis.update({ where: { id: ancien.id }, data: { tempsMinimumMinutes: 60, pasTempsPasseMinutes: 15 } }), /temps passé \(marqueur, pas et minimum\) sont figés/);
+      await assert.rejects(prisma.devis.update({ where: { id: ancien.id }, data: { tempsMinimumMinutes: 60, pasTempsPasseMinutes: 15 } }), /temps passé \(marqueur, pas et minimum\) et commercial sont figés/);
       assert.equal((await prisma.devis.findUniqueOrThrow({ where: { id: ancien.id } })).tempsMinimumMinutes, null);
     });
 
@@ -33461,12 +33471,15 @@ if (!TEST_DATABASE_URL) {
     // Mutants tués en plus : la migration sans le décompte (clé relevée, non comptée) ; le décompte sans la migration (18 clés).
     // Lot I-1a (plans commerciaux, #1080) : quatre clés RESTRICT de plus (migration 20261227100000_plans_commerciaux) : le commercial
     // d'une attribution et les auteurs d'un plan, d'une version et d'une attribution, comptés par le décompte des données tracées.
-    test('T2 (#256, #729, #964, I-1a) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 24 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige et les quatre des plans commerciaux, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    // Sous-lot I-1c (commercial du devis, #1080) : une clé RESTRICT de plus, le commercial d'un devis (migration
+    // 20261227200000_commercial_devis : « RESTRICT : un commercial nommé sur un devis ne se supprime plus (#729) »), qui doit être
+    // comptée par le décompte comme les autres (le refus nommé, 409, est prouvé par commercial-devis.test.mjs).
+    test('T2 (#256, #729, #964, I-1a, I-1c) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 25 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige, les quatre des plans commerciaux et celle du commercial d’un devis, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
         'AttributionPlanCommercial.commercialId', 'AttributionPlanCommercial.createdById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
-        'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
+        'Devis.commercialId', 'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
         'PlanCommercial.createdById',
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',

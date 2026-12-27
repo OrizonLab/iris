@@ -27,6 +27,7 @@ import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from '../matrice-droits/outils.mjs';
 import { creerBaseMigree } from './base-modele.mjs';
+import { desactiverCommercialObligatoireDevis } from './commercial-devis.mjs';
 import { avecOptionsCycleDeVie } from './options-cycle-de-vie.mjs';
 
 export const FUSEAU = 'Europe/Paris';
@@ -462,6 +463,10 @@ export function banc(nomCourt) {
     b.jwt = (await import('jsonwebtoken')).default;
     await serveur.initDb();
     await serveur.ensureSuperAdmins();
+    // Sous-lot I-1c (#1080) : les fichiers du banc signent des devis sans commercial alors que ses comptes comptent un
+    // commercial ; le réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé sur la base du
+    // fichier (comportement d'avant le lot ; aides/commercial-devis.mjs).
+    await desactiverCommercialObligatoireDevis(b.prisma);
     const connexion = await b.request(b.app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
     assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
     const secours = await b.prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' }, select: { id: true, name: true, role: true } });

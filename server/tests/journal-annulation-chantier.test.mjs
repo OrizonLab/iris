@@ -44,6 +44,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
 
 const TITRE = 'Lot AG-c : annulation d’une affaire par son devis inscrite au journal de la fiche chantier (décision de Nelson du 28-11-2026, « 1. Oui »)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -289,6 +290,10 @@ if (!TEST_DATABASE_URL) {
       jwt = (await import('jsonwebtoken')).default;
       await serveur.initDb();
       await serveur.ensureSuperAdmins();
+      // Sous-lot I-1c (#1080) : ce fichier signe des devis sans commercial alors que ses comptes comptent un commercial ; le
+      // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé sur sa base (comportement
+      // d'avant le lot ; aides/commercial-devis.mjs). Les règles du lot sont prouvées par commercial-devis.test.mjs.
+      await desactiverCommercialObligatoireDevis(prisma);
       const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
       assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
       session = connexion.body.token;

@@ -1,4 +1,5 @@
 import { createHmac, randomInt } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { test as base, expect, type APIRequestContext, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
@@ -142,6 +143,38 @@ export function jetonPour(userId: string) {
   return `${corps}.${createHmac('sha256', 'secret-e2e-uniquement').update(corps).digest('base64url')}`;
 }
 
+// Sous-lot I-1c du lot (i), commercial du devis (réponses de Nelson du 27-12-2026 à I-1c, « Oui, obligatoire pour signer », et
+// à Q-I-13, « Le commercial, lui-même seulement » ; issue #1080). Depuis le lot, la signature d'un devis sans commercial est
+// refusée tant que le réglage ParametresRemuneration.commercialObligatoireDevis est activé, sa valeur par défaut, et qu'un
+// commercial actif existe. Les parcours écrits avant le lot signent des devis sans commercial alors que la base des parcours
+// compte des commerciaux : chaque travailleur de Playwright désactive ce réglage avant son premier parcours (consigne de Claude
+// Code du 27-12-2026 au rédacteur des tests : un seul endroit, la préparation commune ; aucun parcours n'active le réglage sur
+// la base partagée). Les refus du lot sont prouvés par server/tests/commercial-devis.test.mjs, sur sa propre base.
+// SQL direct, et non PUT /api/plans-commerciaux/reglages : aucune entrée au journal d'administration, que des parcours lisent,
+// ni changement du fait générateur ou du jour de coupure ; ligne singleton créée avec des barèmes vides si elle manquait (comme
+// assurerReglagesRemuneration, server/src/domaines/plansCommerciaux/routes.ts). Même requête que
+// server/tests/aides/commercial-devis.mjs ; la valeur relue est vérifiée. Pilote PostgreSQL du serveur, comme astreintes.spec.ts.
+type ClientPg = { connect(): Promise<void>; query(texte: string): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> };
+// Pilote chargé à l'appel, et non au chargement du module : les tests unitaires du client importent ce fichier
+// (dateDuJour.test.ts) dans le travail « Frontend — build et lint », où les dépendances du serveur ne sont pas installées.
+async function desactiverCommercialObligatoireDevis() {
+  expect(process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL vise la base des parcours').toBeTruthy();
+  const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
+  const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
+  await pg.connect();
+  try {
+    await pg.query(`INSERT INTO "ParametresRemuneration" ("id", "baremeStandard", "baremeReduit", "commercialObligatoireDevis", "updatedAt")
+      VALUES ('singleton', '[]'::jsonb, '[]'::jsonb, false, CURRENT_TIMESTAMP)
+      ON CONFLICT ("id") DO UPDATE SET "commercialObligatoireDevis" = false`);
+    const { rows } = await pg.query(`SELECT "commercialObligatoireDevis" AS "valeur" FROM "ParametresRemuneration" WHERE "id" = 'singleton'`);
+    expect(rows, 'réglage « commercial obligatoire pour signer un devis » désactivé pour les parcours (sous-lot I-1c)').toEqual([{ valeur: false }]);
+  } finally {
+    await pg.end();
+  }
+}
+
+type Travailleur = { commercialDevisFacultatif: void };
+
 type Outils = {
   session: Session;
   allerSurPageAdmin: (path: string) => Promise<Page>;
@@ -150,7 +183,14 @@ type Outils = {
   connexion: (compte: { id: string } | 'SA', options?: BrowserContextOptions) => Promise<Page>;
 };
 
-export const test = base.extend<Outils>({
+export const test = base.extend<Outils, Travailleur>({
+  // Sous-lot I-1c : réglage désactivé une fois par travailleur, avant tout parcours (voir desactiverCommercialObligatoireDevis).
+  // Playwright lit les dépendances d'une fixture dans la déstructuration de son premier paramètre : celle-ci n'en a aucune.
+  // eslint-disable-next-line no-empty-pattern
+  commercialDevisFacultatif: [async ({}, fournir) => {
+    await desactiverCommercialObligatoireDevis();
+    await fournir();
+  }, { scope: 'worker', auto: true }],
   session: async ({ request }, fournir) => {
     const session = await ouvrirSession(request);
     await preparerFacturation(request, session.token);
