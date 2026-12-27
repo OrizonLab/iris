@@ -257,7 +257,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }
       // Les clés étrangères RESTRICT restent le verrou contre une course ; ce contrôle rend le refus
       // lisible à l’administrateur lorsqu’un compte porte une preuve de traçabilité métier.
-      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees] = await Promise.all([
+      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees, devisCommercial] = await Promise.all([
         prisma.achatReel.count({ where: { createdById: id } }),
         prisma.achatReel.count({ where: { updatedById: id } }),
         prisma.achatReel.count({ where: { archivedById: id } }),
@@ -289,8 +289,10 @@ export function enregistrerRoutesComptes(app: Express): void {
         prisma.attributionPlanCommercial.count({ where: { OR: [{ commercialId: id }, { createdById: id }] } }),
         prisma.planCommercial.count({ where: { createdById: id } }),
         prisma.versionPlanCommercial.count({ where: { createdById: id } }),
+        // Commercial d'un devis (lot (i), I-1c) : clé RESTRICT ; la commission en dépend, le compte se désactive.
+        prisma.devis.count({ where: { commercialId: id } }),
       ]);
-      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees > 0) {
+      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees + devisCommercial > 0) {
         return res.status(409).json({ error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' });
       }
       await transactionVerifiee(async (tx) => {

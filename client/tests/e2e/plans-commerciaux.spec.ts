@@ -48,7 +48,8 @@ type Contenu = { baremeStandard: Tranche[]; baremeReduit: Tranche[]; objectifCaM
 type Version = Contenu & { id: string; dateEffet: string };
 type Plan = { id: string; nom: string; actif: boolean; versions: Version[] };
 type Attribution = { id: string; dateEffet: string; commercial: { id: string; name: string }; plan: { id: string; nom: string } | null };
-type Etat = { jour: string; reglages: { faitGenerateur: string | null; jourCoupure: number | null }; plans: Plan[]; attributions: Attribution[]; commerciaux: { id: string; name: string; actif: boolean }[] };
+// `commercialObligatoireDevis` : réglage du sous-lot I-1c, désactivé pour tous les parcours par la préparation commune (fixtures.ts).
+type Etat = { jour: string; reglages: { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean }; plans: Plan[]; attributions: Attribution[]; commerciaux: { id: string; name: string; actif: boolean }[] };
 type Compte = { id: string; name: string; email: string };
 
 const decaler = (iso: string, jours: number) => { const [a, m, j] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, j + jours)).toISOString().slice(0, 10); };
@@ -139,20 +140,22 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(alertes, 'premier réglage : aucune alerte').toHaveCount(0);
     let envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux/reglages' && r.method() === 'PUT');
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
-    expect((await envoi).postDataJSON()).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: '20' });
+    // Sous-lot I-1c : le formulaire envoie aussi la case « Commercial obligatoire pour signer un devis », telle que lue (décochée :
+    // la préparation commune des parcours désactive le réglage, fixtures.ts) ; ce parcours ne la change pas.
+    expect((await envoi).postDataJSON()).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: '20', commercialObligatoireDevis: false });
     await expect(reglages.getByText('Réglages enregistrés.', { exact: true })).toBeVisible();
-    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20 });
+    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20, commercialObligatoireDevis: false });
     await fait.selectOption({ label: 'Fin des travaux' });
     await expect(alertes).toHaveText([exactement(ALERTE_GENERALE), exactement(ALERTE_NATURE)]);
     // Jour de coupure hors bornes : refusé par le serveur, son message affiché tel quel, rien n'est écrit.
     await coupure.fill('29');
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
     await expect(reglages.getByRole('alert')).toHaveText(exactement(REFUS_JOUR_COUPURE));
-    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages, 'refus : rien d’écrit').toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20 });
+    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages, 'refus : rien d’écrit').toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20, commercialObligatoireDevis: false });
     await coupure.fill('20');
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
     await expect(reglages.getByText('Réglages enregistrés.', { exact: true })).toBeVisible();
-    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20 });
+    expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20, commercialObligatoireDevis: false });
     // Entre deux faits générateurs de la marge : l'alerte générale seule ; revenu à la valeur enregistrée : aucune.
     await fait.selectOption({ label: 'Paiement complet' });
     await expect(alertes).toHaveText([exactement(ALERTE_GENERALE)]);

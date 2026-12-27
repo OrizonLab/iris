@@ -379,7 +379,9 @@ if (!TEST_DATABASE_URL) {
       const liste = await ok(appeler('get', '/plans-commerciaux'));
       assert.deepEqual(Object.keys(liste).sort(), ['attributions', 'commerciaux', 'jour', 'plans', 'reglages']);
       assert.equal(liste.jour, J(0), 'jour civil de la société (Europe/Paris)');
-      assert.deepEqual(liste.reglages, { faitGenerateur: null, jourCoupure: null });
+      // Sous-lot I-1c (#1080) : les réglages rendent aussi « commercial obligatoire pour signer un devis », activé à l'installation
+      // (commercial-devis.test.mjs).
+      assert.deepEqual(liste.reglages, { faitGenerateur: null, jourCoupure: null, commercialObligatoireDevis: true });
       assert.deepEqual([liste.plans, liste.attributions], [[], []]);
       const attendus = ['COM', 'COM-INACTIF', 'AD-COM', 'SA-COM'].map((cle) => ({ id: comptes[cle].id, name: comptes[cle].name, actif: cle !== 'COM-INACTIF' }));
       assert.deepEqual(liste.commerciaux.filter((c) => c.name.startsWith('TEST ')), [...attendus].sort((a, b) => (a.name < b.name ? -1 : 1)), 'commerciaux : rôle commercial, administrateur et super administrateur « aussi commercial », actifs ou non ; ni DC, ni AC, ni AD, ni SA');
@@ -998,13 +1000,15 @@ if (!TEST_DATABASE_URL) {
     test('réglages des commissions (PUT /api/plans-commerciaux/reglages) : fait générateur parmi commande, fin des travaux, paiement complet, jour de coupure de 1 à 28, l’un et l’autre effaçables ; journal MODIFICATION des seuls champs changés ; refus 400 sans écriture ; GET les rend', async () => {
       const regler = (corps) => appeler('put', '/plans-commerciaux/reglages', corps);
       let avant = await idsJournal();
-      assert.deepEqual(await ok(regler({ faitGenerateur: 'COMMANDE', jourCoupure: 20 })), { faitGenerateur: 'COMMANDE', jourCoupure: 20 });
+      // Sous-lot I-1c (#1080) : la réponse rend aussi « commercial obligatoire pour signer un devis », que ces corps, sans lui,
+      // laissent inchangé (activé, valeur d'installation ; journal : aucun changement de ce champ).
+      assert.deepEqual(await ok(regler({ faitGenerateur: 'COMMANDE', jourCoupure: 20 })), { faitGenerateur: 'COMMANDE', jourCoupure: 20, commercialObligatoireDevis: true });
       assert.deepEqual(await reglagesEnBase(), { f: 'COMMANDE', j: 20 });
-      assert.deepEqual(await ok(regler({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: '20' })), { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20 });
+      assert.deepEqual(await ok(regler({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: '20' })), { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20, commercialObligatoireDevis: true });
       await ok(regler({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20 }));
-      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: '07' })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 7 });
-      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 1 })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 1 });
-      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28 })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28 });
+      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: '07' })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 7, commercialObligatoireDevis: true });
+      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 1 })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 1, commercialObligatoireDevis: true });
+      assert.deepEqual(await ok(regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28 })), { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28, commercialObligatoireDevis: true });
       const base = { domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', cibleId: null, cibleLibelle: null, detail: null, auteurId: secours.id, concerneSuperAdmin: false };
       assert.deepEqual(await nouvellesEntrees(avant), [
         { ...base, avant: { commissionFaitGenerateur: null, commissionJourCoupure: null }, apres: { commissionFaitGenerateur: 'COMMANDE', commissionJourCoupure: 20 } },
@@ -1013,7 +1017,7 @@ if (!TEST_DATABASE_URL) {
         { ...base, avant: { commissionJourCoupure: 7 }, apres: { commissionJourCoupure: 1 } },
         { ...base, avant: { commissionJourCoupure: 1 }, apres: { commissionJourCoupure: 28 } },
       ], 'une entrée par changement effectif, aucune pour l’enregistrement inchangé');
-      assert.deepEqual((await ok(appeler('get', '/plans-commerciaux', undefined, auth('DIR')))).reglages, { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28 });
+      assert.deepEqual((await ok(appeler('get', '/plans-commerciaux', undefined, auth('DIR')))).reglages, { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28, commercialObligatoireDevis: true });
       for (const faitGenerateur of ['commande', 'AUTRE', 'COMMANDE ', 1, true, ['COMMANDE'], {}]) {
         await sansEcriture(() => regler({ faitGenerateur, jourCoupure: 10 }), 400, REFUS.faitGenerateur, `fait générateur ${JSON.stringify(faitGenerateur)}`);
       }
@@ -1029,7 +1033,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await reglagesEnBase(), { f: 'PAIEMENT_COMPLET', j: 28 }, 'réglages inchangés après les corps incomplets');
       // Vidés : mois civil, aucun fait générateur.
       avant = await idsJournal();
-      assert.deepEqual(await ok(regler({ faitGenerateur: null, jourCoupure: '' })), { faitGenerateur: null, jourCoupure: null });
+      assert.deepEqual(await ok(regler({ faitGenerateur: null, jourCoupure: '' })), { faitGenerateur: null, jourCoupure: null, commercialObligatoireDevis: true });
       assert.deepEqual(await reglagesEnBase(), { f: null, j: null });
       assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.avant, e.apres]), [[{ commissionFaitGenerateur: 'PAIEMENT_COMPLET', commissionJourCoupure: 28 }, { commissionFaitGenerateur: null, commissionJourCoupure: null }]]);
     });

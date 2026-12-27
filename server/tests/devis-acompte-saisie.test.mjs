@@ -90,6 +90,7 @@ import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { empreinteBase, tablesChangees, tablesDeLaBase } from './matrice-droits/outils.mjs';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
 
 const TITRE = 'Lots devis et acompte : taux d’acompte refusé plutôt que remplacé, 0 % exigé refusé, devis inconnu en 404, taux par défaut lu avant la transaction (#252, #250/#240, #426) ; taux par défaut à 40 %, réglage à 0 % sans acompte, l’acompte ne retient que le chantier (décisions du 17-11-2026)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -379,6 +380,10 @@ if (!TEST_DATABASE_URL) {
       jwt = (await import('jsonwebtoken')).default;
       await serveur.initDb();
       await serveur.ensureSuperAdmins();
+      // Sous-lot I-1c (#1080) : ce fichier signe des devis sans commercial alors que ses comptes comptent un commercial ; le
+      // réglage « commercial obligatoire pour signer un devis », activé par défaut, est désactivé sur sa base (comportement
+      // d'avant le lot ; aides/commercial-devis.mjs). Les règles du lot sont prouvées par commercial-devis.test.mjs.
+      await desactiverCommercialObligatoireDevis(prisma);
       const connexion = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
       assert.equal(connexion.status, 200, JSON.stringify(connexion.body));
       const secours = await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' } });
