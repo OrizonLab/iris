@@ -523,7 +523,8 @@ export const ROUTES_SESSION = {
   // change, aucune écriture) et la nouvelle version (corps vide : 400 de la date d'effet) sont des (a). La suppression d'une
   // version à venir et celle d'une attribution à venir s'exécutent sans corps : (b), sur les cibles du jeu de données (version à
   // venir et première version du jour ; attribution à venir et attribution du jour). Les réglages du fait générateur et du jour de
-  // coupure s'écrivent à corps vide (les deux réglages vidés, la ligne des réglages de rémunération réécrite) : (c). Leurs règles,
+  // coupure refusent le corps vide (400, rien n'est écrit, depuis la correction de #1081) : classés (c) par exception à la règle
+  // de classement en tête de fichier (une écriture qu'un corps vide n'exécute pas est en (a)), à reclasser en (a). Leurs règles,
   // refus et journaux sont éprouvés par plans-commerciaux.test.mjs.
   'GET /api/plans-commerciaux': L(),
   'GET /api/plans-commerciaux/mon-plan': L(),

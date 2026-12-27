@@ -8,8 +8,8 @@ import { COMMERCIAL_OR_FILTER, isCommercialLike, isSuperAdminRole } from '../../
 import { SaisieRemunerationInvalide, upsertSingleton } from '../parametres/metier';
 import {
   REFUS_ATTRIBUTION_AVANT_VERSION, REFUS_ATTRIBUTION_INCHANGEE, REFUS_ATTRIBUTION_MEME_JOUR, REFUS_ATTRIBUTION_PASSEE, REFUS_ATTRIBUTION_SOI,
-  REFUS_ATTRIBUTION_SUPPRESSION, REFUS_COMMERCIAL_INTROUVABLE, REFUS_NOM_PLAN_PRIS, REFUS_PAS_COMMERCIAL, REFUS_PLAN_ATTRIBUE, REFUS_PLAN_DESACTIVE,
-  REFUS_PLAN_INTROUVABLE, REFUS_PREMIERE_VERSION, REFUS_REGLAGES_INCOMPLETS, REFUS_VERSION_MEME_JOUR, REFUS_VERSION_PASSEE, REFUS_VERSION_SUPPRESSION, RefusPlanCommercial,
+  REFUS_ATTRIBUTION_SOI_ANNULATION, REFUS_ATTRIBUTION_SUPPRESSION, REFUS_COMMERCIAL_INTROUVABLE, REFUS_NOM_PLAN_PRIS, REFUS_PAS_COMMERCIAL, REFUS_PLAN_ATTRIBUE, REFUS_PLAN_DESACTIVE,
+  REFUS_PLAN_INTROUVABLE, REFUS_PREMIERE_VERSION, REFUS_REGLAGES_INCOMPLETS, REFUS_VERSION_MEME_JOUR, REFUS_VERSION_PASSEE, REFUS_VERSION_SOI, REFUS_VERSION_SUPPRESSION, RefusPlanCommercial,
   enVigueur, jourDe, jourSociete, lireContenuVersion, lireDateEffet, lireFaitGenerateur, lireJourCoupure, lireNomPlan, versionLisible,
 } from './metier';
 
@@ -18,8 +18,9 @@ import {
 // administration (super administrateur, administrateur, directeur ; droit cible remuneration.consulter). Écritures : super
 // administrateur seul (remuneration.modifier, comme les règles de rémunération actuelles), journalisées au journal des paramètres
 // et des droits (type REMUNERATION), sous le verrou des réglages de rémunération, qui les met à la file. Le commercial lit son
-// plan en vigueur et ses changements à venir (règle 10 du cadrage #1080, validée le 27-12-2026 : écart déclaré à la matrice
-// cible, les objectifs devant être connus en début de période). Aucune clé d'intégration, aucune route /api/v1.
+// plan en vigueur (règle 10 du cadrage #1080, validée le 27-12-2026 : écart déclaré à la matrice cible, les objectifs devant
+// être connus en début de période) et ses changements à venir (choix par défaut, à confirmer). Aucune clé d'intégration, aucune
+// route /api/v1.
 // ---------------------------------------------------------------------------
 const lecture = [requireAuth, requireAdmin];
 const ecriture = [requireAuth, requireSuperAdmin];
@@ -104,6 +105,16 @@ async function planAttribue(tx: Prisma.TransactionClient, planId: string, jour: 
     if (enVigueur(passees.map((a) => ({ planId: a.planId, dateEffet: jourDe(a.dateEffet) })), jour)?.planId === planId) return true;
   }
   return false;
+}
+
+// Le compte a-t-il ce plan aujourd'hui (attribution en vigueur) ou à une date à venir ? Une nouvelle version, ou la suppression
+// d'une version à venir, change la rémunération de qui a le plan : elle est refusée à celui qui l'a, comme l'attribution à
+// soi-même (audit de cohérence de #1081, R1 ; choix par défaut, le plus restrictif, à confirmer : règle 5 de la méthode).
+async function planDuCompte(tx: Prisma.TransactionClient, planId: string, compteId: string, jour: string): Promise<boolean> {
+  const attributions = (await tx.attributionPlanCommercial.findMany({ where: { commercialId: compteId }, select: { planId: true, dateEffet: true } }))
+    .map((a) => ({ planId: a.planId, dateEffet: jourDe(a.dateEffet) }));
+  if (attributions.some((a) => a.dateEffet > jour && a.planId === planId)) return true;
+  return enVigueur(attributions, jour)?.planId === planId;
 }
 
 export function enregistrerRoutesPlansCommerciaux(app: Express): void {
@@ -225,6 +236,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
         await verrouillerReglage(tx, 'ParametresRemuneration');
         const plan = await lirePlanVerrouille(tx, String(req.params.id));
         if (!plan.actif) throw new RefusPlanCommercial(409, REFUS_PLAN_DESACTIVE);
+        if (await planDuCompte(tx, plan.id, (req as AuthRequest).user!.id, jour)) throw new RefusPlanCommercial(403, REFUS_VERSION_SOI);
         if (await tx.versionPlanCommercial.count({ where: { planId: plan.id, dateEffet: dateColonne(dateEffet) } })) throw new RefusPlanCommercial(409, REFUS_VERSION_MEME_JOUR);
         await tx.versionPlanCommercial.create({ data: { planId: plan.id, dateEffet: dateColonne(dateEffet), ...contenu, createdById: (req as AuthRequest).user!.id } });
         await journaliserAdministration(tx, req as AuthRequest, {
@@ -248,6 +260,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'ParametresRemuneration');
         const plan = await lirePlanVerrouille(tx, String(req.params.id));
+        if (await planDuCompte(tx, plan.id, (req as AuthRequest).user!.id, jour)) throw new RefusPlanCommercial(403, REFUS_VERSION_SOI);
         const version = await tx.versionPlanCommercial.findFirst({ where: { id: String(req.params.versionId), planId: plan.id }, select: SELECT_VERSION });
         if (!version) throw new RefusPlanCommercial(404, 'Version introuvable.');
         if (jourDe(version.dateEffet) <= jour) throw new RefusPlanCommercial(409, REFUS_VERSION_SUPPRESSION);
@@ -325,6 +338,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
           select: { id: true, dateEffet: true, plan: { select: { nom: true } }, commercial: { select: { id: true, name: true, role: true } } },
         });
         if (!attribution) throw new RefusPlanCommercial(404, 'Attribution introuvable.');
+        if (attribution.commercial.id === (req as AuthRequest).user!.id) throw new RefusPlanCommercial(403, REFUS_ATTRIBUTION_SOI_ANNULATION);
         const dateEffet = jourDe(attribution.dateEffet);
         if (dateEffet <= jour) throw new RefusPlanCommercial(409, REFUS_ATTRIBUTION_SUPPRESSION);
         await tx.attributionPlanCommercial.delete({ where: { id: attribution.id } });

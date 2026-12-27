@@ -30,6 +30,11 @@ export const REFUS_PLAN_ATTRIBUE = 'Ce plan est attribué à un commercial, aujo
 export const REFUS_PLAN_INTROUVABLE = 'Plan introuvable.';
 export const REFUS_COMMERCIAL_INTROUVABLE = 'Commercial introuvable.';
 export const REFUS_ATTRIBUTION_SOI = 'Un plan ne s’attribue pas à soi-même : un autre super administrateur doit le faire.';
+// Même règle pour l'annulation (audit des droits de #1081, R1) : supprimer sa propre attribution à venir, ou quitter soi-même les
+// commerciaux (ce qui l'annule, règle 7), reviendrait à choisir son propre plan à cette date.
+export const REFUS_ATTRIBUTION_SOI_ANNULATION = 'Une attribution qui vous concerne ne s’annule pas par vous-même : un autre super administrateur doit le faire.';
+export const REFUS_VERSION_SOI = 'Ce plan vous est attribué, aujourd’hui ou à une date à venir : un autre super administrateur doit en changer les versions.';
+export const REFUS_QUITTER_COMMERCIAUX_SOI = 'Vous avez une attribution de plan commercial à venir : un super administrateur autre que vous doit l’annuler avant que vous quittiez les commerciaux.';
 export const REFUS_ATTRIBUTION_PASSEE = 'Une attribution ne prend pas effet à une date passée : un changement de plan n’est pas rétroactif.';
 export const REFUS_ATTRIBUTION_AVANT_VERSION = 'Ce plan n’a encore aucune version en vigueur à cette date.';
 export const REFUS_ATTRIBUTION_MEME_JOUR = 'Ce commercial a déjà une attribution qui prend effet ce jour-là.';
@@ -144,6 +149,7 @@ export function enVigueur<T extends { dateEffet: string }>(elements: readonly T[
 export async function annulerAttributionsSiPlusCommercial(
   tx: Prisma.TransactionClient, req: AuthRequest,
   compte: { id: string; name: string; role: string; estCommercial: boolean | null; actif: boolean }, motif: string,
+  etaitSuperAdmin = false,
 ): Promise<void> {
   if (compte.actif && isCommercialLike(compte)) return;
   const jour = await jourSociete();
@@ -153,11 +159,16 @@ export async function annulerAttributionsSiPlusCommercial(
     orderBy: { dateEffet: 'asc' },
   });
   if (!aVenir.length) return;
+  // Refus à soi-même (audit des droits de #1081, R1) : un compte qui se retire lui-même des commerciaux n'annule pas ses propres
+  // attributions à venir, que seul un autre super administrateur supprime ; la transaction de la route est annulée.
+  if (req.user?.id === compte.id) throw new RefusPlanCommercial(403, REFUS_QUITTER_COMMERCIAUX_SOI);
   await tx.attributionPlanCommercial.deleteMany({ where: { id: { in: aVenir.map((a) => a.id) } } });
   await journaliserAdministration(tx, req, {
     domaine: 'REGLAGES', type: 'REMUNERATION', action: 'SUPPRESSION', cibleId: compte.id, cibleLibelle: compte.name,
     avant: { attributionsAVenir: aVenir.map((a) => ({ dateEffet: jourDe(a.dateEffet), plan: a.plan?.nom ?? null })) },
     detail: `Attributions de plan commercial à venir annulées : ${motif}.`,
-    concerneSuperAdmin: isSuperAdminRole(compte.role),
+    // Un super administrateur rétrogradé reste « concerné » : l'entrée suit la visibilité de celle du changement de type (audit
+    // des droits de #1081, N6).
+    concerneSuperAdmin: etaitSuperAdmin || isSuperAdminRole(compte.role),
   });
 }

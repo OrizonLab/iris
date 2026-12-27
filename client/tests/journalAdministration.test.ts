@@ -454,3 +454,17 @@ test('au journal, la date d’effet d’une version ou d’une attribution de pl
   // Témoin : une date d'exercice garde sa lecture en JJ-MM-AAAA.
   assert.equal(lisible('2027-01-15', 'exerciceDebut'), '15-01-2027');
 });
+
+// Audit de cohérence de #1081, T3 : le fait générateur des commissions, journalisé par PUT /api/plans-commerciaux/reglages
+// (type REMUNERATION, champ commissionFaitGenerateur), se lit au journal sous son libellé (décision A5 du 16-10-2026, confirmée
+// le 13-12-2026 : la commande, la fin des travaux ou le paiement complet ; client/src/lib/plansCommerciaux.ts). Lectures
+// écartées : le code « COMMANDE » affiché tel quel faute de libellé ; le libellé appliqué hors de son champ.
+test('au journal, le fait générateur des commissions se lit « Commande », « Fin des travaux » ou « Paiement complet », jamais sous son code (I-1a)', () => {
+  assert.equal(lisible('COMMANDE', 'commissionFaitGenerateur'), 'Commande');
+  assert.equal(lisible('FIN_TRAVAUX', 'commissionFaitGenerateur'), 'Fin des travaux');
+  assert.equal(lisible('PAIEMENT_COMPLET', 'commissionFaitGenerateur'), 'Paiement complet');
+  // Ligne telle que l'écran la compose : libellé du champ, valeur avant (réglage vide), valeur après.
+  assert.equal(`${CHAMPS_JOURNAL.commissionFaitGenerateur} : ${lisible(null, 'commissionFaitGenerateur')} → ${lisible('COMMANDE', 'commissionFaitGenerateur')}`, 'Fait générateur des commissions : — → Commande');
+  // Témoin : hors de son champ, le code reste tel quel.
+  assert.equal(lisible('COMMANDE', 'nom'), 'COMMANDE');
+});

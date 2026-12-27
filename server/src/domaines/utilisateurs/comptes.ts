@@ -6,7 +6,7 @@ import {
   ROLE_SUPERADMIN, ROLE_ASSISTANTE_COMMERCIALE, ROLE_ASSISTANTE_TECHNIQUE, ROLE_TECHNICIEN, ROLE_COMPTABLE, ROLE_DIRECTEUR_COMMERCIAL,
   ROLE_RESPONSABLE, ROLE_DIRECTEUR, ROLE_SYSTEME, isSuperAdminRole, peutEtreAussiCommercial,
 } from '../../droits/roles';
-import { annulerAttributionsSiPlusCommercial } from '../plansCommerciaux/metier';
+import { RefusPlanCommercial, annulerAttributionsSiPlusCommercial } from '../plansCommerciaux/metier';
 import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits/permissions';
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
@@ -410,12 +410,13 @@ export function enregistrerRoutesComptes(app: Express): void {
         select: { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true }
         });
         await journaliserDroitsCompte(tx, req, 'TYPE_COMPTE', avant, apres, ['role', 'estCommercial']);
-        await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte a quitté les commerciaux (changement de type)');
+        await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte a quitté les commerciaux (changement de type)', isSuperAdminRole(avant.role));
         await delierFicheSiPlusTechnicien(tx, req as AuthRequest, avant, apres.role, fiches);
         return apres;
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
+      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(409).json({ error: 'Impossible de retirer le rôle du dernier compte super administrateur.' });
       if ((error as { code?: string })?.code === 'FICHE_RELIEE') return res.status(409).json({ error: 'Ce compte vient d’être relié à une fiche intervenant : réessayez.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
@@ -533,6 +534,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
+      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'TYPE_CHANGE') return res.status(400).json({ error: (error as Error).message });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: 'Impossible de modifier la case Commercial.' });
@@ -647,6 +649,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }, ISOLATION_RETRAIT);
       res.json(user);
     } catch (error) {
+      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(400).json({ error: "Ce compte est le dernier super administrateur : il ne peut pas être désactivé." });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: "Impossible de modifier l'activation du compte." });

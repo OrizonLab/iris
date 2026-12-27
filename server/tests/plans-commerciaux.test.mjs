@@ -88,6 +88,9 @@ const REFUS = {
   session: 'Session expirée ou invalide',
   desactive: 'Ce compte est désactivé.',
   suppressionTracee: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
+  soiAnnulation: 'Une attribution qui vous concerne ne s’annule pas par vous-même : un autre super administrateur doit le faire.',
+  versionSoi: 'Ce plan vous est attribué, aujourd’hui ou à une date à venir : un autre super administrateur doit en changer les versions.',
+  quitterSoi:'Vous avez une attribution de plan commercial à venir : un super administrateur autre que vous doit l’annuler avant que vous quittiez les commerciaux.',
 };
 // Messages des déclencheurs de la migration 20261227100000_plans_commerciaux, au mot près (SQLSTATE P0001 de RAISE EXCEPTION).
 const BASE = {
@@ -521,6 +524,30 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, (await nouveauCommercial('COM sans plan')).auth)), { jour: J(0), attribution: null, version: null, attributionsAVenir: [], versionsAVenir: [] });
     });
 
+    // Montants lus par le commercial (audit des montants de #1081) : la version en vigueur rendue est celle de son plan en vigueur,
+    // et non la plus récente des versions déjà en vigueur de tous les plans lus avec lui. Ici, le plan attribué à une date à venir
+    // (Q) a une version du jour, plus récente que celle, de l'avant-veille, du plan en vigueur (P). Écarte : le filtre par plan
+    // oublié (la version du jour de Q, prime 51, rendue pour celle de P, sans montant), qui ferait lire au commercial les
+    // objectifs et les primes d'un plan qu'il n'a pas encore.
+    test('« mon plan » : la version en vigueur est celle du plan en vigueur, même quand le plan attribué à une date à venir a une version plus récente déjà en vigueur', async () => {
+      await horsDuPassageDeMinuit();
+      const com = await nouveauCommercial('COM deux plans');
+      const P = await creerPlan({ nom: nomPlan('P ancien'), dateEffet: F(2), corps: contenu({ primeObjectifCa: '41' }) });
+      await poserVersionPassee(P.id, J(-2));
+      const Q = await creerPlan({ nom: nomPlan('Q récent'), dateEffet: F(0), corps: contenu({ primeObjectifCa: '51' }) });
+      await attribuerOk(com.id, P.id, F(0));
+      await attribuerOk(com.id, Q.id, F(5));
+      const moi = await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, com.auth));
+      assert.deepEqual(moi.attribution, { dateEffet: J(0), plan: { id: P.id, nom: P.nom } });
+      assert.deepEqual(
+        [moi.version?.planId, moi.version?.dateEffet, moi.version?.baremeStandard, moi.version?.objectifCaMensuel, moi.version?.primeObjectifCa],
+        [P.id, J(-2), [], 0, 0],
+        'version de P de l’avant-veille, et non celle du jour de Q',
+      );
+      assert.deepEqual(moi.versionsAVenir.map((v) => [v.planId, v.dateEffet, v.primeObjectifCa]), [[P.id, J(2), 41]]);
+      assert.deepEqual(moi.attributionsAVenir, [{ dateEffet: J(5), plan: { id: Q.id, nom: Q.nom } }]);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Plans : création (Q-I-1 C : structure des règles actuelles, première version datée)
     // ------------------------------------------------------------------------------------------------------------------
@@ -775,6 +802,71 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await versionsEnBase(futur.id)).map(([d]) => d), [J(4)]);
     });
 
+    // Audit de cohérence de #1081, R1 (planDuCompte de routes.ts ; choix par défaut, le plus restrictif, à confirmer : règle 5 de la
+    // méthode) : une nouvelle version, ou la suppression d'une version à venir, change la rémunération de qui a le plan ; elle est
+    // refusée à celui qui l'a, aujourd'hui ou à une date à venir, comme l'attribution à soi-même (cadrage I-1 : « refusée à
+    // soi-même »). Le super administrateur « aussi commercial » saCom a eu R (avant-veille), a P en vigueur (attribution du jour) et
+    // aura Q (J+5) ; il n'a jamais eu Z. Un second, saCom2, a R en vigueur par une attribution de la veille. Écarte : la garde
+    // absente de la création ou de la suppression ; une garde qui ne regarderait que le plan en vigueur (Q admis) ou que les
+    // attributions à venir (P admis) ; une garde qui retiendrait toute attribution, passée comprise, ou le plan en vigueur la veille
+    // au lieu du jour (R refusé à saCom) ; une garde qui ne retiendrait que l'attribution du jour même (R admis à saCom2) ; une garde
+    // sur les attributions de tous les comptes (R refusé à saCom, P et Q refusés à SA2) ; une garde qui refuserait tout plan au
+    // super administrateur « aussi commercial » (Z refusé) ; un refus qui écrirait ou journaliserait quoi que ce soit.
+    test('versions d’un plan refusées (403, sans écriture ni journal) au super administrateur « aussi commercial » qui a ce plan, en vigueur aujourd’hui ou par une attribution à venir : ni nouvelle version, ni suppression d’une version à venir ; admises par un autre super administrateur, et au même compte pour un plan qu’il n’a plus ou n’a jamais eu', async () => {
+      await horsDuPassageDeMinuit();
+      const saCom = await creerCompte('SUPERADMIN', 'SA-COM versions', { estCommercial: true });
+      const saCom2 = await creerCompte('SUPERADMIN', 'SA-COM versions veille', { estCommercial: true });
+      const P = await creerPlan({ nom: nomPlan('P versions soi') });
+      const Q = await creerPlan({ nom: nomPlan('Q versions soi') });
+      const R = await creerPlan({ nom: nomPlan('R versions soi') });
+      const Z = await creerPlan({ nom: nomPlan('Z versions soi') });
+      await poserVersionPassee(R.id, J(-3));
+      const vP = versionDe(await nouvelleVersion(P.id, F(6)), J(6));
+      const vQ = versionDe(await nouvelleVersion(Q.id, F(7)), J(7));
+      // saCom : R l'avant-veille (mode réplica), P aujourd'hui et Q à J+5, attribués par le compte de secours.
+      await poserAttributionPassee(saCom.id, R.id, J(-2));
+      await attribuerOk(saCom.id, P.id, F(0));
+      await attribuerOk(saCom.id, Q.id, F(5));
+      // saCom2 : R en vigueur depuis la veille (mode réplica).
+      await poserAttributionPassee(saCom2.id, R.id, J(-1));
+      assert.deepEqual([await attributionsEnBase(saCom.id), await attributionsEnBase(saCom2.id)], [[[J(-2), R.id], [J(0), P.id], [J(5), Q.id]], [[J(-1), R.id]]]);
+      const versionner = (planId, dateEffet, en) => appeler('post', `/plans-commerciaux/${planId}/versions`, { dateEffet, ...contenu() }, en);
+      const supprimer = (planId, versionId, en) => appeler('delete', `/plans-commerciaux/${planId}/versions/${versionId}`, undefined, en);
+
+      // Refus à saCom : P (en vigueur aujourd'hui) et Q (attribué à J+5), en création comme en suppression d'une version à venir.
+      await sansEcriture(() => versionner(P.id, F(8), saCom.auth), 403, REFUS.versionSoi, 'saCom : nouvelle version de P, son plan en vigueur');
+      await sansEcriture(() => supprimer(P.id, vP.id, saCom.auth), 403, REFUS.versionSoi, 'saCom : suppression d’une version à venir de P');
+      await sansEcriture(() => versionner(Q.id, F(8), saCom.auth), 403, REFUS.versionSoi, 'saCom : nouvelle version de Q, son plan à venir');
+      await sansEcriture(() => supprimer(Q.id, vQ.id, saCom.auth), 403, REFUS.versionSoi, 'saCom : suppression d’une version à venir de Q');
+      // Refus à saCom2 : R, en vigueur par l'attribution de la veille.
+      await sansEcriture(() => versionner(R.id, F(8), saCom2.auth), 403, REFUS.versionSoi, 'saCom2 : nouvelle version de R, en vigueur depuis la veille');
+
+      // Admis à saCom : R, qu'il n'a plus depuis aujourd'hui (une version, puis sa suppression), et Z, qu'il n'a jamais eu.
+      let avant = await idsJournal();
+      const { res: creeR, tables: tablesR } = await ecritureAdmise(() => versionner(R.id, F(8), saCom.auth), 201, 'saCom : nouvelle version de R, qu’il n’a plus');
+      assert.deepEqual(tablesR, ['JournalAdministration', 'VersionPlanCommercial']);
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.action, e.cibleId, e.auteurId]), [['VERSION_PLAN', R.id, saCom.id]]);
+      const vR = versionDe(creeR.body, J(8));
+      // La version à venir de R se supprime par saCom, mais pas par saCom2, qui a R.
+      await sansEcriture(() => supprimer(R.id, vR.id, saCom2.auth), 403, REFUS.versionSoi, 'saCom2 : suppression d’une version à venir de R');
+      avant = await idsJournal();
+      await ok(supprimer(R.id, vR.id, saCom.auth));
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.action, e.cibleId, e.auteurId]), [['SUPPRESSION', R.id, saCom.id]]);
+      const vZ = versionDe(await ok(versionner(Z.id, F(8), saCom.auth), 201), J(8));
+      await ok(supprimer(Z.id, vZ.id, saCom.auth));
+
+      // Admis à un autre super administrateur, qui n'a aucun de ces plans : nouvelle version et suppression d'une version à venir
+      // de P et de Q.
+      await ok(versionner(P.id, F(9), auth('SA2')), 201);
+      await ok(supprimer(P.id, vP.id, auth('SA2')));
+      await ok(versionner(Q.id, F(9), auth('SA2')), 201);
+      await ok(supprimer(Q.id, vQ.id, auth('SA2')));
+      assert.deepEqual((await versionsEnBase(P.id)).map(([d]) => d), [J(0), J(9)]);
+      assert.deepEqual((await versionsEnBase(Q.id)).map(([d]) => d), [J(0), J(9)]);
+      assert.deepEqual((await versionsEnBase(R.id)).map(([d]) => d), [J(-3), J(0)]);
+      assert.deepEqual((await versionsEnBase(Z.id)).map(([d]) => d), [J(0)]);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Attributions (A5 : à la date d'affectation, non rétroactive ; cadrage I-1 : le jour même ou plus tard, refusée à soi-même ;
     // planId vide : retrait du plan à partir de cette date)
@@ -928,6 +1020,13 @@ if (!TEST_DATABASE_URL) {
       for (const jourCoupure of [0, 29, 31, -1, 1.5, '1,5', '1e1', '100', true, ' ', 'vingt', [20], '29']) {
         await sansEcriture(() => regler({ faitGenerateur: 'COMMANDE', jourCoupure }), 400, REFUS.jourCoupure, `jour ${JSON.stringify(jourCoupure)}`);
       }
+      // Corps incomplet (audit des montants de #1081) : refusé sans écriture, et non lu comme l'effacement du réglage absent. Le jour
+      // de coupure et le fait générateur fixent le mois et la base des commissions (Q-I-3, A5). Écarte : un contrôle qui ne
+      // refuserait que le corps vide (&& au lieu de ||) et effacerait alors en silence le réglage omis.
+      for (const corps of [{ faitGenerateur: 'COMMANDE' }, { jourCoupure: 10 }, { faitGenerateur: null }, { jourCoupure: null }, {}]) {
+        await sansEcriture(() => regler(corps), 400, 'Le fait générateur et le jour de coupure sont attendus tous les deux (vides pour les retirer).', `corps incomplet ${JSON.stringify(corps)}`);
+      }
+      assert.deepEqual(await reglagesEnBase(), { f: 'PAIEMENT_COMPLET', j: 28 }, 'réglages inchangés après les corps incomplets');
       // Vidés : mois civil, aucun fait générateur.
       avant = await idsJournal();
       assert.deepEqual(await ok(regler({ faitGenerateur: null, jourCoupure: '' })), { faitGenerateur: null, jourCoupure: null });
@@ -1000,6 +1099,26 @@ if (!TEST_DATABASE_URL) {
         }
         await sql.query(`UPDATE "CompanySettings" SET "fuseauHoraire" = 'Mars/Olympus' WHERE "id" = 'singleton'`);
         assert.equal((await sql.query(`SELECT "jour_plans_commerciaux"()::text AS j`)).rows[0].j, jourIso(0, 'Europe/Paris'), 'fuseau invalide : jour de Paris');
+      } finally {
+        await sql.query(`UPDATE "CompanySettings" SET "fuseauHoraire" = 'Europe/Paris' WHERE "id" = 'singleton'`);
+      }
+    });
+
+    // Audit des droits de #1081, T2 : entre 10 h et 12 h UTC, les douze fuseaux français ont le jour civil UTC (Tahiti UTC-10,
+    // Wallis UTC+12) : le test précédent ne distingue alors pas un jour de la base lu en UTC (mutant S3 de l'audit). Deux fuseaux
+    // posés en base, UTC+14 et UTC-11, dont l'un au moins n'a jamais le jour UTC, rendent la preuve indépendante de l'heure.
+    test('jour de la base (jour_plans_commerciaux) : au fuseau de la société à toute heure, un fuseau au moins ayant un autre jour que le jour UTC', async () => {
+      await horsDuPassageDeMinuit();
+      try {
+        const jourUtc = new Date().toISOString().slice(0, 10);
+        const fuseaux = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'];
+        assert.ok(fuseaux.some((fuseau) => jourIso(0, fuseau) !== jourUtc), 'témoin : un fuseau au moins a un autre jour que le jour UTC');
+        for (const fuseau of fuseaux) {
+          await sql.query(`UPDATE "CompanySettings" SET "fuseauHoraire" = $1 WHERE "id" = 'singleton'`, [fuseau]);
+          const avantLecture = jourIso(0, fuseau);
+          const { rows } = await sql.query(`SELECT "jour_plans_commerciaux"()::text AS j`);
+          assert.ok([avantLecture, jourIso(0, fuseau)].includes(rows[0].j), `${fuseau} : ${rows[0].j}, attendu ${avantLecture}`);
+        }
       } finally {
         await sql.query(`UPDATE "CompanySettings" SET "fuseauHoraire" = 'Europe/Paris' WHERE "id" = 'singleton'`);
       }
@@ -1178,6 +1297,101 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await attributionsEnBase(promu.id), [[J(2), P.id]]);
     });
 
+    // Audit des droits de #1081, R1 : le refus « à soi-même » de l'attribution vaut pour son annulation. Écarte : un super
+    // administrateur « aussi commercial » qui supprime sa propre attribution à venir (un retrait fixé par un autre) ; un
+    // administrateur ou un super administrateur « aussi commercial » qui, en décochant puis recochant sa propre marque, efface ses
+    // attributions à venir sans avoir le droit d'écrire les plans ; à l'inverse, un retrait de marque refusé sans attribution à
+    // venir, ou quand un autre compte le fait.
+    test('annulation à soi-même refusée (403, sans écriture) : suppression de sa propre attribution à venir ; retrait de sa propre marque « aussi commercial » tant qu’une attribution est à venir ; admis par un autre compte, ou sans attribution à venir', async () => {
+      await horsDuPassageDeMinuit();
+      const P = await creerPlan({ nom: nomPlan('P soi-même') });
+      // Super administrateur « aussi commercial » : son retrait à venir, posé par un autre, ne se supprime que par un autre.
+      const saCom = await creerCompte('SUPERADMIN', 'SA-COM soi-même', { estCommercial: true });
+      await attribuerOk(saCom.id, P.id, F(0));
+      const retrait = await attribuerOk(saCom.id, null, F(5));
+      await sansEcriture(() => appeler('delete', `/plans-commerciaux/attributions/${retrait.id}`, undefined, saCom.auth), 403, REFUS.soiAnnulation, 'suppression de sa propre attribution à venir');
+      await sansEcriture(() => appeler('patch', `/users/${saCom.id}/est-commercial`, { estCommercial: false }, saCom.auth), 403, REFUS.quitterSoi, 'super administrateur qui retire sa propre marque');
+      assert.deepEqual(await attributionsEnBase(saCom.id), [[J(0), P.id], [J(5), null]]);
+      await ok(appeler('delete', `/plans-commerciaux/attributions/${retrait.id}`), 204);
+      assert.deepEqual(await attributionsEnBase(saCom.id), [[J(0), P.id]]);
+      // Administrateur « aussi commercial » (sans droit d'écriture sur les plans) : sa marque ne se retire pas par lui-même tant
+      // qu'une attribution est à venir.
+      const adCom = await creerCompte('ADMIN', 'AD-COM soi-même', { estCommercial: true });
+      await attribuerOk(adCom.id, P.id, F(0));
+      await attribuerOk(adCom.id, null, F(4));
+      await sansEcriture(() => appeler('patch', `/users/${adCom.id}/est-commercial`, { estCommercial: false }, adCom.auth), 403, REFUS.quitterSoi, 'administrateur qui retire sa propre marque');
+      assert.deepEqual(await attributionsEnBase(adCom.id), [[J(0), P.id], [J(4), null]]);
+      // Par un autre administrateur : admis, attributions à venir annulées (règle 7).
+      await ok(appeler('patch', `/users/${adCom.id}/est-commercial`, { estCommercial: false }, auth('AD')));
+      assert.deepEqual(await attributionsEnBase(adCom.id), [[J(0), P.id]]);
+      // Sans attribution à venir : il retire et remet lui-même sa marque.
+      await ok(appeler('patch', `/users/${adCom.id}/est-commercial`, { estCommercial: true }, adCom.auth));
+      await ok(appeler('patch', `/users/${adCom.id}/est-commercial`, { estCommercial: false }, adCom.auth));
+    });
+
+    // Audit des droits de #1081, N6 (paramètre etaitSuperAdmin de annulerAttributionsSiPlusCommercial) : un super administrateur
+    // « aussi commercial » rétrogradé par un autre super administrateur vers un type hors administration quitte les commerciaux, et
+    // ses attributions à venir sont annulées (règle 7). L'entrée de cette annulation suit la visibilité de celle du changement de
+    // type (journaliserDroitsCompte : concernée dès que le type d'avant est super administrateur) : fermée au simple administrateur
+    // et au directeur. Écarte : une entrée qui relirait le type d'après (conducteur de travaux) et s'ouvrirait au simple
+    // administrateur, qui lirait alors le plan d'un super administrateur ; à l'inverse (témoin), une entrée fermée pour un
+    // administrateur « aussi commercial » rétrogradé, qui n'a jamais été super administrateur. Le même compte qui se rétrograde
+    // lui-même tant qu'une attribution est à venir est refusé (audit des droits de #1081, R1 : 403, sans écriture, et non 500).
+    test('super administrateur « aussi commercial » rétrogradé par un autre super administrateur vers un type hors administration : l’annulation de ses attributions à venir est journalisée comme concernant un super administrateur, fermée au simple administrateur et au directeur comme l’entrée du changement de type ; refusée (403) s’il se rétrograde lui-même', async () => {
+      await horsDuPassageDeMinuit();
+      const P = await creerPlan({ nom: nomPlan('P rétrogradé') });
+      const saCom = await creerCompte('SUPERADMIN', 'SA-COM rétrogradé', { estCommercial: true });
+      await attribuerOk(saCom.id, P.id, F(0));
+      await attribuerOk(saCom.id, null, F(4));
+      const retrograder = (id, en) => appeler('patch', `/users/${id}/role`, { role: 'CONDUCTEUR_TRAVAUX' }, en);
+      // Par lui-même : refusé, type, marque et attributions inchangés.
+      await sansEcriture(() => retrograder(saCom.id, saCom.auth), 403, REFUS.quitterSoi, 'super administrateur « aussi commercial » qui se rétrograde lui-même');
+      // Par un autre super administrateur : admis, attribution à venir annulée, celle du jour reste.
+      let avant = await idsJournal();
+      const { res, tables } = await ecritureAdmise(() => retrograder(saCom.id, auth('SA2')), 200, 'rétrogradation par SA2');
+      assert.deepEqual([res.body.role, res.body.estCommercial, tables], ['CONDUCTEUR_TRAVAUX', false, ['AttributionPlanCommercial', 'JournalAdministration', 'User']]);
+      assert.deepEqual(await attributionsEnBase(saCom.id), [[J(0), P.id]]);
+      const entrees = await nouvellesEntrees(avant);
+      assert.deepEqual(entrees.map((e) => [e.type, e.action, e.concerneSuperAdmin]), [['COMPTE', 'TYPE_COMPTE', true], ['REMUNERATION', 'SUPPRESSION', true]]);
+      assert.deepEqual(entrees[1], {
+        domaine: 'REGLAGES', type: 'REMUNERATION', action: 'SUPPRESSION', cibleId: saCom.id, cibleLibelle: saCom.name,
+        avant: { attributionsAVenir: [{ dateEffet: J(4), plan: null }] }, apres: null,
+        detail: 'Attributions de plan commercial à venir annulées : le compte a quitté les commerciaux (changement de type).', auteurId: comptes.SA2.id, concerneSuperAdmin: true,
+      });
+      // Le super administrateur lit l'attribution, le retrait et l'annulation, et le changement de type ; le simple administrateur et
+      // le directeur ne lisent ni l'une ni l'autre de ces deux dernières entrées.
+      const journalDe = (type, id, en) => ok(appeler('get', `/journal-administration?type=${type}&cible=${id}`, undefined, en));
+      assert.deepEqual([(await journalDe('REMUNERATION', saCom.id, sa())).total, (await journalDe('COMPTE', saCom.id, sa())).total], [3, 1], 'le super administrateur lit les entrées');
+      for (const cle of ['AD', 'DIR']) {
+        assert.deepEqual([(await journalDe('REMUNERATION', saCom.id, auth(cle))).total, (await journalDe('COMPTE', saCom.id, auth(cle))).total], [0, 0], `${cle} ne lit ni l’annulation ni le changement de type`);
+      }
+      // Témoin : administrateur « aussi commercial » rétrogradé par le même auteur ; l'annulation reste ouverte au simple
+      // administrateur, comme le changement de type.
+      const adCom = await creerCompte('ADMIN', 'AD-COM rétrogradé', { estCommercial: true });
+      await attribuerOk(adCom.id, P.id, F(2));
+      avant = await idsJournal();
+      await ok(retrograder(adCom.id, auth('SA2')));
+      assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.type, e.action, e.concerneSuperAdmin]), [['COMPTE', 'TYPE_COMPTE', false], ['REMUNERATION', 'SUPPRESSION', false]]);
+      assert.deepEqual([(await journalDe('REMUNERATION', adCom.id, auth('AD'))).total, (await journalDe('COMPTE', adCom.id, auth('AD'))).total], [2, 1], 'l’administrateur lit l’attribution, l’annulation et le changement de type');
+    });
+
+    // Audit des droits de #1081, T1 : choix par défaut 3 (« un compte désactivé ou sorti des commerciaux ne la bloque pas »).
+    // Écarte : un compte désactivé, ou un administrateur dont la marque « aussi commercial » est retirée, dont l'attribution du jour
+    // resterait en vigueur et bloquerait à tort la désactivation du plan (mutants M14 et M15 de l'audit).
+    test('désactivation d’un plan admise quand ses seuls titulaires du jour sont un compte désactivé et un administrateur sorti des commerciaux (choix par défaut 3)', async () => {
+      await horsDuPassageDeMinuit();
+      const P = await creerPlan({ nom: nomPlan('P choix 3') });
+      const parti = await nouveauCommercial('COM choix 3 parti');
+      await attribuerOk(parti.id, P.id, F(0));
+      await ok(appeler('patch', `/users/${parti.id}/actif`, { actif: false }, auth('AD')));
+      const sorti = await creerCompte('ADMIN', 'AD-COM choix 3 sorti', { estCommercial: true });
+      await attribuerOk(sorti.id, P.id, F(0));
+      await ok(appeler('patch', `/users/${sorti.id}/est-commercial`, { estCommercial: false }, auth('AD')));
+      assert.deepEqual([await attributionsEnBase(parti.id), await attributionsEnBase(sorti.id)], [[[J(0), P.id]], [[J(0), P.id]]], 'attributions du jour en vigueur');
+      const plan = await ok(appeler('patch', `/plans-commerciaux/${P.id}`, { actif: false }));
+      assert.equal(plan.actif, false);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Suppression d'un compte (traçabilité : clés RESTRICT, refus lisible avant la base)
     // ------------------------------------------------------------------------------------------------------------------
@@ -1238,6 +1452,37 @@ if (!TEST_DATABASE_URL) {
       assert.equal(attributions.find((r) => r.status === 409).body.error, REFUS.attributionMemeJour);
       assert.equal((await attributionsEnBase(com.id)).length, 1);
       assert.deepEqual((await nouvellesEntrees(avant)).map((e) => e.action), ['ATTRIBUTION_PLAN']);
+    });
+
+    // Audit des droits de #1081, T3 : une attribution et une désactivation simultanées. La désactivation tient le verrou de la
+    // ligne du compte (FOR UPDATE de lireCompteVerrouille), puis le désactive ; l'attribution attend ce verrou (FOR SHARE) et, le
+    // compte relu inactif, est refusée. Écarte : une attribution à venir écrite pour un compte que la désactivation vient de
+    // quitter sans l'annuler (lecture du compte sans verrou, mutant de l'audit).
+    test('attribution pendant la désactivation du compte : elle attend le verrou du compte, puis est refusée (400) sans écriture', async () => {
+      await horsDuPassageDeMinuit();
+      const P = await creerPlan({ nom: nomPlan('P course') });
+      const com = await nouveauCommercial('COM course');
+      const verrou = new pg.Client({ connectionString: cible.toString() });
+      await verrou.connect();
+      try {
+        await verrou.query('BEGIN');
+        await verrou.query('SELECT 1 FROM "User" WHERE "id" = $1 FOR UPDATE', [com.id]);
+        const enCours = Promise.resolve(attribuer(com.id, P.id, F(2)));
+        let attente = false;
+        for (let essaiAttente = 0; essaiAttente < 50 && !attente; essaiAttente += 1) {
+          await pause(100);
+          attente = (await sql.query(`SELECT count(*)::int AS n FROM pg_locks WHERE NOT granted AND locktype IN ('tuple', 'transactionid')`)).rows[0].n > 0;
+        }
+        await verrou.query('UPDATE "User" SET "actif" = false WHERE "id" = $1', [com.id]);
+        await verrou.query('COMMIT');
+        const res = await enCours;
+        assert.ok(attente, 'l’attribution attend le verrou du compte');
+        assert.deepEqual([res.status, res.body.error], [400, REFUS.commercialIntrouvable]);
+        assert.deepEqual(await attributionsEnBase(com.id), []);
+      } finally {
+        await verrou.query('ROLLBACK').catch(() => {});
+        await verrou.end().catch(() => {});
+      }
     });
   });
 }

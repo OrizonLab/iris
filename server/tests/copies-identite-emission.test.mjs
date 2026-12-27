@@ -72,8 +72,14 @@ const COLONNES_COULEURS_INTERFACE = ['couleurInterfaceFoncee', 'couleurInterface
 // Colonne de facture du lot K-6d-1 (20261226000000_location_facture_financeur : lien d'une facture hors affaire à la location
 // financée ; règle 4, aucune reprise) : ajoutée nullable sans valeur par défaut, écartée de l'empreinte d'après la migration et
 // vérifiée NULL sur les pièces d'avant.
+// Colonnes des réglages de rémunération du lot I-1a (20261227100000_plans_commerciaux : fait générateur et jour de coupure des
+// commissions ; cadrage #1080, règle permanente 1, vides à l'installation ; règle 4, aucune reprise) : ajoutées nullables sans
+// valeur par défaut à la ligne des réglages de rémunération posée par la migration 20260904210000, écartées de l'empreinte
+// d'après la migration et vérifiées NULL sur cette ligne.
+const COLONNES_REGLAGES_COMMISSIONS = ['commissionFaitGenerateur', 'commissionJourCoupure'];
 const COLONNES_POSTERIEURES = {
   CompanySettings: ['controleFactureElectronique', 'regimeTva', ...COLONNES_COULEURS_INTERFACE],
+  ParametresRemuneration: COLONNES_REGLAGES_COMMISSIONS,
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
   Facture: ['categorieOperation', 'referenceAchat', 'lieuExecutionAdresse', 'lieuExecutionComplementAdresse', 'lieuExecutionCodePostal',
     'lieuExecutionVille', 'lieuExecutionCodePays', 'lieuExecutionTexte', 'mentionEngagementRestant', 'locationFinanceeId'],
@@ -439,6 +445,7 @@ if (!TEST_DATABASE_URL) {
           engagementRestantFactures: (await db.query(`SELECT DISTINCT "engagementRestant" AS v FROM "Facture"`)).rows.map((r) => r.v),
           regimeSociete: (await db.query(`SELECT "regimeTva" AS v FROM "CompanySettings"`)).rows.map((r) => r.v),
           couleursSociete: (await db.query(`SELECT ${COLONNES_COULEURS_INTERFACE.map((c) => `"${c}"`).join(', ')} FROM "CompanySettings"`)).rows,
+          reglagesCommissions: (await db.query(`SELECT ${COLONNES_REGLAGES_COMMISSIONS.map((c) => `"${c}"`).join(', ')} FROM "ParametresRemuneration"`)).rows,
         };
       } finally {
         await db.end().catch(() => {});
@@ -549,6 +556,11 @@ if (!TEST_DATABASE_URL) {
       // Couleurs de l'interface (lot « couleurs paramétrables ») : la société d'avant n'en reçoit aucune (couleurs d'Iris).
       assert.deepEqual(etatApresMigration.couleursSociete, [Object.fromEntries(COLONNES_COULEURS_INTERFACE.map((c) => [c, null]))], 'aucune couleur de l’interface posée sur la société d’avant');
       for (const c of COLONNES_COULEURS_INTERFACE) assert.deepEqual((await colonnes('CompanySettings'))[c], ['text', 'YES', null], `CompanySettings.${c}`);
+      // Fait générateur et jour de coupure des commissions (lot I-1a) : la ligne des réglages de rémunération d'avant n'en reçoit
+      // aucun (vides à l'installation, aucune reprise).
+      assert.deepEqual(etatApresMigration.reglagesCommissions, [Object.fromEntries(COLONNES_REGLAGES_COMMISSIONS.map((c) => [c, null]))], 'aucun fait générateur ni jour de coupure posé sur les réglages d’avant');
+      assert.deepEqual((await colonnes('ParametresRemuneration')).commissionFaitGenerateur, ['text', 'YES', null], 'ParametresRemuneration.commissionFaitGenerateur');
+      assert.deepEqual((await colonnes('ParametresRemuneration')).commissionJourCoupure, ['integer', 'YES', null], 'ParametresRemuneration.commissionJourCoupure');
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, ['Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_codePays_check', 'IdentiteEmetteur_obligatoires_check']);

@@ -33459,15 +33459,20 @@ if (!TEST_DATABASE_URL) {
     // #729 (amendement N1 du cadrage : « 19 clés attendues, 'PrimeMensuelleCommercial.commercialId' ajoutée ; décompte dans le
     // Promise.all et dans la somme ») : la clé des primes mensuelles passe de CASCADE à RESTRICT (migration 20261130200000).
     // Mutants tués en plus : la migration sans le décompte (clé relevée, non comptée) ; le décompte sans la migration (18 clés).
-    test('T2 (#256, #729, #964) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 20 attendues, dont celle des primes mensuelles d’un commercial et celle de l’auteur d’un gel en cas de litige, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    // Lot I-1a (plans commerciaux, #1080) : quatre clés RESTRICT de plus (migration 20261227100000_plans_commerciaux) : le commercial
+    // d'une attribution et les auteurs d'un plan, d'une version et d'une attribution, comptés par le décompte des données tracées.
+    test('T2 (#256, #729, #964, I-1a) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 24 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige et les quatre des plans commerciaux, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
+        'AttributionPlanCommercial.commercialId', 'AttributionPlanCommercial.createdById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
         'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
+        'PlanCommercial.createdById',
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
         'PrimeMensuelleCommercial.commercialId',
         'Reglement.contrepasseParId', 'Reglement.createdById',
+        'VersionPlanCommercial.createdById',
       ];
       assert.deepEqual(await clesRetenant(), ATTENDUES, 'clés RESTRICT ou NO ACTION vers "User" : une clé nouvelle doit être comptée par le décompte des données tracées (comptes.ts, DELETE /api/users/:id), puis ajoutée à cette liste');
       const source = readFileSync(new URL('../dist/src/domaines/utilisateurs/comptes.js', import.meta.url), 'utf8');
