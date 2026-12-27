@@ -37,6 +37,7 @@ export const REFUS_ATTRIBUTION_INCHANGEE = 'Ce commercial a déjà ce plan à ce
 export const REFUS_ATTRIBUTION_SUPPRESSION = 'Une attribution déjà en vigueur ou passée ne se supprime pas : attribuez un autre plan à partir d’une date à venir.';
 export const REFUS_FAIT_GENERATEUR = 'Le fait générateur est la commande, la fin des travaux ou le paiement complet, ou vide.';
 export const REFUS_JOUR_COUPURE = 'Le jour de coupure est un jour du mois de 1 à 28, ou vide.';
+export const REFUS_REGLAGES_INCOMPLETS = 'Le fait générateur et le jour de coupure sont attendus tous les deux (vides pour les retirer).';
 export const REFUS_PAS_COMMERCIAL = 'Accès réservé aux commerciaux.';
 
 export class RefusPlanCommercial extends Error {
@@ -46,7 +47,8 @@ export class RefusPlanCommercial extends Error {
 // Nom d'un plan : texte non vide, 80 caractères au plus, espaces de bord retirés.
 export function lireNomPlan(valeur: unknown): string {
   const nom = typeof valeur === 'string' ? valeur.trim() : '';
-  if (!nom || nom.length > 80) throw new RefusPlanCommercial(400, REFUS_NOM_PLAN);
+  // Compté en caractères (points de code), comme la contrainte CHECK de la base (char_length).
+  if (!nom || [...nom].length > 80) throw new RefusPlanCommercial(400, REFUS_NOM_PLAN);
   return nom;
 }
 

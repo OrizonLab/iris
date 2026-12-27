@@ -386,6 +386,31 @@ export const FAMILLES = {
       C(INEXISTANT, 'identifiant absent'),
     ],
   },
+  // Lot (i), sous-lot I-1a (plans commerciaux, #1080) : un plan posé en base par le jeu de données (aucune entrée au journal
+  // d'administration, que les lectures du journal ne voient donc pas), avec deux versions, l'une du jour du jeu (la première),
+  // l'autre à cinq jours ; attribué à AD-COM le jour du jeu, puis retiré à trois jours (AD-COM n'est la cible d'aucune route des
+  // comptes : sa désactivation, qui annulerait ses attributions à venir, n'est jamais jouée). Version : couple plan et version ;
+  // attribution : son identifiant.
+  'plan-commercial': {
+    libelle: 'plan commercial',
+    cibles: [C('plan-commercial', 'plan actif, attribué à AD-COM le jour du jeu, versions du jour et à cinq jours', { 'AD-COM': 'son plan en vigueur' }), C(INEXISTANT, 'identifiant absent')],
+  },
+  'version-plan-commercial': {
+    libelle: 'version d’un plan commercial : couple plan et version',
+    cibles: [
+      C('version-plan-du-jour', 'première version de plan-commercial, en vigueur depuis le jour du jeu'),
+      C('version-plan-a-venir', 'seconde version de plan-commercial, à cinq jours'),
+      C(INEXISTANT, 'plan-commercial et version absente'),
+    ],
+  },
+  'attribution-plan-commercial': {
+    libelle: 'attribution d’un plan commercial',
+    cibles: [
+      C('attribution-plan-du-jour', 'plan-commercial attribué à AD-COM le jour du jeu', { 'AD-COM': 'son attribution' }),
+      C('attribution-plan-a-venir', 'retrait du plan d’AD-COM à trois jours', { 'AD-COM': 'son attribution' }),
+      C(INEXISTANT, 'identifiant absent'),
+    ],
+  },
   'ligne-facture': {
     libelle: 'ligne de facture : couple pièce et ligne',
     cibles: [
@@ -413,6 +438,8 @@ export function cheminPour(chemin, famille, cible) {
       const ids = cible.ids;
       if (nom === 'coutId') return ids.coutId;
       if (nom === 'ligneId') return ids.ligneId;
+      // Version d'un plan commercial (lot I-1a) : couple plan et version.
+      if (nom === 'versionId') return ids.versionId;
       if (nom === 'periodeDebut' && ids.periodeDebut) return ids.periodeDebut;
       // Type de coût porté par la cible (matériel) ; sinon, la valeur fixe (heures).
       if (nom === 'type' && ids.type) return ids.type;
@@ -762,6 +789,29 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('astreinte', 'astreinte-publiee-tech', { id: (await poserAstreinte(jours(-2), jours(1), ficheTech.id, true)).id });
   fixer('astreinte', 'astreinte-proposee', { id: (await poserAstreinte(jours(1), jours(2), ficheLibre.id, false)).id });
 
+  // Lot (i), sous-lot I-1a : plan commercial posé en base (voir la famille plan-commercial), sans entrée au journal
+  // d'administration. Dates d'effet comptées en jours du calendrier depuis le jour du jeu, au fuseau de la société (colonnes DATE,
+  // lues par Prisma à minuit UTC) ; les déclencheurs de la base les admettent (le jour même ou plus tard).
+  const jourDuJeu = (jours) => {
+    const [jour, mois, annee] = jourSociete(jours, SOCIETE.fuseauHoraire, instantDuJeu).split('-');
+    return new Date(`${annee}-${mois}-${jour}T00:00:00.000Z`);
+  };
+  const planCommercial = await prisma.planCommercial.create({ data: { nom: 'TEST Plan commercial matrice', createdById: comptes.SA.id }, select: { id: true } });
+  const versionPlan = (jours) => prisma.versionPlanCommercial.create({
+    data: { planId: planCommercial.id, dateEffet: jourDuJeu(jours), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [], objectifCaMensuel: 1000, createdById: comptes.SA.id },
+    select: { id: true },
+  });
+  const versionDuJour = await versionPlan(0);
+  const versionAVenir = await versionPlan(5);
+  const attributionPlan = (planId, jours) => prisma.attributionPlanCommercial.create({
+    data: { commercialId: comptes['AD-COM'].id, planId, dateEffet: jourDuJeu(jours), createdById: comptes.SA.id }, select: { id: true },
+  });
+  fixer('plan-commercial', 'plan-commercial', { id: planCommercial.id });
+  fixer('version-plan-commercial', 'version-plan-du-jour', { id: planCommercial.id, versionId: versionDuJour.id });
+  fixer('version-plan-commercial', 'version-plan-a-venir', { id: planCommercial.id, versionId: versionAVenir.id });
+  fixer('attribution-plan-commercial', 'attribution-plan-du-jour', { id: (await attributionPlan(planCommercial.id, 0)).id });
+  fixer('attribution-plan-commercial', 'attribution-plan-a-venir', { id: (await attributionPlan(null, 3)).id });
+
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);
   fixer('cle', 'cle-active', { id: cle.key.id });
@@ -781,6 +831,7 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
       else if (famille === 'cout-sav') fixer(famille, INEXISTANT, { id: affecteeTech.id, coutId: ID_INEXISTANT });
       else if (famille === 'ligne-contrat-recurrent') fixer(famille, INEXISTANT, { id: contratRecurrent.id, ligneId: ID_INEXISTANT });
       else if (famille === 'ligne-facture') fixer(famille, INEXISTANT, { id: factureBrouillon.id, ligneId: ID_INEXISTANT });
+      else if (famille === 'version-plan-commercial') fixer(famille, INEXISTANT, { id: planCommercial.id, versionId: ID_INEXISTANT });
       else fixer(famille, INEXISTANT, { id: ID_INEXISTANT });
     }
   }

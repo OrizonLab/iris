@@ -642,7 +642,8 @@ if (!TEST_DATABASE_URL) {
       for (const { cibles } of Object.values(FAMILLES)) {
         for (const cible of cibles) {
           if (cible.nom === INEXISTANT || cible.nom === 'heures-tech-sous-intervention-autre') continue;
-          registre.ajouter(cible.ids.coutId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
+          // Lot I-1a : la version d'un plan commercial (couple plan et version) nomme la version.
+          registre.ajouter(cible.ids.coutId ?? cible.ids.versionId ?? cible.ids.id, RENOMMES[cible.nom] ?? cible.nom);
         }
       }
       await completerJeuDeDonnees();

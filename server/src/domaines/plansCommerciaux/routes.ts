@@ -9,7 +9,7 @@ import { SaisieRemunerationInvalide, upsertSingleton } from '../parametres/metie
 import {
   REFUS_ATTRIBUTION_AVANT_VERSION, REFUS_ATTRIBUTION_INCHANGEE, REFUS_ATTRIBUTION_MEME_JOUR, REFUS_ATTRIBUTION_PASSEE, REFUS_ATTRIBUTION_SOI,
   REFUS_ATTRIBUTION_SUPPRESSION, REFUS_COMMERCIAL_INTROUVABLE, REFUS_NOM_PLAN_PRIS, REFUS_PAS_COMMERCIAL, REFUS_PLAN_ATTRIBUE, REFUS_PLAN_DESACTIVE,
-  REFUS_PLAN_INTROUVABLE, REFUS_PREMIERE_VERSION, REFUS_VERSION_MEME_JOUR, REFUS_VERSION_PASSEE, REFUS_VERSION_SUPPRESSION, RefusPlanCommercial,
+  REFUS_PLAN_INTROUVABLE, REFUS_PREMIERE_VERSION, REFUS_REGLAGES_INCOMPLETS, REFUS_VERSION_MEME_JOUR, REFUS_VERSION_PASSEE, REFUS_VERSION_SUPPRESSION, RefusPlanCommercial,
   enVigueur, jourDe, jourSociete, lireContenuVersion, lireDateEffet, lireFaitGenerateur, lireJourCoupure, lireNomPlan, versionLisible,
 } from './metier';
 
@@ -92,10 +92,13 @@ async function lirePlanVerrouille(tx: Prisma.TransactionClient, id: string) {
   return tx.planCommercial.findUniqueOrThrow({ where: { id }, select: { id: true, nom: true, actif: true } });
 }
 
-// Le plan est-il attribué aujourd'hui (attribution en vigueur d'un commercial) ou à une date à venir ?
+// Le plan est-il attribué aujourd'hui (attribution en vigueur d'un commercial) ou à une date à venir ? Un compte désactivé ou
+// sorti des commerciaux ne compte pas : il ne peut plus recevoir d'autre plan, et ses attributions à venir sont annulées.
 async function planAttribue(tx: Prisma.TransactionClient, planId: string, jour: string): Promise<boolean> {
-  if (await tx.attributionPlanCommercial.count({ where: { planId, dateEffet: { gt: dateColonne(jour) } } })) return true;
-  const commerciaux = await tx.attributionPlanCommercial.findMany({ where: { planId }, select: { commercialId: true }, distinct: ['commercialId'] });
+  const commerciaux = (await tx.attributionPlanCommercial.findMany({
+    where: { planId }, select: { commercialId: true, commercial: { select: { role: true, estCommercial: true, actif: true } } }, distinct: ['commercialId'],
+  })).filter((a) => a.commercial.actif && isCommercialLike(a.commercial));
+  if (await tx.attributionPlanCommercial.count({ where: { planId, commercialId: { in: commerciaux.map((a) => a.commercialId) }, dateEffet: { gt: dateColonne(jour) } } })) return true;
   for (const { commercialId } of commerciaux) {
     const passees = await tx.attributionPlanCommercial.findMany({ where: { commercialId, dateEffet: { lte: dateColonne(jour) } }, select: { planId: true, dateEffet: true } });
     if (enVigueur(passees.map((a) => ({ planId: a.planId, dateEffet: jourDe(a.dateEffet) })), jour)?.planId === planId) return true;
@@ -163,7 +166,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
         await tx.versionPlanCommercial.create({ data: { planId: cree.id, dateEffet: dateColonne(dateEffet), ...contenu, createdById: authUser.id } });
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'CREATION', cibleId: cree.id, cibleLibelle: cree.nom,
-          apres: { plan: nom, version: { dateEffet, ...contenu } },
+          apres: { plan: nom, dateEffet, ...contenu },
           detail: `Plan commercial « ${nom} » créé, première version en vigueur à partir du ${dateEffet.split('-').reverse().join('-')}.`,
         });
         return cree;
@@ -343,6 +346,8 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
   app.put('/api/plans-commerciaux/reglages', ...ecriture, async (req, res) => {
     try {
       const corps = (req.body ?? {}) as Record<string, unknown>;
+      // Les deux réglages sont attendus : un corps vide ou incomplet ne les efface pas par mégarde.
+      if (!('faitGenerateur' in corps) || !('jourCoupure' in corps)) throw new RefusPlanCommercial(400, REFUS_REGLAGES_INCOMPLETS);
       const data = { commissionFaitGenerateur: lireFaitGenerateur(corps.faitGenerateur), commissionJourCoupure: lireJourCoupure(corps.jourCoupure) };
       await assurerReglagesRemuneration();
       await transactionVerifiee(async (tx) => {

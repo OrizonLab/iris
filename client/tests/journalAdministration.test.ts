@@ -408,3 +408,49 @@ test('au journal, le module Astreintes, la relève et le tableau des astreintes 
   assert.equal(lisible(5, 'anticipationVisitesJours'), '5');
   assert.equal(lisible([], 'permissions'), 'aucune');
 });
+
+// Lot (i), sous-lot I-1a (plans commerciaux versionnés, #1080 ; réponses de Nelson du 27-12-2026, Q-I-1 « versions datées »,
+// Q-I-3 « un seul jour de coupure pour la société ») : les entrées des plans (domaine REGLAGES, type REMUNERATION) se lisent
+// en clair. Chaque action qu'écrivent les routes des plans a son libellé, et chaque champ de leurs instantanés avant et après
+// (plansCommerciaux/routes.ts et metier.ts) a le sien : un champ absent de CHAMPS_JOURNAL garderait son nom technique.
+test('au journal, les actions et les champs des plans commerciaux se lisent sous leur libellé, jamais sous leur code (I-1a)', () => {
+  assert.deepEqual(
+    ['VERSION_PLAN', 'ATTRIBUTION_PLAN', 'RETRAIT_PLAN'].map((action) => ACTIONS_JOURNAL[action]),
+    ['Nouvelle version d’un plan commercial', 'Attribution d’un plan commercial', 'Retrait du plan commercial'],
+  );
+  // Actions communes que les routes des plans écrivent aussi (création, renommage, désactivation, réactivation, suppression).
+  for (const action of ['CREATION', 'MODIFICATION', 'DESACTIVATION', 'REACTIVATION', 'SUPPRESSION']) assert.ok(ACTIONS_JOURNAL[action], `action ${action} sans libellé`);
+  const champs = [
+    'nom', 'actif', 'plan', 'version', 'dateEffet', 'attributionsAVenir', 'baremeStandard', 'baremeReduit', 'objectifCaMensuel', 'primeObjectifCa',
+    'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif', 'commissionFaitGenerateur', 'commissionJourCoupure',
+  ];
+  for (const champ of champs) {
+    assert.ok(Object.hasOwn(CHAMPS_JOURNAL, champ), `champ ${champ} sans libellé`);
+    assert.notEqual(CHAMPS_JOURNAL[champ], champ, `champ ${champ} sous son nom technique`);
+    assert.ok(!CHAMPS_JOURNAL[champ].includes('\''), `${champ} : pas d’apostrophe droite`);
+  }
+  // Libellés propres aux champs du plan : le montant de la prime de suivi d'une version ne se confond pas avec le drapeau du
+  // suivi administratif d'une prime mensuelle, ni le fait générateur avec le jour de coupure.
+  for (const champ of ['primeSuiviAdministratif', 'commissionFaitGenerateur', 'commissionJourCoupure', 'dateEffet', 'attributionsAVenir']) {
+    assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((c) => CHAMPS_JOURNAL[c] === CHAMPS_JOURNAL[champ]), [champ], `libellé propre à ${champ}`);
+  }
+  // Valeurs simples : un plan retiré (plan vide) se lit « — », le jour de coupure en chiffres, un réglage vidé « — ».
+  assert.equal(lisible(null, 'plan'), '—');
+  assert.equal(lisible('TEST Plan Atlantique', 'plan'), 'TEST Plan Atlantique');
+  assert.equal(lisible(20, 'commissionJourCoupure'), '20');
+  assert.equal(lisible(null, 'commissionJourCoupure'), '—');
+  assert.equal(lisible(null, 'commissionFaitGenerateur'), '—');
+  assert.equal(lisible(false, 'actif'), 'non');
+});
+
+// CLAUDE.md, « Mode de livraison » : « Dates saisies/affichées en JJ-MM-AAAA ». Les routes des plans écrivent la date d'effet
+// d'une version ou d'une attribution en AAAA-MM-JJ dans les instantanés avant et après du journal (plansCommerciaux/routes.ts) ;
+// l'écran du journal l'affiche par lisible(), comme les autres dates de jour qu'il met en JJ-MM-AAAA (exerciceDebut,
+// exerciceCloture, publieeLe, dateObligation, facturationAutomatiqueDepuis).
+test('au journal, la date d’effet d’une version ou d’une attribution de plan commercial s’affiche en JJ-MM-AAAA (I-1a)', () => {
+  assert.equal(lisible('2027-01-15', 'dateEffet'), '15-01-2027');
+  assert.equal(lisible('2027-12-31', 'dateEffet'), '31-12-2027');
+  assert.equal(`${CHAMPS_JOURNAL.dateEffet} : ${lisible('2027-01-05', 'dateEffet')} → ${lisible('2027-02-01', 'dateEffet')}`, 'Date d’effet : 05-01-2027 → 01-02-2027');
+  // Témoin : une date d'exercice garde sa lecture en JJ-MM-AAAA.
+  assert.equal(lisible('2027-01-15', 'exerciceDebut'), '15-01-2027');
+});

@@ -4,6 +4,7 @@
 import { libelleJourSemaine, libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
+import { LIBELLES_FAIT_GENERATEUR } from './plansCommerciaux';
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
@@ -240,7 +241,16 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if (champ === 'moyenPaiementAttendu' && typeof valeur === 'string') return libelleMoyenPaiementAttendu(valeur);
   if (champ === 'codePays' && typeof valeur === 'string') return libellePays(valeur);
   if (champ === 'dateObligation' && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
-  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis' || champ === 'dateEffet') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
+  // Plans commerciaux (lot (i), I-1a) : fait générateur en clair, attributions annulées « JJ-MM-AAAA : plan ».
+  if (champ === 'commissionFaitGenerateur' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_FAIT_GENERATEUR, valeur) ? LIBELLES_FAIT_GENERATEUR[valeur] : valeur;
+  if (champ === 'attributionsAVenir' && Array.isArray(valeur)) {
+    return valeur.map((a) => {
+      const { dateEffet, plan } = (a ?? {}) as { dateEffet?: unknown; plan?: unknown };
+      const jour = typeof dateEffet === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateEffet) ? jourFrancais(dateEffet) : String(dateEffet ?? '');
+      return `${jour} : ${typeof plan === 'string' && plan ? plan : 'aucun plan'}`;
+    }).join(', ') || 'aucune';
+  }
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';

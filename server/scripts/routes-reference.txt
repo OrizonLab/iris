@@ -339,13 +339,13 @@ GET /api/stats/types-chantiers requireAuth#a7a161b93d66 > requireTravauxRead#7ee
 GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
 GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a05acaf58ee8
 GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#a89ee9a667bd
-POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#da0307fd9bf5
+POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#968c1e8489fb
 PATCH /api/plans-commerciaux/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#075ae98fac7d
 POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#25338804e323
 DELETE /api/plans-commerciaux/:id/versions/:versionId requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#00e968d159b6
 POST /api/plans-commerciaux/attributions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#2ac839b4d8c4
 DELETE /api/plans-commerciaux/attributions/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#901a2b7f279b
-PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#936c6406166e
+PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ad4bb7f57afb
 POST /api/chantiers/:id/analyze requireAuth#a7a161b93d66 > <anonymous>#0c1d287413d9
 USE / transmettreErreurReduite#a1032d3acaca
 EXPORT alerteGenerationVisites
