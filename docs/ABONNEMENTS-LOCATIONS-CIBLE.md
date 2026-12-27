@@ -213,7 +213,7 @@ Quelle que soit l'option : une table d'échéances (période unique par contrat,
 
 ### 8.2 Plan commercial (lot (i))
 
-(k) conserve ce dont le plan aura besoin (montant de chaque échéance, durée d'engagement, date de signature), sans calculer aucune commission. Le commercial d'un abonnement est ajouté avec le lot (i), dont les questions sont ouvertes (section 3 de la passation).
+(k) conserve ce dont le plan aura besoin (montant de chaque échéance, durée d'engagement, date de signature), sans calculer aucune commission. Le commercial d'un abonnement est ajouté avec le lot (i), dont les questions Q-I-1 à Q-I-11 sont répondues depuis le 27-12-2026 ([réponses sur #1080](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8116943887)) ; il arrive avec le sous-lot I-4, prévu.
 
 ### 8.3 Paramétrage
 
