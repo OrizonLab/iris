@@ -4,7 +4,11 @@
 import { libelleJourSemaine, libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
-import { LIBELLES_FAIT_GENERATEUR } from './plansCommerciaux';
+import { CHAMPS_MONTANTS_VERSION, LIBELLES_FAIT_GENERATEUR, baremeLisible, montantLisible } from './plansCommerciaux';
+
+// Montants des règles de rémunération (générales et versions des plans) : format français au journal (cadrage I-1b, M10 ;
+// entrées `REMUNERATION` seulement, le reste de #816 suit son lot).
+const CHAMPS_MONTANTS_REMUNERATION = new Set<string>(CHAMPS_MONTANTS_VERSION.map(([cle]) => cle));
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
@@ -251,6 +255,8 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
       return `${jour} : ${typeof plan === 'string' && plan ? plan : 'aucun plan'}`;
     }).join(', ') || 'aucune';
   }
+  if ((champ === 'baremeStandard' || champ === 'baremeReduit') && Array.isArray(valeur)) return baremeLisible(valeur);
+  if (CHAMPS_MONTANTS_REMUNERATION.has(champ ?? '') && (typeof valeur === 'number' || typeof valeur === 'string')) return montantLisible(valeur);
   if (champ === 'tvaCategorie' && typeof valeur === 'string') return libelleCategorie(valeur);
   if (champ === 'exerciceFinFevrier' && typeof valeur === 'boolean') return valeur ? 'Dernier jour de février' : '28 février';
   if (typeof valeur === 'boolean') return valeur ? 'oui' : 'non';

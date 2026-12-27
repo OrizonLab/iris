@@ -1,10 +1,7 @@
-import { AvisSansPlanCommercial } from './AvisSansPlanCommercial';
-import { EditeurBareme } from './EditeurBareme';
 import { ReglageTempsPasse } from './ReglageTempsPasse';
 import { ReglageEcheancePaiement } from './ReglageEcheancePaiement';
-import { MOTIF_PRIX_DEVIS, TITRE_PRIX_DEVIS } from '../lib/catalogueDevis';
 import { valeurSaisie } from '../lib/mainOeuvre';
-import { affichageSaisie, MOTIF_POURCENTAGE, TITRE_POURCENTAGE } from '../lib/saisiesDecimales';
+import { MOTIF_POURCENTAGE, TITRE_POURCENTAGE } from '../lib/saisiesDecimales';
 
 export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, remuneration, setRemuneration, erreurRemuneration, messageRemuneration, enregistrerRemuneration, handleParamsSubmit }: {
   isSuper: boolean;
@@ -148,45 +145,25 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
             onEnregistre={(reglages) => setParametres((actuels: any) => ({ ...actuels, ...reglages }))}
           />}
 
-          {/* Règles de rémunération commerciale : stockées en base, éditables par un
-              superadmin. Elles étaient auparavant écrites en dur dans le serveur, ce qui
-              imposait un redéploiement pour changer un taux et livrait à chaque client les
-              barèmes d'une autre société. Sans plan commercial, le serveur ne les applique
-              plus (décision du 17-10-2026) : seul le libellé du barème réduit sert encore. */}
+          {/* Règles générales de rémunération commerciale : depuis le lot (i) (I-1b, cadrage sur #1080), barèmes, objectifs
+              et primes se règlent par plan commercial (onglet « Plans commerciaux ») ; les règles générales restent en base,
+              sans effet sur aucun montant (décision du 17-10-2026), jusqu'à leur retrait avec le calcul (I-2). Seul leur
+              libellé du barème réduit, affiché sur les chantiers, reste modifiable ici ; l'enregistrement renvoie les autres
+              valeurs telles quelles. */}
           <div className="card mb-4">
             <h2 className="mb-2 text-primary-dark">Rémunération commerciale</h2>
-            <AvisSansPlanCommercial className="mb-4">
-              Ces règles générales ne sont plus appliquées : un commercial sans plan commercial ne touche ni
-              commission ni prime, et aucun plan n'est encore attribué. Elles restent enregistrables, sans effet sur
-              aucun montant ; seul le libellé du barème réduit reste affiché sur les chantiers.
-            </AvisSansPlanCommercial>
             <p className="text-sm text-muted mb-4">
-              Non appliqués tant qu'aucun plan commercial n'est attribué : un barème progressif sur la marge cumulée
-              du mois (chaque tranche à son propre taux), un second barème pour les chantiers cochés « barème
-              réduit », des objectifs et des primes mensuels.
-              {!isSuper && <> Seul un super administrateur peut modifier ces règles.</>}
+              Les barèmes, objectifs et primes se règlent par plan commercial, dans l'onglet « Plans commerciaux ». Les
+              anciennes règles générales restent enregistrées, sans effet sur aucun montant ; leur retrait suivra le calcul
+              des commissions.
+              {!isSuper && <> Seul un super administrateur peut modifier ce libellé.</>}
             </p>
             {remuneration ? (
               <form onSubmit={enregistrerRemuneration} className="space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <EditeurBareme
-                    titre="Barème standard"
-                    tranches={remuneration.baremeStandard}
-                    modifiable={isSuper}
-                    onChange={(t) => setRemuneration({ ...remuneration, baremeStandard: t })}
-                  />
-                  <EditeurBareme
-                    titre={remuneration.libelleBaremeReduit || 'Barème réduit'}
-                    tranches={remuneration.baremeReduit}
-                    modifiable={isSuper}
-                    accent
-                    onChange={(t) => setRemuneration({ ...remuneration, baremeReduit: t })}
-                  />
-                </div>
-
                 <div className="form-group">
-                  <label className="form-label">Libellé du barème réduit (affiché sur les chantiers et les écrans commerciaux)</label>
+                  <label className="form-label" htmlFor="remuneration-libelle-bareme-reduit">Libellé du barème réduit (affiché sur les chantiers, les écrans commerciaux et les plans)</label>
                   <input
+                    id="remuneration-libelle-bareme-reduit"
                     className="form-input"
                     value={remuneration.libelleBaremeReduit ?? ''}
                     disabled={!isSuper}
@@ -194,31 +171,9 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
                     placeholder="Ex. Dossier apporté par la société"
                   />
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {([
-                    ['objectifCaMensuel', 'Objectif de CA mensuel (€)'],
-                    ['primeObjectifCa', 'Prime si objectif CA atteint (€)'],
-                    ['objectifMargeMensuel', 'Objectif de marge mensuel (€)'],
-                    ['primeObjectifMarge', 'Prime si objectif marge atteint (€)'],
-                    ['primeSuiviAdministratif', 'Prime de suivi administratif (€)'],
-                  ] as const).map(([cle, libelle]) => (
-                    <div className="form-group" key={cle}>
-                      <label className="form-label" htmlFor={`remuneration-${cle}`}>{libelle}</label>
-                      <input
-                        id={`remuneration-${cle}`}
-                        type="text" inputMode="decimal" pattern={MOTIF_PRIX_DEVIS} title={TITRE_PRIX_DEVIS} className="form-input"
-                        value={affichageSaisie(remuneration[cle] ?? 0)}
-                        disabled={!isSuper}
-                        onChange={(e) => setRemuneration({ ...remuneration, [cle]: e.target.value })}
-                      />
-                    </div>
-                  ))}
-                </div>
-
                 {erreurRemuneration && <p className="text-sm text-red-600">{erreurRemuneration}</p>}
                 {messageRemuneration && <p className="text-sm text-emerald-700">{messageRemuneration}</p>}
-                {isSuper && <button className="btn btn-primary">Enregistrer les règles</button>}
+                {isSuper && <button className="btn btn-primary">Enregistrer le libellé</button>}
               </form>
             ) : (
               <p className="text-sm text-gray-400 italic">Chargement des règles…</p>

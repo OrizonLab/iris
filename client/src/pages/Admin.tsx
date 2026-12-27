@@ -10,6 +10,7 @@ import JournalAdministration from '../components/JournalAdministration';
 import ConservationDonnees from '../components/ConservationDonnees';
 import { AdminReferentiels } from '../components/AdminReferentiels';
 import { AdminMarges } from '../components/AdminMarges';
+import { PlansCommerciaux } from '../components/PlansCommerciaux';
 import { AdminUtilisateurs } from '../components/AdminUtilisateurs';
 import { AdminModules } from '../components/AdminModules';
 import { ReglageContratsRecurrents } from '../components/ReglageContratsRecurrents';
@@ -585,6 +586,7 @@ const Admin = () => {
         {isAdmin && (
           <>
             <button className={`btn ${activeTab === 'marges' ? 'btn-primary' : 'bg-white'}`} onClick={() => (activeTab === 'marges' ? fetchData() : setActiveTab('marges'))}>Marges & Commissions</button>
+            <button className={`btn ${activeTab === 'plans' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('plans')}>Plans commerciaux</button>
             <button className={`btn ${activeTab === 'utilisateurs' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('utilisateurs')}>Utilisateurs</button>
             <button className={`btn ${activeTab === 'calendrier' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('calendrier')}>Calendrier</button>
             <button className={`btn ${activeTab === 'journal' ? 'btn-primary' : 'bg-white'}`} onClick={() => setActiveTab('journal')}>Journal</button>
@@ -723,6 +725,7 @@ const Admin = () => {
           handleParamsSubmit={handleParamsSubmit}
         />
       )}
+      {activeTab === 'plans' && isAdmin && <PlansCommerciaux isSuper={isSuper} />}
       {activeTab === 'marges' && isAdmin && parametres && (
         <ReglageContratsRecurrents remises={parametres} onEnregistre={(remises) => setParametres((actuels: any) => ({ ...actuels, ...remises }))} />
       )}
