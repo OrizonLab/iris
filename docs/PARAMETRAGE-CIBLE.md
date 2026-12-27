@@ -42,7 +42,7 @@ C'est aussi la règle permanente ajoutée le même jour à `CLAUDE.md` : toute n
 | Module | Planning activé ou non (`planningActif`) | super administrateur | oui |
 | Journal | durée de conservation (90 jours, de 1 à 90) | super administrateur | oui |
 | Identité (`CompanySettings`, 18 champs) | raison sociale, SIRET, TVA, adresse, contact, logo, couleurs, préfixes de facture et d'avoir, fuseau horaire | super administrateur | oui |
-| Rémunération commerciale | barèmes, objectifs, primes, libellé du barème réduit : **sans effet sur les montants depuis #159** | super administrateur | oui |
+| Rémunération commerciale | barèmes, objectifs, primes, libellé du barème réduit : **sans effet sur les montants depuis #159** ; depuis le 27-12-2026, fait générateur et jour de coupure des commissions, vides à l'installation ([#1081](https://github.com/OrizonLab/iris/pull/1081)), lus par aucun calcul avant I-2 | super administrateur | oui |
 | Comptabilité | plan comptable (vide au départ), règles d'export, comptes de TVA par taux | administrateur | partiel : modifications et règles journalisées, mais pas la création d'un compte (passation, section 4 : à appliquer) |
 | Mentions légales et CGV | versions publiées, figées | administrateur | non (passation, section 4 : à appliquer) |
 | Référentiels | catégories d'achats, fournisseurs, intervenants et leurs taux, types d'événement du planning, catalogue | selon le référentiel | partiel |
