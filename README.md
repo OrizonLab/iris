@@ -38,15 +38,18 @@ Iris est un ERP français pour métiers techniques : interventions SAV et travau
 
 ## Règles métier : aucune valeur de société dans le code
 
-Les barèmes de commission, objectifs mensuels, primes et le libellé du barème réduit sont
-stockés en base (`ParametresRemuneration`) et s'éditent depuis **Administration >
-Rémunération commerciale** par un super administrateur. Ils étaient auparavant écrits en
-dur dans `server/index.ts` : changer un taux imposait un redéploiement, et chaque instance
+Les barèmes de commission, objectifs mensuels et primes sont stockés en base et se règlent
+par plan commercial, en versions datées, dans **Administration > Plans commerciaux**, par un
+super administrateur (lot (i) de la passation, sous-lots I-1a et I-1b) ; le libellé du barème
+réduit se règle dans **Administration > Marges & Commissions**. Ils étaient auparavant écrits
+en dur dans `server/index.ts` : changer un taux imposait un redéploiement, et chaque instance
 livrée portait les règles de rémunération d'une autre société.
 
-Ces règles générales ne sont plus appliquées : sans plan commercial attribué, un commercial
-ne touche aucune commission ni prime (décision du 17-10-2026, #159). Les plans commerciaux
-paramétrables restent à livrer (lot (i) de la passation).
+Les anciennes règles générales (`ParametresRemuneration`) ne sont plus appliquées, et ne se
+modifient plus à l'écran, hors le libellé du barème réduit : sans plan commercial attribué,
+un commercial ne touche aucune commission ni prime (décision du 17-10-2026, #159). Le calcul
+des commissions selon les plans reste à livrer (sous-lot I-2) : d'ici là, aucune commission
+n'est calculée.
 
 De même, aucun email d'administration n'est codé en dur : `SUPERADMIN_EMAILS` est
 obligatoire au premier démarrage d'une instance neuve, faute de quoi aucun compte

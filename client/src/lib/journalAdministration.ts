@@ -6,13 +6,14 @@ import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
 import { CHAMPS_MONTANTS_VERSION, LIBELLES_FAIT_GENERATEUR, baremeLisible, montantLisible } from './plansCommerciaux';
 
-// Montants des règles de rémunération (générales et versions des plans) : format français au journal (cadrage I-1b, M10 ;
-// entrées `REMUNERATION` seulement, le reste de #816 suit son lot).
-const CHAMPS_MONTANTS_REMUNERATION = new Set<string>(CHAMPS_MONTANTS_VERSION.map(([cle]) => cle));
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
 import { libellePays } from './pays';
 import { libelleCategorie } from './categoriesTva';
+
+// Montants des règles de rémunération (générales et versions des plans) : format français au journal (cadrage I-1b, M10 ;
+// entrées `REMUNERATION` seulement, le reste de #816 suit son lot).
+const CHAMPS_MONTANTS_REMUNERATION = new Set<string>(CHAMPS_MONTANTS_VERSION.map(([cle]) => cle));
 
 // Libellés des actions journalisées ; une action absente de la liste garde son code. Sorties du composant avec
 // les deux actions de la connexion Microsoft (#264), écrites au nom du compte lui-même.

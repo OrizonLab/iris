@@ -10,6 +10,8 @@ import { AIDE_DATE_EFFET, MENTION_ATTRIBUTION, enVigueur, type AttributionPlan, 
 // suppression d'une attribution à venir, par le super administrateur seul. Le serveur refuse ce qui touche à sa propre
 // rémunération (choix 8 de #1081) : l'écran ne le propose pas et affiche tout refus tel quel.
 const libellePlan = (a: AttributionPlan | null) => (a?.plan ? a.plan.nom : 'Sans plan');
+// « Sans plan » se choisit explicitement : un retrait déjà en vigueur ne se supprime plus (audit de cohérence de #1083, N2).
+const SANS_PLAN = 'SANS_PLAN';
 
 export function PlansCommerciauxAttributions({ attributions, commerciaux, plans, jour, isSuper, moiId, recharger }: {
   attributions: AttributionPlan[];
@@ -43,7 +45,7 @@ export function PlansCommerciauxAttributions({ attributions, commerciaux, plans,
 
   const attribuer = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = await appeler('/plans-commerciaux/attributions', { method: 'POST', body: JSON.stringify({ commercialId, planId: planId || null, dateEffet }) }, 'Attribution impossible.');
+    const ok = await appeler('/plans-commerciaux/attributions', { method: 'POST', body: JSON.stringify({ commercialId, planId: planId === SANS_PLAN ? null : planId, dateEffet }) }, 'Attribution impossible.');
     if (ok) { setCommercialId(''); setPlanId(''); }
   };
 
@@ -109,8 +111,9 @@ export function PlansCommerciauxAttributions({ attributions, commerciaux, plans,
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="attribution-plan">Plan</label>
-              <select id="attribution-plan" className="form-input" value={planId} onChange={(e) => setPlanId(e.target.value)}>
-                <option value="">Sans plan</option>
+              <select id="attribution-plan" className="form-input" required value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <option value="">Choisir…</option>
+                <option value={SANS_PLAN}>Sans plan</option>
                 {plansActifs.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
               </select>
             </div>

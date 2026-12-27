@@ -26,7 +26,8 @@ const periodLabelComm = (period: CommPeriod, periodStart: string) => {
 // servies protégées côté serveur (requireAdmin / requireAuth selon la route).
 //
 // Sans plan commercial, un commercial ne touche aucune commission ni prime (décision du
-// 17-10-2026) : aucun plan n'existe encore, la page n'affiche ni barème ni primes. L'admin y
+// 17-10-2026) ; les plans s'attribuent depuis le lot (i), mais le calcul selon les plans n'existe pas
+// encore (I-2) : la page n'affiche ni barème ni primes. L'admin y
 // valide le statut "Encaissé" par chantier, qui conditionne le CA et la marge validés.
 const MesCommerciaux = () => {
   // Libellé du barème de commission réduit, configuré dans Administration : aucun nom

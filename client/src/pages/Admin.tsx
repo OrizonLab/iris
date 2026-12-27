@@ -214,7 +214,7 @@ const Admin = () => {
         return;
       }
       setRemuneration(await res.json());
-      setMessageRemuneration('Règles de rémunération enregistrées.');
+      setMessageRemuneration('Libellé du barème réduit enregistré.');
     } catch (erreur) {
       setErreurRemuneration(erreur instanceof Error ? erreur.message : 'Impossible de joindre le serveur.');
     }

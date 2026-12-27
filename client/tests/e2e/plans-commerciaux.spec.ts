@@ -111,6 +111,9 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const libelleReduit = libelleBaremeReduit || 'Barème réduit';
     const moi = await secours<Compte>('post', '/users', { email: `test.plans.sa.${s}@iris.test`, name: `TEST Super commercial ${s}`, role: 'SUPERADMIN', estCommercial: true });
     const commercial = await secours<Compte>('post', '/users', { email: `test.plans.com.${s}@iris.test`, name: `TEST Commercial Atlantique ${s}`, role: 'COMMERCIAL' });
+    // Commercial désactivé : listé « (désactivé) », jamais proposé à l'attribution (le serveur le refuserait : 400).
+    const inactif = await secours<Compte>('post', '/users', { email: `test.plans.inactif.${s}@iris.test`, name: `TEST Commercial désactivé ${s}`, role: 'COMMERCIAL' });
+    await secours('patch', `/users/${inactif.id}/actif`, { actif: false });
     // Plan dont toutes les versions sont à venir (J10, puis J50) : copie préremplie de la première à venir (M3).
     const futur = await secours<Plan>('post', '/plans-commerciaux', { nom: `TEST Plan Futur ${s}`, version: { dateEffet: fr(decaler(j0, 10)), ...contenu([{ plafond: 3000, taux: 2.5 }], [{ plafond: null, taux: 1 }], [1111.11, 22, 333, 44, 5]) } });
     await secours('post', `/plans-commerciaux/${futur.id}/versions`, { dateEffet: fr(decaler(j0, 50)), ...contenu([{ plafond: 9000, taux: 9 }], [{ plafond: null, taux: 9 }], [9999, 99, 999, 99, 9]) });
@@ -314,6 +317,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const choixCommercial = attribuer.getByLabel('Commercial', { exact: true });
     await expect(choixCommercial.locator('option', { hasText: commercial.name })).toHaveCount(1);
     await expect(choixCommercial.locator('option', { hasText: moi.name }), 'son propre compte n’est pas proposé').toHaveCount(0);
+    await expect(ligneCommercial(page, inactif.name).locator('td').nth(0)).toHaveText(`${inactif.name} (désactivé)`);
+    await expect(choixCommercial.locator('option', { hasText: inactif.name }), 'un commercial désactivé n’est pas proposé').toHaveCount(0);
     await expect(attribuer.getByLabel('À partir du (JJ-MM-AAAA)')).toHaveValue(fr(j0));
     // Le serveur refuse une nouvelle version du plan qui lui est attribué ; le refus est affiché tel quel, rien n'est écrit.
     await sectionPlan(page, copie).getByRole('button', { name: 'Nouvelle version', exact: true }).click();
@@ -555,7 +560,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       const envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/parametres/remuneration' && r.method() === 'PUT');
       await remuneration.getByRole('button', { name: 'Enregistrer le libellé', exact: true }).click();
       expect((await envoi).postDataJSON()).toMatchObject({ ...regles, libelleBaremeReduit: nouveau });
-      await expect(remuneration.getByText('Règles de rémunération enregistrées.', { exact: true })).toBeVisible();
+      await expect(remuneration.getByText('Libellé du barème réduit enregistré.', { exact: true })).toBeVisible();
       expect(await secours<Regles>('get', '/parametres/remuneration'), 'seul le libellé change').toMatchObject({ ...regles, libelleBaremeReduit: nouveau });
       // Le libellé nomme le barème réduit d'une version dans la liste des plans.
       await ouvrirOnglet(page);

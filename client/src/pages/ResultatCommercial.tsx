@@ -98,7 +98,7 @@ const ResultatCommercial = () => {
               <div className="bg-gray-50 rounded-xl border border-gray-100 p-5">
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Rémunération variable (période)</div>
                 <div className="text-2xl font-black text-purple-600">{fmtEuro(moi.commissionTotal)}</div>
-                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">Calcul selon les plans à venir</div>}
+                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">Calcul selon les plans : pas encore disponible</div>}
               </div>
             </div>
 
