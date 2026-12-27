@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { Info } from 'lucide-react';
+import { TEXTE_SANS_CALCUL } from '../lib/plansCommerciaux';
 
 // Décision de Nelson du 17-10-2026 : un commercial sans plan commercial ne touche aucune
-// commission ni prime, jusqu'à ce qu'un plan lui soit attribué à date. Aucun plan n'existe
-// encore (lot (i)) : le serveur renvoie des commissions nulles et `sansPlanCommercial`.
-export const MESSAGE_SANS_PLAN_COMMERCIAL = 'Aucune commission : aucun plan commercial attribué.';
+// commission ni prime, jusqu'à ce qu'un plan lui soit attribué à date. Les plans s'attribuent
+// depuis le lot (i) (I-1b), mais le calcul selon les plans n'existe pas encore (I-2) : le serveur
+// renvoie des commissions nulles et `sansPlanCommercial` pour tous ; le texte le dit sans
+// prétendre qu'aucun plan n'est attribué (cadrage I-1b, version 2, sur #1080).
+export const MESSAGE_SANS_PLAN_COMMERCIAL = TEXTE_SANS_CALCUL;
 
 export function AvisSansPlanCommercial({ children, className = '' }: { children?: ReactNode; className?: string }) {
   return (

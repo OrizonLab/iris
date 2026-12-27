@@ -6,7 +6,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Lot A5, #205 : un seul module de formats. Preuve de la locale (C4 du contrôle du cadrage) : les parcours tournent en
 // `fr-FR` (playwright.config.ts), où un `toLocaleString()` sans locale écrit déjà le format français. Ce fichier ouvre
 // donc un navigateur en anglais (en-US) sur chaque écran dont les montants s'écrivaient sans locale avant #205 : tableau
-// de bord, Résultat commercial, Mes commerciaux, Marges & Commissions (éditeur de barème), Performances et Statistiques.
+// de bord, Résultat commercial, Mes commerciaux, Marges & Commissions (éditeur de barème ; depuis le lot (i), I-1b, Plans
+// commerciaux), Performances et Statistiques.
 // Chacun doit écrire « 1 235 € » au format français (milliers en espace fine insécable U+202F, espace ordinaire avant
 // « € »), et non « 1,235 € », que la tête de A4 (e39f005) affiche dans ce navigateur.
 // Les montants sont injectés dans les réponses du serveur (comme commissions-sans-plan.spec.ts) : seul leur affichage
@@ -114,15 +115,36 @@ test('Mes commerciaux, navigateur en anglais : CA, marge, rémunération et marg
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('Marges & Commissions, navigateur en anglais : les tranches du barème partent de montants au format français', async ({ page, allerSurPageAdmin }) => {
-  // Lecture seule : aucune règle n'est enregistrée, seule la réponse lue par l'écran porte ces tranches.
-  await remplacerReponse(page, '**/api/parametres/remuneration', (donnees) => ({
-    ...donnees, baremeStandard: [{ plafond: 1234.5, taux: 10 }, { plafond: 12345.5, taux: 15 }, { plafond: null, taux: 20 }],
+// Lot (i), sous-lot I-1b (cadrage sur #1080, version 1, points 3 et 6 ; version 2, M3 et M6) : l'éditeur des barèmes généraux est
+// retiré de Marges & Commissions ; l'éditeur de barème (EditeurBareme) sert désormais au formulaire d'une version de plan
+// commercial, où ses étiquettes se vérifient à l'identique, et la liste des plans lit chaque barème « au format français », au
+// centime (point 3 ; lib/plansCommerciaux.ts, baremeLisible). Lecture seule : aucun plan n'est enregistré, seule la réponse lue par
+// l'écran porte ces tranches (un plan injecté, dont la version est en vigueur). 1 234,5 € donne l'étiquette « dès 1 235 € » (euro
+// près, moitié vers l'extérieur) et la borne « 1 234,50 € » (centime) ; 12 345,5 € donne « dès 12 346 € » et « 12 345,50 € ».
+// Lectures écartées : « 1,235 € » et « 1,234.50 € » (toLocaleString() sans locale, en anglais) ; « 1234.5 » brut ; la troncature
+// (« dès 1 234 € »). La dernière tranche, sans plafond, n'est pas lue ici (libellé testé par plans-commerciaux.spec.ts).
+test('Plans commerciaux, navigateur en anglais : les tranches du barème partent de montants au format français, à l’éditeur comme dans la liste des plans', async ({ page, allerSurPageAdmin }) => {
+  await remplacerReponse(page, '**/api/plans-commerciaux', (donnees) => ({
+    ...donnees,
+    plans: [{
+      id: 'e2e-format-plan', nom: 'TEST Plan format', actif: true,
+      versions: [{
+        id: 'e2e-format-version', planId: 'e2e-format-plan', dateEffet: donnees.jour,
+        baremeStandard: [{ plafond: 1234.5, taux: 10 }, { plafond: 12345.5, taux: 15 }, { plafond: null, taux: 20 }], baremeReduit: [],
+        objectifCaMensuel: 1234.5, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
+      }],
+    }],
   }));
   await allerSurPageAdmin('/admin');
-  await page.getByRole('button', { name: 'Marges & Commissions', exact: true }).click();
+  await page.getByRole('button', { name: 'Plans commerciaux', exact: true }).click();
   await navigateurEnAnglais(page);
-  const bareme = page.locator('div.p-4.rounded.border', { hasText: 'Barème standard' });
+  const plan = page.getByRole('region', { name: 'Plan TEST Plan format', exact: true });
+  const standard = plan.locator('dt').filter({ hasText: /^Barème standard$/ }).locator('xpath=following-sibling::dd[1]');
+  await expect(standard).toHaveText(new RegExp(`^${echapper(`jusqu’à 1${FINE}234,50 € : 10 % ; de 1${FINE}234,50 € à 12${FINE}345,50 € : 15 % ; `)}`));
+  await expect(plan.locator('dt').filter({ hasText: /^Objectif de CA mensuel$/ }).locator('xpath=following-sibling::dd[1]')).toHaveText(exactement(`1${FINE}234,50 €`));
+  // Éditeur : la copie part de la version en vigueur (M3), ses tranches « dès … » à l'euro près, au format français.
+  await plan.getByRole('button', { name: 'Copier', exact: true }).click();
+  const bareme = page.getByRole('form', { name: 'Copie du plan « TEST Plan format »' }).locator('div.p-4.rounded.border', { hasText: 'Barème standard' });
   await expect(bareme.locator('span', { hasText: /^dès / })).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}235 €`), exactement(`dès 12${FINE}346 €`)]);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

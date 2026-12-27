@@ -549,88 +549,101 @@ test('Marges & Commissions, Chromium en anglais : taux d’acompte par défaut �
 });
 
 type Tranche = { plafond: number | null; taux: number };
-type Remuneration = { baremeStandard: Tranche[]; baremeReduit: Tranche[]; libelleBaremeReduit: string; objectifCaMensuel: number; primeObjectifCa: number; objectifMargeMensuel: number; primeObjectifMarge: number; primeSuiviAdministratif: number };
+type VersionPlanLue = { dateEffet: string; baremeStandard: Tranche[]; baremeReduit: Tranche[]; objectifCaMensuel: number };
+type PlansLus = { jour: string; plans: { id: string; nom: string; versions: VersionPlanLue[] }[] };
 
 // Critère du cadrage v2 : « Rémunération : objectif « 1250,50 », tranche « 1500,50 » / « 12,5 » enregistrés tels quels (et non
-// « sans plafond » / 0), étiquette « dès 1 501 € ». » Règles de départ posées par l'API (tranche 1 000 € à 10 %, puis 20 % sans
-// plafond ; objectif 500 €), relues et rétablies à la fin. Lectures écartées : champ number en anglais (« 1250,50 » lu 125050 ;
-// « 1500,50 » lu 150050, « dès 150 050 € » ; « 12,5 » lu 125, bloqué par max="100") ; l'écran qui convertirait par `Number`
-// (« 1500,50 » envoyé null, enregistré « sans plafond », et « 12,5 » envoyé null, enregistré 0 % : C2 du contrôle) ; l'étiquette
-// calculée par `Number` (« dès NaN € ») ; l'arrondi au pair ou la troncature (« dès 1 500 € »). Après l'enregistrement, les
-// champs reprennent les valeurs du serveur, à la virgule (« 1500,5 », « 12,5 », « 1250,5 »).
-test('Rémunération, Chromium en anglais : objectif « 1250,50 », tranche « 1500,50 » à « 12,5 » % enregistrés tels quels, étiquette « dès 1 501 € » ; taux vidé, plafond « 0 » ou « 1500,505 » refusés par le navigateur, sans envoi', async ({ page, request, session, allerSurPageAdmin }) => {
+// « sans plafond » / 0), étiquette « dès 1 501 € ». » Depuis le lot (i), sous-lot I-1b (cadrage sur #1080, version 1, points 3 et
+// 6 ; version 2, M6), l'éditeur des barèmes, objectifs et primes généraux est retiré de Marges & Commissions : barèmes (éditeur
+// EditeurBareme) et objectifs se saisissent dans le formulaire d'une version de plan commercial (FormulaireVersionPlan), où ce
+// critère se vérifie désormais, à l'identique. Plan de départ posé par l'API (tranche 1 000 € à 10 %, puis 20 % sans plafond ;
+// objectif 500 €), copié à l'écran : la copie part de sa version en vigueur (M3). Lectures écartées : champ number en anglais
+// (« 1250,50 » lu 125050 ; « 1500,50 » lu 150050, « dès 150 050 € » ; « 12,5 » lu 125, bloqué par max="100") ; l'écran qui
+// convertirait par `Number` (« 1500,50 » envoyé null, enregistré « sans plafond », et « 12,5 » envoyé null, enregistré 0 % : C2 du
+// contrôle) ; l'étiquette calculée par `Number` (« dès NaN € ») ; l'arrondi au pair ou la troncature (« dès 1 500 € »). Après
+// l'enregistrement, une nouvelle version du plan créé reprend les valeurs du serveur, à la virgule (« 1500,5 », « 12,5 »,
+// « 1250,5 »). Aucune règle générale n'est plus écrite par ce test.
+test('Rémunération (formulaire d’un plan commercial), Chromium en anglais : objectif « 1250,50 », tranche « 1500,50 » à « 12,5 » % enregistrés tels quels, étiquette « dès 1 501 € » ; taux vidé, plafond « 0 » ou « 1500,505 » refusés par le navigateur, sans envoi', async ({ page, request, session, allerSurPageAdmin }) => {
   test.slow();
-  const avant = await lire<Remuneration>(request, session.token, '/parametres/remuneration');
-  try {
-    await envoyer(request, session.token, 'put', '/parametres/remuneration', {
-      ...avant, baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }],
+  const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+  const { jour } = await lire<PlansLus>(request, session.token, '/plans-commerciaux');
+  const depart = `TEST Plan saisies ${suffixe}`;
+  await envoyer(request, session.token, 'post', '/plans-commerciaux', {
+    nom: depart,
+    version: {
+      dateEffet: jour.split('-').reverse().join('-'), baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }],
       objectifCaMensuel: 500, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
-    });
-    const envois = suivreEnvois(page, /^\/api\/parametres\/remuneration$/);
-    await allerSurPageAdmin('/admin');
-    await navigateurAnglais(page);
-    await page.getByRole('button', { name: 'Marges & Commissions', exact: true }).click();
-    const bareme = page.locator('div.p-4.rounded.border', { hasText: 'Barème standard' });
-    // Champs repérés par leur place (plafond puis taux de chaque tranche ; objectif par son libellé), et non par leur nom
-    // accessible, ajouté par le lot : sur fcc6708, le test échoue ainsi sur le montant lu, et non faute de trouver le champ.
-    const champsBareme = bareme.locator('input');
-    const plafond1 = champsBareme.nth(0);
-    const taux1 = champsBareme.nth(1);
-    const plafond2 = champsBareme.nth(2);
-    const etiquettes = bareme.locator('span', { hasText: /^dès / });
-    const objectif = page.locator('.form-group', { has: page.getByText('Objectif de CA mensuel (€)', { exact: true }) }).locator('input');
-    const enregistrer = page.getByRole('button', { name: 'Enregistrer les règles' });
-    await expect(plafond1).toHaveValue('1000');
-    await expect(taux1).toHaveValue('10');
-    await expect(plafond2).toHaveValue('');
-    await expect(objectif).toHaveValue('500');
-    await expect(etiquettes).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}000 €`)]);
+    },
+  });
+  const envois = suivreEnvois(page, /^\/api\/plans-commerciaux/);
+  await allerSurPageAdmin('/admin');
+  await navigateurAnglais(page);
+  await page.getByRole('button', { name: 'Plans commerciaux', exact: true }).click();
+  await page.getByRole('region', { name: `Plan ${depart}`, exact: true }).getByRole('button', { name: 'Copier', exact: true }).click();
+  const formulaire = page.getByRole('form', { name: `Copie du plan « ${depart} »` });
+  const copie = `TEST Plan saisies copie ${suffixe}`;
+  await formulaire.getByLabel('Nom du plan', { exact: true }).fill(copie);
+  const bareme = formulaire.locator('div.p-4.rounded.border', { hasText: 'Barème standard' });
+  // Champs repérés par leur place (plafond puis taux de chaque tranche ; objectif par son libellé).
+  const champsBareme = bareme.locator('input');
+  const plafond1 = champsBareme.nth(0);
+  const taux1 = champsBareme.nth(1);
+  const plafond2 = champsBareme.nth(2);
+  const etiquettes = bareme.locator('span', { hasText: /^dès / });
+  const objectif = formulaire.locator('.form-group', { has: page.getByText('Objectif de CA mensuel (€)', { exact: true }) }).locator('input');
+  const enregistrer = formulaire.getByRole('button', { name: 'Enregistrer', exact: true });
+  await expect(plafond1).toHaveValue('1000');
+  await expect(taux1).toHaveValue('10');
+  await expect(plafond2).toHaveValue('');
+  await expect(objectif).toHaveValue('500');
+  await expect(etiquettes).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}000 €`)]);
 
-    // Saisie au clavier : l'étiquette de la tranche suivante suit le plafond saisi à la virgule.
+  // Saisie au clavier : l'étiquette de la tranche suivante suit le plafond saisi à la virgule.
+  await saisir(objectif, '1250,50');
+  await saisir(plafond1, '1500,50');
+  await saisir(taux1, '12,5');
+  await expect(etiquettes).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}501 €`)]);
+  for (const champ of [plafond1, taux1, objectif]) await champTexte(champ);
+  // Noms accessibles (aria-label des tranches, `htmlFor` des objectifs).
+  await expect(bareme.getByRole('textbox', { name: 'Plafond de la tranche 1' })).toHaveCount(1);
+  await expect(bareme.getByRole('textbox', { name: 'Taux de la tranche 1' })).toHaveCount(1);
+  await expect(formulaire.getByRole('textbox', { name: 'Objectif de CA mensuel (€)' })).toHaveCount(1);
+
+  // Hors forme : refusé par le navigateur, rien n'est envoyé.
+  for (const [champ, saisie] of [[plafond1, '1500,505'], [plafond1, '0'], [taux1, '100,5'], [objectif, '1250,505']] as const) {
+    await saisir(champ, saisie);
+    expect(await validite(champ), `« ${saisie} »`).toEqual(HORS_MOTIF);
+    await enregistrer.click();
+    await expect(champ).toHaveValue(saisie);
     await saisir(objectif, '1250,50');
     await saisir(plafond1, '1500,50');
     await saisir(taux1, '12,5');
-    await expect(etiquettes).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}501 €`)]);
-    for (const champ of [plafond1, taux1, objectif]) await champTexte(champ);
-    // Noms accessibles ajoutés par le lot (aria-label des tranches, `htmlFor` des objectifs).
-    await expect(bareme.getByRole('textbox', { name: 'Plafond de la tranche 1' })).toHaveCount(1);
-    await expect(bareme.getByRole('textbox', { name: 'Taux de la tranche 1' })).toHaveCount(1);
-    await expect(page.getByRole('textbox', { name: 'Objectif de CA mensuel (€)' })).toHaveCount(1);
-
-    // Hors forme : refusé par le navigateur, rien n'est envoyé.
-    for (const [champ, saisie] of [[plafond1, '1500,505'], [plafond1, '0'], [taux1, '100,5'], [objectif, '1250,505']] as const) {
-      await saisir(champ, saisie);
-      expect(await validite(champ), `« ${saisie} »`).toEqual(HORS_MOTIF);
-      await enregistrer.click();
-      await expect(champ).toHaveValue(saisie);
-      await saisir(objectif, '1250,50');
-      await saisir(plafond1, '1500,50');
-      await saisir(taux1, '12,5');
-    }
-    await taux1.fill('');
-    expect(await validite(taux1)).toEqual(MANQUANT);
-    await enregistrer.click();
-    expect(envois).toEqual([]);
-
-    await saisir(taux1, '12,5');
-    const enregistrement = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname === '/api/parametres/remuneration');
-    await enregistrer.click();
-    const reponse = await enregistrement;
-    expect(reponse.status(), await reponse.text()).toBe(200);
-    expect(reponse.request().postDataJSON()).toMatchObject({
-      baremeStandard: [{ plafond: '1500,50', taux: '12,5' }, { plafond: null, taux: 20 }], objectifCaMensuel: '1250,50',
-    });
-    await expect(page.getByText('Règles de rémunération enregistrées.')).toBeVisible();
-    const relues = await lire<Remuneration>(request, session.token, '/parametres/remuneration');
-    expect([relues.baremeStandard, relues.baremeReduit, relues.objectifCaMensuel]).toEqual([[{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }], [{ plafond: null, taux: 5 }], 1250.5]);
-    await expect(plafond1).toHaveValue('1500,5');
-    await expect(taux1).toHaveValue('12,5');
-    await expect(objectif).toHaveValue('1250,5');
-    await expect(etiquettes).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}501 €`)]);
-    expect(envois).toEqual(['PUT /api/parametres/remuneration']);
-  } finally {
-    await request.put(`${api}/parametres/remuneration`, { headers: entete(session.token), data: avant });
   }
+  await taux1.fill('');
+  expect(await validite(taux1)).toEqual(MANQUANT);
+  await enregistrer.click();
+  expect(envois).toEqual([]);
+
+  await saisir(taux1, '12,5');
+  const enregistrement = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/plans-commerciaux');
+  await enregistrer.click();
+  const reponse = await enregistrement;
+  expect(reponse.status(), await reponse.text()).toBe(201);
+  expect(reponse.request().postDataJSON()).toMatchObject({
+    nom: copie, version: { baremeStandard: [{ plafond: '1500,50', taux: '12,5' }, { plafond: null, taux: 20 }], objectifCaMensuel: '1250,50' },
+  });
+  const relue = (await lire<PlansLus>(request, session.token, '/plans-commerciaux')).plans.find((p) => p.nom === copie)!;
+  expect(relue.versions.map((v) => [v.baremeStandard, v.baremeReduit, v.objectifCaMensuel])).toEqual([[[{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }], [{ plafond: null, taux: 5 }], 1250.5]]);
+  // Nouvelle version du plan créé : préremplie des valeurs du serveur, à la virgule, étiquette « dès 1 501 € ».
+  await page.getByRole('region', { name: `Plan ${copie}`, exact: true }).getByRole('button', { name: 'Nouvelle version', exact: true }).click();
+  const version = page.getByRole('form', { name: `Nouvelle version du plan « ${copie} »` });
+  const baremeVersion = version.locator('div.p-4.rounded.border', { hasText: 'Barème standard' });
+  await expect(baremeVersion.locator('input').nth(0)).toHaveValue('1500,5');
+  await expect(baremeVersion.locator('input').nth(1)).toHaveValue('12,5');
+  await expect(version.getByRole('textbox', { name: 'Objectif de CA mensuel (€)' })).toHaveValue('1250,5');
+  await expect(baremeVersion.locator('span', { hasText: /^dès / })).toHaveText([exactement('dès 0 €'), exactement(`dès 1${FINE}501 €`)]);
+  await version.getByRole('button', { name: 'Annuler', exact: true }).click();
+  expect(envois).toEqual(['POST /api/plans-commerciaux']);
 });
 
 // Critère du cadrage v2 : « Ligne au forfait « 1,5 » refusé, « 2 » accepté » (point 6 ; motif « [1-9]\d{0,8} », choix par défaut,

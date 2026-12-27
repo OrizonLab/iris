@@ -5,6 +5,7 @@ import { decalerReference, jourCivilChantier } from '../lib/dateFormatting';
 import { useReferencePeriode } from '../lib/referencePeriode';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { AvisSansPlanCommercial } from '../components/AvisSansPlanCommercial';
+import { MonPlanCommercial } from '../components/MonPlanCommercial';
 import { arrondiEuro } from '../lib/montants';
 import { fmtEuro } from '../lib/formats';
 
@@ -48,6 +49,9 @@ const ResultatCommercial = () => {
           <p className="text-sm text-muted mt-1">Chiffre d'affaires, marge et rémunération variable de vos chantiers vendus.</p>
         </div>
       </div>
+
+      {/* Plan commercial du commercial (lot (i), I-1b) : la page n'est ouverte qu'au compte commercial (App.tsx). */}
+      <MonPlanCommercial />
 
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -94,20 +98,20 @@ const ResultatCommercial = () => {
               <div className="bg-gray-50 rounded-xl border border-gray-100 p-5">
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Rémunération variable (période)</div>
                 <div className="text-2xl font-black text-purple-600">{fmtEuro(moi.commissionTotal)}</div>
-                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">Aucun plan commercial attribué</div>}
+                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">Calcul selon les plans : pas encore disponible</div>}
               </div>
             </div>
 
             <p className="text-xs text-gray-400 mb-6 italic">
-              Seuls les chantiers Terminés et Encaissés comptent dans ces totaux —
-              cf. colonne « Statut » ci-dessous.
+              Jusqu'au calcul selon les plans commerciaux, seuls les chantiers Terminés et Encaissés comptent dans ces
+              totaux : voir la colonne « Statut » ci-dessous.
             </p>
 
-            {/* Sans plan commercial, ni barème ni primes : le serveur n'en applique aucun. */}
+            {/* Le calcul selon les plans commerciaux n'existe pas encore (I-2) : le serveur ne rend aucune commission. */}
             {moi.sansPlanCommercial && (
               <AvisSansPlanCommercial className="mb-8">
-                Le barème et les primes ne s'appliquent pas ; vos commissions courront à partir de la date
-                d'attribution d'un plan commercial. Le chiffre d'affaires et la marge restent suivis.
+                Vos commissions suivront votre plan commercial, présenté plus haut, à partir de sa date d'attribution. Le
+                chiffre d'affaires et la marge restent suivis.
               </AvisSansPlanCommercial>
             )}
 

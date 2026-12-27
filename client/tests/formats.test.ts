@@ -688,6 +688,13 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // Lecture écartée : le centime en devise de l'aperçu d'une ligne de contrat (lib/contratsRecurrents.ts : une espace insécable
   // avant « € »), qui ferait différer le résumé des totaux voisins.
   ['lib/abonnementDevis.ts', 'forme des documents'],
+  // Lot (i), sous-lot I-1b (écrans des plans commerciaux ; cadrage sur #1080, version 1, points 3 et 8 : « objectifs et primes au
+  // format français », barèmes lus « jusqu'à 10 000,00 € : 5 % … ») : les montants d'une version de plan (bornes des tranches,
+  // objectifs et primes), à l'écran (liste des plans, « Mon plan ») et au journal (entrées REMUNERATION, journalAdministration.ts,
+  // par montantLisible et baremeLisible), au centime à la forme des documents (fmtMontantDocument), comme l'exemple « 10 000,00 € »
+  // du cadrage, qui a une espace ordinaire avant « € ». Lectures écartées : l'euro près des étiquettes de l'éditeur des barèmes
+  // (EditeurBareme.tsx, « dès 10 000 € »), sans centimes ; le centime en devise (une espace insécable avant « € »).
+  ['lib/plansCommerciaux.ts', 'forme des documents'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

@@ -26,7 +26,8 @@ const periodLabelComm = (period: CommPeriod, periodStart: string) => {
 // servies protégées côté serveur (requireAdmin / requireAuth selon la route).
 //
 // Sans plan commercial, un commercial ne touche aucune commission ni prime (décision du
-// 17-10-2026) : aucun plan n'existe encore, la page n'affiche ni barème ni primes. L'admin y
+// 17-10-2026) ; les plans s'attribuent depuis le lot (i), mais le calcul selon les plans n'existe pas
+// encore (I-2) : la page n'affiche ni barème ni primes. L'admin y
 // valide le statut "Encaissé" par chantier, qui conditionne le CA et la marge validés.
 const MesCommerciaux = () => {
   // Libellé du barème de commission réduit, configuré dans Administration : aucun nom
@@ -114,8 +115,8 @@ const MesCommerciaux = () => {
         <div className="flex flex-col gap-4">
           {commerciaux.some((c) => c.sansPlanCommercial) && (
             <AvisSansPlanCommercial>
-              Le barème général et les primes ne s'appliquent plus ; un commercial n'aura de commissions qu'à partir de
-              la date d'attribution de son plan commercial. Le CA et la marge validés restent suivis.
+              Le barème général et les primes ne s'appliquent plus ; les commissions suivront le plan commercial de chacun,
+              à partir de sa date d'attribution. Le CA et la marge validés restent suivis.
             </AvisSansPlanCommercial>
           )}
           {commerciaux.map((c, i) => {
@@ -145,7 +146,6 @@ const MesCommerciaux = () => {
                     <div className="text-right">
                       <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Rémunération variable</div>
                       <div className="font-bold text-purple-600">{fmtEuro(c.commissionTotal)}</div>
-                      {c.sansPlanCommercial && <div className="text-[11px] text-gray-400">Sans plan commercial</div>}
                     </div>
                     <span className="text-gray-400 text-xs">{isExpanded ? '▲' : '▼'}</span>
                   </div>
