@@ -468,3 +468,55 @@ test('au journal, le fait générateur des commissions se lit « Commande », «
   // Témoin : hors de son champ, le code reste tel quel.
   assert.equal(lisible('COMMANDE', 'nom'), 'COMMANDE');
 });
+
+// Lot (i), sous-lot I-1b, cadrage v1, point 8 (#1082) : « barèmes lus « jusqu'à 10 000,00 € : 5 % ; au-delà : 8 % » et montants
+// au format français, pour les entrées des plans et celles, existantes, de la rémunération » ; cadrage v2, M10 : « format français
+// limité aux entrées REMUNERATION (plans et règles générales) ». Les routes des plans (création, nouvelle version, suppression d'une
+// version à venir : plansCommerciaux/routes.ts) et celle des règles générales (PUT /api/parametres/remuneration, changementsJournal)
+// journalisent les barèmes en tranches { plafond, taux } (plafond null pour la dernière, sans plafond) et les montants en nombres.
+// Exemple du cadrage recopié mot pour mot (apostrophe typographique, U+202F des milliers de fr-FR). Lectures écartées : le JSON
+// brut des tranches d'avant le lot (« {"plafond":10000,"taux":5}, {"plafond":null,"taux":8} ») ; « au-delà de 10 000,00 € : 8 % »
+// (borne répétée, absente de l'exemple) ; « 10000 » ou « 10 000 » sans centimes ; « 10 000 € » à l'euro près.
+test('au journal, un barème de rémunération se lit « jusqu’à 10 000,00 € : 5 % ; au-delà : 8 % », mot pour mot du cadrage (I-1b, point 8)', () => {
+  const bareme = [{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }];
+  assert.equal(lisible(bareme, 'baremeStandard'), 'jusqu’à 10\u202f000,00 € : 5 % ; au-delà : 8 %');
+  assert.equal(lisible(bareme, 'baremeReduit'), 'jusqu’à 10\u202f000,00 € : 5 % ; au-delà : 8 %');
+  // Ligne telle que l'écran la compose (JournalAdministration.tsx : libellé, puis valeur) pour une version créée.
+  assert.equal(`${CHAMPS_JOURNAL.baremeStandard} : ${lisible(bareme, 'baremeStandard')}`, 'Barème standard : jusqu’à 10\u202f000,00 € : 5 % ; au-delà : 8 %');
+});
+
+// Même point 8, hors de la dernière tranche sans plafond (exemple testé ci-dessus) : bornes au centime au format français, taux à
+// deux décimales au plus, « aucune tranche » pour un barème vidé. Lectures écartées : le JSON brut ; « aucune » (lecture d'une
+// liste vide des autres champs) ; « 1500.5 » ou « 12.5 » au point décimal.
+test('au journal, les tranches d’un barème de rémunération se lisent au format français, « aucune tranche » pour un barème vide (I-1b, point 8)', () => {
+  assert.equal(
+    lisible([{ plafond: 1500.5, taux: 12.5 }, { plafond: 20000, taux: 7.25 }], 'baremeReduit'),
+    'jusqu’à 1\u202f500,50 € : 12,5 % ; de 1\u202f500,50 € à 20\u202f000,00 € : 7,25 %',
+  );
+  assert.equal(lisible([{ plafond: null, taux: 4 }], 'baremeStandard'), 'sans plafond : 4 %');
+  assert.equal(lisible([], 'baremeStandard'), 'aucune tranche');
+  // Témoin : une liste d'un autre champ garde sa lecture (M10 : format limité aux entrées REMUNERATION).
+  assert.equal(lisible([], 'permissions'), 'aucune');
+  assert.equal(lisible([{ plafond: 10000, taux: 5 }], 'detail'), '{"plafond":10000,"taux":5}');
+});
+
+// Même point 8 : objectifs et primes, d'une version de plan comme des règles générales, « au format français », au centime comme
+// l'exemple du cadrage (« 10 000,00 € »). 12 500,5 € écarte : « 12500.5 » (String, lecture d'avant le lot) ; « 12 501 € » (euro
+// près) ; « 12 500,5 € » (sans décimales imposées) ; une espace insécable U+00A0 avant « € » (fmtEuroCentime). 0 écarte « — » et
+// « 0 » : un objectif nul est une valeur. Témoins (M10) : un nombre d'un autre champ garde sa lecture, et un taux de remise des
+// contrats récurrents sa virgule sans « € ».
+test('au journal, les objectifs et primes de rémunération se lisent en euros au centime, au format français ; les autres nombres gardent leur lecture (I-1b, point 8)', () => {
+  for (const champ of ['objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif']) {
+    assert.equal(lisible(12500.5, champ), '12\u202f500,50 €', champ);
+    assert.equal(lisible(0, champ), '0,00 €', `${champ} nul`);
+    assert.equal(lisible(null, champ), '—', `${champ} vide`);
+  }
+  assert.equal(
+    `${CHAMPS_JOURNAL.objectifCaMensuel} : ${lisible(10000, 'objectifCaMensuel')} → ${lisible(12500.5, 'objectifCaMensuel')}`,
+    'Objectif de CA mensuel : 10\u202f000,00 € → 12\u202f500,50 €',
+  );
+  // Témoins hors rémunération.
+  assert.equal(lisible(12500.5, 'joursSansSaisie'), '12500.5');
+  assert.equal(lisible(2.5, 'tauxRemiseAnnuelle'), '2,5');
+  assert.equal(lisible(20, 'commissionJourCoupure'), '20', 'jour de coupure : un jour, et non un montant');
+});

@@ -83,8 +83,8 @@ export const montantLisible = (montant: number | string | null | undefined): str
   return n === null ? '—' : fmtMontantDocument(n);
 };
 
-// Barème progressif en clair : « jusqu'à 10 000,00 € : 5 % ; de 10 000,00 € à 20 000,00 € : 6 % ; au-delà de 20 000,00 € : 8 % ».
-// Un plafond vide est « sans plafond » (dernière tranche).
+// Barème progressif en clair, comme l'exemple du cadrage I-1b : « jusqu'à 10 000,00 € : 5 % ; de 10 000,00 € à 20 000,00 € :
+// 6 % ; au-delà : 8 % ». Un plafond vide est « au-delà » de la tranche précédente, ou « sans plafond » s'il est seul.
 export function baremeLisible(tranches: unknown): string {
   if (!Array.isArray(tranches) || tranches.length === 0) return 'aucune tranche';
   return tranches.map((t, i) => {
@@ -92,7 +92,7 @@ export function baremeLisible(tranches: unknown): string {
     const bas = i === 0 ? null : nombre((tranches[i - 1] as Tranche | undefined)?.plafond);
     const haut = nombre(plafond);
     const borne = haut === null
-      ? (bas === null ? 'sans plafond' : `au-delà de ${montantLisible(bas)}`)
+      ? (bas === null ? 'sans plafond' : 'au-delà')
       : (bas === null ? `jusqu’à ${montantLisible(haut)}` : `de ${montantLisible(bas)} à ${montantLisible(haut)}`);
     return `${borne} : ${tauxLisible(taux)}`;
   }).join(' ; ');
@@ -120,7 +120,7 @@ export function versionsAVenirUtiles(donnees: MonPlan): VersionPlan[] {
     if (fin && v.dateEffet >= fin) return false;
     if (v.dateEffet >= p.debut) return true;
     // Version à venir déjà en vigueur au début d'une attribution à venir : la plus récente avant cette date.
-    const avant = donnees.versionsAVenir.filter((w) => w.planId === p.planId && w.dateEffet < p.debut);
+    const avant = donnees.versionsAVenir.filter((w) => w.planId === p.planId && w.dateEffet <= p.debut);
     return avant.length > 0 && avant.reduce((m, w) => (w.dateEffet > m.dateEffet ? w : m)).id === v.id;
   }));
 }
