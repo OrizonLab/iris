@@ -213,7 +213,7 @@ Quelle que soit l'option : une table d'échéances (période unique par contrat,
 
 ### 8.2 Plan commercial (lot (i))
 
-(k) conserve ce dont le plan aura besoin (montant de chaque échéance, durée d'engagement, date de signature), sans calculer aucune commission. Le commercial d'un abonnement est ajouté avec le lot (i), dont les questions sont ouvertes (section 3 de la passation).
+(k) conserve ce dont le plan aura besoin (montant de chaque échéance, durée d'engagement, date de signature), sans calculer aucune commission. Le commercial d'un abonnement est ajouté avec le lot (i), dont les questions Q-I-1 à Q-I-11 sont répondues depuis le 27-12-2026 ([réponses sur #1080](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8116943887)) ; il arrive avec le sous-lot I-4, prévu.
 
 ### 8.3 Paramétrage
 
@@ -238,7 +238,7 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 | K-5 | Conversion d'un devis en abonnement | K-1a ; lot 4 | NK-17, NK-18 | idem K-1 ; questions répondues le 24-12-2026 ([#1033](https://github.com/OrizonLab/iris/issues/1033)) ; K-5a-1 (abonnement porté par un devis : conditions, lignes, PDF, signature) implémenté ([#1034](https://github.com/OrizonLab/iris/pull/1034)), non validé comptablement ni pour mise en service ; K-5a-2 (conversion, annulation) implémenté ([#1040](https://github.com/OrizonLab/iris/pull/1040), serveur), non validé comptablement ni pour mise en service ; K-5b (écrans) implémenté ([#1045](https://github.com/OrizonLab/iris/pull/1045)), non validé comptablement ni pour mise en service |
 | K-6 | Location et financeurs : modèle, suivi | K-1a | NK-19 à NK-21 | idem K-1 ; questions répondues le 25-12-2026 ([#1049](https://github.com/OrizonLab/iris/issues/1049)) ; **partiel** (sous-lots du découpage tous implémentés ; restent K-7, non placé, et les réserves ouvertes, dont R-1059-1) : K-6a (financeurs et location financée, serveur) implémenté ([#1050](https://github.com/OrizonLab/iris/pull/1050)), non validé pour mise en service ; K-6b (écrans, [#1053](https://github.com/OrizonLab/iris/pull/1053)) et K-6d-1 (serveur, [#1055](https://github.com/OrizonLab/iris/pull/1055)) implémentés, non validés pour mise en service ; K-6d-2 ([#1059](https://github.com/OrizonLab/iris/pull/1059)) et K-6c (location de matériel en propre, [#1061](https://github.com/OrizonLab/iris/pull/1061)) implémentés, non validés comptablement ni pour mise en service ; refus de l'émission et de la clôture sans site de livraison ([#1066](https://github.com/OrizonLab/iris/pull/1066), [#1068](https://github.com/OrizonLab/iris/pull/1068)) implémentés, non validés comptablement ni pour mise en service |
 | K-7 | API d'un financeur : simulations (variables d'environnement documentées, règle permanente 3) | K-6 | NK-22 | `auditeur-droits-securite` ; `auditeur-montants` (loyers affichés) |
-| K-8 | Données des commissions, avec le lot (i) | lot (i) | NK-23 | `auditeur-montants` |
+| K-8 | Données des commissions, avec le lot (i) ; **remplacé le 27-12-2026 par le sous-lot I-4 du lot (i)** ([cadrage #1080](https://github.com/OrizonLab/iris/issues/1080)), prévu | lot (i) | NK-23 | `auditeur-montants` |
 | K-9 | Prélèvement (mandat, fichier), seulement sur décision | FE-7 | NK-24 | idem K-1 |
 
 **Premier sous-lot utile : K-1 (K-1a puis K-1b).** Il réalise le cœur de A4, « les abonnements sont facturés au client », sans automatisme ni règle non décidée : périodes entières ou prorata selon la réponse à NK-06, bloquante (aucun n'est proposé par défaut), pas de révision, pas de résiliation anticipée, pas de conversion depuis un devis, pas de location.
@@ -323,7 +323,7 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 | NK-20 | Une location sans financeur (en propre) existe-t-elle ? | K-6 |
 | NK-21 | Quels financeurs (A4 : « tels que Grenke » ; README : « Grenke, LPB ») ? Plusieurs par installation, choisis comme la plateforme agréée ? Lien avec le parc d'équipements ? | K-6 |
 | NK-22 | API : simulations seules, ou aussi les dossiers (passation, section 3, l. 524) ? Accès partenaire, bac à sable, données du client transmises ? | K-7 |
-| NK-23 | Commissions récurrentes (lot (i)) : réglage dans le plan ou dans les paramètres ; « montant mensuel » d'un abonnement non mensuel | K-8 |
+| NK-23 | Commissions récurrentes (lot (i)) : réglage dans le plan ou dans les paramètres ; « montant mensuel » d'un abonnement non mensuel. **Répondue le 27-12-2026** (Q-I-7, « Dans le plan, hors maintenance » ; [réponses sur #1080](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8116943887) ; montant mensuel : prix de la période divisé par ses mois, option A de la [carte du cadrage](https://github.com/OrizonLab/iris/issues/1080)) | I-4 |
 | NK-24 | Prélèvement : mandat et fichier dans Iris, ou prélèvement saisi comme règlement (FE, N-13) ? | K-9 |
 | NK-25 | Que recouvre « télécom », cité à part de (k) dans le hors pilote (facturation à la consommation, opérateurs, cartes SIM), ou rien de plus que l'abonnement ? | Avant tout sous-lot télécom |
 | NK-26 | Module « Abonnements et locations » activable : actif ou non à l'installation ? | K-1a ou P2 |
