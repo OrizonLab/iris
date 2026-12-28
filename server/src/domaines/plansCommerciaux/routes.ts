@@ -142,7 +142,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const authUser = (req as AuthRequest).user!;
       const compte = await prisma.user.findUnique({ where: { id: authUser.id }, select: { role: true, estCommercial: true } });
       if (!compte || !isCommercialLike(compte)) return res.status(403).json({ error: REFUS_PAS_COMMERCIAL });
-      const [attributions, jour] = await Promise.all([lireAttributions({ commercialId: authUser.id }), jourSociete()]);
+      const [attributions, jour, reglages] = await Promise.all([lireAttributions({ commercialId: authUser.id }), jourSociete(), lireReglages()]);
       const attribution = enVigueur(attributions, jour);
       const planIds = [...new Set(attributions.filter((a) => a.dateEffet >= (attribution?.dateEffet ?? '')).map((a) => a.plan?.id).filter((id): id is string => !!id))];
       const versions = (await prisma.versionPlanCommercial.findMany({ where: { planId: { in: planIds } }, select: SELECT_VERSION, orderBy: { dateEffet: 'asc' } }))
@@ -150,6 +150,9 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const versionEnVigueur = attribution?.plan ? enVigueur(versions.filter((v) => v.planId === attribution.plan!.id), jour) : null;
       res.json({
         jour,
+        // Fait générateur et jour de coupure, réglages de la société qui valent pour tous les commerciaux (sous-lot I-3d ;
+        // recommandation de l'avis de l'expert-comptable sur I-1a et I-1b, M12) ; le réglage du commercial obligatoire n'est pas rendu.
+        reglages: { faitGenerateur: reglages.faitGenerateur, jourCoupure: reglages.jourCoupure },
         attribution: attribution ? { dateEffet: attribution.dateEffet, plan: attribution.plan } : null,
         version: versionEnVigueur,
         attributionsAVenir: attributions.filter((a) => a.dateEffet > jour).map((a) => ({ dateEffet: a.dateEffet, plan: a.plan })),

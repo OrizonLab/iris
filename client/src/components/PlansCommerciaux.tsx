@@ -4,8 +4,9 @@ import { messageRefus } from '../lib/appelServeur';
 import { getCurrentUser } from '../roles';
 import { PlansCommerciauxListe } from './PlansCommerciauxListe';
 import { PlansCommerciauxAttributions } from './PlansCommerciauxAttributions';
+import { ReglesCalculCommissions } from './ReglesCalculCommissions';
 import {
-  LIBELLES_FAIT_GENERATEUR, alertesFaitGenerateur, type AttributionPlan, type PlanCommercial, type ReglagesCommissions,
+  LIBELLES_FAIT_GENERATEUR, alertesReglages, type AttributionPlan, type PlanCommercial, type ReglagesCommissions,
 } from '../lib/plansCommerciaux';
 
 // Onglet « Plans commerciaux » d'Administration (lot (i), sous-lot I-1b ; cadrage sur #1080, version 2). Ouvert à
@@ -22,7 +23,8 @@ function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissi
   const [commercialObligatoireDevis, setCommercialObligatoireDevis] = useState(reglages.commercialObligatoireDevis);
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
-  const alertes = alertesFaitGenerateur(reglages.faitGenerateur, faitGenerateur || null);
+  // Alertes d'un changement non encore enregistré : fait générateur (règle 2), jour de coupure (Q-I-19), mention d'accord (I-3d).
+  const alertes = alertesReglages(reglages, faitGenerateur || null, jourCoupure);
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +68,8 @@ function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissi
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
       {message && <p className="text-sm text-emerald-700">{message}</p>}
       {isSuper ? <button className="btn btn-primary">Enregistrer les réglages</button> : <p className="text-xs text-muted">Seul un super administrateur modifie les plans et leurs réglages.</p>}
+      <ReglesCalculCommissions faitGenerateur={reglages.faitGenerateur} jourCoupure={reglages.jourCoupure} titre="À reprendre dans le plan écrit"
+        introduction="Règles communes à tous les plans, selon les réglages enregistrés : à reprendre dans le plan écrit remis à chaque commercial." />
     </form>
   );
 }
