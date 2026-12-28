@@ -1159,7 +1159,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await pour('2026-11', k)).lignes, []);
     });
 
-    // Cadrage v1 § 3.4 : « base = marge commerciale réelle (coûts des suites compris) » ; coutsSuites.ts : intervention issue du
+    // Cadrage v1 § 3.4 : « base = marge commerciale réelle (coûts des suites compris, indépendante de `margeCommercialeActive`) » ; coutsSuites.ts : intervention issue du
     // devis comptée avec le chantier ; autres interventions de l'affaire hors de la marge. Vendu 10 000 − achats 1 000 − pointage
     // 10 h × 30 = 300 − intervention du devis 400 − suite 200 + 2 h × 50 = 100 → 8 000 → 800,00 €. Écarte : sans les coûts des suites
     // ni de l'intervention du devis (8 700 → 870,00 €) ; sans la main-d'œuvre des pointages (8 300 → 830,00 €) ; avec l'autre
@@ -1184,7 +1184,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(juin.montantDu, 800);
     });
 
-    // Cadrage v2 M10 : « Objectif de CA : […] en base marge (vendu) ». Devis signé de 9 000,00 € HT, vendu porté à 10 000,00 €,
+    // Cadrage v2 M10 : « Objectif de CA […] en base marge (vendu) ». Devis signé de 9 000,00 € HT, vendu porté à 10 000,00 €,
     // achats 5 000,00 €, objectif de CA 9 500,00 € (prime 100,00 €) : 500 + 100 = 600,00 €. Écarte : le CA lu sur le total du devis
     // dès qu'un devis existe (9 000 < 9 500 : 500,00 €).
     test('audit : objectif de CA en base marge sur le vendu du chantier (10 000,00 €), et non sur le total HT de son devis (9 000,00 €)', async () => {
@@ -1210,7 +1210,7 @@ if (!TEST_DATABASE_URL) {
 
     // Règle 6 (commission au commercial du chantier au calcul ; lecture retenue d'I-1c : « La commission suit toujours le commercial
     // du chantier au calcul »). Devis signé par A (10 %), chantier passé ensuite à B (5 %) : 50,00 € à B, rien à A. Écarte : le
-    // commercial du devis signé (Q-I-2 B lu comme « le commercial se choisit sur le devis ») : 100,00 € à A.
+    // commercial du devis signé (Q-I-2 B lu comme « un commercial se choisit sur le devis ») : 100,00 € à A.
     test('audit : commission au commercial du chantier, et non à celui du devis signé, quand le chantier change de commercial après la conversion', async () => {
       await regler('COMMANDE', null);
       const duDevis = await nouveauCommercial('Commercial du devis');
