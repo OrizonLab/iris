@@ -729,6 +729,23 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([(await relire(f.id)).objet, (await relire(f.id)).commercialId], [objet, comptes.A.id], 'modification de A écrite');
     });
 
+    // Point 5, pour la signature et le changement de statut (audit des droits de #1091, T1 : la relecture n'était prouvée que pour la
+    // modification et l'envoi). La révision et la conversion portent sur un devis signé, dont la base fige le commercial
+    // (figer_contenu_devis_signe) : il ne peut pas changer pendant leur attente. Écarte : un commercial lu avant le verrou (hors
+    // transaction, ou dans une lecture préalable) pour la signature ou le changement de statut ; A serait alors admis sur un devis
+    // devenu celui de B pendant son attente.
+    test('relecture sous le verrou, signature et statut : B nommé pendant que la signature, puis « Marquer envoyé », de A attendent le verrou d’un devis sans commercial : 403, rien écrit par A', async () => {
+      const aSigner = await nouveau(null);
+      const resSignature = await sousVerrou(aSigner.id, comptes.B.id, () => signer(aSigner.id, auth('A')), 'signature');
+      assert.deepEqual([resSignature.status, resSignature.body?.error], [403, REFUS.perimetre], 'signature de A refusée après relecture');
+      assert.deepEqual([(await relire(aSigner.id)).statut, await prisma.devisSignature.count({ where: { devisId: aSigner.id } }), await journal(aSigner.id)], ['BROUILLON', 0, []], 'ni signature, ni statut, ni journal');
+
+      const aMarquer = await nouveau(null);
+      const resStatut = await sousVerrou(aMarquer.id, comptes.B.id, () => statutVers(aMarquer.id, 'ENVOYE', auth('A')), 'changement de statut');
+      assert.deepEqual([resStatut.status, resStatut.body?.error], [403, REFUS.perimetre], 'changement de statut de A refusé après relecture');
+      assert.deepEqual([(await relire(aMarquer.id)).statut, await journal(aMarquer.id)], ['BROUILLON', []], 'toujours brouillon, aucune entrée');
+    });
+
     // I-1c, inchangé : sur son propre devis, A ne nomme toujours que lui-même (le lot ne l'ouvre pas aux autres commerciaux).
     // Écarte : un lot qui, en avançant son contrôle, aurait levé le refus d'I-1c sur ses propres devis et sur ceux sans commercial.
     test('sur son devis ou un devis sans commercial, A ne nomme toujours que lui-même : nommer B y reste refusé par la règle d’I-1c (403, son message)', async () => {
