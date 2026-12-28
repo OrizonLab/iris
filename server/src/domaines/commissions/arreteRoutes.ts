@@ -7,6 +7,7 @@ import { isSuperAdminRole } from '../../droits/roles';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { getCompanySettings } from '../administration/metier';
+import { formatMontantFacture } from '../factures/metier';
 import { AVERTISSEMENT_SANS_FAIT_GENERATEUR, calculerMoisExact } from './calcul';
 import { METHODE_REPARTITION, VERROU_ARRETES, bornesMoisOuvert, lendemain, moisOuvert } from './arretes';
 import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
@@ -67,7 +68,7 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         const jj = (jour: string) => jour.split('-').reverse().join('-');
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'ARRETE', cibleId: arrete.id, cibleLibelle: `Commissions ${cle.slice(5, 7)}-${cle.slice(0, 4)}`,
-          detail: `Mois du ${jj(mois.premierJour)} au ${jj(mois.dernierJour)} : ${mois.commerciaux.length} relevé(s), montant dû total ${total.toFixed(2).replace('.', ',')} €`,
+          detail: `Mois du ${jj(mois.premierJour)} au ${jj(mois.dernierJour)} : ${mois.commerciaux.length} relevé(s), montant dû total ${formatMontantFacture(total.toNumber())}`,
           concerneSuperAdmin: mois.commerciaux.some((c) => isSuperAdminRole(c.compte.role)),
         });
         return arrete;

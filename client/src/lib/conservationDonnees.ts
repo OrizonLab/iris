@@ -231,7 +231,7 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       duree: regleDix,
       depart: 'Date de l’entrée',
       nature: 'Commissions préparées pour la paie depuis Iris (arrêté des commissions) ; plancher non réglable',
-      source: 'Commissions versées depuis Iris : BOI-BIC-DECLA-30-10-20-40 § 230 (point 11 de l’avis de l’expert-comptable du 18-12-2026, réserve R-C6)',
+      source: 'Commissions versées depuis Iris : BOI-BIC-DECLA-30-10-20-40 § 230',
       application: APPLICATION_APPLIQUEE,
     }] : []),
     {
