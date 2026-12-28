@@ -194,6 +194,10 @@ const CORPS = {
   // données : la ligne enregistre le refus de garde (403), de périmètre ou d'existence (404), sans écriture ; l'annulation
   // admise est éprouvée par factures-transmissions.test.mjs.
   'POST /api/factures/:id/transmissions/:transmissionId/annulation': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST annulation par la matrice des écritures' }) }],
+  // Annulation d'une régularisation des commissions (sous-lot I-2b-2a ; cadrage d'I-2b, version 4, choix 4) : un motif valide, sur la
+  // régularisation d'AD-COM du jeu de données (le super administrateur l'annule ; les autres comptes reçoivent le refus de garde).
+  // Le refus sur soi-même, la seconde annulation et l'annulation après l'arrêté sont éprouvés par commissions-regularisations.test.mjs.
+  'POST /api/commissions/regularisations/:id/annulation': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST annulation par la matrice des écritures' }) }],
   // Conversion d'un devis : chacune des quatre cibles, sans champ d'ouverture du chantier (titulaire, commercial,
   // types, date), ni coût d'achat prévu. Lot K-5a-2 (#1033) : la cible ABONNEMENT s'ajoute ; aucun devis du jeu de
   // données ne porte d'abonnement, la ligne enregistre donc le refus de rôle (403) ou l'absence d'abonnement (400), sans
@@ -441,9 +445,13 @@ if (!TEST_DATABASE_URL) {
     // Sous-lot I-2a-1 (#1080, Q-I-16) : la date de fin du contrat d'un compte (PATCH /api/users/:id/fin-contrat, super
     // administrateur seul) lit son corps avant le compte et le refus « à soi-même » du gestionnaire : 25 routes marquées, dont 22
     // avec une famille.
-    testPrepare('périmètre : les 23 routes (b) et les 25 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+    // Sous-lot I-2b-2a (#1080, cadrage d'I-2b v4, choix 4) : l'annulation d'une régularisation des commissions (POST
+    // /api/commissions/regularisations/:id/annulation, super administrateur seul) lit son motif avant la régularisation (404) et le
+    // refus « sur soi-même » du gestionnaire (403) : 26 routes marquées, dont 23 avec une famille ; sa cible réelle est la
+    // régularisation d'AD-COM posée en base par le jeu de données (écrit, avec son entrée au journal d'administration).
+    testPrepare('périmètre : les 23 routes (b) et les 26 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
       assert.equal(ROUTES_B.length, 23, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 25, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 26, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');

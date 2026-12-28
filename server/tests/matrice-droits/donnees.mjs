@@ -411,6 +411,15 @@ export const FAMILLES = {
       C(INEXISTANT, 'identifiant absent'),
     ],
   },
+  // Sous-lot I-2b-2a (régularisations motivées des commissions, #1080 ; cadrage d'I-2b, version 4, choix 1 et 4) : une
+  // régularisation d'AD-COM, non figée et non annulée, posée en base par le jeu de données, comme le plan commercial (aucune entrée
+  // au journal d'administration ; l'API exige un arrêté, que le jeu ne passe pas). Elle n'est la régularisation d'aucun compte joué
+  // en cible des routes des comptes (AD-COM n'en est pas une) ; son auteur, le super administrateur, a déjà créé le plan du jeu.
+  // L'alerte, le figement, les refus sur soi-même et après l'arrêté sont éprouvés par commissions-regularisations.test.mjs.
+  'regularisation-commission': {
+    libelle: 'régularisation des commissions',
+    cibles: [C('regularisation-ad-com', 'régularisation d’AD-COM, non figée, non annulée', { 'AD-COM': 'sa régularisation' }), C(INEXISTANT, 'identifiant absent')],
+  },
   'ligne-facture': {
     libelle: 'ligne de facture : couple pièce et ligne',
     cibles: [
@@ -826,6 +835,17 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
   fixer('version-plan-commercial', 'version-plan-a-venir', { id: planCommercial.id, versionId: versionAVenir.id });
   fixer('attribution-plan-commercial', 'attribution-plan-du-jour', { id: attributionDuJour.id });
   fixer('attribution-plan-commercial', 'attribution-plan-a-venir', { id: (await attributionPlan(prisma, null, 3)).id });
+  // Sous-lot I-2b-2a : régularisation d'AD-COM, posée en base (noms copiés comme le ferait la saisie), datée de la veille du jeu.
+  const comptesRegularisation = await prisma.user.findMany({ where: { id: { in: [comptes['AD-COM'].id, comptes.SA.id] } }, select: { id: true, name: true } });
+  const nomDe = (id) => comptesRegularisation.find((c) => c.id === id).name;
+  const regularisation = await prisma.regularisationCommission.create({
+    data: {
+      commercialId: comptes['AD-COM'].id, commercialNom: nomDe(comptes['AD-COM'].id), montant: '10.00', motif: 'TEST régularisation du jeu de la matrice',
+      jour: jourDuJeu(-1), auteurId: comptes.SA.id, auteurNom: nomDe(comptes.SA.id),
+    },
+    select: { id: true },
+  });
+  fixer('regularisation-commission', 'regularisation-ad-com', { id: regularisation.id });
 
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);

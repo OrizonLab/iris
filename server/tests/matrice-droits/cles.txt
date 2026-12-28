@@ -1052,6 +1052,7 @@ CLE-TOUS-SCOPES | GET /api/commerciaux | — | défaut | 401 « Session expirée
 CLE-TOUS-SCOPES | GET /api/commissions | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commissions/mes-commissions | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Session expirée ou invalide »
@@ -1193,6 +1194,8 @@ CLE-TOUS-SCOPES | POST /api/clients/:clientId/equipements | inexistant | défaut
 CLE-TOUS-SCOPES | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/clients/:clientId/sites | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/comptabilite/comptes | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/comptabilite/importer | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/contrats-maintenance | — | défaut | 401 « Session expirée ou invalide »

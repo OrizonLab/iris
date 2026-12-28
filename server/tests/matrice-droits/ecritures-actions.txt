@@ -159,6 +159,7 @@ AC | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 403
 AC | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 AC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+AC | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 AC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 AC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -465,6 +466,7 @@ AD | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 200
 AD | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 404 « Équipement introuvable. » inchangé
 AD | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
+AD | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 AD | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AD | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -771,6 +773,7 @@ AD-COM | POST /api/achats | chantierId=chantier-termine | défaut, corps achat |
 AD-COM | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 404 « Équipement introuvable. » inchangé
 AD-COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
+AD-COM | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 AD-COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AD-COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AD-COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -1077,6 +1080,7 @@ AT | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 403
 AT | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 AT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 AT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+AT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 AT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 AT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 AT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -1383,6 +1387,7 @@ COM | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 40
 COM | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 COM | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+COM | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 COM | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 COM | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 COM | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -1689,6 +1694,7 @@ CPT | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 40
 CPT | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+CPT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 CPT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CPT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -1995,6 +2001,7 @@ CPT-FINANCE | POST /api/achats | chantierId=chantier-termine | défaut, corps ac
 CPT-FINANCE | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CPT-FINANCE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+CPT-FINANCE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 CPT-FINANCE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CPT-FINANCE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 CPT-FINANCE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -2301,6 +2308,7 @@ CT | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 403
 CT | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+CT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 CT | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
@@ -2607,6 +2615,7 @@ CT-N1 | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 
 CT-N1 | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 CT-N1 | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+CT-N1 | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 CT-N1 | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 CT-N1 | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 CT-N1 | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
@@ -2913,6 +2922,7 @@ DC | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 403
 DC | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 DC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 DC | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+DC | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 DC | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 DC | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 DC | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -3219,6 +3229,7 @@ DIR | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 20
 DIR | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 DIR | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 404 « Équipement introuvable. » inchangé
 DIR | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
+DIR | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 DIR | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 DIR | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 DIR | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -3525,6 +3536,7 @@ RESP | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 4
 RESP | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+RESP | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 RESP | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
@@ -3831,6 +3843,7 @@ RESP-SANS-BRANCHE | POST /api/achats | chantierId=chantier-termine | défaut, co
 RESP-SANS-BRANCHE | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 RESP-SANS-BRANCHE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+RESP-SANS-BRANCHE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 RESP-SANS-BRANCHE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 RESP-SANS-BRANCHE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
@@ -4137,6 +4150,7 @@ SA | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 200
 SA | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 200 écrit (ApiAccessKey,JournalAdministration)
 SA | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 404 « Équipement introuvable. » inchangé
 SA | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 200 écrit (EquipementInstalle)
+SA | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 200 écrit (JournalAdministration,RegularisationCommission)
 SA | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 200 inchangé
 SA | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 201 écrit (Devis,DevisLigne,SequenceAffaire)
 SA | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 409 « Ce client est désactivé : il ne reçoit plus de nouveau devis. Réactivez d’abord sa fiche. » inchangé
@@ -4443,6 +4457,7 @@ TECH | POST /api/achats | chantierId=chantier-termine | défaut, corps achat | 4
 TECH | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+TECH | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 TECH | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
@@ -4749,6 +4764,7 @@ TECH-SANS-FICHE | POST /api/achats | chantierId=chantier-termine | défaut, corp
 TECH-SANS-FICHE | POST /api/admin/api-keys/:id/revoke | cle-active | défaut | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-autre-client | défaut | 403 « Accès réservé aux administrateurs » inchangé
 TECH-SANS-FICHE | POST /api/clients/:clientId/equipements/:id/archiver | equipement-client-actif | défaut | 403 « Accès réservé aux administrateurs » inchangé
+TECH-SANS-FICHE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut, corps motif | 403 « Accès réservé au super administrateur » inchangé
 TECH-SANS-FICHE | POST /api/contrats-maintenance/:id/generer-intervention | contrat-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. » inchangé
 TECH-SANS-FICHE | POST /api/devis | clientId=client-actif | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé
 TECH-SANS-FICHE | POST /api/devis | clientId=client-desactive | défaut, corps client, objet et ligne | 403 « Permission requise : devis:write » inchangé

@@ -3586,6 +3586,7 @@ SA | POST /api/clients/:clientId/equipements | client-desactive | défaut, corps
 SA | POST /api/clients/:clientId/sites | client-actif | défaut, corps site | 201 écrit (ClientSite)
 SA | POST /api/clients/:clientId/sites | client-desactive | défaut, corps site | 201 écrit (ClientSite)
 SA | POST /api/commissions/arretes | — | défaut, corps premier arrêté, mois ancien sans affaire | 201 écrit (ArreteCommission,JournalAdministration,ReleveCommission)
+SA | POST /api/commissions/regularisations | — | défaut, corps régularisation d’AD-COM, aucun mois arrêté | 409 « Aucun mois n'est encore arrêté : une régularisation se saisit après le premier arrêté et va au mois ouvert. » inchangé
 SA | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable)
 SA | POST /api/comptabilite/importer | — | défaut, corps une ligne | 201 écrit (CompteComptable)
 SA | POST /api/contrats-maintenance | clientId=client-actif | défaut, corps titre, périodicité, durée et début | 201 écrit (ContratMaintenance,JournalSaisieChantier)

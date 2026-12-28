@@ -522,3 +522,16 @@ test('au journal, les objectifs et primes de rémunération se lisent en euros a
   assert.equal(lisible(2.5, 'tauxRemiseAnnuelle'), '2,5');
   assert.equal(lisible(20, 'commissionJourCoupure'), '20', 'jour de coupure : un jour, et non un montant');
 });
+
+// Lot (i), sous-lot I-2b-2a (régularisations motivées des commissions, #1080 ; cadrage d'I-2b, version 4, choix 6 : « journal
+// REMUNERATION, actions REGULARISATION et ANNULATION_REGULARISATION ») : les deux actions se lisent sous leur libellé français,
+// jamais sous leur code, avec l'apostrophe typographique des libellés de l'écran. Textes exacts : ceux du commit du code (e07d3b2a).
+// Écarte : une action sans libellé (le journal afficherait « ANNULATION_REGULARISATION ») ; les deux actions sous le même libellé ;
+// une apostrophe droite.
+test('au journal, la régularisation des commissions et son annulation se lisent sous leur libellé, jamais sous leur code (I-2b-2a)', () => {
+  assert.deepEqual(
+    ['REGULARISATION', 'ANNULATION_REGULARISATION'].map((action) => ACTIONS_JOURNAL[action]),
+    ['Régularisation des commissions', 'Annulation d’une régularisation des commissions'],
+  );
+  for (const action of ['REGULARISATION', 'ANNULATION_REGULARISATION']) assert.ok(!ACTIONS_JOURNAL[action].includes('\''), `${action} : apostrophe typographique`);
+});

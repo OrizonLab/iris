@@ -138,6 +138,7 @@ AC | GET /api/commerciaux | — | défaut | 200
 AC | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+AC | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/company | — | défaut | 200
 AC | GET /api/company/exercices | — | défaut | 200
 AC | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -625,6 +626,9 @@ AC | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accès 
 AC | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AC | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 AC | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1130,6 +1134,7 @@ AD | GET /api/commerciaux | — | défaut | 200
 AD | GET /api/commissions | — | défaut | 400
 AD | GET /api/commissions/arretes | — | défaut | 200
 AD | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+AD | GET /api/commissions/regularisations | — | défaut | 200
 AD | GET /api/company | — | défaut | 200
 AD | GET /api/company/exercices | — | défaut | 200
 AD | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 400
@@ -1617,6 +1622,9 @@ AD | POST /api/clients/:clientId/sites | client-actif | défaut | 400
 AD | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 AD | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 AD | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 AD | POST /api/comptabilite/comptes | — | défaut | 400
 AD | POST /api/comptabilite/importer | — | défaut | 400
 AD | POST /api/contrats-maintenance | — | défaut | 400
@@ -2122,6 +2130,7 @@ AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/commissions | — | défaut | 400
 AD-COM | GET /api/commissions/arretes | — | défaut | 200
 AD-COM | GET /api/commissions/mes-commissions | — | défaut | 400
+AD-COM | GET /api/commissions/regularisations | — | défaut | 200
 AD-COM | GET /api/company | — | défaut | 200
 AD-COM | GET /api/company/exercices | — | défaut | 200
 AD-COM | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 400
@@ -2609,6 +2618,9 @@ AD-COM | POST /api/clients/:clientId/sites | client-actif | défaut | 400
 AD-COM | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 AD-COM | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 AD-COM | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | POST /api/comptabilite/comptes | — | défaut | 400
 AD-COM | POST /api/comptabilite/importer | — | défaut | 400
 AD-COM | POST /api/contrats-maintenance | — | défaut | 400
@@ -3018,6 +3030,7 @@ ANONYME | GET /api/commerciaux | — | défaut | 401 « Authentification requise
 ANONYME | GET /api/commissions | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/arretes | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/mes-commissions | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/commissions/regularisations | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/exercices | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Authentification requise »
@@ -3159,6 +3172,8 @@ ANONYME | POST /api/clients/:clientId/equipements | inexistant | défaut | 401 �
 ANONYME | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/clients/:clientId/sites | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/commissions/arretes | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/commissions/regularisations | — | défaut | 401 « Authentification requise »
+ANONYME | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/comptabilite/comptes | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/comptabilite/importer | — | défaut | 401 « Authentification requise »
 ANONYME | POST /api/contrats-maintenance | — | défaut | 401 « Authentification requise »
@@ -3400,6 +3415,7 @@ AT | GET /api/commerciaux | — | défaut | 200
 AT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+AT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/company | — | défaut | 200
 AT | GET /api/company/exercices | — | défaut | 200
 AT | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -3887,6 +3903,9 @@ AT | POST /api/clients/:clientId/sites | client-actif | défaut | 400
 AT | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 AT | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 AT | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+AT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 AT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | POST /api/contrats-maintenance | — | défaut | 400
@@ -4392,6 +4411,7 @@ COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/mes-commissions | — | défaut | 400
+COM | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/company | — | défaut | 200
 COM | GET /api/company/exercices | — | défaut | 200
 COM | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4879,6 +4899,9 @@ COM | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accès
 COM | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+COM | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 COM | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5384,6 +5407,7 @@ CPT | GET /api/commerciaux | — | défaut | 200
 CPT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+CPT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/company | — | défaut | 200
 CPT | GET /api/company/exercices | — | défaut | 200
 CPT | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5871,6 +5895,9 @@ CPT | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accès
 CPT | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 CPT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6376,6 +6403,7 @@ CPT-FINANCE | GET /api/commerciaux | — | défaut | 200
 CPT-FINANCE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+CPT-FINANCE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/company | — | défaut | 200
 CPT-FINANCE | GET /api/company/exercices | — | défaut | 200
 CPT-FINANCE | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6863,6 +6891,9 @@ CPT-FINANCE | POST /api/clients/:clientId/sites | client-actif | défaut | 403 �
 CPT-FINANCE | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7368,6 +7399,7 @@ CT | GET /api/commerciaux | — | défaut | 200
 CT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+CT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/company | — | défaut | 200
 CT | GET /api/company/exercices | — | défaut | 200
 CT | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7855,6 +7887,9 @@ CT | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accès 
 CT | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 CT | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8360,6 +8395,7 @@ CT-N1 | GET /api/commerciaux | — | défaut | 200
 CT-N1 | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+CT-N1 | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/company | — | défaut | 200
 CT-N1 | GET /api/company/exercices | — | défaut | 200
 CT-N1 | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8847,6 +8883,9 @@ CT-N1 | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Acc�
 CT-N1 | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9352,6 +9391,7 @@ DC | GET /api/commerciaux | — | défaut | 200
 DC | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+DC | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/company | — | défaut | 200
 DC | GET /api/company/exercices | — | défaut | 200
 DC | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -9839,6 +9879,9 @@ DC | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accès 
 DC | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DC | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 DC | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10248,6 +10291,7 @@ DESACTIVE | GET /api/commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce co
 DESACTIVE | GET /api/commissions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/arretes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/mes-commissions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/commissions/regularisations | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/exercices | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10389,6 +10433,8 @@ DESACTIVE | POST /api/clients/:clientId/equipements | inexistant | défaut | 401
 DESACTIVE | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/clients/:clientId/sites | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/commissions/arretes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/commissions/regularisations | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/comptabilite/comptes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/comptabilite/importer | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/contrats-maintenance | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10630,6 +10676,7 @@ DIR | GET /api/commerciaux | — | défaut | 200
 DIR | GET /api/commissions | — | défaut | 400
 DIR | GET /api/commissions/arretes | — | défaut | 200
 DIR | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+DIR | GET /api/commissions/regularisations | — | défaut | 200
 DIR | GET /api/company | — | défaut | 200
 DIR | GET /api/company/exercices | — | défaut | 200
 DIR | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 400
@@ -11117,6 +11164,9 @@ DIR | POST /api/clients/:clientId/sites | client-actif | défaut | 400
 DIR | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 DIR | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 DIR | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+DIR | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 DIR | POST /api/comptabilite/comptes | — | défaut | 400
 DIR | POST /api/comptabilite/importer | — | défaut | 400
 DIR | POST /api/contrats-maintenance | — | défaut | 400
@@ -11526,6 +11576,7 @@ JETON-INVALIDE | GET /api/commerciaux | — | défaut | 401 « Session expirée 
 JETON-INVALIDE | GET /api/commissions | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/mes-commissions | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Session expirée ou invalide »
@@ -11667,6 +11718,8 @@ JETON-INVALIDE | POST /api/clients/:clientId/equipements | inexistant | défaut 
 JETON-INVALIDE | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/clients/:clientId/sites | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/comptabilite/comptes | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/comptabilite/importer | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/contrats-maintenance | — | défaut | 401 « Session expirée ou invalide »
@@ -11913,6 +11966,7 @@ RESP | GET /api/commerciaux | — | défaut | 200
 RESP | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+RESP | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/company | — | défaut | 200
 RESP | GET /api/company/exercices | — | défaut | 200
 RESP | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -12400,6 +12454,9 @@ RESP | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accè
 RESP | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 RESP | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -12905,6 +12962,7 @@ RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+RESP-SANS-BRANCHE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/company | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company/exercices | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -13392,6 +13450,9 @@ RESP-SANS-BRANCHE | POST /api/clients/:clientId/sites | client-actif | défaut |
 RESP-SANS-BRANCHE | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -13897,6 +13958,7 @@ SA | GET /api/commerciaux | — | défaut | 200
 SA | GET /api/commissions | — | défaut | 400
 SA | GET /api/commissions/arretes | — | défaut | 200
 SA | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+SA | GET /api/commissions/regularisations | — | défaut | 200
 SA | GET /api/company | — | défaut | 200
 SA | GET /api/company/exercices | — | défaut | 200
 SA | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 400
@@ -14384,6 +14446,9 @@ SA | POST /api/clients/:clientId/sites | client-actif | défaut | 400
 SA | POST /api/clients/:clientId/sites | client-desactive | défaut | 400
 SA | POST /api/clients/:clientId/sites | inexistant | défaut | 400
 SA | POST /api/commissions/arretes | — | défaut | 400
+SA | POST /api/commissions/regularisations | — | défaut | 400
+SA | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 400 validation-avant-droit
+SA | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 400 validation-avant-droit
 SA | POST /api/comptabilite/comptes | — | défaut | 400
 SA | POST /api/comptabilite/importer | — | défaut | 400
 SA | POST /api/contrats-maintenance | — | défaut | 400
@@ -14793,6 +14858,7 @@ SUPPRIME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou r
 SUPPRIME | GET /api/commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/mes-commissions | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -14934,6 +15000,8 @@ SUPPRIME | POST /api/clients/:clientId/equipements | inexistant | défaut | 401 
 SUPPRIME | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/clients/:clientId/sites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/comptabilite/comptes | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/comptabilite/importer | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/contrats-maintenance | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15079,6 +15147,7 @@ SYSTEME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou r�
 SYSTEME | GET /api/commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/mes-commissions | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/exercices | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15220,6 +15289,8 @@ SYSTEME | POST /api/clients/:clientId/equipements | inexistant | défaut | 401 �
 SYSTEME | POST /api/clients/:clientId/equipements/:id/archiver | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/clients/:clientId/sites | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/comptabilite/comptes | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/comptabilite/importer | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/contrats-maintenance | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15461,6 +15532,7 @@ TECH | GET /api/commerciaux | — | défaut | 200
 TECH | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+TECH | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/company | — | défaut | 200
 TECH | GET /api/company/exercices | — | défaut | 200
 TECH | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -15948,6 +16020,9 @@ TECH | POST /api/clients/:clientId/sites | client-actif | défaut | 403 « Accè
 TECH | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 TECH | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -16453,6 +16528,7 @@ TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | 200
 TECH-SANS-FICHE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
+TECH-SANS-FICHE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/company | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company/exercices | — | défaut | 200
 TECH-SANS-FICHE | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -16940,6 +17016,9 @@ TECH-SANS-FICHE | POST /api/clients/:clientId/sites | client-actif | défaut | 4
 TECH-SANS-FICHE | POST /api/clients/:clientId/sites | client-desactive | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/clients/:clientId/sites | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | POST /api/commissions/arretes | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/commissions/regularisations | — | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/commissions/regularisations/:id/annulation | inexistant | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | POST /api/commissions/regularisations/:id/annulation | regularisation-ad-com | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | POST /api/comptabilite/comptes | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/comptabilite/importer | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | POST /api/contrats-maintenance | — | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

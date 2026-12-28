@@ -42,9 +42,10 @@ export class RefusRegularisation extends Error {
 export function lireMontantRegularisation(valeur: unknown): Prisma.Decimal {
   const texte = typeof valeur === 'number' ? String(valeur) : typeof valeur === 'string' ? valeur.trim() : '';
   const negatif = texte.startsWith('-');
-  const absolu = nombreDecimalNonNegatif(negatif ? texte.slice(1) : texte, 10);
-  if (absolu === null) throw new RefusRegularisation(400, REFUS_REGULARISATION_MONTANT);
-  return new Prisma.Decimal(texte.replace(',', '.'));
+  const chiffres = negatif ? texte.slice(1) : texte;
+  // Aucun blanc entre le signe et les chiffres (« - 5 » refusé) : la règle commune retire les blancs de bord.
+  if (chiffres !== chiffres.trim() || nombreDecimalNonNegatif(chiffres, 10) === null) throw new RefusRegularisation(400, REFUS_REGULARISATION_MONTANT);
+  return new Prisma.Decimal(`${negatif ? '-' : ''}${chiffres.replace(',', '.')}`);
 }
 
 // Motif : texte non vide, 500 caractères au plus (comptés en points de code, comme char_length en base).
