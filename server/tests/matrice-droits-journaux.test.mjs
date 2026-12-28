@@ -853,6 +853,12 @@ if (!TEST_DATABASE_URL) {
       ajouter(SA, 'POST /api/commissions/arretes', SANS_CIBLE, 'défaut, corps premier arrêté, mois ancien sans affaire', () => ({ mois: '2020-01' }), {
         prealables: [prealable(SA, 'PUT', '/api/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null })],
       });
+      // Annulation d'une régularisation des commissions (sous-lot I-2b-2a ; cadrage d'I-2b, version 4, choix 4 et 6, #1080,
+      // commentaire 8149529018) : le super administrateur annule la régularisation d'AD-COM du jeu de données (corps de 5a), entrée
+      // REMUNERATION (action ANNULATION_REGULARISATION, domaine REGLAGES). La saisie n'est jouée par aucune matrice jusqu'à
+      // l'écriture (le jeu de données n'a pas d'arrêté : 409 en 5b) ; son entrée et le détail des deux entrées (montant signé, date,
+      // mois) sont prouvés par commissions-regularisations.test.mjs.
+      ajouter(SA, 'POST /api/commissions/regularisations/:id/annulation', 'regularisation-ad-com', 'défaut, corps motif', () => ({ motif: 'TEST annulation par la matrice des écritures' }));
 
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.

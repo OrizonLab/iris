@@ -535,6 +535,17 @@ export const ROUTES_SESSION = {
   // sont éprouvés par commissions-arrete.test.mjs.
   'GET /api/commissions/arretes': L(),
   'POST /api/commissions/arretes': A(),
+  // Régularisations motivées des commissions (lot (i), sous-lot I-2b-2a ; cadrage d'I-2b, version 3, § 3.11 et § 5, et version 4,
+  // choix 1 à 6, #1080, commentaires 8145394636 et 8149529018) : session seulement, aucune route /api/v1. La liste est une lecture
+  // de l'administration (requireAdmin ; remuneration.consulter). La saisie est réservée au super administrateur (requireSuperAdmin ;
+  // remuneration.modifier) ; son refus sur soi-même (403) précède la lecture du corps, et le corps vide répond 400 « Montant
+  // invalide » sans écriture : (a), non marquée. L'annulation (super administrateur) lit son motif avant la régularisation (404) et
+  // avant le refus sur soi-même (403) : son corps vide répond 400 « Le motif est obligatoire » sans écriture, (a) marquée
+  // validation-avant-droit, sur la famille regularisation-commission (régularisation d'AD-COM posée en base par le jeu de données, et
+  // cible inexistante). Saisie admise, alerte, figement, gardes et journal : commissions-regularisations.test.mjs.
+  'GET /api/commissions/regularisations': L(),
+  'POST /api/commissions/regularisations': A(),
+  'POST /api/commissions/regularisations/:id/annulation': A('regularisation-commission', VAD),
   // Plans commerciaux (lot (i), sous-lot I-1a ; cadrage #1080, réponses de Nelson du 27-12-2026, règle 10 : écritures par le super
   // administrateur, lecture par l'administration, le commercial lit son plan) : session seulement, aucune route /api/v1. La liste
   // (requireAdmin) et « mon plan » (commercial ou « aussi commercial », 403 sinon) sont des lectures. La création d'un plan,

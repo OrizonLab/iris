@@ -4,6 +4,7 @@ import { dateSeuleEnJourCivil } from '../../commun/dates';
 import type { DetailBase } from './affaires';
 import { type ArreteResume, INTITULE_RELEVE, resumeArrete } from './arretes';
 import type { CommercialExact, Version, calculerMoisExact } from './calcul';
+import { regularisationLue } from './regularisations';
 
 // ---------------------------------------------------------------------------
 // Relevé figé d'un mois arrêté (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.5 et 2.7, #1080, commentaire
@@ -72,9 +73,15 @@ export async function figerMois(
           objectifMargeMensuel: o.version ? texte(new Prisma.Decimal(o.version.objectifMargeMensuel)) : null, margeAtteinte: o.margeAtteinte, primeObjectifMarge: texte(o.primeObjectifMarge),
           suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: texte(o.primeSuivi), marquageSuivi: marquages.get(c.compte.id) ?? null,
         } as Prisma.InputJsonValue,
-        commissionExacte: decimal(exact.commission), totalExact: decimal(exact.totalExact), montantDu: decimal(exact.montantDu),
+        commissionExacte: decimal(exact.commission), totalExact: decimal(exact.totalExact), montantDu: decimal(c.montantDu),
+        totalRegularisations: decimal(c.totalRegularisations),
       },
     });
+    // Régularisations du mois ouvert (I-2b-2a), annulées comprises : figées sur ce relevé, telles quelles (déclencheur).
+    if (c.regularisations.length) {
+      const { count } = await tx.regularisationCommission.updateMany({ where: { id: { in: c.regularisations.map((r) => r.id) }, releveId: null }, data: { releveId: releve.id } });
+      if (count !== c.regularisations.length) throw new Error('Régularisations modifiées pendant l\'arrêté.');
+    }
     const commun = (a: CommercialExact['exact']['lignes'][number]['affaire']) => ({
       releveId: releve.id, chantierId: a.chantierId, chantierNom: a.chantier, devis: a.devis ?? Prisma.JsonNull, jourPlan: colonneDate(a.jourPlan),
       faitGenerateur: a.faitGenerateur, jourFaitGenerateur: colonneDate(a.jourFaitGenerateur), bareme: a.baremeReduit ? 'REDUIT' : 'STANDARD', nature: a.nature,
@@ -106,6 +113,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
     include: {
       commercial: { select: { actif: true } },
       lignes: { include: { version: { select: { id: true, dateEffet: true, planId: true } } }, orderBy: [{ jourFaitGenerateur: 'asc' }, { chantierNom: 'asc' }] },
+      regularisations: { orderBy: [{ creeLe: 'asc' }, { id: 'asc' }] },
     },
     orderBy: { commercialNom: 'asc' },
   });
@@ -148,6 +156,9 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
         primeSuiviAdministratif: nombre(o.primeSuiviAdministratif),
       },
       commission: nombre(r.commissionExacte),
+      montantCalcule: nombre(r.montantDu.minus(r.totalRegularisations)),
+      regularisations: r.regularisations.map(regularisationLue),
+      totalRegularisations: nombre(r.totalRegularisations),
       montantDu: nombre(r.montantDu),
     };
   });

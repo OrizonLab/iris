@@ -371,6 +371,14 @@ const CORPS = {
   // session_replication_role = replica, l'efface. Les conditions, le relevé figé, les gardes et le journal sont prouvés par
   // commissions-arrete.test.mjs, et non par cette matrice. ---
   'POST /api/commissions/arretes': () => [{ nom: 'premier arrêté, mois ancien sans affaire', corps: () => ({ mois: '2020-01' }) }],
+  // --- Régularisation motivée des commissions (sous-lot I-2b-2a ; cadrage d'I-2b, version 4, choix 1 et 2, #1080, commentaire
+  // 8149529018 : le super administrateur régularise un commercial, jamais lui-même, après le premier arrêté). Corps valide pour
+  // AD-COM (administrateur « aussi commercial »), daté d'un jour passé fixe, sans chantier ni mois d'origine ; le nom de la variante
+  // ne porte aucun chiffre (garde lignesAvecMontant). La base de référence n'a aucun arrêté (celui de la ligne précédente est
+  // effacé par la remise en état) : le super administrateur reçoit le 409 « Aucun mois n'est encore arrêté », sans écriture, les
+  // autres comptes le refus de garde. La saisie admise, l'alerte, le figement et le journal sont prouvés par
+  // commissions-regularisations.test.mjs, et non par cette matrice. ---
+  'POST /api/commissions/regularisations': (_cible, d) => [{ nom: 'régularisation d’AD-COM, aucun mois arrêté', corps: () => ({ commercialId: d.comptes['AD-COM'].id, montant: '10,00', motif: 'TEST régularisation par la matrice des écritures', jour: '15-01-2025' }) }],
   'PUT /api/modules': () => [{ nom: 'modeEnvoi=MESSAGERIE', corps: () => ({ modeEnvoi: 'MESSAGERIE' }) }],
   'PUT /api/company': () => [{ nom: 'identité, téléphone changé', corps: () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }) }],
   'PUT /api/company/logo': () => [{ nom: 'logo JPEG', corps: () => ({ fichier: `data:image/jpeg;base64,${LOGO.toString('base64')}` }) }],
@@ -868,11 +876,12 @@ if (!TEST_DATABASE_URL) {
     // jouées) ; lot J-2a (#1065) : la liste du roulement des astreintes, la proposition, le changement de technicien et l'échange
     // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées) ; lot I-1a (#1080) : la création
     // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées) ; sous-lot
-    // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées).
-    testPrepare('périmètre : les 115 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 115, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées) ; sous-lot I-2b-2a (cadrage
+    // d'I-2b, version 4, choix 2) : la saisie d'une régularisation des commissions (116, dont 103 jouées).
+    testPrepare('périmètre : les 116 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 116, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 102, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 103, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

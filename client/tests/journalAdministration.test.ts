@@ -522,3 +522,27 @@ test('au journal, les objectifs et primes de rémunération se lisent en euros a
   assert.equal(lisible(2.5, 'tauxRemiseAnnuelle'), '2,5');
   assert.equal(lisible(20, 'commissionJourCoupure'), '20', 'jour de coupure : un jour, et non un montant');
 });
+
+// Lot (i), sous-lot I-2b-2a (régularisations motivées des commissions, #1080 ; cadrage d'I-2b, version 4, choix 6 : « journal
+// REMUNERATION, actions REGULARISATION et ANNULATION_REGULARISATION ») : les deux actions se lisent sous leur libellé français,
+// jamais sous leur code, avec l'apostrophe typographique des libellés de l'écran. Textes exacts : ceux du commit du code (e07d3b2a).
+// Écarte : une action sans libellé (le journal afficherait « ANNULATION_REGULARISATION ») ; les deux actions sous le même libellé ;
+// une apostrophe droite.
+test('au journal, la régularisation des commissions et son annulation se lisent sous leur libellé, jamais sous leur code (I-2b-2a)', () => {
+  assert.deepEqual(
+    ['REGULARISATION', 'ANNULATION_REGULARISATION'].map((action) => ACTIONS_JOURNAL[action]),
+    ['Régularisation des commissions', 'Annulation d’une régularisation des commissions'],
+  );
+  for (const action of ['REGULARISATION', 'ANNULATION_REGULARISATION']) assert.ok(!ACTIONS_JOURNAL[action].includes('\''), `${action} : apostrophe typographique`);
+});
+
+// R-1104-1 de l'avis de l'expert-comptable sur #1104 (option (a)), consigne de Claude Code du 28-12-2026 : la date de fin du contrat
+// saisie dans un mois arrêté, portée au premier jour ouvert, est aussi écrite au journal de la rémunération (type REMUNERATION,
+// action FIN_CONTRAT_PORTEE), qui l'affiche sous son libellé français. Texte exact : celui de la consigne et de
+// client/src/lib/journalAdministration.ts. Écarte : une action sans libellé (le journal afficherait « FIN_CONTRAT_PORTEE ») ; le
+// libellé d'une action voisine (désactivation, type de compte) ; un libellé qui dit la date saisie et non la date portée.
+test('au journal, la date de fin du contrat portée au mois ouvert se lit sous son libellé, jamais sous son code (R-1104-1)', () => {
+  assert.equal(ACTIONS_JOURNAL.FIN_CONTRAT_PORTEE, 'Date de fin du contrat portée au mois ouvert');
+  const libelles = Object.entries(ACTIONS_JOURNAL).filter(([, libelle]) => libelle === ACTIONS_JOURNAL.FIN_CONTRAT_PORTEE).map(([action]) => action);
+  assert.deepEqual(libelles, ['FIN_CONTRAT_PORTEE'], 'libellé propre à cette action');
+});
