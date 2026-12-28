@@ -947,8 +947,9 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([nul.totaux.baseStandard, nul.commission, nul.montantDu], [0, 0, 0]);
     });
 
-    // R-1096-1 : « P est la somme des bases positives du même barème (standard ou réduit) » ; chaque barème s'applique à son
-    // total (cadrage v1 § 3.8). Une version : standard 5 % jusqu'à 10 000,00 € puis 8 %, réduit 1 % jusqu'à 2 000,00 € puis 3 %.
+    // R-1096-1, lecture retenue (#1080, commentaire 8144149997 : « divisée par la somme des affaires positives du mois (par barème,
+    // standard ou réduit) ») : P est la somme des bases positives du même barème ; chaque barème s'applique à son total (cadrage
+    // v1 § 3.8). Une version : standard 5 % jusqu'à 10 000,00 € puis 8 %, réduit 1 % jusqu'à 2 000,00 € puis 3 %.
     // Standard : 8 000,00 € et perte de − 2 000,00 € (S = 6 000 → 300,00 €, P standard = 8 000) ; réduit : 5 000,00 € et perte de
     // − 1 000,00 € (R = 4 000 → 20 + 60 = 80,00 €, P réduit = 5 000). Parts 300,00 €, 0,00 €, 80,00 €, 0,00 € ; commission 380,00 €.
     // Écarte : un poids commun aux deux barèmes (P = 13 000 : 300 × 8 / 13 + 80 × 5 / 13 = 215,38 €) ; les parts divisées par S et R

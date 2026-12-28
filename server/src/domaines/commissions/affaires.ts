@@ -25,8 +25,8 @@ import { joursPaiementComplet } from './paiementComplet';
 // - Base nette (réponses de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon », et à Q-I-18, avoirs partiels
 //   seulement) : moins le HT des avoirs partiels émis sur les factures du chantier et sur celles de l'intervention issue du même
 //   devis, dont le prix est dans la base (réponse de Nelson du 28-12-2026 à Q-I-23, « Oui, comme ceux du chantier ») ; ni ceux
-//   d'une suite, dont le prix n'y est pas, ni un avoir d'annulation. Comme pour la marge et le paiement complet, l'intervention
-//   du devis ne compte que rattachée à son chantier (choix par défaut, à confirmer).
+//   d'une suite, dont le prix n'y est pas, ni un avoir d'annulation. Comme pour la marge (avecCoutsSuites), l'intervention du
+//   devis ne compte que rattachée au chantier de son devis (choix par défaut, à confirmer).
 //   Les avoirs émis à la date du calcul sont tous déduits (montants indicatifs, recalculés à chaque lecture ; choix par défaut).
 // - Chiffre d'affaires de l'affaire, pour l'objectif de CA (M10) : base commande, total HT du devis ; base marge, vendu ; net
 //   des mêmes avoirs partiels.

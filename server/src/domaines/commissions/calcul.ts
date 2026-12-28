@@ -21,9 +21,10 @@ import { bornesMois } from './moisCommission';
 //   des objectifs ; un mois dont le premier jour suit cette date n'a ni objectif ni prime (suivi compris).
 // - Barème : par commercial, base standard totale S et base réduite totale R (Chantier.baremeReduit) des affaires comptées ;
 //   chaque version présente applique son barème standard à S et son barème réduit à R, affaires en perte comprises, et en prend
-//   la part de ses affaires positives (réponse de Nelson du 28-12-2026 à R-1096-1, « Prorata des affaires positives ») : P_v / P,
-//   où P est la somme des bases positives du barème et P_v celle des affaires positives de la version ; une affaire en perte n'a
-//   aucune part ; S ≤ 0 ou R ≤ 0 : barème nul ; aucun arrondi intermédiaire.
+//   la part de ses affaires positives (réponse de Nelson du 28-12-2026 à R-1096-1, « Prorata des affaires positives » ; lecture
+//   retenue, à corriger par Nelson si besoin, #1080) : P_v / P, où P est la somme des bases positives du barème et P_v celle
+//   des affaires positives de la version ; une affaire en perte n'a aucune part ; S ≤ 0 ou R ≤ 0 : barème nul ; aucun arrondi
+//   intermédiaire.
 // - Objectifs et primes : version en vigueur pour le commercial le premier jour du mois de commission ; objectif de CA sur la
 //   somme des CA nets ; objectif de marge sur S + R, sans effet quand le fait générateur est la commande ; prime de suivi si le
 //   mois est marqué (PrimeMensuelleCommercial, même clé). Un objectif nul n'est jamais atteint d'office (comportement actuel).
