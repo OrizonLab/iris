@@ -25,7 +25,8 @@ import { joursPaiementComplet } from './paiementComplet';
 // - Base nette (réponses de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon », et à Q-I-18, avoirs partiels
 //   seulement) : moins le HT des avoirs partiels émis sur les factures du chantier et sur celles de l'intervention issue du même
 //   devis, dont le prix est dans la base (réponse de Nelson du 28-12-2026 à Q-I-23, « Oui, comme ceux du chantier ») ; ni ceux
-//   d'une suite, dont le prix n'y est pas, ni un avoir d'annulation.
+//   d'une suite, dont le prix n'y est pas, ni un avoir d'annulation. Comme pour la marge et le paiement complet, l'intervention
+//   du devis ne compte que rattachée à son chantier (choix par défaut, à confirmer).
 //   Les avoirs émis à la date du calcul sont tous déduits (montants indicatifs, recalculés à chaque lecture ; choix par défaut).
 // - Chiffre d'affaires de l'affaire, pour l'objectif de CA (M10) : base commande, total HT du devis ; base marge, vendu ; net
 //   des mêmes avoirs partiels.
@@ -97,14 +98,15 @@ export async function affairesDuMois(options: {
   const avoirs = await prisma.facture.findMany({
     where: {
       type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' },
-      factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] } }] },
+      factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] }, intervention: { chantierId: { in: ids } } }] },
     },
-    select: { totalHt: true, factureOrigine: { select: { chantierId: true, interventionId: true } } },
+    select: { totalHt: true, factureOrigine: { select: { chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } } },
   });
   const avoirsParChantier = new Map<string, Prisma.Decimal>();
   for (const a of avoirs) {
     const origine = a.factureOrigine!;
-    const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined);
+    const duDevis = origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined;
+    const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (duDevis && origine.intervention?.chantierId === duDevis ? duDevis : undefined);
     if (!id) continue;
     avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
   }
