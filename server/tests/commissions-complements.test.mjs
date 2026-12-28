@@ -657,7 +657,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([kc.objectifs.suiviAdministratif, kc.montantCalcule, kc.montantDu], [false, 0, 70], 'janvier non marqué : seule la prime de décembre, déjà payée');
     });
 
-    // Choix 6 : « Complément nul : figé comme les autres […] ; une affaire tardive en perte reste dans le recalcul de son mois d'origine et réduit les compléments suivants de ce mois » ; § 3.10
+    // Choix 6 : « Complément nul : figé comme les autres […]. Une affaire tardive en perte ne se régularise pas : elle reste dans le recalcul de son mois d'origine et réduit les compléments suivants de ce mois » ; § 3.10
     // « Jamais négatif ». KE (10 %) : décembre, E1 5 000,00 € → 500,00 €. TE, sans devis (repli sur la fin des travaux, close le
     // 15-12), vendu 1 000,00 €, achats 1 600,00 € : marge − 600. Recalcul : S = 4 400 → 440,00 € ; 440 − 500 < 0 → complément 0 ;
     // TE sans part (affaire en perte). Écarte : un complément négatif (− 60,00 €) ; l'affaire en perte omise du complément.
