@@ -57,9 +57,12 @@ const AIDES = [
   'Une affaire tardive en perte ne se régularise pas : elle reste dans le recalcul de son mois d\'origine et réduit les compléments suivants de ce mois. Une régularisation qui reprendrait le trop-versé serait déduite une seconde fois par ces compléments.',
 ];
 const TEXTE_RETENUE = 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.';
-const TEXTE_PRESCRIPTION = 'L’action en paiement ou en répétition du salaire se prescrit par trois ans (C. trav. L. 3245-1).';
+const TEXTE_PRESCRIPTION = 'L’action en paiement ou en répétition du salaire se prescrit par trois ans à compter du jour où celui qui l’exerce a connu ou aurait dû connaître les faits lui permettant de l’exercer (C. trav. L. 3245-1).';
 const TEXTE_MOIS_ORIGINE_INVALIDE = 'Mois d’origine attendu au format MM-AAAA.';
 const REFUS_MOIS_ORIGINE = 'Le mois d\'origine doit être un mois arrêté ou réputé arrêté.';
+// Refus du serveur pour un montant qui n'est pas au centime (REFUS_REGULARISATION_MONTANT, I-2b-2a) : l'écran envoie le montant tel
+// que saisi, sans l'arrondir (audit des montants de #1112).
+const REFUS_MONTANT = 'Montant invalide : un montant non nul, positif ou négatif, au centime.';
 const alerteNegatif = (nom: string, cle: string, montant: string) => `Le montant dû de ${nom} pour le mois ${libelleMois(cle)} est négatif à ce jour (\u2212${montant} €) : l'arrêté de ce mois sera refusé s'il le reste.`;
 const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
 
@@ -617,6 +620,7 @@ test.describe('Commissions (I-3a, I-3b) : écran de l’administration', () => {
       await expect(message).toHaveText('Régularisation annulée.');
       await expect(ligne(motifs.N1)).toContainText(new RegExp(`Annulée par ${echapper(moi.name)} le ${echapper(dateDuJour())} \\d{2}:\\d{2}:\\d{2} : ${echapper(motifs.annulationN1)}`));
       await expect(ligne(motifs.N1)).toHaveClass(/text-gray-400/);
+      await expect(ligne(motifs.N1)).toContainText(new RegExp(`^[-\u2212]312,40\u00a0€ \\(annulée, non comptée\\) le `));
       await expect(ligne(motifs.N1).getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
       await expect(alerteServeur).toHaveCount(0);
       await expect(resume).toContainText(`Montant dû : ${eur('100,00')}`);
@@ -638,6 +642,14 @@ test.describe('Commissions (I-3a, I-3b) : écran de l’administration', () => {
       await enregistrer.click();
       await expect(refus).toHaveText(REFUS_MOIS_ORIGINE);
       expect(ecritures.length).toBe(appelsAvant + 1);
+      expect(await regularisationsDeK4()).toHaveLength(1);
+      // Montant au millième : envoyé tel que saisi, refusé par le serveur et affiché tel quel ; rien d'écrit. Écarte : un montant
+      // arrondi par l'écran avant l'envoi (10,005 → 10,00 ou 10,01, enregistré sans que la saisie soit au centime).
+      await moisOrigine.fill('');
+      await montant.fill('10,005');
+      await enregistrer.click();
+      await expect(refus).toHaveText(REFUS_MONTANT);
+      expect(ecritures.length).toBe(appelsAvant + 2);
       expect(await regularisationsDeK4()).toHaveLength(1);
 
       // P, positive, mois d'origine du dernier arrêté ; N2, négative qui laisse le montant dû positif : sans alerte.

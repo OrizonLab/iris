@@ -115,7 +115,7 @@ export const aRegularisationNegative = (r: ReleveCommercial): boolean => r.regul
 // R-1104-3 (d) de l'avis sur #1104, phrase du § 3.5 du cadrage d'I-2b, reprise mot pour mot.
 export const TEXTE_RETENUE = 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.';
 // R-1104-3 (d), rappel de la prescription : texte rédigé par Claude Code, soumis à l'avis de l'expert-comptable.
-export const TEXTE_PRESCRIPTION = 'L’action en paiement ou en répétition du salaire se prescrit par trois ans (C. trav. L. 3245-1).';
+export const TEXTE_PRESCRIPTION = 'L’action en paiement ou en répétition du salaire se prescrit par trois ans à compter du jour où celui qui l’exerce a connu ou aurait dû connaître les faits lui permettant de l’exercer (C. trav. L. 3245-1).';
 export const TEXTE_MOIS_ORIGINE_INVALIDE = 'Mois d’origine attendu au format MM-AAAA.';
 
 // Mois saisi « MM-AAAA » → clé AAAA-MM attendue par l'API ; vide → null ; autre → undefined (refusé par l'écran).

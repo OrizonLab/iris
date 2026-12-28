@@ -229,12 +229,13 @@ test('chantiers proposés pour une régularisation : affaires du mois, sans mont
   assert.deepEqual(chantiersDuReleve(releveAvec([regularisation(10)])), [], 'relevé sans affaire : aucun chantier');
 });
 
-// Textes de la saisie, mot pour mot : R-1104-3 (d) de l'avis sur #1104 (/home/user/travail-expert-1104/avis-1104.md, § 3.5 et § 7 :
+// Textes de la saisie, mot pour mot : R-1104-3 (d) de l'avis sur #1104 (commentaire 8152943374 de #1104, § 3.5 et § 7 :
 // « Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants. », apostrophe typographique de
-// l'écran) ; rappel de la prescription (même réserve, texte rédigé par Claude Code, soumis à l'avis de l'expert-comptable) ; refus
-// de l'écran pour un mois d'origine mal saisi (consigne de Claude Code au rédacteur des tests).
+// l'écran) ; rappel de la prescription (même réserve ; texte de Claude Code complété du point de départ recommandé par l'avis de
+// l'expert-comptable sur #1112, L. 3245-1 lu sur code.travail.gouv.fr) ; refus de l'écran pour un mois d'origine mal saisi
+// (consigne de Claude Code au rédacteur des tests).
 test('textes de la saisie des régularisations, mot pour mot : retenue, prescription, mois d’origine mal saisi', () => {
   assert.equal(TEXTE_RETENUE, 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.');
-  assert.equal(TEXTE_PRESCRIPTION, 'L’action en paiement ou en répétition du salaire se prescrit par trois ans (C. trav. L. 3245-1).');
+  assert.equal(TEXTE_PRESCRIPTION, 'L’action en paiement ou en répétition du salaire se prescrit par trois ans à compter du jour où celui qui l’exerce a connu ou aurait dû connaître les faits lui permettant de l’exercer (C. trav. L. 3245-1).');
   assert.equal(TEXTE_MOIS_ORIGINE_INVALIDE, 'Mois d’origine attendu au format MM-AAAA.');
 });

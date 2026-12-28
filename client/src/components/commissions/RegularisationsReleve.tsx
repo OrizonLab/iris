@@ -130,7 +130,7 @@ function Saisie({ releve, fuseau, edition, retour }: { releve: ReleveCommercial;
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          Mois d’origine (facultatif, mois arrêté)
+          Mois d’origine (facultatif, mois arrêté ou réputé arrêté)
           <input className="form-input" inputMode="numeric" placeholder="MM-AAAA" value={champs.moisOrigine} onChange={changer('moisOrigine')} />
         </label>
         <div className="sm:col-span-2">
@@ -153,7 +153,7 @@ export function RegularisationsReleve({ releve, fuseau, note, edition }: {
       <ul className="space-y-1">
         {releve.regularisations.map((g) => (
           <li key={g.id} className={g.annulation ? 'text-gray-400' : 'text-gray-700'}>
-            <span className="whitespace-nowrap font-semibold">{fmtEuroCentime(g.montant)}</span> le {jourFrancais(g.jour)} : {g.motif}
+            <span className="whitespace-nowrap font-semibold">{fmtEuroCentime(g.montant)}</span>{g.annulation && ' (annulée, non comptée)'} le {jourFrancais(g.jour)} : {g.motif}
             {g.moisOrigine && <> (mois d’origine {libelleMois(g.moisOrigine)})</>}
             {g.chantier && <> ; chantier {g.chantier.nom}</>}
             <span className="text-xs text-gray-400"> ; saisie par {g.auteur} le {formatCompanyDateTime(g.creeLe, fuseau)}</span>
