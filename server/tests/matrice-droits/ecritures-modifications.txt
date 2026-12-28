@@ -3729,7 +3729,7 @@ SA | POST /api/planning/events | chantierId=chantier-tech-branche-resp | défaut
 SA | POST /api/planning/events | chantierId=chantier-termine | défaut, corps affectation du chantier | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/events | typeEventId=type-planning | défaut, corps événement libre | 201 écrit (PlanningEvent,_PlanningEventIntervenants)
 SA | POST /api/planning/types | — | défaut, corps libellé et couleur | 201 écrit (PlanningEventType)
-SA | POST /api/plans-commerciaux | — | défaut, corps nom et première version du jour | 201 écrit (JournalAdministration,PlanCommercial,VersionPlanCommercial)
+SA | POST /api/plans-commerciaux | — | défaut, corps nom et première version du lendemain | 201 écrit (JournalAdministration,PlanCommercial,VersionPlanCommercial)
 SA | POST /api/plans-commerciaux/:id/versions | plan-commercial | défaut, corps version à venir | 201 écrit (JournalAdministration,VersionPlanCommercial)
 SA | POST /api/plans-commerciaux/attributions | — | défaut, corps plan du jeu à AD-COM, à venir | 201 écrit (AttributionPlanCommercial,JournalAdministration)
 SA | POST /api/users | — | défaut, corps compte commercial | 201 écrit (JournalAdministration,User)

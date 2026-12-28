@@ -1166,6 +1166,7 @@ CLE-TOUS-SCOPES | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 
 CLE-TOUS-SCOPES | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/users/:id/role | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | POST /api/achats | — | défaut | 401 « Session expirée ou invalide »

@@ -468,8 +468,10 @@ if (!TEST_DATABASE_URL) {
       // remplacement en cours de période, mêmes gardes, session seulement, aucune route /api/v1), plus les 9 routes des plans
       // commerciaux versionnés (lot I-1a, #1080 : liste, « mon plan », création, nom et activation, nouvelle version et sa suppression,
       // attribution et sa suppression, réglages des commissions ; lecture de l'administration, « mon plan » des commerciaux, écriture
-      // du super administrateur seul, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 281, 'routes de session de la table de D1a-1');
+      // du super administrateur seul, session seulement, aucune route /api/v1), plus PATCH /api/users/:id/fin-contrat (sous-lot
+      // I-2a-1, #1080, Q-I-16 : date de fin du contrat d'un commercial, super administrateur seul, session seulement, aucune route
+      // /api/v1).
+      assert.equal(routesSession.length, 282, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

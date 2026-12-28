@@ -527,6 +527,12 @@ AC | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 « 
 AC | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AC | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+AC | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AC | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 AC | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -1509,6 +1515,12 @@ AD | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 400 val
 AD | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 400 validation-avant-droit
 AD | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 400 validation-avant-droit
 AD | PATCH /api/users/:id/est-commercial | inexistant | défaut | 400 validation-avant-droit
+AD | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+AD | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 400 validation-avant-droit
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 400 validation-avant-droit
 AD | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 400 validation-avant-droit
@@ -2491,6 +2503,12 @@ AD-COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 400
 AD-COM | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/users/:id/est-commercial | inexistant | défaut | 400 validation-avant-droit
+AD-COM | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+AD-COM | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 400 validation-avant-droit
 AD-COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 400 validation-avant-droit
@@ -3102,6 +3120,7 @@ ANONYME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Authe
 ANONYME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/users/:id/role | inexistant | défaut | 401 « Authentification requise »
 ANONYME | POST /api/achats | — | défaut | 401 « Authentification requise »
@@ -3754,6 +3773,12 @@ AT | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 « 
 AT | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+AT | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+AT | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 AT | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 AT | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -4736,6 +4761,12 @@ COM | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 «
 COM | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+COM | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+COM | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 COM | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 COM | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -5718,6 +5749,12 @@ CPT | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 «
 CPT | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+CPT | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 CPT | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -6700,6 +6737,12 @@ CPT-FINANCE | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut 
 CPT-FINANCE | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+CPT-FINANCE | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CPT-FINANCE | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -7682,6 +7725,12 @@ CT | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 « 
 CT | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+CT | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 CT | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -8664,6 +8713,12 @@ CT-N1 | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 
 CT-N1 | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+CT-N1 | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 CT-N1 | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -9646,6 +9701,12 @@ DC | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 « 
 DC | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+DC | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+DC | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DC | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 DC | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -10257,6 +10318,7 @@ DESACTIVE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 COMPTE
 DESACTIVE | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/actif | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/users/:id/role | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | POST /api/achats | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10909,6 +10971,12 @@ DIR | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 400 va
 DIR | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 400 validation-avant-droit
 DIR | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 400 validation-avant-droit
 DIR | PATCH /api/users/:id/est-commercial | inexistant | défaut | 400 validation-avant-droit
+DIR | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+DIR | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 400 validation-avant-droit
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 400 validation-avant-droit
 DIR | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 400 validation-avant-droit
@@ -11520,6 +11588,7 @@ JETON-INVALIDE | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 �
 JETON-INVALIDE | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/users/:id/role | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | POST /api/achats | — | défaut | 401 « Session expirée ou invalide »
@@ -12177,6 +12246,12 @@ RESP | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 �
 RESP | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+RESP | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 RESP | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -13159,6 +13234,12 @@ RESP-SANS-BRANCHE | PATCH /api/users/:id/est-commercial | compte-superadmin | d�
 RESP-SANS-BRANCHE | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+RESP-SANS-BRANCHE | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -14141,6 +14222,12 @@ SA | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 400 val
 SA | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/est-commercial | inexistant | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 400 validation-avant-droit
+SA | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 400 validation-avant-droit
 SA | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 400 validation-avant-droit
@@ -14752,6 +14839,7 @@ SUPPRIME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Comp
 SUPPRIME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/users/:id/role | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15033,6 +15121,7 @@ SYSTEME | PATCH /api/plans-commerciaux/:id | inexistant | défaut | 401 « Compt
 SYSTEME | PATCH /api/users/:id/acces-finance | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/actif | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/est-commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/responsable-hierarchique | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/users/:id/role | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | POST /api/achats | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15685,6 +15774,12 @@ TECH | PATCH /api/users/:id/est-commercial | compte-superadmin | défaut | 403 �
 TECH | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+TECH | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 TECH | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »
@@ -16667,6 +16762,12 @@ TECH-SANS-FICHE | PATCH /api/users/:id/est-commercial | compte-superadmin | déf
 TECH-SANS-FICHE | PATCH /api/users/:id/est-commercial | compte-systeme | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/users/:id/est-commercial | compte-technicien | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/users/:id/est-commercial | inexistant | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | compte-administrateur | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | compte-commercial | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | compte-superadmin | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | compte-systeme | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | compte-technicien | défaut | 403 « Accès réservé au super administrateur »
+TECH-SANS-FICHE | PATCH /api/users/:id/fin-contrat | inexistant | défaut | 403 « Accès réservé au super administrateur »
 TECH-SANS-FICHE | PATCH /api/users/:id/responsable-hierarchique | compte-administrateur | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/users/:id/responsable-hierarchique | compte-commercial | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | PATCH /api/users/:id/responsable-hierarchique | compte-superadmin | défaut | 403 « Accès réservé aux administrateurs »

@@ -330,6 +330,10 @@ export const ROUTES_SESSION = {
   'PUT /api/users/:id/permissions': A('compte'),
   'PATCH /api/users/:id/acces-finance': A('compte', VAD),
   'PATCH /api/users/:id/actif': A('compte', VAD),
+  // Sous-lot I-2a-1 (#1080, Q-I-16) : date de fin du contrat, super administrateur seul (requireSuperAdmin avant le
+  // gestionnaire). Le corps vide répond 400 (dateFinContrat attendue) avant le 404 du compte et le refus « à soi-même »
+  // (403) du gestionnaire : (a) marquée validation-avant-droit.
+  'PATCH /api/users/:id/fin-contrat': A('compte', VAD),
   // --- Équipes et fiches intervenant ---
   'GET /api/commerciaux': L(),
   'GET /api/conducteurs': L(),

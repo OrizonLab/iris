@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
   AIDE_DATE_EFFET, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION, MENTION_VERSION, TEXTE_SANS_CALCUL, alertesFaitGenerateur,
-  baremeLisible, enVigueur, etatVersion, montantLisible, tauxLisible, versionDeReference, versionsAVenirUtiles, type MonPlan, type VersionPlan,
+  baremeLisible, enVigueur, etatVersion, lendemain, montantLisible, tauxLisible, versionDeReference, versionsAVenirUtiles, type MonPlan, type VersionPlan,
 } from '../src/lib/plansCommerciaux.ts';
 
 // Lot (i), sous-lot I-1b (écrans des plans commerciaux) : cadrage sur #1080, commentaire 8119647535 (version 1) et commentaire
@@ -29,12 +29,16 @@ const plan = (id: string) => ({ id, nom: `TEST ${id}` });
 // disponible. » (apostrophe typographique de l'écran). Lecture écartée : le texte d'avant le lot, « Aucune commission : aucun plan
 // commercial attribué. », faux dès qu'un plan est attribué (#1082).
 // Cadrage v2, B4 : mention de la règle 14 au formulaire d'attribution, et son extension au formulaire de nouvelle version.
-// Cadrage v2, M8 (avis de l'expert-comptable, § 5.3) : aide sur la date d'effet.
+// Cadrage v2, M8 (avis de l'expert-comptable, § 5.3) : aide sur la date d'effet, remplacée au sous-lot I-2a-1 par le texte de la
+// réserve A de l'avis de l'expert-comptable du 27-12-2026 (cadrage d'I-2a, version 1, #1080 commentaire 8133709552, règle 1 :
+// « Une date au premier jour d'un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure)
+// évite de changer les objectifs et les primes d'un mois déjà commencé. », apostrophes typographiques à l'écran). Lecture écartée :
+// le texte d'I-1b, « … évite deux versions dans un même mois. ».
 test('textes des plans commerciaux : texte transitoire sans calcul, mentions de la règle 14 (attribution et version) et aide de la date d’effet, mot pour mot du cadrage v2', () => {
   assert.equal(TEXTE_SANS_CALCUL, 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.');
   assert.equal(MENTION_ATTRIBUTION, 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.');
   assert.equal(MENTION_VERSION, 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.');
-  assert.equal(AIDE_DATE_EFFET, 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure) évite deux versions dans un même mois.');
+  assert.equal(AIDE_DATE_EFFET, 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.');
   for (const texte of [TEXTE_SANS_CALCUL, MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET]) {
     assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
     assert.ok(!/aucun plan commercial attribué/i.test(texte), `${texte} : plus « aucun plan commercial attribué »`);
@@ -43,6 +47,26 @@ test('textes des plans commerciaux : texte transitoire sans calcul, mentions de 
   assert.deepEqual(LIBELLES_ETAT_VERSION, { EN_VIGUEUR: 'En vigueur', A_VENIR: 'À venir', PASSEE: 'Passée' });
   // Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent (Q-I-1 : « Règles actuelles »).
   assert.deepEqual(CHAMPS_MONTANTS_VERSION.map(([cle]) => cle), ['objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif']);
+});
+
+// --- Date d'effet proposée : le lendemain (sous-lot I-2a-1) ---
+
+// Réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain » ; cadrage d'I-2a, version 1, règle 1 : « Formulaires :
+// date proposée […] au lendemain ». Les formulaires partent du jour de la société (AAAA-MM-JJ rendu par le serveur). Écarte : un
+// lendemain sans retenue de fin de mois ou d'année (« 2027-01-32 ») ; un mois de février de 29 jours en année commune, ou de 28 en
+// année bissextile ; un jour lu au fuseau du processus (Pacific/Gambier sous test:unit), qui décalerait d'un jour.
+test('lendemain d’un jour de la société : fin de mois, fin de février en année commune et bissextile, fin d’année, jour ordinaire', () => {
+  for (const [jour, attendu] of [
+    ['2027-01-14', '2027-01-15'],
+    ['2027-01-31', '2027-02-01'],
+    ['2027-04-30', '2027-05-01'],
+    ['2027-02-28', '2027-03-01'],
+    ['2028-02-28', '2028-02-29'],
+    ['2028-02-29', '2028-03-01'],
+    ['2026-12-31', '2027-01-01'],
+    ['2027-03-27', '2027-03-28'],
+    ['2027-10-30', '2027-10-31'],
+  ]) assert.equal(lendemain(jour), attendu, jour);
 });
 
 // --- Alerte de la règle 2 au changement du fait générateur ---

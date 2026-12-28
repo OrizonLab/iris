@@ -349,13 +349,14 @@ const CORPS = {
   'PUT /api/parametres/remuneration': (_cible, d) => [{ nom: 'barèmes relus, libellé changé', corps: () => ({ ...d.remuneration, libelleBaremeReduit: 'TEST Barème réduit de la matrice' }) }],
   // --- Plans commerciaux versionnés (lot I-1a, #1080 ; réponses de Nelson du 27-12-2026, Q-I-1 « versions datées » ; écriture
   // du super administrateur seul). Dates en JJ-MM-AAAA au jour de la société, lu au moment du cas. Création d'un plan avec sa
-  // première version du jour ; renommage du plan du jeu de données (écrit), et sa désactivation, refusée tant qu'il est attribué
+  // première version du lendemain (sous-lot I-2a-1 : réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain » ;
+  // le jour même est refusé) ; renommage du plan du jeu de données (écrit), et sa désactivation, refusée tant qu'il est attribué
   // (attribution du jour à AD-COM : 409) ; nouvelle version dans dix jours (le jeu n'en porte qu'au jour même et dans cinq jours) ;
   // attribution du plan à AD-COM dans sept jours (le jeu lui retire le plan dans trois jours : l'attribution change, donc s'écrit).
   // Barème standard d'une seule tranche, sans plafond, comme le jeu, et barème réduit vide (un tableau est exigé) ; les montants
   // absents valent zéro. Les montants sont prouvés par
   // plans-commerciaux.test.mjs, et non par cette matrice. ---
-  'POST /api/plans-commerciaux': () => [{ nom: 'nom et première version du jour', corps: () => ({ nom: 'TEST Plan commercial créé par la matrice', version: { dateEffet: jourSociete(0), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }) }],
+  'POST /api/plans-commerciaux': () => [{ nom: 'nom et première version du lendemain', corps: () => ({ nom: 'TEST Plan commercial créé par la matrice', version: { dateEffet: jourSociete(1), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }) }],
   'PATCH /api/plans-commerciaux/:id': () => [
     { nom: 'nom', corps: () => ({ nom: 'TEST Plan commercial matrice renommé' }) },
     { nom: 'actif=non, plan attribué', s: true, corps: () => ({ actif: false }) },

@@ -1,4 +1,4 @@
-import { peutEtreAussiCommercial } from '../roles';
+import { peutEtreAussiCommercial } from './droits';
 import { jourFrancais } from './dateFormatting';
 
 // Date de fin du contrat d'un commercial, préavis compris (lot (i), sous-lot I-2a-1 ; réponse de Nelson du 27-12-2026 à Q-I-16,

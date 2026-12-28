@@ -10,8 +10,9 @@
 //    par les 16 comptes sur CHAQUE CIBLE RÉELLE de leur famille, et non plus sur un identifiant inexistant (cadrage
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
-//  - les 24 routes (a) marquées validation-avant-droit (21 avec une famille de cibles, dont l'abandon d'un brouillon de facture
-//    d'échéance depuis le lot CR-S2, et la saisie et l'annulation d'une transmission notée hors d'Iris depuis le lot K-2d ;
+//  - les 25 routes (a) marquées validation-avant-droit (22 avec une famille de cibles, dont l'abandon d'un brouillon de facture
+//    d'échéance depuis le lot CR-S2, la saisie et l'annulation d'une transmission notée hors d'Iris depuis le lot K-2d, et la
+//    date de fin du contrat d'un compte depuis le sous-lot I-2a-1 ;
 //    POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
@@ -158,6 +159,14 @@ const CORPS = {
   'PATCH /api/users/:id/acces-finance': () => [
     { nom: 'accesFinance=oui', corps: () => ({ accesFinance: true }) },
     { nom: 'accesFinance=non', corps: () => ({ accesFinance: false }) },
+  ],
+  // Date de fin du contrat (sous-lot I-2a-1, #1080, Q-I-16) : une date, et la date vide (effacement). Le corps vide répond 400 ;
+  // ces deux corps gardent sur les cibles réelles les refus du gestionnaire (son propre compte : 403 ; commercial actif : 400 ;
+  // date vide d'un compte qui a eu un plan : 400 ; compte système : 404) et les écritures (date posée, effacée).
+  'PATCH /api/users/:id/fin-contrat': () => [
+    // Le nom de la variante ne porte pas la date : aucune ligne de la référence ne porte de nombre hors des codes de réponse.
+    { nom: 'dateFinContrat=date', corps: () => ({ dateFinContrat: '31-01-2028' }) },
+    { nom: 'dateFinContrat=vide', corps: () => ({ dateFinContrat: null }) },
   ],
   // Fiche intervenant reliée à un compte technicien actif sans fiche.
   'PUT /api/intervenants/:id/compte': (_cible, d) => [{ nom: 'compte=TECH-SANS-FICHE', corps: () => ({ userId: d.comptes['TECH-SANS-FICHE'].id }) }],
@@ -429,9 +438,12 @@ if (!TEST_DATABASE_URL) {
     // /api/plans-commerciaux/:id/versions/:versionId) et celle d'une attribution (DELETE /api/plans-commerciaux/attributions/:id),
     // super administrateur seul, rejoignent les (b), 23 ; leurs cibles réelles : l'élément du jour (409, en vigueur) et l'élément à
     // venir (écrit, avec son entrée au journal d'administration).
-    testPrepare('périmètre : les 23 routes (b) et les 24 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
+    // Sous-lot I-2a-1 (#1080, Q-I-16) : la date de fin du contrat d'un compte (PATCH /api/users/:id/fin-contrat, super
+    // administrateur seul) lit son corps avant le compte et le refus « à soi-même » du gestionnaire : 25 routes marquées, dont 22
+    // avec une famille.
+    testPrepare('périmètre : les 23 routes (b) et les 25 routes marquées validation-avant-droit, chacune avec ses cibles réelles et, pour une route marquée, un corps valide pour chaque cible', () => {
       assert.equal(ROUTES_B.length, 23, `routes (b) : ${ROUTES_B.join(', ')}`);
-      assert.equal(ROUTES_MARQUEES.length, 24, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
+      assert.equal(ROUTES_MARQUEES.length, 25, `routes marquées : ${ROUTES_MARQUEES.join(', ')}`);
       assert.deepEqual(ROUTES_MARQUEES.filter((route) => !ROUTES_SESSION[route].famille).sort(), Object.keys(CIBLE_DU_CORPS).sort(), 'routes marquées sans famille : la cible est portée par le corps');
       assert.deepEqual(Object.keys(CORPS).sort(), [...ROUTES_MARQUEES].sort(), 'un corps valide pour chaque route marquée, et pour elles seules');
       assert.deepEqual(ROUTES_B.filter((route) => !ROUTES_SESSION[route].famille), [ROUTE_MENTIONS], 'seule route (b) sans famille : la publication des mentions légales');
