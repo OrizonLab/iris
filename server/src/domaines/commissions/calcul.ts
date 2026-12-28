@@ -26,11 +26,12 @@ import { bornesMois } from './moisCommission';
 //   somme des CA nets ; objectif de marge sur S + R, sans effet quand le fait générateur est la commande ; prime de suivi si le
 //   mois est marqué (PrimeMensuelleCommercial, même clé). Un objectif nul n'est jamais atteint d'office (comportement actuel).
 // - Montant dû : arrondi au centime, moitié vers le haut, du total exact du mois, primes comprises ; parts indicatives non
-//   arrondies (B1). Tous les mois sont recalculés à chaque lecture avec les réglages actuels : montants indicatifs, ni paie ni
-//   charge à payer avant l'arrêté (I-2b).
+//   arrondies (B1). Tous les mois sont recalculés à chaque lecture avec les réglages actuels : montants indicatifs, ni arrêtés
+//   ni versés en paie avant l'arrêté (I-2b). L'arrêté ne décide pas de la charge à payer, qui suit le fait générateur passé
+//   (avis de l'expert-comptable sur #1096, R-1096-2 : BOI-BIC-CHG-40-40-10, § 190).
 // ---------------------------------------------------------------------------
 
-export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture : ils ne valent ni paie ni charge à payer tant que le mois n’est pas arrêté.';
+export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
 export const AVERTISSEMENT_SANS_FAIT_GENERATEUR = 'Le fait générateur des commissions n’est pas réglé (Administration > Plans commerciaux) : aucune commission n’est calculée.';
 
 type Attribution = { planId: string | null; dateEffet: string };
@@ -43,6 +44,9 @@ const nombre = (d: Prisma.Decimal) => d.toNumber();
 // Montant qui peut être masqué au commercial (base de nature marge, totaux qui en dépendent ; calculRoutes.ts).
 const masquable = (d: Prisma.Decimal): number | null => d.toNumber();
 const zero = () => new Prisma.Decimal(0);
+// Précision du total exact du barème (constat R1 de l'audit des montants) : la somme des parts, chacune arrondie à 20 chiffres
+// significatifs, peut tomber juste sous un demi-centime (723,755 € lu 723,75499… €, arrondi à 723,75 €).
+const Exact = Prisma.Decimal.clone({ precision: 60 });
 
 // Version appliquée un jour donné : attribution du commercial en vigueur ce jour (avec un plan), puis version de ce plan.
 function versionDuJour(attributions: readonly Attribution[], versionsParPlan: ReadonlyMap<string, Version[]>, jour: string): Version | null {
@@ -118,7 +122,15 @@ export async function calculerCommissions(cle: string, options: { commercialId?:
       const part = total.gt(0) ? (affaire.baremeReduit ? bareme.reduit : bareme.standard).times(affaire.base).dividedBy(total) : zero();
       return { affaire, version, part };
     });
-    const commission = lignes.reduce((s, l) => s.plus(l.part), zero());
+    // Total exact du barème (Q-I-14, B1) : pour chaque barème, la somme des barème_v(total) × base de chaque affaire, divisée une
+    // seule fois par le total, en précision étendue, et non la somme des parts indicatives (voir Exact).
+    const totalBareme = (reduit: boolean, total: Prisma.Decimal): Prisma.Decimal => {
+      if (!total.gt(0)) return new Exact(0);
+      return comptees.filter((c) => c.affaire.baremeReduit === reduit)
+        .reduce((s, c) => { const b = baremes.get(c.version.id)!; return s.plus(new Exact(reduit ? b.reduit : b.standard).times(c.affaire.base)); }, new Exact(0))
+        .dividedBy(total);
+    };
+    const commission = totalBareme(false, S).plus(totalBareme(true, R));
     const parVersion = [...new Map(comptees.map((c) => [c.version.id, c.version])).values()].map((v) => {
       const sv = comptees.filter((c) => c.version.id === v.id && !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
       const rv = comptees.filter((c) => c.version.id === v.id && c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());

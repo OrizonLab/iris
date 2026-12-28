@@ -17,13 +17,16 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 // - GET /api/commissions/mes-commissions?mois=AAAA-MM : le commercial et l'administrateur « aussi commercial », ses seules lignes,
 //   par affaire (réponse de Nelson du 27-12-2026 à Q-I-9, « Oui, comme aujourd'hui ») ; marge commerciale masquée par la
 //   société (margeCommercialeActive décochée) : le montant reste lu, mais aucune base de nature marge ne lui est rendue, ni les
-//   totaux qui en dépendent, comme sa marge aujourd'hui (M7).
+//   totaux qui en dépendent, comme sa marge aujourd'hui (M7). Limite (choix 8 de #1096, à confirmer) : les montants rendus par
+//   affaire et par version, rapportés à une ligne de CA du même barème ou au barème de « mon plan », redonnent cette base par
+//   le calcul ; le masquage ne la protège pas.
 // ---------------------------------------------------------------------------
 
 type Calcul = Awaited<ReturnType<typeof calculerCommissions>>;
 type LigneCommercial = Calcul['commerciaux'][number];
 
-// Retire, pour le commercial, ce qui redonnerait une marge masquée.
+// Retire, pour le commercial, la base de nature marge et les totaux et bases par version qui en dépendent (M7) ; les montants
+// restent rendus et redonnent cette base par le calcul (limite ci-dessus).
 function sansMargeMasquee(c: LigneCommercial): LigneCommercial {
   const masquer = <T extends { nature: string; base: number | null }>(l: T): T => (l.nature === 'MARGE' ? { ...l, base: null } : l);
   const aMarge = c.lignes.some((l) => l.nature === 'MARGE') || c.sansMontant.some((l) => l.nature === 'MARGE');

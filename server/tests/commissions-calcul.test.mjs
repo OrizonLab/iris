@@ -60,7 +60,7 @@ const REFUS = {
   periode: 'Période invalide (attendu "YYYY-MM").',
 };
 const AVERTISSEMENT = 'Le fait générateur des commissions n’est pas réglé (Administration > Plans commerciaux) : aucune commission n’est calculée.';
-const MENTION = 'Montants indicatifs, recalculés à chaque lecture : ils ne valent ni paie ni charge à payer tant que le mois n’est pas arrêté.';
+const MENTION = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
 // Barèmes des versions (tranches enregistrées comme celles d'I-1a : plafond en euros, null pour la dernière ; taux en %).
 const PROGRESSIF = [{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }];
 const PLAT = (taux) => [{ plafond: null, taux }];
@@ -402,7 +402,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(enAvril.montantDu, 200, '10 % de 2 000,00 €');
     });
 
-    // Q-I-3 : « un jour civil J ou avant compte dans son mois, un jour après J dans le mois suivant ». Cadrage v1 § 3.3 : « Tous les
+    // Q-I-3 ; cadrage v1 § 3.3 : « un jour J ou avant compte dans son mois, un jour après J dans le mois suivant » et « Tous les
     // mois sont ouverts et recalculés à chaque lecture avec les réglages actuels ». Écarte : le jour J compté dans le mois suivant
     // (« strictement avant J ») ; le jour J + 1 gardé dans son mois ; une coupure figée par une lecture précédente.
     test('jour de coupure 20 : le 20 compte dans son mois, le 21 dans le mois suivant ; bornes du 21 du mois précédent au 20 ; une autre coupure réglée ensuite est appliquée à la lecture suivante', async () => {
@@ -462,7 +462,8 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(duCommercial(fevrierCoupe, k).lignes, []);
     });
 
-    // Q-I-3 et Q-I-20 (« objectifs du premier jour du mois de commission ») ; réserve A de l'avis du 27-12-2026, reprise par
+    // Q-I-3 et Q-I-20 (« Ceux du premier jour du mois », lu comme le premier jour du mois de commission) ; réserve A de l'avis du
+    // 27-12-2026, reprise par
     // I-2a-1 : « Une date au premier jour d'un mois de commission (le lendemain du jour de coupure […]) évite de changer les
     // objectifs et les primes d'un mois déjà commencé. » Avec J = 28, le lendemain du 28-02-2027 est le 01-03-2027 : le mois de
     // mars 2027 commence ce jour-là. Écarte : une borne « 29-02-2027 », jour qui n'existe pas, et les objectifs lus ce jour fictif
@@ -852,7 +853,8 @@ if (!TEST_DATABASE_URL) {
     // 20,01 €. Écarte : la somme des parts arrondies (10,01 + 10,01 = 20,02 €) ; la troncature ou l'arrondi au pair des parts
     // (20,00 €). Une affaire de 1 281,05 € à 10 % : 128,105 € → 128,11 €. Écarte : un calcul en nombres binaires (128,105 vaut
     // 128,10499… : 128,10 €), l'arrondi au pair ou la troncature (128,10 €). Barème à plafond décimal (point 3 de l'avis du
-    // 27-12-2026 : « y compris les plafonds des tranches » ; M11 : commissionBaremeProgressif, en flottants, n'est pas réutilisé) :
+    // 27-12-2026, #1080 commentaire 8121940476 : « Calcul en décimal exact, et non sur les nombres JSON des plafonds » ; M11 :
+    // commissionBaremeProgressif, en flottants, n'est pas réutilisé) :
     // 3 % jusqu'à 1 000,10 € puis 6 %, base 1 000,30 € : 30,003 + 0,012 = 30,015 € → 30,02 €. Écarte : le barème en nombres
     // binaires (30,014999… : 30,01 €).
     test('montant dû arrondi une seule fois, au centime, moitié vers le haut, sur le total exact du mois : deux parts de 10,005 € donnent 20,01 € (et non 20,02 €) ; 128,105 € donne 128,11 € (et non 128,10 €) ; un barème à plafond décimal donne 30,02 € (et non 30,01 €)', async () => {
@@ -1028,6 +1030,201 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------
+    // Tests ajoutés par l'audit des montants (premier passage, tête 50e34110) : chacun sépare une règle d'une autre lecture
+    // plausible, nommée en commentaire ; R1 : constat bloquant du même audit.
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // R1 (B1 du cadrage v2 : « le montant dû est l'arrondi au centime du total exact du commercial pour le mois »). Barème 5 %
+    // jusqu'à 10 000,00 € puis 7 % ; affaires de 1 508,00 €, 7 876,00 € et 3 812,50 € ; S = 13 196,50 ; total exact
+    // 500 + 7 % × 3 196,50 = 723,755 € → 723,76 €. Écarte : la somme des parts, chacune arrondie à 20 chiffres significatifs
+    // (723,75499999999999999 €, arrondi à 723,75 €), quel que soit l'ordre des affaires.
+    test('audit R1 : montant dû arrondi sur le total exact du barème, et non sur la somme des parts indicatives (723,755 € donne 723,76 €)', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Total exact');
+      await planDe(k, [['2026-01-01', { baremeStandard: [{ plafond: 10000, taux: 5 }, { plafond: null, taux: 7 }] }]]);
+      for (const [jour, totalHt] of [['2026-09-02', '1508'], ['2026-09-03', '7876'], ['2026-09-04', '3812.50']]) {
+        await poserAffaire({ commercial: k, signeLe: `${jour}T09:00:00.000Z`, totalHt });
+      }
+      const septembre = await pour('2026-09', k);
+      assert.deepEqual([septembre.totaux.baseStandard, septembre.versions[0].baremeStandardDuTotal, septembre.montantDu], [13196.5, 723.755, 723.76]);
+    });
+
+    // Objectifs atteints à l'égalité (comportement actuel : commissions/metier.ts compare par ≥). Vendu 10 000,00 €, achats
+    // 4 000,00 € : CA 10 000 = objectif de CA, marge 6 000 = objectif de marge ; 600 + 300 + 200 = 1 100,00 €. Écarte : un objectif
+    // « dépassé » (>) : 600,00 €, 800,00 € ou 900,00 €.
+    test('audit : objectifs atteints à l’égalité, CA égal à l’objectif de CA et marge égale à l’objectif de marge (1 100,00 €)', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Objectifs à l’égalité');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 10000, primeObjectifCa: 300, objectifMargeMensuel: 6000, primeObjectifMarge: 200 }]]);
+      await poserAffaire({ commercial: k, vendu: 10000, achats: 4000, statut: 'TERMINE', premiereCloture: '2026-09-08' });
+      const septembre = await pour('2026-09', k);
+      assert.deepEqual([septembre.totaux.chiffreAffaires, septembre.totaux.baseStandard, septembre.objectifs.caAtteint, septembre.objectifs.margeAtteinte, septembre.montantDu], [10000, 6000, true, true, 1100]);
+    });
+
+    // Choix 3 de la PR (« Tous les avoirs partiels émis à la date de la lecture sont déduits, même émis après le mois »). Devis de
+    // 10 000,00 € signé en mars, avoir partiel de 1 000,00 € HT émis le 20-04 : mars lu à 900,00 €. Écarte : les seuls avoirs émis au
+    // plus tard le dernier jour du mois (cadrage d'I-2 v1, règle 4 : « ceux émis avant l'arrêté du mois ») : 1 000,00 €.
+    test('audit : un avoir partiel émis après le mois est déduit de la base du mois à la lecture (choix 3), 900,00 € et non 1 000,00 €', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Avoir tardif');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-03-10T09:00:00.000Z', totalHt: 10000 });
+      const f = await poserFacture({ chantierId: a.id, jour: '2026-03-15', ht: 10000, ttc: 12000 });
+      await poserAvoir(f, { jour: '2026-04-20', ht: 1000, ttc: 1200 });
+      const mars = await pour('2026-03', k);
+      assert.deepEqual(mars.lignes.map((l) => [l.base, l.avoirsPartielsHt, l.chiffreAffaires]), [[9000, 1000, 9000]]);
+      assert.equal(mars.montantDu, 900);
+    });
+
+    // Choix 4 de la PR et lecture retenue de Q-I-18 (« seuls les avoirs partiels des factures du chantier réduisent la base ») :
+    // avoirs partiels de 200,00 € (facture du chantier), 500,00 € (facture de l'intervention issue du même devis) et 300,00 €
+    // (facture d'une suite) : base 10 000 − 200 = 9 800 → 980,00 €. Écarte : les avoirs de toutes les factures lues par le paiement
+    // complet (9 000 → 900,00 €).
+    test('audit : avoirs partiels des factures de l’intervention du devis et d’une suite non déduits (choix 4), seuls ceux du chantier le sont (980,00 €)', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Avoirs hors chantier');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-05-04T09:00:00.000Z', totalHt: 10000 });
+      const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
+      const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      await poserAvoir(await poserFacture({ chantierId: a.id, jour: '2026-05-10', ht: 7000, ttc: 8400 }), { jour: '2026-05-12', ht: 200, ttc: 240 });
+      await poserAvoir(await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 3000, ttc: 3600 }), { jour: '2026-05-13', ht: 500, ttc: 600 });
+      await poserAvoir(await poserFacture({ interventionId: suite.id, jour: '2026-05-11', ht: 1000, ttc: 1200 }), { jour: '2026-05-14', ht: 300, ttc: 360 });
+      const mai = await pour('2026-05', k);
+      assert.deepEqual(mai.lignes.map((l) => [l.base, l.avoirsPartielsHt]), [[9800, 200]]);
+      assert.equal(mai.montantDu, 980);
+    });
+
+    // Paiement complet lu sur l'historique daté (cadrage v1 § 3.4 : « lu sur l'historique (émissions, avoirs, règlements et
+    // contre-passations datés) ») : une facture émise le 01-10, annulée par son avoir le 03-11, reste due jusque-là. Écarte : les
+    // factures retenues d'après leur statut actuel, comme soldesFactures (EMISE, REGLEE) : complet le 05-10, compté en octobre.
+    test('audit : paiement complet, une facture émise puis annulée plus tard reste due jusqu’à son avoir d’annulation (03-11), et non ignorée d’après son statut actuel', async () => {
+      await regler('PAIEMENT_COMPLET', null);
+      const k = await nouveauCommercial('Facture annulée tard');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-10-02' });
+      await poserReglement(await poserFacture({ chantierId: a.id, jour: '2026-10-01', ht: 1000, ttc: 1200 }), { jour: '2026-10-05', montant: 1200 });
+      const annulee = await poserFacture({ chantierId: a.id, jour: '2026-10-01', ht: 500, ttc: 600, statut: 'ANNULEE' });
+      await poserAvoir(annulee, { jour: '2026-11-03', ht: 500, ttc: 600, annulation: true });
+      assert.deepEqual((await pour('2026-10', k)).lignes, []);
+      assert.deepEqual((await pour('2026-11', k)).lignes.map((l) => [l.chantierId, l.jourFaitGenerateur, l.base]), [[a.id, '2026-11-03', 1000]]);
+    });
+
+    // Cadrage v2 B2 (M13) : factures de l'intervention issue du même devis comprises. Facture du chantier réglée le 05-10, d'une
+    // suite le 08-10, de l'intervention du devis le 04-11 : complet le 04-11. Écarte : l'intervention du devis oubliée (complet le
+    // 08-10, compté en octobre), que le test « factures de l'intervention issue du même devis et des suites » ne sépare pas (sa
+    // suite est réglée la dernière).
+    test('audit : paiement complet, la facture de l’intervention issue du même devis, réglée la dernière, fixe la date (04-11)', async () => {
+      await regler('PAIEMENT_COMPLET', null);
+      const k = await nouveauCommercial('Intervention du devis réglée tard');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-09-01T09:00:00.000Z', totalHt: 1000, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-10-02' });
+      const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
+      const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      await poserReglement(await poserFacture({ chantierId: a.id, jour: '2026-10-01', ht: 1000, ttc: 1200 }), { jour: '2026-10-05', montant: 1200 });
+      await poserReglement(await poserFacture({ interventionId: suite.id, jour: '2026-10-03', ht: 250, ttc: 300 }), { jour: '2026-10-08', montant: 300 });
+      await poserReglement(await poserFacture({ interventionId: duDevis.id, jour: '2026-10-04', ht: 500, ttc: 600 }), { jour: '2026-11-04', montant: 600 });
+      assert.deepEqual((await pour('2026-10', k)).lignes, []);
+      assert.deepEqual((await pour('2026-11', k)).lignes.map((l) => [l.chantierId, l.jourFaitGenerateur]), [[a.id, '2026-11-04']]);
+    });
+
+    // Choix 2 de la PR (« Un reste dû ≤ 0 vaut réglé (trop-perçu compris) ») : facture réglée en entier le 05-10, avoir partiel de
+    // 100,00 € HT (120,00 € TTC) le 10-10, clôture le 20-10 : reste dû − 120,00 €, complet le 20-10 ; base 1 000 − 100 = 900 → 90,00 €.
+    // Écarte : un reste dû exactement nul (cadrage v2 : « reste dû nul ») : jamais complet.
+    test('audit : paiement complet, un trop-perçu après un avoir partiel vaut réglé (choix 2) ; compté au jour de la clôture', async () => {
+      await regler('PAIEMENT_COMPLET', null);
+      const k = await nouveauCommercial('Trop-perçu');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-10-20' });
+      const f = await poserFacture({ chantierId: a.id, jour: '2026-10-01', ht: 1000, ttc: 1200 });
+      await poserReglement(f, { jour: '2026-10-05', montant: 1200 });
+      await poserAvoir(f, { jour: '2026-10-10', ht: 100, ttc: 120 });
+      const octobre = await pour('2026-10', k);
+      assert.deepEqual(octobre.lignes.map((l) => [l.chantierId, l.jourFaitGenerateur, l.base, l.avoirsPartielsHt]), [[a.id, '2026-10-20', 900, 100]]);
+      assert.equal(octobre.montantDu, 90);
+    });
+
+    // Cadrage v2 B2 : « Un règlement compte de sa date jusqu'à sa contre-passation, jours de la société ». Contre-passation à
+    // 22 h 30 UTC le 20-10-2026, soit 00 h 30 à Paris le 21-10 : le règlement compte encore le 20-10, jour de la clôture, où le
+    // paiement est complet (octobre). Écarte : l'instant de la contre-passation lu en UTC (20-10 : complet au règlement du 06-11).
+    test('audit : paiement complet, la contre-passation se date au jour de la société (00 h 30 à Paris le 21-10) : complet à la clôture du 20-10, en octobre', async () => {
+      await regler('PAIEMENT_COMPLET', null);
+      const k = await nouveauCommercial('Contre-passation fuseau');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-10-20' });
+      const f = await poserFacture({ chantierId: a.id, jour: '2026-10-01', ht: 1000, ttc: 1200 });
+      await poserReglement(f, { jour: '2026-10-10', montant: 1200, contrePasseLe: '2026-10-20T22:30:00.000Z' });
+      await poserReglement(f, { jour: '2026-11-06', montant: 1200 });
+      assert.deepEqual((await pour('2026-10', k)).lignes.map((l) => [l.chantierId, l.jourFaitGenerateur]), [[a.id, '2026-10-20']]);
+      assert.deepEqual((await pour('2026-11', k)).lignes, []);
+    });
+
+    // Cadrage v1 § 3.4 : « base = marge commerciale réelle (coûts des suites compris) » ; coutsSuites.ts : intervention issue du
+    // devis comptée avec le chantier ; autres interventions de l'affaire hors de la marge. Vendu 10 000 − achats 1 000 − pointage
+    // 10 h × 30 = 300 − intervention du devis 400 − suite 200 + 2 h × 50 = 100 → 8 000 → 800,00 €. Écarte : sans les coûts des suites
+    // ni de l'intervention du devis (8 700 → 870,00 €) ; sans la main-d'œuvre des pointages (8 300 → 830,00 €) ; avec l'autre
+    // intervention (7 001 → 700,10 €).
+    test('audit : marge de la base, main-d’œuvre des pointages et coûts de l’intervention du devis et des suites compris, pas ceux d’une autre intervention (800,00 €)', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Marge et coûts');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-04-01T09:00:00.000Z', totalHt: 10000, vendu: 10000, achats: 1000, statut: 'TERMINE', premiereCloture: '2026-06-09' });
+      const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
+      const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      const autre = await poserIntervention({ chantierId: a.id });
+      const intervenantId = randomUUID();
+      await enReplica(
+        [`INSERT INTO "Intervenant" ("id", "nom", "role", "tauxHoraireCharge") VALUES ($1, $2, 'TECHNICIEN', 30)`, [intervenantId, `TEST Intervenant I2a2 ${suffixe()}`]],
+        [`INSERT INTO "PointageHeure" ("id", "date", "intervenantId", "chantierId", "nbrHeures", "tauxHoraireApplique", "createdById", "updatedById", "updatedAt") VALUES ($1, '2026-05-04T00:00:00.000Z'::timestamp, $2, $3, 10, 30, $4, $4, now())`, [randomUUID(), intervenantId, a.id, secours.id]],
+        ...[[duDevis.id, 400], [suite.id, 200], [autre.id, 999]].map(([interventionId, montant]) => [`INSERT INTO "CoutInterventionAchat" ("id", "interventionId", "fournisseurId", "date", "description", "montantHT", "createdById", "updatedAt") VALUES ($1, $2, $3, '2026-05-05T00:00:00.000Z'::timestamp, 'TEST coût I2a2', $4::numeric, $5, now())`, [randomUUID(), interventionId, fournisseurId, String(montant), secours.id]]),
+        [`INSERT INTO "CoutInterventionHeure" ("id", "interventionId", "intervenantId", "date", "nbrHeures", "tauxHoraireApplique", "createdById", "updatedAt") VALUES ($1, $2, $3, '2026-05-06T00:00:00.000Z'::timestamp, 2, 50, $4, now())`, [randomUUID(), suite.id, intervenantId, secours.id]],
+      );
+      const juin = await pour('2026-06', k);
+      assert.deepEqual(juin.lignes.map((l) => [l.chantierId, l.nature, l.base]), [[a.id, 'MARGE', 8000]]);
+      assert.equal(juin.montantDu, 800);
+    });
+
+    // Cadrage v2 M10 : « Objectif de CA : […] en base marge (vendu) ». Devis signé de 9 000,00 € HT, vendu porté à 10 000,00 €,
+    // achats 5 000,00 €, objectif de CA 9 500,00 € (prime 100,00 €) : 500 + 100 = 600,00 €. Écarte : le CA lu sur le total du devis
+    // dès qu'un devis existe (9 000 < 9 500 : 500,00 €).
+    test('audit : objectif de CA en base marge sur le vendu du chantier (10 000,00 €), et non sur le total HT de son devis (9 000,00 €)', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('CA vendu');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 9500, primeObjectifCa: 100 }]]);
+      await poserAffaire({ commercial: k, signeLe: '2026-02-02T09:00:00.000Z', totalHt: 9000, vendu: 10000, achats: 5000, statut: 'TERMINE', premiereCloture: '2026-07-07' });
+      const juillet = await pour('2026-07', k);
+      assert.deepEqual([juillet.lignes[0].chiffreAffaires, juillet.objectifs.caAtteint, juillet.montantDu], [10000, true, 600]);
+    });
+
+    // Cadrage v2 M5 : « un mois dont le premier jour suit la date de fin n'a ni objectif ni prime » ; fin du contrat le 01-08, premier
+    // jour d'août : objectifs et primes d'août appliqués ; 100 + 50 = 150,00 €. Écarte : « premier jour au plus tôt la fin » (≥) : 100,00 €.
+    test('audit : fin du contrat le premier jour du mois, ce mois garde ses objectifs et primes (150,00 €)', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Départ le 1er', { actif: false, dateFinContrat: new Date('2026-08-01T00:00:00.000Z') });
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10), primeSuiviAdministratif: 50 }]]);
+      await poserAffaire({ commercial: k, signeLe: '2026-08-01T09:00:00.000Z', totalHt: 1000 });
+      await ok(marquer(k, '2026-08'));
+      const aout = await pour('2026-08', k);
+      assert.deepEqual([aout.lignes.length, aout.objectifs.primeSuiviAdministratif, aout.montantDu], [1, 50, 150]);
+    });
+
+    // Règle 6 (commission au commercial du chantier au calcul ; lecture retenue d'I-1c : « La commission suit toujours le commercial
+    // du chantier au calcul »). Devis signé par A (10 %), chantier passé ensuite à B (5 %) : 50,00 € à B, rien à A. Écarte : le
+    // commercial du devis signé (Q-I-2 B lu comme « le commercial se choisit sur le devis ») : 100,00 € à A.
+    test('audit : commission au commercial du chantier, et non à celui du devis signé, quand le chantier change de commercial après la conversion', async () => {
+      await regler('COMMANDE', null);
+      const duDevis = await nouveauCommercial('Commercial du devis');
+      const duChantier = await nouveauCommercial('Commercial du chantier');
+      await planDe(duDevis, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      await planDe(duChantier, [['2026-01-01', { baremeStandard: PLAT(5) }]]);
+      const a = await poserAffaire({ commercial: duDevis, signeLe: '2026-03-03T09:00:00.000Z', totalHt: 1000 });
+      await enReplica([`UPDATE "Chantier" SET "commercialId" = $1 WHERE "id" = $2`, [duChantier.id, a.id]]);
+      const lecture = await calcul('2026-03');
+      assert.deepEqual(duCommercial(lecture, duChantier).lignes.map((l) => [l.chantierId, l.montantIndicatif]), [[a.id, 50]]);
+      assert.deepEqual(duCommercial(lecture, duDevis).lignes, []);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
     // Droits des deux routes de lecture (cadrage v1 § 3.1 ; v2 M1, M7 ; Q-I-9 A)
     // ------------------------------------------------------------------------------------------------------------------
 
@@ -1075,7 +1272,7 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
-    // Q-I-9 A (« le commercial voit ses commissions par affaire ») et cadrage v1 § 3.1 : « ses seules lignes ». Écarte : la réponse de
+    // Q-I-9 (« Oui, comme aujourd'hui ») et cadrage v1 § 3.1 : « ses seules lignes, par affaire (Q-I-9 A) ». Écarte : la réponse de
     // l'administration rendue au commercial ; les affaires d'un autre commercial mêlées aux siennes ; un compte sans affaire ni plan
     // qui recevrait la ligne d'un autre.
     test('isolement : le commercial ne lit que ses lignes, par affaire, ni celles d’un autre commercial ni la liste des comptes ; un commercial sans affaire ni plan lit une réponse vide', async () => {
@@ -1149,6 +1346,28 @@ if (!TEST_DATABASE_URL) {
       }
       const active = (await ok(lireMesCommissions('2026-11', k.auth))).commercial;
       assert.deepEqual([active.lignes.find((l) => l.chantierId === sansDevis.id).base, active.totaux.baseStandard], [1600, 4600], 'marge active : bases lues');
+    });
+
+    // Cadrage v2 M7, affaires listées sans montant (proposé par l'audit des droits de #1096). Chantier sans devis clos (repli de la
+    // commande vers la fin des travaux, nature MARGE), commercial sans plan : affaire « sans plan ». Écarte : la base de marge rendue
+    // au commercial par sansMontant (calculRoutes.ts, sansMargeMasquee : sansMontant non masqué) ; l'administration privée de la base.
+    test('marge masquée : la base de nature marge d’une affaire listée sans montant (sans plan) n’est pas rendue au commercial ; l’administration la lit', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Marge masquée sans plan');
+      const sansDevis = await poserAffaire({ commercial: k, vendu: 2000, achats: 400, statut: 'TERMINE', premiereCloture: '2026-11-05' });
+      await ok(appeler('put', '/parametres', { margeCommercialeActive: false }));
+      try {
+        const lecture = (await ok(lireMesCommissions('2026-11', k.auth))).commercial;
+        assert.deepEqual(lecture.lignes, []);
+        assert.deepEqual(lecture.sansMontant.map((l) => [l.chantierId, l.nature, l.motif, l.base]), [[sansDevis.id, 'MARGE', 'SANS_PLAN', null]]);
+        assert.deepEqual([lecture.totaux.baseStandard, lecture.totaux.baseReduite, lecture.montantDu], [null, null, 0]);
+        const admin = await pour('2026-11', k, auth('AD'));
+        assert.deepEqual(admin.sansMontant.map((l) => [l.chantierId, l.base]), [[sansDevis.id, 1600]]);
+      } finally {
+        await ok(appeler('put', '/parametres', { margeCommercialeActive: true }));
+      }
+      const active = (await ok(lireMesCommissions('2026-11', k.auth))).commercial;
+      assert.deepEqual(active.sansMontant.map((l) => l.base), [1600], 'marge active : base lue');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
