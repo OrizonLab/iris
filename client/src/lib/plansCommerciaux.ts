@@ -37,9 +37,9 @@ export const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant :
 // Règle 14 du cadrage (avis de l'expert-comptable), étendue aux versions datées (choix par défaut, à confirmer).
 export const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 export const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-// Réserve A de l'avis de l'expert-comptable du 27-12-2026 sur I-1a et I-1b (texte de l'avis, repris tel quel ; sous-lot I-2a-1) :
-// depuis Q-I-20 (objectifs du premier jour du mois), une date au premier jour d'un mois de commission évite de changer les
-// objectifs et les primes d'un mois commencé.
+// Réserve A de l'avis de l'expert-comptable du 27-12-2026 sur I-1a et I-1b (texte de l'avis, repris tel quel ; sous-lot I-2a-1).
+// L'avis le justifiait par les objectifs du dernier jour du mois ; Q-I-20 (objectifs du premier jour) a remplacé cette règle
+// depuis : le texte est à revoir par le nouvel avis qui lèvera la réserve (#1084).
 export const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
 
 // Lendemain d'un jour AAAA-MM-JJ : date d'effet proposée, et la plus proche admise (réponse de Nelson du 27-12-2026 à Q-I-15,

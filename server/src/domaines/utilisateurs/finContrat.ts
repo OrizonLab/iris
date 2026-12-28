@@ -17,7 +17,8 @@ import { jourSociete } from '../plansCommerciaux/metier';
 //   soi-même » des plans, choix 8 de #1081) : un autre compte le fait ;
 // - ensuite, seul le super administrateur la modifie (PATCH /api/users/:id/fin-contrat), jamais la sienne, tant que le compte
 //   est désactivé ou hors des commerciaux ;
-// - elle est effacée quand le compte redevient actif et commercial (les deux), et non au seul retour de l'un des deux ;
+// - elle est effacée quand le compte redevient actif et commercial (les deux), et non au seul retour de l'un des deux ; un compte
+//   qui a eu un plan ne se rend pas lui-même aux commerciaux tant que sa date est posée (403) : il effacerait sa propre date ;
 // - chaque changement est journalisé avec celui du compte (domaine DROITS, champ dateFinContrat, en AAAA-MM-JJ).
 // ---------------------------------------------------------------------------
 
@@ -26,6 +27,7 @@ export const REFUS_FIN_CONTRAT_REQUISE = 'Ce compte a eu un plan commercial : sa
 export const REFUS_FIN_CONTRAT_SOI = 'Vous avez eu un plan commercial : un autre compte saisit la date de fin de votre contrat.';
 export const REFUS_FIN_CONTRAT_COMPTE_COMMERCIAL = 'La date de fin du contrat se saisit pour un compte désactivé ou sorti des commerciaux.';
 export const REFUS_FIN_CONTRAT_SOI_MODIFICATION = 'La date de fin de votre propre contrat se modifie par un autre super administrateur.';
+export const REFUS_FIN_CONTRAT_SOI_RETOUR = 'Vous avez eu un plan commercial et la date de fin de votre contrat est posée : un autre compte vous rend aux commerciaux.';
 
 export class RefusFinContrat extends Error {
   constructor(readonly statut: number, message: string) { super(message); }
@@ -76,6 +78,9 @@ export async function appliquerFinContrat<T extends CompteFin>(
     return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: dateColonne(saisie) }, select }) as unknown as Promise<T>;
   }
   if (!commercialActif(avant) && commercialActif(apres) && apres.dateFinContrat) {
+    // Retour de soi-même (marque « aussi commercial » recochée, type commercial pris) : il effacerait sa propre date, ce que le
+    // refus « à soi-même » interdit à la sortie comme à la modification ; un autre compte le fait (audit des droits de #1089).
+    if (req.user?.id === apres.id && await aEuPlanCommercial(tx, apres.id)) throw new RefusFinContrat(403, REFUS_FIN_CONTRAT_SOI_RETOUR);
     return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: null }, select }) as unknown as Promise<T>;
   }
   return apres;

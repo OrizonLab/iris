@@ -68,6 +68,7 @@ const REFUS = {
   finSoi: 'Vous avez eu un plan commercial : un autre compte saisit la date de fin de votre contrat.',
   finCompteCommercial: 'La date de fin du contrat se saisit pour un compte désactivé ou sorti des commerciaux.',
   finSoiModification: 'La date de fin de votre propre contrat se modifie par un autre super administrateur.',
+  finSoiRetour: 'Vous avez eu un plan commercial et la date de fin de votre contrat est posée : un autre compte vous rend aux commerciaux.',
   finAbsente: 'La date de fin du contrat (dateFinContrat) est attendue, ou vide pour la retirer.',
   introuvable: 'Utilisateur introuvable.',
   superAdmin: 'Accès réservé au super administrateur',
@@ -759,6 +760,50 @@ if (!TEST_DATABASE_URL) {
       await ok(marque(sansPlan, false, {}, sansPlan.auth));
       assert.deepEqual(await compteEnBase(sansPlan.id), { role: 'ADMIN', estCommercial: false, actif: true, fin: null });
       await sansEcriture(() => desactiver(comptes.AD, { dateFinContrat: F(30) }, auth('AD')), 400, REFUS.propreCompte, 'désactivation de soi-même : refus existant');
+    });
+
+    // Audit des droits de #1089, R1 (même raison que R1 de l'audit de #1081 : le refus « à soi-même » ne se contourne pas en
+    // décochant puis recochant sa marque) : un compte qui a eu un plan, sorti des commerciaux avec une date par un autre, ne s'y
+    // rend pas lui-même (marque recochée, type commercial pris), ce qui effacerait sa propre date. Écarte : une date effacée par
+    // son titulaire ; un refus étendu à un compte sans plan eu, ou au retour fait par un autre compte ; une écriture avant le refus.
+    test('retour de soi-même parmi les commerciaux après avoir eu un plan, date posée : 403 sans écriture (marque recochée par l’administrateur ou le super administrateur, type commercial pris) ; admis par un autre compte, date effacée ; sans plan eu, admis', async () => {
+      await horsDuPassageDeMinuit();
+      const adCom = await avecPlanEu(await creerCompte('ADMIN', 'AD-COM retour soi', { estCommercial: true }));
+      await ok(marque(adCom, false, { dateFinContrat: F(30) }, auth('SA2')));
+      await sansEcriture(() => marque(adCom, true, {}, adCom.auth), 403, REFUS.finSoiRetour, 'administrateur qui recoche sa propre marque');
+      await sansEcriture(() => changerType(adCom, 'COMMERCIAL', {}, adCom.auth), 403, REFUS.finSoiRetour, 'administrateur qui prend le type commercial');
+      assert.deepEqual(await compteEnBase(adCom.id), { role: 'ADMIN', estCommercial: false, actif: true, fin: J(30) });
+      const saCom = await avecPlanEu(await creerCompte('SUPERADMIN', 'SA-COM retour soi', { estCommercial: true }));
+      await ok(marque(saCom, false, { dateFinContrat: F(31) }, auth('SA2')));
+      await sansEcriture(() => marque(saCom, true, {}, saCom.auth), 403, REFUS.finSoiRetour, 'super administrateur qui recoche sa propre marque');
+      assert.equal((await compteEnBase(saCom.id)).fin, J(31));
+      // Par un autre compte : admis, date effacée.
+      await ok(marque(adCom, true, {}, auth('AD')));
+      assert.deepEqual(await compteEnBase(adCom.id), { role: 'ADMIN', estCommercial: true, actif: true, fin: null });
+      // Sans plan eu, date fournie par lui-même à sa sortie : il revient lui-même, la date s'efface.
+      const sansPlan = await creerCompte('ADMIN', 'AD-COM retour soi sans plan', { estCommercial: true });
+      await ok(marque(sansPlan, false, { dateFinContrat: F(9) }, sansPlan.auth));
+      assert.equal((await compteEnBase(sansPlan.id)).fin, J(9));
+      await ok(marque(sansPlan, true, {}, sansPlan.auth));
+      assert.deepEqual(await compteEnBase(sansPlan.id), { role: 'ADMIN', estCommercial: true, actif: true, fin: null });
+    });
+
+    // Audit des droits de #1089, T1 : un super administrateur n'existe pas pour l'administrateur ni pour le directeur (#239) ; la
+    // règle de la date de fin ne doit pas le révéler. Écarte : un 400 « date exigée » (qui dirait que ce super administrateur a eu
+    // un plan) ou un 403 rendu avant le 404 du compte masqué, sur l'un des trois chemins de sortie ; une écriture.
+    test('administrateur et directeur face à un super administrateur « aussi commercial » qui a eu un plan : 404 « Utilisateur introuvable. » sur la désactivation, la marque et le type, avec ou sans date, comme un compte absent, sans écriture ; absent de la liste', async () => {
+      await horsDuPassageDeMinuit();
+      const saCom = await avecPlanEu(await creerCompte('SUPERADMIN', 'SA-COM masqué', { estCommercial: true }));
+      for (const cle of ['AD', 'DIR']) {
+        for (const corps of [{}, { dateFinContrat: F(3) }]) {
+          await sansEcriture(() => desactiver(saCom, corps, auth(cle)), 404, REFUS.introuvable, `${cle} désactivation ${JSON.stringify(corps)}`);
+          await sansEcriture(() => marque(saCom, false, corps, auth(cle)), 404, REFUS.introuvable, `${cle} marque ${JSON.stringify(corps)}`);
+          await sansEcriture(() => changerType(saCom, 'CONDUCTEUR_TRAVAUX', corps, auth(cle)), 404, REFUS.introuvable, `${cle} type ${JSON.stringify(corps)}`);
+        }
+        await sansEcriture(() => desactiver({ id: randomUUID() }, {}, auth(cle)), 404, REFUS.introuvable, `${cle} compte absent`);
+        assert.ok(!(await ok(appeler('get', '/users', undefined, auth(cle)))).some((u) => u.id === saCom.id), `${cle} : absent de la liste`);
+      }
+      assert.deepEqual(await compteEnBase(saCom.id), { role: 'SUPERADMIN', estCommercial: true, actif: true, fin: null });
     });
 
     // Consigne de Claude Code : « date envoyée hors sortie : ignorée ». Écarte : une date posée sur un compte qui n'est pas un
