@@ -35,8 +35,11 @@ export function moisDuJour(jour: string, jourCoupure: number | null): string {
   return Number(jour.slice(8, 10)) <= jourCoupure ? cle : moisDecale(cle, 1);
 }
 
-// Premier et dernier jour (AAAA-MM-JJ) du mois de commission d'une clé.
+// Premier et dernier jour (AAAA-MM-JJ) du mois de commission d'une clé. Le premier jour est le lendemain du jour J du mois
+// précédent : coupure au 28 et février de 28 jours, c'est le 1er du mois (le « 29 février » n'existe pas).
 export function bornesMois(cle: string, jourCoupure: number | null): { premierJour: string; dernierJour: string } {
   if (jourCoupure === null) return { premierJour: `${cle}-01`, dernierJour: `${cle}-${deuxChiffres(dernierJourDuMois(cle))}` };
-  return { premierJour: `${moisDecale(cle, -1)}-${deuxChiffres(jourCoupure + 1)}`, dernierJour: `${cle}-${deuxChiffres(jourCoupure)}` };
+  const precedent = moisDecale(cle, -1);
+  const premierJour = jourCoupure < dernierJourDuMois(precedent) ? `${precedent}-${deuxChiffres(jourCoupure + 1)}` : `${cle}-01`;
+  return { premierJour, dernierJour: `${cle}-${deuxChiffres(jourCoupure)}` };
 }

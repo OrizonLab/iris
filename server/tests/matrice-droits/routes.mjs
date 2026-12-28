@@ -520,6 +520,14 @@ export const ROUTES_SESSION = {
   'GET /api/stats/fournisseurs': L(),
   'GET /api/stats/types-chantiers': L(),
   'GET /api/stats/commerciaux': L(),
+  // Calcul des commissions en lecture (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, version 1 § 3.1 et version 2, M1, M7) :
+  // session seulement, aucune route /api/v1. La lecture de l'administration (requireAdmin) et celle du commercial ou de
+  // l'administrateur « aussi commercial » (403 « Accès réservé aux commerciaux. » sinon, avant le mois) exigent le paramètre
+  // « mois » (AAAA-MM) : jouées sans lui, elles répondent 400 « Mois de commission invalide » à qui passe leur garde, comme
+  // GET /api/factures/deja-facturee. Leurs montants, leur isolement, la marge masquée et la clé du mois sont éprouvés par
+  // commissions-calcul.test.mjs.
+  'GET /api/commissions': L(),
+  'GET /api/commissions/mes-commissions': L(),
   // Plans commerciaux (lot (i), sous-lot I-1a ; cadrage #1080, réponses de Nelson du 27-12-2026, règle 10 : écritures par le super
   // administrateur, lecture par l'administration, le commercial lit son plan) : session seulement, aucune route /api/v1. La liste
   // (requireAdmin) et « mon plan » (commercial ou « aussi commercial », 403 sinon) sont des lectures. La création d'un plan,
