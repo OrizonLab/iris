@@ -180,6 +180,7 @@ if (!TEST_DATABASE_URL) {
     const idsJournal = async () => new Set((await sql.query('SELECT "id" FROM "JournalAdministration"')).rows.map((r) => r.id));
     const nouvellesEntrees = async (avant) => (await sql.query(`SELECT "id", "domaine", "type", "action", "cibleId", "cibleLibelle", "avant", "apres", "detail", "auteurId", "concerneSuperAdmin" FROM "JournalAdministration" ORDER BY "createdAt", "id"`)).rows
       .filter((e) => !avant.has(e.id)).map(({ id, ...reste }) => reste);
+    const numeroFacture = async (id) => (await sql.query('SELECT "numero" FROM "Facture" WHERE "id" = $1', [id])).rows[0].numero;
     const primesEnBase = async (compte) => (await sql.query(`SELECT "periode", "suiviAdministratif" AS "suivi" FROM "PrimeMensuelleCommercial" WHERE "commercialId" = $1 ORDER BY "periode"`, [compte.id])).rows
       .map((r) => [r.periode, r.suivi]);
 
@@ -525,10 +526,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(mai.lignes, [{
         chantierId: a.id, chantier: a.nom, devis: { id: a.devis.id, numero: a.devis.numero, version: 1 }, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2026-05-12',
         jourPlan: '2026-05-12', nature: 'CA', base: 12000, avoirsPartielsHt: 0, chiffreAffaires: 12000, bareme: 'STANDARD',
+        // Détail de la base (I-2b-1, R-I2-5, R-1100-2 a) : à la commande, le total HT du devis signé (12 000,00 €, et non le
+        // montant vendu du chantier, 13 500,00 €), aucun avoir, ni dépenses ni marge (base CA).
+        detailBase: { vendu: 12000, avoirs: [], depenses: null, marge: null },
         version: { id: plan.versions[0], dateEffet: '2026-01-01', plan: { id: plan.id, nom: plan.nom } }, montantIndicatif: 1200,
       }]);
       assert.deepEqual(mai.sansMontant, []);
-      assert.deepEqual(mai.totaux, { baseStandard: 12000, baseReduite: 0, chiffreAffaires: 12000 });
+      // Poids de la répartition (I-2b-1, R-1100-1) : somme des bases positives de chaque barème.
+      assert.deepEqual(mai.totaux, { baseStandard: 12000, baseReduite: 0, chiffreAffaires: 12000, poidsStandard: 12000, poidsReduit: 0 });
       assert.deepEqual([mai.commission, mai.montantDu], [1200, 1200]);
       assert.deepEqual(mai.commercial, { id: k.id, name: k.name, actif: true });
       assert.equal(mai.superAdmin, false);
@@ -689,13 +694,20 @@ if (!TEST_DATABASE_URL) {
       await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 9000, primeObjectifCa: 400 }]]);
       const m = await poserAffaire({ commercial: k, signeLe: '2026-07-08T09:00:00.000Z', totalHt: 10000 });
       const f1 = await poserFacture({ chantierId: m.id, jour: '2026-07-15', ht: 6000, ttc: 7200 });
-      await poserAvoir(f1, { jour: '2026-07-20', ht: 1500, ttc: 1800 });
+      const avoirPartiel = await poserAvoir(f1, { jour: '2026-07-20', ht: 1500, ttc: 1800 });
       await poserAvoir(f1, { jour: '2026-07-21', ht: 700, ttc: 840, statut: 'BROUILLON' });
       const f2 = await poserFacture({ chantierId: m.id, jour: '2026-07-16', ht: 4000, ttc: 4800, statut: 'ANNULEE' });
       await poserAvoir(f2, { jour: '2026-07-17', ht: 4000, ttc: 4800, annulation: true });
       const juillet = await pour('2026-07', k);
       assert.deepEqual(juillet.lignes.map((l) => [l.chantierId, l.nature, l.base, l.avoirsPartielsHt, l.chiffreAffaires, l.montantIndicatif]), [[m.id, 'CA', 8500, 1500, 8500, 850]]);
-      assert.deepEqual(juillet.totaux, { baseStandard: 8500, baseReduite: 0, chiffreAffaires: 8500 });
+      // Détail de la base (I-2b-1, cadrage d'I-2b v3 § 2.5, R-1100-2 a) : le seul avoir partiel émis, avec son numéro, son jour,
+      // son HT (1 500,00 €, et non son TTC de 1 800,00 €) et sa facture d'origine, émise sur le chantier ; ni le brouillon ni
+      // l'avoir d'annulation.
+      assert.deepEqual(juillet.lignes[0].detailBase, {
+        vendu: 10000, depenses: null, marge: null,
+        avoirs: [{ numero: await numeroFacture(avoirPartiel.id), jour: '2026-07-20', totalHt: 1500, factureOrigine: await numeroFacture(f1.id), origine: 'CHANTIER' }],
+      });
+      assert.deepEqual(juillet.totaux, { baseStandard: 8500, baseReduite: 0, chiffreAffaires: 8500, poidsStandard: 8500, poidsReduit: 0 });
       assert.deepEqual([juillet.objectifs.objectifCaMensuel, juillet.objectifs.caAtteint, juillet.objectifs.primeObjectifCa], [9000, false, 0]);
       assert.equal(juillet.montantDu, 850);
     });
@@ -774,7 +786,8 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(ligne.lignes, [], `cas ${cle} : aucune ligne comptée`);
         assert.deepEqual(ligne.sansMontant.map((l) => [l.chantierId, l.motif, l.base, l.nature]), [[affaires[cle].id, 'SANS_PLAN', 10000, 'MARGE']], `cas ${cle}`);
         assert.ok(!('montantIndicatif' in ligne.sansMontant[0]), `cas ${cle} : aucun montant sur l’affaire sans plan`);
-        assert.deepEqual([ligne.totaux, ligne.commission, ligne.montantDu], [{ baseStandard: 0, baseReduite: 0, chiffreAffaires: 0 }, 0, 0], `cas ${cle}`);
+        assert.deepEqual([ligne.totaux, ligne.commission, ligne.montantDu], [{ baseStandard: 0, baseReduite: 0, chiffreAffaires: 0, poidsStandard: 0, poidsReduit: 0 }, 0, 0], `cas ${cle}`);
+        assert.equal(ligne.sansMontant[0].montantParDifference, null, `cas ${cle} : sans plan, aucun montant par différence (R-1096-3 ne vaut qu'après la date de fin du contrat)`);
       }
       for (const cle of ['e', 'g']) assert.equal(duCommercial(lecture, cas[cle]).objectifs.version, null, `cas ${cle} : aucun plan le 01-09`);
       const f = duCommercial(lecture, cas.f);
@@ -977,10 +990,16 @@ if (!TEST_DATABASE_URL) {
         [[s1.id, 'STANDARD', 8000, 300], [s2.id, 'STANDARD', -2000, 0], [r1.id, 'REDUIT', 5000, 80], [r2.id, 'REDUIT', -1000, 0]].sort());
       assert.deepEqual(x.versions.map((v) => [v.version.id, v.baseStandard, v.baseReduite, v.baremeStandardDuTotal, v.baremeReduitDuTotal, v.part]), [[plan.versions[0], 6000, 4000, 300, 80, 380]]);
       assert.deepEqual([x.totaux.baseStandard, x.totaux.baseReduite, x.commission, x.montantDu], [6000, 4000, 380, 380]);
+      // Poids rendus (I-2b-1, R-1100-1 : « poids de la répartition (somme des bases positives de chaque barème, P standard et P
+      // réduit, et de chaque version) ») : 8 000 et 5 000. Écarte : les totaux S et R (6 000 et 4 000) ; un poids commun (13 000).
+      assert.deepEqual([x.totaux.poidsStandard, x.totaux.poidsReduit], [8000, 5000]);
+      assert.deepEqual(x.versions.map((v) => [v.poidsStandard, v.poidsReduit]), [[8000, 5000]]);
       const y = duCommercial(lecture, n);
       assert.deepEqual(y.lignes.map((l) => [l.chantierId, l.bareme, l.base, l.montantIndicatif]).sort(),
         [[t1.id, 'STANDARD', 4000, 200], [t2.id, 'REDUIT', 1000, 0], [t3.id, 'REDUIT', -1500, 0]].sort());
       assert.deepEqual([y.totaux.baseStandard, y.totaux.baseReduite, y.commission, y.montantDu], [4000, -500, 200, 200]);
+      // Poids réduit : la seule base réduite positive (1 000), et non R (− 500) ni 0.
+      assert.deepEqual([y.totaux.poidsStandard, y.totaux.poidsReduit], [4000, 1000]);
     });
 
     // Cadrage v1 § 3.8 : « base standard totale S et base réduite totale R (Chantier.baremeReduit) ; chaque version applique son
@@ -995,8 +1014,10 @@ if (!TEST_DATABASE_URL) {
       const reduit = await poserAffaire({ commercial: k, signeLe: '2026-02-04T09:00:00.000Z', totalHt: 4000, baremeReduit: true });
       const fevrier = await pour('2026-02', k);
       assert.deepEqual(fevrier.lignes.map((l) => [l.chantierId, l.bareme, l.base, l.montantIndicatif]).sort(), [[standard.id, 'STANDARD', 8000, 400], [reduit.id, 'REDUIT', 4000, 80]].sort());
-      assert.deepEqual(fevrier.totaux, { baseStandard: 8000, baseReduite: 4000, chiffreAffaires: 12000 });
-      assert.deepEqual(fevrier.versions.map((v) => [v.version.id, v.baseStandard, v.baseReduite, v.baremeStandardDuTotal, v.baremeReduitDuTotal, v.part]), [[plan.versions[0], 8000, 4000, 400, 80, 480]]);
+      // Poids de la répartition (I-2b-1, R-1100-1) : somme des bases positives de chaque barème, au total et par version ; le
+      // poids réduit (4 000) ne se confond pas avec le poids standard (8 000) ni avec la somme des deux (12 000).
+      assert.deepEqual(fevrier.totaux, { baseStandard: 8000, baseReduite: 4000, chiffreAffaires: 12000, poidsStandard: 8000, poidsReduit: 4000 });
+      assert.deepEqual(fevrier.versions.map((v) => [v.version.id, v.baseStandard, v.baseReduite, v.poidsStandard, v.poidsReduit, v.baremeStandardDuTotal, v.baremeReduitDuTotal, v.part]), [[plan.versions[0], 8000, 4000, 8000, 4000, 400, 80, 480]]);
       assert.deepEqual([fevrier.commission, fevrier.montantDu], [480, 480]);
     });
 
@@ -1058,9 +1079,16 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([juin.totaux.baseStandard, juin.totaux.chiffreAffaires, juin.commission], [7000, 7000, 350]);
       assert.deepEqual([juin.objectifs.caAtteint, juin.objectifs.primeObjectifCa, juin.objectifs.suiviAdministratif, juin.objectifs.primeSuiviAdministratif], [false, 0, true, 50]);
       assert.equal(juin.montantDu, 400);
+      // Montant par différence (I-2b-1 ; cadrage d'I-2b v3 § 2.5 ; R-1096-3, méthode de l'avis : « mois recalculé avec l'affaire,
+      // moins le même mois sans elle ») : avec B, S = 12 000 → 500 + 160 = 660,00 €, CA 12 000 ≥ 10 000 → prime 300,00 €, suivi
+      // 50,00 € : 1 010,00 € ; sans B : 400,00 € ; différence 610,00 €. Écarte : la commission seule (660 − 350 = 310,00 €) ; le
+      // barème appliqué à la seule affaire (5 % de 5 000 = 250,00 €) ; une part au prorata (660 × 5 000 / 12 000 = 275,00 €).
+      assert.equal(juin.sansMontant[0].montantParDifference, 610);
       const juillet = await pour('2026-07', k);
       assert.deepEqual(juillet.lignes, []);
       assert.deepEqual(juillet.sansMontant.map((l) => [l.chantierId, l.motif]), [[d.id, 'APRES_FIN_CONTRAT']]);
+      // Juillet commence après la date de fin : ni objectif ni prime ; D seule, 5 % de 1 000 = 50,00 € moins 0.
+      assert.equal(juillet.sansMontant[0].montantParDifference, 50);
       assert.deepEqual([juillet.objectifs.version, juillet.objectifs.primeSuiviAdministratif, juillet.montantDu], [null, 0, 0]);
     });
 
@@ -1100,10 +1128,16 @@ if (!TEST_DATABASE_URL) {
       await regler('FIN_TRAVAUX', null);
       const k = await nouveauCommercial('Objectifs marge');
       await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF, baremeReduit: PLAT(2), objectifCaMensuel: 10000, primeObjectifCa: 300, objectifMargeMensuel: 6500, primeObjectifMarge: 200 }]]);
-      await poserAffaire({ commercial: k, vendu: 12000, achats: 6000, statut: 'TERMINE', premiereCloture: '2026-04-08' });
-      await poserAffaire({ commercial: k, vendu: 2000, achats: 1000, statut: 'TERMINE', premiereCloture: '2026-04-09', baremeReduit: true });
+      const standard = await poserAffaire({ commercial: k, vendu: 12000, achats: 6000, statut: 'TERMINE', premiereCloture: '2026-04-08' });
+      const reduite = await poserAffaire({ commercial: k, vendu: 2000, achats: 1000, statut: 'TERMINE', premiereCloture: '2026-04-09', baremeReduit: true });
       const avril = await pour('2026-04', k);
-      assert.deepEqual(avril.totaux, { baseStandard: 6000, baseReduite: 1000, chiffreAffaires: 14000 });
+      // Poids de la répartition (I-2b-1, R-1100-1) : somme des bases positives de chaque barème (6 000 et 1 000, et non 7 000).
+      assert.deepEqual(avril.totaux, { baseStandard: 6000, baseReduite: 1000, chiffreAffaires: 14000, poidsStandard: 6000, poidsReduit: 1000 });
+      // Détail d'une base marge (I-2b-1, cadrage d'I-2b v3 § 2.5) : vendu du chantier, dépenses par poste (achats en matériel,
+      // aucune heure), marge commerciale réelle ; aucun avoir.
+      const detail = (chantier) => avril.lignes.find((l) => l.chantierId === chantier.id).detailBase;
+      assert.deepEqual(detail(standard), { vendu: 12000, avoirs: [], depenses: { materielReel: 6000, mainOeuvreReelle: 0, totalDepenses: 6000, heuresRealisees: 0 }, marge: 6000 });
+      assert.deepEqual(detail(reduite), { vendu: 2000, avoirs: [], depenses: { materielReel: 1000, mainOeuvreReelle: 0, totalDepenses: 1000, heuresRealisees: 0 }, marge: 1000 });
       assert.deepEqual([avril.commission, avril.objectifs.caAtteint, avril.objectifs.primeObjectifCa, avril.objectifs.margeAtteinte, avril.objectifs.primeObjectifMarge, avril.montantDu], [320, true, 300, true, 200, 820]);
       const z = await nouveauCommercial('Objectifs nuls');
       await planDe(z, [['2026-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 0, primeObjectifCa: 100, objectifMargeMensuel: 0, primeObjectifMarge: 150 }]]);
@@ -1138,9 +1172,10 @@ if (!TEST_DATABASE_URL) {
       await poserAffaire({ commercial: k, signeLe: '2026-05-12T09:00:00.000Z', totalHt: 1000, statut: 'TERMINE', premiereCloture: '2026-05-13' });
       await regler(null, null);
       const lecture = await calcul('2026-05');
-      assert.deepEqual(lecture, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commerciaux: [] });
+      // Statut du mois (I-2b-1) : sans aucun arrêté, tout mois est ouvert.
+      assert.deepEqual(lecture, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commerciaux: [] });
       const sienne = await ok(lireMesCommissions('2026-05', k.auth));
-      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commercial: null });
+      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commercial: null });
       await regler(null, 15);
       const coupe = await calcul('2026-05');
       assert.deepEqual([coupe.premierJour, coupe.dernierJour, coupe.avertissements, coupe.commerciaux], ['2026-04-16', '2026-05-15', [AVERTISSEMENT], []]);
@@ -1246,9 +1281,10 @@ if (!TEST_DATABASE_URL) {
       const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
       const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
       const autre = await poserIntervention({ chantierId: a.id });
-      await poserAvoir(await poserFacture({ chantierId: a.id, jour: '2026-05-10', ht: 7000, ttc: 8400 }), { jour: '2026-05-12', ht: 200, ttc: 240 });
+      const factureChantier = await poserFacture({ chantierId: a.id, jour: '2026-05-10', ht: 7000, ttc: 8400 });
+      const avoirChantier = await poserAvoir(factureChantier, { jour: '2026-05-12', ht: 200, ttc: 240 });
       const factureDevis = await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 3000, ttc: 3600 });
-      await poserAvoir(factureDevis, { jour: '2026-05-13', ht: 500, ttc: 600 });
+      const avoirDevis = await poserAvoir(factureDevis, { jour: '2026-05-13', ht: 500, ttc: 600 });
       await poserAvoir(factureDevis, { jour: '2026-05-15', ht: 30, ttc: 36, statut: 'BROUILLON' });
       const factureDevisAnnulee = await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 1600, ttc: 1920, statut: 'ANNULEE' });
       await poserAvoir(factureDevisAnnulee, { jour: '2026-05-16', ht: 1600, ttc: 1920, annulation: true });
@@ -1256,7 +1292,17 @@ if (!TEST_DATABASE_URL) {
       await poserAvoir(await poserFacture({ interventionId: autre.id, jour: '2026-05-11', ht: 800, ttc: 960 }), { jour: '2026-05-14', ht: 80, ttc: 96 });
       const mai = await pour('2026-05', k);
       assert.deepEqual(mai.lignes.map((l) => [l.chantierId, l.nature, l.base, l.avoirsPartielsHt, l.chiffreAffaires, l.montantIndicatif]), [[a.id, 'CA', 9300, 700, 9300, 930]]);
-      assert.deepEqual(mai.totaux, { baseStandard: 9300, baseReduite: 0, chiffreAffaires: 9300 });
+      // Détail de la base (I-2b-1, cadrage d'I-2b v3 § 2.5 : « facture du chantier ou de l'intervention issue du devis, Q-I-23,
+      // R-1100-2 a ») : les deux seuls avoirs déduits, par jour d'émission, chacun avec sa facture d'origine et son origine ; ni la
+      // suite, ni l'autre intervention, ni le brouillon, ni l'avoir d'annulation.
+      assert.deepEqual(mai.lignes[0].detailBase, {
+        vendu: 10000, depenses: null, marge: null,
+        avoirs: [
+          { numero: await numeroFacture(avoirChantier.id), jour: '2026-05-12', totalHt: 200, factureOrigine: await numeroFacture(factureChantier.id), origine: 'CHANTIER' },
+          { numero: await numeroFacture(avoirDevis.id), jour: '2026-05-13', totalHt: 500, factureOrigine: await numeroFacture(factureDevis.id), origine: 'INTERVENTION_DEVIS' },
+        ],
+      });
+      assert.deepEqual(mai.totaux, { baseStandard: 9300, baseReduite: 0, chiffreAffaires: 9300, poidsStandard: 9300, poidsReduit: 0 });
       assert.equal(mai.montantDu, 930);
     });
 
@@ -1530,7 +1576,8 @@ if (!TEST_DATABASE_URL) {
       const sienne = await poserAffaire({ commercial: moi, signeLe: '2026-09-03T09:00:00.000Z', totalHt: 1000 });
       await poserAffaire({ commercial: autre, signeLe: '2026-09-04T09:00:00.000Z', totalHt: 7000 });
       const lecture = await ok(lireMesCommissions('2026-09', moi.auth));
-      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'premierJour', 'reglages']);
+      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'premierJour', 'reglages', 'statut']);
+      assert.equal(lecture.statut, 'OUVERT', 'sans arrêté, le mois est ouvert (I-2b-1)');
       assert.equal(lecture.commercial.commercial.id, moi.id);
       assert.deepEqual(lecture.commercial.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif, l.version.plan.id]), [[sienne.id, 1000, 100, planMoi.id]]);
       assert.equal(lecture.commercial.montantDu, 100);
@@ -1578,14 +1625,19 @@ if (!TEST_DATABASE_URL) {
         const lecture = (await ok(lireMesCommissions('2026-11', k.auth))).commercial;
         const parChantier = Object.fromEntries(lecture.lignes.map((l) => [l.chantierId, [l.nature, l.base, l.montantIndicatif]]));
         assert.deepEqual(parChantier, { [signee.id]: ['CA', 3000, 300], [sansDevis.id]: ['MARGE', null, 160] });
-        assert.deepEqual([lecture.totaux.baseStandard, lecture.totaux.baseReduite], [null, null]);
-        assert.deepEqual(lecture.versions.map((v) => [v.baseStandard, v.baseReduite]), [[null, null]]);
+        // I-2b-1 (calculRoutes.ts, même masquage) : ni le détail d'une base marge (vendu, dépenses, marge), ni les poids de la
+        // répartition (somme des bases positives, qui redonnerait la marge) ; le détail d'une base CA reste lu.
+        const detailParChantier = Object.fromEntries(lecture.lignes.map((l) => [l.chantierId, l.detailBase]));
+        assert.deepEqual(detailParChantier, { [signee.id]: { vendu: 3000, avoirs: [], depenses: null, marge: null }, [sansDevis.id]: null });
+        assert.deepEqual([lecture.totaux.baseStandard, lecture.totaux.baseReduite, lecture.totaux.poidsStandard, lecture.totaux.poidsReduit], [null, null, null, null]);
+        assert.deepEqual(lecture.versions.map((v) => [v.baseStandard, v.baseReduite, v.poidsStandard, v.poidsReduit]), [[null, null, null, null]]);
         assert.deepEqual([lecture.commission, lecture.montantDu], [460, 460]);
         const caLu = (await ok(lireMesCommissions('2026-11', caSeul.auth))).commercial;
         assert.deepEqual([caLu.lignes.map((l) => l.base), caLu.totaux.baseStandard, caLu.versions[0].baseStandard, caLu.montantDu], [[5000], 5000, 5000, 500], 'sans ligne de marge, rien n’est masqué');
         const admin = await pour('2026-11', k, auth('AD'));
         assert.deepEqual(Object.fromEntries(admin.lignes.map((l) => [l.chantierId, l.base])), { [signee.id]: 3000, [sansDevis.id]: 1600 });
-        assert.deepEqual([admin.totaux.baseStandard, admin.montantDu], [4600, 460]);
+        assert.deepEqual(admin.lignes.find((l) => l.chantierId === sansDevis.id).detailBase, { vendu: 2000, avoirs: [], depenses: { materielReel: 400, mainOeuvreReelle: 0, totalDepenses: 400, heuresRealisees: 0 }, marge: 1600 });
+        assert.deepEqual([admin.totaux.baseStandard, admin.totaux.poidsStandard, admin.montantDu], [4600, 4600, 460]);
       } finally {
         await ok(appeler('put', '/parametres', { margeCommercialeActive: true }));
       }
@@ -1604,8 +1656,8 @@ if (!TEST_DATABASE_URL) {
       try {
         const lecture = (await ok(lireMesCommissions('2026-11', k.auth))).commercial;
         assert.deepEqual(lecture.lignes, []);
-        assert.deepEqual(lecture.sansMontant.map((l) => [l.chantierId, l.nature, l.motif, l.base]), [[sansDevis.id, 'MARGE', 'SANS_PLAN', null]]);
-        assert.deepEqual([lecture.totaux.baseStandard, lecture.totaux.baseReduite, lecture.montantDu], [null, null, 0]);
+        assert.deepEqual(lecture.sansMontant.map((l) => [l.chantierId, l.nature, l.motif, l.base, l.detailBase]), [[sansDevis.id, 'MARGE', 'SANS_PLAN', null, null]]);
+        assert.deepEqual([lecture.totaux.baseStandard, lecture.totaux.baseReduite, lecture.totaux.poidsStandard, lecture.totaux.poidsReduit, lecture.montantDu], [null, null, null, null, 0]);
         const admin = await pour('2026-11', k, auth('AD'));
         assert.deepEqual(admin.sansMontant.map((l) => [l.chantierId, l.base]), [[sansDevis.id, 1600]]);
       } finally {

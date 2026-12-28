@@ -3585,6 +3585,7 @@ SA | POST /api/clients/:clientId/equipements | client-actif | défaut, corps mod
 SA | POST /api/clients/:clientId/equipements | client-desactive | défaut, corps modèle, site du client et numéro de série | 201 écrit (EquipementInstalle)
 SA | POST /api/clients/:clientId/sites | client-actif | défaut, corps site | 201 écrit (ClientSite)
 SA | POST /api/clients/:clientId/sites | client-desactive | défaut, corps site | 201 écrit (ClientSite)
+SA | POST /api/commissions/arretes | — | défaut, corps premier arrêté, mois ancien sans affaire | 201 écrit (ArreteCommission,JournalAdministration,ReleveCommission)
 SA | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable)
 SA | POST /api/comptabilite/importer | — | défaut, corps une ligne | 201 écrit (CompteComptable)
 SA | POST /api/contrats-maintenance | clientId=client-actif | défaut, corps titre, périodicité, durée et début | 201 écrit (ContratMaintenance,JournalSaisieChantier)

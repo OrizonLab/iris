@@ -33480,9 +33480,13 @@ if (!TEST_DATABASE_URL) {
     // Sous-lot I-1c (commercial du devis, #1080) : une clé RESTRICT de plus, le commercial d'un devis (migration
     // 20261227200000_commercial_devis : « RESTRICT : un commercial nommé sur un devis ne se supprime plus (#729) »), qui doit être
     // comptée par le décompte comme les autres (le refus nommé, 409, est prouvé par commercial-devis.test.mjs).
-    test('T2 (#256, #729, #964, I-1a, I-1c) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 25 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige, les quatre des plans commerciaux et celle du commercial d’un devis, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    // Sous-lot I-2b-1 (arrêté des commissions, #1080, cadrage d'I-2b v3, § 2.6 : « clés RESTRICT vers les comptes ») : deux clés
+    // RESTRICT de plus (migration 20261228120000_arretes_commissions), l'auteur d'un arrêté et le commercial d'un relevé, qui doivent
+    // être comptées par le décompte comme les autres (le refus nommé, 409, est prouvé par commissions-arrete.test.mjs).
+    test('T2 (#256, #729, #964, I-1a, I-1c, I-2b-1) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 27 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige, les quatre des plans commerciaux, celle du commercial d’un devis, et celles de l’auteur d’un arrêté des commissions et du commercial d’un relevé, et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
+        'ArreteCommission.auteurId',
         'AttributionPlanCommercial.commercialId', 'AttributionPlanCommercial.createdById',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
         'Devis.commercialId', 'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
@@ -33491,6 +33495,7 @@ if (!TEST_DATABASE_URL) {
         'PointageHeure.archivedById', 'PointageHeure.createdById', 'PointageHeure.updatedById',
         'PrimeMensuelleCommercial.commercialId',
         'Reglement.contrepasseParId', 'Reglement.createdById',
+        'ReleveCommission.commercialId',
         'VersionPlanCommercial.createdById',
       ];
       assert.deepEqual(await clesRetenant(), ATTENDUES, 'clés RESTRICT ou NO ACTION vers "User" : une clé nouvelle doit être comptée par le décompte des données tracées (comptes.ts, DELETE /api/users/:id), puis ajoutée à cette liste');
@@ -36319,6 +36324,13 @@ if (!TEST_DATABASE_URL) {
   // repli inchangé. Ce bloc n'en voit que le message du déclencheur, qui nomme les deux dates, et le repli, inchangé ; la règle
   // elle-même est éprouvée par journal-conservation-exercice.test.mjs.
   //
+  // Sous-lot I-2b-1 (arrêté des commissions ; cadrage d'I-2b, version 3, § 4, #1080, commentaire 8145394636 ; QN-C6 A du
+  // 18-12-2026 et réserve R-C6, « reclassement au plus tard au cadrage du lot (i) » ; migration 20261228120000_arretes_commissions) :
+  // REMUNERATION et PRIME_COMMERCIAL, jusque-là « autres » (purgés à la durée réglée), sont gardés dix ans, règle (d), comme les
+  // référentiels de facturation, avec leur propre message (classe « rémunération ») ; TYPES_JOURNAL_DIX_ANS, lu par la purge,
+  // réunit les deux listes. Ce bloc en prouve le repli (sans exercice connu, jamais supprimés) par les quatre chemins de la purge et
+  // par la base ; la purge d'une entrée échue (exercice connu) est éprouvée par commissions-arrete.test.mjs, sur une base propre.
+  //
   // Entrées vieillies : horodatage forcé (journal_administration_horodatage) désactivé, insertion et réactivation dans UNE
   // transaction (le verrou de l'ALTER TABLE tient jusqu'à la validation : aucune écriture d'un autre fichier de tests, qui
   // tourne en parallèle, n'échappe à l'horodatage). Âges relatifs à l'instant du test, jamais une date fixe. L'ancienne borne
@@ -36336,7 +36348,9 @@ if (!TEST_DATABASE_URL) {
     // Classement de chaque type du journal, écrit ici en clair (cadrage v2, section 2) : un type ajouté plus tard à
     // TYPES_JOURNAL_ADMINISTRATION fait échouer le premier test tant que sa PR ne l'a pas classé.
     const CLASSEMENT = {
-      COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'autre', PRIME_COMMERCIAL: 'autre', SOCIETE: 'protégé',
+      // Sous-lot I-2b-1 (cadrage d'I-2b v3, § 4 ; R-C6, QN-C6 A) : REMUNERATION et PRIME_COMMERCIAL, d'abord « autre », gardés dix ans,
+      // règle (d), avec leur propre message (classe « rémunération »).
+      COMPTE: 'autre', PARAMETRES: 'protégé', MODULES: 'autre', REMUNERATION: 'rémunération', PRIME_COMMERCIAL: 'rémunération', SOCIETE: 'protégé',
       CLE_INTEGRATION: 'autre', PARTAGE_PLANNING: 'autre', CONSERVATION_JOURNAL: 'protégé', MAIN_OEUVRE: 'protégé', INTERVENANT: 'autre',
       // Lot C-b de la conservation (cadrage, point 9, B5) : gel en cas de litige, d'abord « durée : celle des autres entrées (jours
       // réglés, 90 au plus), non protégé » ; depuis la réponse de Nelson du 21-12-2026 à QN-964-1 (« Cinq ans, gardée pendant le
@@ -36357,6 +36371,10 @@ if (!TEST_DATABASE_URL) {
     const PROTEGES = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
     const AUTRES = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'autre');
     const GELS = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'gel');
+    // Ordre de TYPES_JOURNAL_REMUNERATION (commun/journal-administration.ts), rendu par GET /api/journal-administration.
+    const REMUNERATIONS = Object.keys(CLASSEMENT).filter((type) => CLASSEMENT[type] === 'rémunération');
+    // Types gardés dix ans (TYPES_JOURNAL_DIX_ANS) : référentiels de facturation, puis rémunération des commerciaux.
+    const DIX_ANS = [...PROTEGES, ...REMUNERATIONS];
     const JOUR_MS = 86_400_000;
     const HEURE_MS = 3_600_000;
     // Messages de la fonction de la base, au mot près : les deux d'avant NC-2, puis celui des référentiels de facturation (cadrage
@@ -36367,6 +36385,8 @@ if (!TEST_DATABASE_URL) {
     const MESSAGE_EXERCICE = 'Journal des paramètres et des droits : une entrée d\'un référentiel de facturation ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
     // Trace d'un gel en cas de litige (cadrage du lot QN-964-1, « Interfaces fixées », message mot pour mot).
     const MESSAGE_GEL = 'Journal des paramètres et des droits : une entrée d\'un gel en cas de litige ne se supprime qu\'au-delà de la durée des données sans lien comptable, comptée depuis le 31-12 de son année, et jamais tant que le client est gelé';
+    // Rémunération des commerciaux (sous-lot I-2b-1, migration 20261228120000_arretes_commissions, message mot pour mot).
+    const MESSAGE_REMUNERATION = 'Journal des paramètres et des droits : une entrée de la rémunération des commerciaux ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
     const REFUS_DUREE_PUT = 'La durée de conservation est un nombre entier de jours, de 1 à 90.';
     let sa = {};
     let constantes = null;
@@ -36420,7 +36440,8 @@ if (!TEST_DATABASE_URL) {
     // Jeu d'entrées d'un chemin de purge, la durée réglée étant de 90 jours au plus (bornes du PUT et de la base), sans exercice
     // connu (témoin) :
     //  - chaque type protégé à 91 jours (plus que toute durée réglable), une heure en deçà et une heure au-delà de l'ancienne borne
-    //    des dix ans, et à vingt ans : gardé (critère 1 de NC-2 ; repli d'E6 (2), qui remplace son critère 2) ;
+    //    des dix ans, et à vingt ans : gardé (critère 1 de NC-2 ; repli d'E6 (2), qui remplace son critère 2) ; de même pour chaque
+    //    type de la rémunération des commerciaux (I-2b-1 ; lecture écartée : leur purge à la durée réglée, classement d'avant) ;
     //  - chaque autre type à 91 jours : purgé, comme avant NC-2 (critère 3) ;
     //  - le gel en cas de litige (QN-964-1) : à 91 jours, gardé (durée des données sans lien comptable, cinq ans au plus, non
     //    échue) ; à dix ans et une heure, purgé (échue quelle que soit la durée réglée, sans client).
@@ -36428,7 +36449,7 @@ if (!TEST_DATABASE_URL) {
       const maintenant = Date.now();
       const borne = await borneDixAns();
       const gardees = [
-        ...PROTEGES.flatMap((type) => [
+        ...DIX_ANS.flatMap((type) => [
           ligne(type, new Date(maintenant - 91 * JOUR_MS), `${chemin} 91 jours`),
           ligne(type, new Date(borne + HEURE_MS), `${chemin} dix ans moins une heure`),
           ligne(type, new Date(borne - HEURE_MS), `${chemin} dix ans et une heure`),
@@ -36482,19 +36503,26 @@ if (!TEST_DATABASE_URL) {
     // déclencheur) ; un déclencheur qui passerait sa propre heure ; une fonction exécutée avec les droits de son propriétaire ou
     // avec un search_path propre (contrat : sans SECURITY DEFINER ni SET) ; un déclencheur reposé sur d'autres événements ou une
     // autre fonction.
-    test('chaque type du journal est classé, protégé, gel en cas de litige ou autre ; la liste des types protégés du code est celle de la fonction de la base, qui compte les dix ans par conservation_dix_ans_echue, le gel est contrôlé à part par trace_gel_echue, après les trois autres contrôles, et chaque type reste accepté par le filtre « Type » (critère 6)', async () => {
-      const { TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, CONSERVATION_REFERENTIELS_ANS } = constantes;
+    // Sous-lot I-2b-1 (cadrage d'I-2b v3, § 4) : une seconde liste, celle de la rémunération des commerciaux, contrôlée après celle
+    // des référentiels, avec son propre message et le même appel de conservation_dix_ans_echue ; la purge lit les deux listes
+    // (TYPES_JOURNAL_DIX_ANS). Lectures écartées : la liste de la rémunération absente de la base (purge et base divergent) ; ses
+    // types restés dans la liste des référentiels (message de l'autre classe) ; un contrôle placé avant celui de la durée réglée.
+    test('chaque type du journal est classé, protégé, rémunération, gel en cas de litige ou autre ; les listes des types protégés et de la rémunération du code sont celles de la fonction de la base, qui compte leurs dix ans par conservation_dix_ans_echue, la purge lit leur réunion, le gel est contrôlé à part par trace_gel_echue, après les quatre autres contrôles, et chaque type reste accepté par le filtre « Type » (critère 6, I-2b-1)', async () => {
+      const { TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, TYPES_JOURNAL_REMUNERATION, TYPES_JOURNAL_DIX_ANS, CONSERVATION_REFERENTIELS_ANS } = constantes;
       assert.ok(Array.isArray(TYPES_JOURNAL_ADMINISTRATION) && Array.isArray(TYPES_JOURNAL_REFERENTIELS_FACTURATION), 'listes exportées par commun/journal-administration');
       assert.deepEqual([...TYPES_JOURNAL_ADMINISTRATION].sort(), Object.keys(CLASSEMENT).sort(), 'chaque type du journal est classé ici, et aucun autre');
       assert.equal(new Set(TYPES_JOURNAL_ADMINISTRATION).size, TYPES_JOURNAL_ADMINISTRATION.length, 'types du journal sans doublon');
       assert.deepEqual([...TYPES_JOURNAL_REFERENTIELS_FACTURATION], PROTEGES, 'types protégés du code : ceux du cadrage, dans son ordre');
       assert.ok(TYPES_JOURNAL_REFERENTIELS_FACTURATION.every((type) => TYPES_JOURNAL_ADMINISTRATION.includes(type)), 'chaque type protégé est un type du journal');
+      assert.deepEqual([...TYPES_JOURNAL_REMUNERATION], REMUNERATIONS, 'types de la rémunération du code : REMUNERATION et PRIME_COMMERCIAL, dans cet ordre');
+      assert.deepEqual([...TYPES_JOURNAL_REMUNERATION], ['REMUNERATION', 'PRIME_COMMERCIAL']);
+      assert.deepEqual([...TYPES_JOURNAL_DIX_ANS], DIX_ANS, 'types gardés dix ans (lus par la purge) : les référentiels, puis la rémunération');
       // Dix ans (LPF art. L102 B, I, al. 1, rédaction issue de la loi n° 2026-534 ; avis de l'expert-comptable sur la PR #811).
       assert.equal(CONSERVATION_REFERENTIELS_ANS, 10);
 
-      // Témoin : la base lue porte les migrations de NC-2 et d'E6 (2).
-      const migrations = await prisma.$queryRaw`SELECT "migration_name"::text AS nom FROM "_prisma_migrations" WHERE "migration_name" IN ('20261206100000_journal_conservation_referentiels', '20261217140000_journal_conservation_exercice') AND "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL ORDER BY 1`;
-      assert.deepEqual(migrations.map((m) => m.nom), ['20261206100000_journal_conservation_referentiels', '20261217140000_journal_conservation_exercice'], 'migrations de NC-2 et d’E6 (2) appliquées à la base de test');
+      // Témoin : la base lue porte les migrations de NC-2, d'E6 (2) et d'I-2b-1.
+      const migrations = await prisma.$queryRaw`SELECT "migration_name"::text AS nom FROM "_prisma_migrations" WHERE "migration_name" IN ('20261206100000_journal_conservation_referentiels', '20261217140000_journal_conservation_exercice', '20261228120000_arretes_commissions') AND "finished_at" IS NOT NULL AND "rolled_back_at" IS NULL ORDER BY 1`;
+      assert.deepEqual(migrations.map((m) => m.nom), ['20261206100000_journal_conservation_referentiels', '20261217140000_journal_conservation_exercice', '20261228120000_arretes_commissions'], 'migrations de NC-2, d’E6 (2) et d’I-2b-1 appliquées à la base de test');
       // Fonction lue par son déclencheur (pg_trigger.tgfoid), et non par son nom.
       const lues = await prisma.$queryRaw`SELECT n.nspname::text AS schema, p.proname::text AS fonction, l.lanname::text AS langage, p.prosecdef AS "securityDefiner",
           p.proconfig AS reglages, p.prosrc AS corps, t.tgtype::int AS evenements, t.tgenabled::text AS actif
@@ -36504,16 +36532,19 @@ if (!TEST_DATABASE_URL) {
       const [fonction] = lues;
       // tgtype : ROW (1) + BEFORE (2) + DELETE (8) + UPDATE (16) = 27, déclencheur inchangé.
       assert.deepEqual({ ...fonction, corps: undefined }, { schema: 'public', fonction: 'proteger_journal_administration', langage: 'plpgsql', securityDefiner: false, reglages: null, corps: undefined, evenements: 27, actif: 'O' });
+      // Deux listes (I-2b-1) : celle des référentiels de facturation, puis celle de la rémunération des commerciaux.
       const listes = [...fonction.corps.matchAll(/OLD\."type"\s+IN\s*\(([^)]*)\)/g)];
-      assert.equal(listes.length, 1, `une seule liste de types dans la fonction :\n${fonction.corps}`);
-      const deLaBase = listes[0][1].split(',').map((morceau) => morceau.trim().replace(/^'(.*)'$/, '$1'));
-      assert.deepEqual([...deLaBase].sort(), [...TYPES_JOURNAL_REFERENTIELS_FACTURATION].sort(), 'liste de la fonction de la base = TYPES_JOURNAL_REFERENTIELS_FACTURATION');
-      assert.equal(new Set(deLaBase).size, deLaBase.length, 'liste de la base sans doublon');
-      // E6 (2) : un seul appel de conservation_dix_ans_echue, sur l'horodatage de l'entrée supprimée, sans second argument ;
+      assert.equal(listes.length, 2, `deux listes de types dans la fonction :\n${fonction.corps}`);
+      const [deLaBase, remunerationDeLaBase] = listes.map((liste) => liste[1].split(',').map((morceau) => morceau.trim().replace(/^'(.*)'$/, '$1')));
+      assert.deepEqual([...deLaBase].sort(), [...TYPES_JOURNAL_REFERENTIELS_FACTURATION].sort(), 'première liste de la fonction de la base = TYPES_JOURNAL_REFERENTIELS_FACTURATION');
+      assert.deepEqual([...remunerationDeLaBase].sort(), [...TYPES_JOURNAL_REMUNERATION].sort(), 'seconde liste de la fonction de la base = TYPES_JOURNAL_REMUNERATION');
+      assert.equal(new Set([...deLaBase, ...remunerationDeLaBase]).size, deLaBase.length + remunerationDeLaBase.length, 'listes de la base sans doublon ni type commun');
+      // E6 (2) : un appel de conservation_dix_ans_echue par liste, sur l'horodatage de l'entrée supprimée, sans second argument ;
       // plus aucune durée en années dans la fonction du déclencheur, la durée étant dans conservation_dix_ans_echue.
       const appels = [...fonction.corps.matchAll(/"?conservation_dix_ans_echue"?\s*\(([^)]*)\)/g)].map((m) => m[1].trim());
-      assert.deepEqual(appels, ['OLD."createdAt"'], `un seul appel de conservation_dix_ans_echue, sur OLD."createdAt" :\n${fonction.corps}`);
-      assert.match(fonction.corps, /OLD\."type"\s+IN\s*\([^)]*\)\s+AND\s+NOT\s+"?conservation_dix_ans_echue"?\s*\(\s*OLD\."createdAt"\s*\)/, `refus d’un type protégé tant que ses dix ans ne sont pas échus :\n${fonction.corps}`);
+      assert.deepEqual(appels, ['OLD."createdAt"', 'OLD."createdAt"'], `un appel de conservation_dix_ans_echue par liste, sur OLD."createdAt" :\n${fonction.corps}`);
+      const refusDixAns = [...fonction.corps.matchAll(/OLD\."type"\s+IN\s*\(([^)]*)\)\s+AND\s+NOT\s+"?conservation_dix_ans_echue"?\s*\(\s*OLD\."createdAt"\s*\)/g)];
+      assert.equal(refusDixAns.length, 2, `refus d’un type de chaque liste tant que ses dix ans ne sont pas échus :\n${fonction.corps}`);
       assert.deepEqual([...fonction.corps.matchAll(/make_interval\(\s*years\s*=>/g)].length, 0, `aucune durée en années dans la fonction du déclencheur :\n${fonction.corps}`);
       const [echue] = await prisma.$queryRaw`SELECT l.lanname::text AS langage, p.provolatile::text AS volatilite, p.prosecdef AS "securityDefiner", p.proconfig AS reglages,
           pg_get_function_identity_arguments(p.oid) AS arguments, p.prosrc AS corps
@@ -36524,12 +36555,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(durees, [CONSERVATION_REFERENTIELS_ANS], 'une seule durée en années dans conservation_dix_ans_echue, celle du code');
       assert.deepEqual(durees, [10], 'durée de la fonction de la base : dix ans');
       // Ordre des contrôles (contrat, section 1) : modification, durée réglée, puis dix ans depuis la plus tardive du 31-12 de
-      // l'année et de la clôture de l'exercice (petit lot (d)) ; plus aucun message de six ans.
+      // l'année et de la clôture de l'exercice (petit lot (d)), pour les référentiels puis pour la rémunération (I-2b-1) ; plus
+      // aucun message de six ans.
       assert.ok(!fonction.corps.includes('six ans'), `aucun message de six ans dans la fonction :\n${fonction.corps}`);
-      // Trace d'un gel (QN-964-1, migration 20261221090000) : un quatrième contrôle, après les trois autres, par égalité sur le
-      // type (et non par une seconde liste IN, que la lecture de la liste des types protégés, plus haut, confondrait).
-      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', 'qu\'\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'\'exercice qui la contient, une fois cet exercice connu', MESSAGE_GEL.replaceAll('\'', '\'\'')].map((texte) => fonction.corps.indexOf(texte));
-      assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2] && rangs[2] < rangs[3], `quatre contrôles, dans l’ordre : ${rangs.join(', ')}`);
+      // Trace d'un gel (QN-964-1, migration 20261221090000) : un dernier contrôle, après les autres, par égalité sur le type (et non
+      // par une liste IN, que la lecture des deux listes, plus haut, confondrait). Rémunération (I-2b-1) : son contrôle suit celui
+      // des référentiels, avec son propre message.
+      const rangs = [MESSAGE_IMMUABLE, 'qu\'\'au-delà de la durée de conservation', MESSAGE_EXERCICE.replaceAll('\'', '\'\''), MESSAGE_REMUNERATION.replaceAll('\'', '\'\''), MESSAGE_GEL.replaceAll('\'', '\'\'')].map((texte) => fonction.corps.indexOf(texte));
+      assert.ok(rangs.every((rang) => rang >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2] && rangs[2] < rangs[3] && rangs[3] < rangs[4], `cinq contrôles, dans l’ordre : ${rangs.join(', ')}`);
       assert.deepEqual(GELS, [constantes.TYPE_JOURNAL_TRACE_GEL], 'type du gel classé à part : la constante du code');
       assert.match(fonction.corps, /OLD\."type"\s*=\s*'GEL_CONSERVATION'\s+AND\s+NOT\s+"?trace_gel_echue"?\s*\(\s*OLD\."cibleId"\s*,\s*OLD\."createdAt"\s*\)/, `refus d’une entrée de gel tant que trace_gel_echue est faux :\n${fonction.corps}`);
 
@@ -36581,14 +36614,15 @@ if (!TEST_DATABASE_URL) {
     // heure au-delà disparaîtrait) ; la réduction purge tout (l'entrée non protégée de douze heures disparaîtrait) ; la
     // réduction ne purge rien (l'entrée non protégée de deux jours resterait). La réponse et le refus au-delà de 90 jours
     // restent ceux d'avant NC-2.
-    test('réduire la durée à 1 jour purge aussitôt les seules entrées non protégées devenues plus anciennes ; sans exercice connu, une entrée protégée de deux jours, de 91 jours, d’une heure en deçà ou au-delà des dix ans reste (critères 1 et 3, repli d’E6 (2))', async () => {
+    // I-2b-1 : les entrées de la rémunération des commerciaux sont gardées comme les entrées protégées.
+    test('réduire la durée à 1 jour purge aussitôt les seules entrées non protégées devenues plus anciennes ; sans exercice connu, une entrée protégée ou de la rémunération des commerciaux de deux jours, de 91 jours, d’une heure en deçà ou au-delà des dix ans reste (critères 1 et 3, repli d’E6 (2), I-2b-1)', async () => {
       if ((await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours === 1) {
         assert.equal((await request(app).put('/api/journal-administration/conservation').set(sa).send({ jours: conservationInitiale })).status, 200);
       }
       const maintenant = Date.now();
       const borne = await borneDixAns();
       const gardees = [
-        ...PROTEGES.flatMap((type) => [
+        ...DIX_ANS.flatMap((type) => [
           ligne(type, new Date(maintenant - 2 * JOUR_MS), 'réduction deux jours'),
           ligne(type, new Date(maintenant - 91 * JOUR_MS), 'réduction 91 jours'),
           ligne(type, new Date(borne + HEURE_MS), 'réduction dix ans moins une heure'),
@@ -36642,8 +36676,10 @@ if (!TEST_DATABASE_URL) {
     // supprimeraient) ; une durée de six ou de neuf ans (l'entrée d'une heure en deçà des dix ans se supprimerait) ; un message
     // qui annoncerait encore six ans, ou dix ans sans point de départ ; le nouveau contrôle placé avant celui de la durée réglée
     // (l'entrée récente protégée recevrait le nouveau message) ; INTERVENANT ou un autre type protégé dans la base (son entrée
-    // de 100 jours serait refusée) ; l'immuabilité perdue pour une entrée ancienne.
-    test('sans exercice connu, la base refuse la suppression directe d’une entrée protégée plus ancienne que la durée réglée, même au-delà de dix ans ou de vingt ans, avec le message de l’exercice ; une entrée récente, protégée ou non, reste refusée avec le message de la durée réglée ; une entrée d’un autre type plus ancienne que la durée réglée se supprime ; aucune ne se modifie (critère 4, repli d’E6 (2))', async () => {
+    // de 100 jours serait refusée) ; l'immuabilité perdue pour une entrée ancienne. I-2b-1 : une entrée de la rémunération des
+    // commerciaux est refusée de même, avec son propre message (lectures écartées : son entrée de 100 jours supprimée, classement
+    // d'avant ; le message des référentiels ou de la durée réglée).
+    test('sans exercice connu, la base refuse la suppression directe d’une entrée protégée ou de la rémunération des commerciaux plus ancienne que la durée réglée, même au-delà de dix ans ou de vingt ans, avec le message de sa classe ; une entrée récente, protégée ou non, reste refusée avec le message de la durée réglée ; une entrée d’un autre type plus ancienne que la durée réglée se supprime ; aucune ne se modifie (critère 4, repli d’E6 (2), I-2b-1)', async () => {
       const maintenant = Date.now();
       const borne = await borneDixAns();
       const jeu = {};
@@ -36657,7 +36693,7 @@ if (!TEST_DATABASE_URL) {
       await exerciceInconnuJusqua(new Date(borne + HEURE_MS));
       // Entrées récentes, écrites horodatage forcé actif.
       const recentes = {};
-      for (const type of ['SOCIETE', 'MAIN_OEUVRE', 'COMPTE', 'INTERVENANT', 'GEL_CONSERVATION']) {
+      for (const type of ['SOCIETE', 'MAIN_OEUVRE', 'REMUNERATION', 'COMPTE', 'INTERVENANT', 'GEL_CONSERVATION']) {
         recentes[type] = await prisma.journalAdministration.create({ data: { domaine: domaineDe(type), type, action: 'MODIFICATION', auteurNom: `TEST NC-2 ${suffixe} base récente ${type}`, reserveSuperAdmin: true } });
         assert.ok(Math.abs(Date.now() - recentes[type].createdAt.getTime()) < 60_000, `${type} : horodatage de l’écriture`);
       }
@@ -36695,6 +36731,11 @@ if (!TEST_DATABASE_URL) {
           await refuse(jeune.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} d’une heure en deçà des dix ans`);
           await refuse(vieille.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} d’une heure au-delà des dix ans, sans exercice connu`);
           await refuse(tresVieille.id, MESSAGE_EXERCICE, MESSAGE_DUREE, `${type} de vingt ans, sans exercice connu`);
+        } else if (CLASSEMENT[type] === 'rémunération') {
+          await refuse(cent.id, MESSAGE_REMUNERATION, MESSAGE_DUREE, `${type} de 100 jours`);
+          await refuse(jeune.id, MESSAGE_REMUNERATION, MESSAGE_DUREE, `${type} d’une heure en deçà des dix ans`);
+          await refuse(vieille.id, MESSAGE_REMUNERATION, MESSAGE_DUREE, `${type} d’une heure au-delà des dix ans, sans exercice connu`);
+          await refuse(tresVieille.id, MESSAGE_REMUNERATION, MESSAGE_DUREE, `${type} de vingt ans, sans exercice connu`);
         } else {
           await supprimee(cent.id, `${type} de 100 jours, comme avant NC-2`);
           await supprimee(vieille.id, `${type} d’une heure au-delà des dix ans`);
@@ -36702,7 +36743,8 @@ if (!TEST_DATABASE_URL) {
         }
       }
       // Entrée récente : le contrôle de la durée réglée passe avant celui des dix ans et celui du gel, message actuel inchangé.
-      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, CLASSEMENT[type] === 'gel' ? MESSAGE_GEL : MESSAGE_EXERCICE, `${type} récente`);
+      const autreMessage = { gel: MESSAGE_GEL, rémunération: MESSAGE_REMUNERATION };
+      for (const [type, entree] of Object.entries(recentes)) await refuse(entree.id, MESSAGE_DUREE, autreMessage[CLASSEMENT[type]] ?? MESSAGE_EXERCICE, `${type} récente`);
     });
 
     // Critère 5, côté API (l'écran est prouvé par journal-administration.spec.ts et conservationJournal.test.ts). Chaque compte
@@ -36712,7 +36754,7 @@ if (!TEST_DATABASE_URL) {
     // Lecture écartée : six ans, l'ancienne durée, annoncés à l'écran (qui lit cette valeur, sans repli écrit en dur). E6 (2),
     // choix C5 du cadrage : la réponse ne change pas (conservationReferentielsAns vaut toujours 10) ; seul le texte de l'écran
     // nomme le point de départ, depuis le petit lot (d) le 31-12 de l'année ou, si elle est plus tardive, la clôture de l'exercice.
-    test('la consultation du journal annonce la règle des dix ans à chaque compte qui la lit : conservationReferentielsAns vaut 10 et typesReferentielsFacturation liste les quatre types protégés ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5)', async () => {
+    test('la consultation du journal annonce la règle des dix ans à chaque compte qui la lit : conservationReferentielsAns vaut 10, typesReferentielsFacturation liste les quatre types protégés et typesRemuneration les deux types de la rémunération des commerciaux ; un conducteur reste refusé ; la durée réglée reste réservée au super administrateur (critère 5, I-2b-1)', async () => {
       const conservation = (await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } })).journalConservationJours;
       for (const cle of ['SA', 'AD', 'DIR']) {
         const res = await request(app).get('/api/journal-administration').set(auth(cle));
@@ -36720,7 +36762,10 @@ if (!TEST_DATABASE_URL) {
         // Durées de conservation, lot B (cadrage v2, point 6) : la réponse rend aussi la durée des entrées sans lien comptable
         // (valeur et réglage éprouvés par conservation-journaux.test.mjs).
         // Lot C-a : et la durée supplémentaire des comptes rendus signés (conservation-interventions.test.mjs).
-        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationComptesRendusSupplementAns', 'conservationJours', 'conservationReferentielsAns', 'conservationSansLienComptableAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation'], cle);
+        // Sous-lot I-2b-1 : et la liste des types de la rémunération des commerciaux, gardés dix ans comme les référentiels.
+        assert.deepEqual(Object.keys(res.body).sort(), ['auteurs', 'conservationComptesRendusSupplementAns', 'conservationJours', 'conservationReferentielsAns', 'conservationSansLienComptableAns', 'entrees', 'page', 'parPage', 'total', 'typesReferentielsFacturation', 'typesRemuneration'], cle);
+        assert.deepEqual(res.body.typesRemuneration, REMUNERATIONS, `${cle} : types de la rémunération des commerciaux`);
+        assert.deepEqual(res.body.typesRemuneration, [...constantes.TYPES_JOURNAL_REMUNERATION], `${cle} : copie de la constante du code`);
         assert.deepEqual([res.body.conservationJours, res.body.conservationReferentielsAns, res.body.typesReferentielsFacturation], [conservation, 10, PROTEGES], cle);
         assert.deepEqual(res.body.typesReferentielsFacturation, [...constantes.TYPES_JOURNAL_REFERENTIELS_FACTURATION], `${cle} : copie de la constante du code`);
         assert.equal(res.body.conservationReferentielsAns, constantes.CONSERVATION_REFERENTIELS_ANS, cle);

@@ -528,6 +528,13 @@ export const ROUTES_SESSION = {
   // commissions-calcul.test.mjs.
   'GET /api/commissions': L(),
   'GET /api/commissions/mes-commissions': L(),
+  // Arrêté des commissions (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2 et § 5, #1080, commentaire 8145394636) :
+  // session seulement, aucune route /api/v1. La liste des arrêtés est une lecture de l'administration (requireAdmin ; droit cible
+  // remuneration.consulter). L'arrêté d'un mois est réservé au super administrateur (requireSuperAdmin ; remuneration.modifier) :
+  // à corps vide, 400 « Mois de commission invalide » sans écriture, (a). Ses conditions, le relevé figé, les gardes et le journal
+  // sont éprouvés par commissions-arrete.test.mjs.
+  'GET /api/commissions/arretes': L(),
+  'POST /api/commissions/arretes': A(),
   // Plans commerciaux (lot (i), sous-lot I-1a ; cadrage #1080, réponses de Nelson du 27-12-2026, règle 10 : écritures par le super
   // administrateur, lecture par l'administration, le commercial lit son plan) : session seulement, aucune route /api/v1. La liste
   // (requireAdmin) et « mon plan » (commercial ou « aussi commercial », 403 sinon) sont des lectures. La création d'un plan,

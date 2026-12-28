@@ -363,6 +363,14 @@ const CORPS = {
   ],
   'POST /api/plans-commerciaux/:id/versions': () => [{ nom: 'version à venir', corps: () => ({ dateEffet: jourSociete(10), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] }) }],
   'POST /api/plans-commerciaux/attributions': (_cible, d) => [{ nom: 'plan du jeu à AD-COM, à venir', corps: () => ({ commercialId: d.comptes['AD-COM'].id, planId: cibleDe('plan-commercial', 'plan-commercial').ids.id, dateEffet: jourSociete(7) }) }],
+  // --- Arrêté des commissions (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.1 et § 5, #1080, commentaire 8145394636 :
+  // le super administrateur arrête un mois ; pour le premier arrêté, tout mois terminé). Le fait générateur est réglé avant la
+  // matrice (préparation, plus bas), sinon l'arrêté répondrait 409 à tous. Mois fixe de janvier 2020, antérieur à toutes les dates du
+  // jeu (relatives au jour du cas, ou de 2025) : aucune affaire ni aucun plan n'y tombe, la ligne ne dépend pas du jour où le
+  // fichier tourne ; le nom de la variante ne porte aucun chiffre (garde lignesAvecMontant). L'arrêté est figé (ni modification, ni suppression, ni vidage) : la remise en état, qui recopie les tables sous
+  // session_replication_role = replica, l'efface. Les conditions, le relevé figé, les gardes et le journal sont prouvés par
+  // commissions-arrete.test.mjs, et non par cette matrice. ---
+  'POST /api/commissions/arretes': () => [{ nom: 'premier arrêté, mois ancien sans affaire', corps: () => ({ mois: '2020-01' }) }],
   'PUT /api/modules': () => [{ nom: 'modeEnvoi=MESSAGERIE', corps: () => ({ modeEnvoi: 'MESSAGERIE' }) }],
   'PUT /api/company': () => [{ nom: 'identité, téléphone changé', corps: () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }) }],
   'PUT /api/company/logo': () => [{ nom: 'logo JPEG', corps: () => ({ fichier: `data:image/jpeg;base64,${LOGO.toString('base64')}` }) }],
@@ -655,6 +663,10 @@ if (!TEST_DATABASE_URL) {
       d.siteDuClient = {};
       for (const nom of ['client-actif', 'client-desactive']) d.siteDuClient[nom] = (await appli.prisma.clientSite.findFirstOrThrow({ where: { clientId: id('client', nom) }, select: { id: true } })).id;
       d.remuneration = await api(SA, 'GET', '/api/parametres/remuneration');
+      // Sous-lot I-2b-1 : fait générateur des commissions réglé (vide à l'installation ; route PUT /api/plans-commerciaux/reglages,
+      // classée (c) et jouée par plans-commerciaux.test.mjs), pour que l'arrêté d'un mois soit joué jusqu'à l'écriture. Aucune autre
+      // route de cette matrice ne lit ce réglage.
+      await api(SA, 'PUT', '/api/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null }, 200);
 
       // Devis dont l'acompte est attendu (constat de l'acompte, changement de statut) : créé, envoyé, signé.
       const devisAcompte = await api(SA, 'POST', '/api/devis', { clientId: d.clientActif, objet: 'TEST Devis à acompte de la matrice', acompteExige: true, lignes: [LIGNE_DEVIS('TEST Ligne du devis à acompte')] }, 201);
@@ -855,11 +867,12 @@ if (!TEST_DATABASE_URL) {
     // son annulation (103, dont 90 jouées) ; lot K-6a : l'ajout d'un financeur et sa désactivation ou réactivation (105, dont 92
     // jouées) ; lot J-2a (#1065) : la liste du roulement des astreintes, la proposition, le changement de technicien et l'échange
     // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées) ; lot I-1a (#1080) : la création
-    // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées).
-    testPrepare('périmètre : les 114 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 114, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées) ; sous-lot
+    // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées).
+    testPrepare('périmètre : les 115 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 115, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 101, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 102, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

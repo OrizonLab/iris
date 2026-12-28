@@ -46,6 +46,10 @@ import { banc } from './aides/facture-echeance.mjs';
 const TITRE = 'Trace d’un gel en cas de litige (QN-964-1) : les entrées de pose et de levée sont gardées la durée des données sans lien comptable, comptée depuis le 31-12 de leur année au fuseau de la société, et jamais supprimées tant que le client est gelé, par la base comme par la purge';
 const MIGRATION = '20261221090000_conservation_trace_gel';
 const MIGRATION_PRECEDENTE = '20261217200000_journal_conservation_date_plus_tardive';
+// Migration postérieure qui redéfinit la fonction du déclencheur (sous-lot I-2b-1, cadrage d'I-2b, version 3, § 4, #1080 ; R-C6) :
+// elle ajoute un seul contrôle, les entrées REMUNERATION et PRIME_COMMERCIAL gardées dix ans, entre celui des référentiels de
+// facturation et celui du gel (commissions-arrete.test.mjs, api.test.mjs, bloc NC-2). Ce fichier le retire avant de comparer.
+const MIGRATION_REMUNERATION = '20261228120000_arretes_commissions';
 const GEL = 'GEL_CONSERVATION';
 const DOSSIER_MIGRATIONS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'prisma', 'migrations');
 
@@ -239,15 +243,23 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(blocs[0][1].replaceAll('\'\'', '\''), MSG.gel, 'message du contrôle, au mot près');
       assert.equal([...corps.matchAll(/GEL_CONSERVATION/g)].length, 1, 'GEL_CONSERVATION nommé une seule fois');
       assert.equal([...corps.matchAll(/trace_gel_echue/g)].length, 1, 'un seul appel de trace_gel_echue');
-      assert.equal([...corps.matchAll(/OLD\."type"\s+IN\s*\(/g)].length, 1, 'une seule liste IN, celle des référentiels de facturation');
-      assert.ok(!/IN\s*\([^)]*GEL_CONSERVATION/.test(corps), 'GEL_CONSERVATION hors de la liste des référentiels');
+      // Deux listes IN depuis I-2b-1 : celle des référentiels de facturation et celle de la rémunération des commerciaux ; aucune ne
+      // nomme le gel.
+      assert.equal([...corps.matchAll(/OLD\."type"\s+IN\s*\(/g)].length, 2, 'deux listes IN : référentiels de facturation, puis rémunération des commerciaux (I-2b-1)');
+      assert.ok(!/IN\s*\([^)]*GEL_CONSERVATION/.test(corps), 'GEL_CONSERVATION hors des listes IN');
       assert.equal([...corps.matchAll(/make_interval\(\s*years\s*=>/g)].length, 0, 'aucune durée en années dans la fonction du déclencheur (N5)');
-      // Contrôles existants inchangés au mot près : sans le nouveau bloc, le corps est celui de la migration précédente.
+      // Bloc ajouté ensuite par la migration d'I-2b-1, une seule fois, retiré avant la comparaison.
+      const remuneration = [...corps.matchAll(/\n[ \t]*IF OLD\."type" IN \('REMUNERATION', 'PRIME_COMMERCIAL'\) AND NOT "?conservation_dix_ans_echue"?\(OLD\."createdAt"\) THEN\s*RAISE EXCEPTION '[^]*?';\s*END IF;/g)];
+      assert.equal(remuneration.length, 1, `un seul contrôle de la rémunération des commerciaux (${MIGRATION_REMUNERATION}) :\n${corps}`);
+      assert.ok(readFileSync(path.join(DOSSIER_MIGRATIONS, MIGRATION_REMUNERATION, 'migration.sql'), 'utf8').includes(remuneration[0][0].trim()), `bloc de la rémunération lu dans ${MIGRATION_REMUNERATION}`);
+      // Contrôles existants inchangés au mot près : sans le nouveau bloc (et sans celui d'I-2b-1), le corps est celui de la migration
+      // précédente.
       const sql = readFileSync(path.join(DOSSIER_MIGRATIONS, MIGRATION_PRECEDENTE, 'migration.sql'), 'utf8');
       const precedent = /CREATE OR REPLACE FUNCTION "proteger_journal_administration"\(\) RETURNS trigger AS \$\$([^]*?)\$\$ LANGUAGE plpgsql;/.exec(sql);
       assert.ok(precedent, `fonction lue dans ${MIGRATION_PRECEDENTE}`);
-      assert.equal(corps.replace(blocs[0][0], '').trim(), precedent[1].trim(), 'contrôles existants inchangés au mot près');
+      assert.equal(corps.replace(blocs[0][0], '').replace(remuneration[0][0], '').trim(), precedent[1].trim(), 'contrôles existants inchangés au mot près');
       assert.ok(readdirSync(DOSSIER_MIGRATIONS).filter((d) => d > MIGRATION_PRECEDENTE && d < MIGRATION).every((d) => !readFileSync(path.join(DOSSIER_MIGRATIONS, d, 'migration.sql'), 'utf8').includes('proteger_journal_administration')), 'aucune autre version de la fonction entre les deux migrations');
+      assert.deepEqual(readdirSync(DOSSIER_MIGRATIONS).filter((d) => /^\d{14}_/.test(d) && d > MIGRATION && readFileSync(path.join(DOSSIER_MIGRATIONS, d, 'migration.sql'), 'utf8').includes('FUNCTION "proteger_journal_administration"')), [MIGRATION_REMUNERATION], 'une seule redéfinition postérieure de la fonction, celle d’I-2b-1');
       // Ordre des contrôles : modification, durée en jours, référentiels de facturation, puis gel.
       const rangs = [MSG.immuable, MSG.duree, MSG.exercice, MSG.gel].map((m) => corps.indexOf(m.replaceAll('\'', '\'\'')));
       assert.ok(rangs.every((r) => r >= 0) && rangs[0] < rangs[1] && rangs[1] < rangs[2] && rangs[2] < rangs[3], `quatre contrôles, dans l’ordre : ${rangs.join(', ')}`);
