@@ -29,8 +29,16 @@ function CaseSuivi({ releve, mois, recharger }: { releve: ReleveCommercial; mois
       const res = await apiFetch(`/commerciaux/${releve.commercial.id}/prime-mensuelle`, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ periode: mois, suiviAdministratif }),
       });
-      if (!res.ok) setErreur(await messageRefus(res, 'Modification de la prime de suivi impossible.'));
-      else await recharger();
+      if (!res.ok) {
+        setErreur(await messageRefus(res, 'Modification de la prime de suivi impossible.'));
+        return;
+      }
+      // Écriture faite : une relecture impossible ne se lit pas comme un échec de la prime (N4 de l'audit des droits de #1110).
+      try {
+        await recharger();
+      } catch {
+        setErreur('Prime de suivi enregistrée. La relecture du relevé a échoué : rechargez la page.');
+      }
     } catch {
       setErreur('Modification de la prime de suivi impossible.');
     } finally {
@@ -58,6 +66,16 @@ const Commissions = () => {
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
   const [arretEnCours, setArretEnCours] = useState(false);
+  const [aides, setAides] = useState<string[] | null>(null);
+
+  // Aides de la saisie des régularisations (I-3b), rendues par le serveur (AIDES_REGULARISATION) : lues pour le super administrateur.
+  useEffect(() => {
+    if (!isSuper) return;
+    apiFetch('/commissions/regularisations')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d: { aides?: string[] } | null) => setAides(d?.aides ?? null))
+      .catch(() => setAides(null));
+  }, [isSuper]);
 
   const chargerProchain = useCallback(async () => {
     const res = await apiFetch('/commissions/prochain-arrete');
@@ -106,7 +124,11 @@ const Commissions = () => {
         return;
       }
       setMessage(`Commissions de ${libelleMois(mois)} arrêtées.`);
-      await recharger();
+      try {
+        await recharger();
+      } catch {
+        setErreur('La relecture du relevé a échoué : rechargez la page.');
+      }
     } catch {
       setErreur('Arrêté des commissions impossible.');
     } finally {
@@ -116,6 +138,8 @@ const Commissions = () => {
 
   const dernier = prochain ? dernierMoisNavigable(prochain) : null;
   const surProchain = !!prochain && mois === prochain.mois && donnees?.statut === 'OUVERT';
+  // Régularisations : au mois ouvert qui suit le dernier arrêté seulement (aucune avant le premier arrêté), par le super administrateur.
+  const edition = isSuper && surProchain && prochain && !prochain.premier && aides ? { aides, recharger } : undefined;
 
   return (
     <div>
@@ -178,8 +202,11 @@ const Commissions = () => {
                 {prochain.premier && <p role="note" className="text-xs text-gray-600">{TEXTE_PREMIER_ARRETE}</p>}
                 {prochain.termine ? (
                   <button type="button" className="btn btn-primary" disabled={arretEnCours} onClick={arreter}>Arrêter le mois {libelleMois(prochain.mois)}</button>
-                ) : (
+                ) : !prochain.premier && donnees.reglages?.faitGenerateur ? (
                   <p className="text-xs text-gray-600">Ce mois se termine le {jourFrancais(prochain.dernierJour)} : il pourra être arrêté le lendemain.</p>
+                ) : (
+                  // Avant le premier arrêté ou sans fait générateur, le lendemain n'est pas promis (N3 du contrôle de cohérence de #1110).
+                  <p className="text-xs text-gray-600">Ce mois se termine le {jourFrancais(prochain.dernierJour)}.</p>
                 )}
               </div>
             )}
@@ -201,6 +228,7 @@ const Commissions = () => {
                       releve={r} statut={donnees.statut} fuseau={fuseau} libelleBaremeReduit={libelleBaremeReduit}
                       noteRegularisationNegative={donnees.noteRegularisationNegative}
                       actionSuivi={donnees.statut === 'OUVERT' ? <CaseSuivi releve={r} mois={donnees.mois} recharger={recharger} /> : undefined}
+                      edition={edition}
                     />
                   </div>
                 </details>

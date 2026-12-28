@@ -61,7 +61,8 @@ const REFUS = {
   motif: 'Le motif est obligatoire (500 caractères au plus).',
   jour: 'La date de la régularisation est attendue au format JJ-MM-AAAA, au plus tard aujourd\'hui.',
   chantier: 'Chantier introuvable.',
-  moisOrigine: 'Le mois d\'origine est un mois arrêté ou réputé arrêté (« AAAA-MM »).',
+  // Sans format écrit depuis I-3b (cadrage d'I-3, version 2, § 2 : refus du serveur au format MM-AAAA ; l'écran contrôle sa saisie).
+  moisOrigine: 'Le mois d\'origine doit être un mois arrêté ou réputé arrêté.',
   figee: 'Cette régularisation est figée par l\'arrêté de son mois : elle ne s\'annule plus.',
   dejaAnnulee: 'Cette régularisation est déjà annulée.',
   introuvable: 'Régularisation introuvable.',
@@ -1083,6 +1084,58 @@ if (!TEST_DATABASE_URL) {
       for (const cle of ['KN2', 'KN3']) await ok(annuler(saisies[cle], { motif: 'TEST poursuivie hors d’Iris' }));
       for (const cle of ['KN1', 'KN2', 'KN3']) assert.equal((await pour('2025-06', s[cle])).montantDu, 0, `${cle} : montant dû revenu à 0`);
       assert.equal((await sql.query(`SELECT count(*)::int AS n FROM "ArreteCommission" WHERE "mois" = '2025-06'`)).rows[0].n, 0, 'juin non arrêté');
+    });
+
+    // Sous-lot I-3b (cadrage d'I-3, version 2, #1080, commentaire 8157037985, § 2 : « l'alerte à la saisie, et aussi à l'annulation
+    // d'une régularisation positive qui rend le montant dû négatif (R-1104-3 c, ajout serveur) »). L'annulation rend
+    // { regularisation, alerte } : l'alerte de la saisie (même texte) quand l'annulation d'une régularisation positive laisse négatif
+    // le montant dû du mois ouvert calculé à ce jour, après l'annulation ; null sinon, et null pour l'annulation d'une négative.
+    // Juin ouvert : K6, plan à 10 %, C6, devis de 200,00 € signé le 05-06 → 20,00 €.
+    //  - A, + 30,00 € ; B, − 50,00 € : montant dû 0,00 €, sans alerte à la saisie (borne : négatif, et non nul) ; C, + 5,00 € : 5,00 €.
+    //  - Annulation de C (positive) : 0,00 €, alerte nulle. Écarte : une alerte à zéro ; une alerte à toute annulation d'une positive.
+    //  - Annulation de A (positive) : 20,00 − 50,00 = − 30,00 €, alerte « (−30,00 €) ». Écarte : l'alerte calculée avant
+    //    l'annulation (0,00 €, aucune alerte) ; l'annulée encore comptée ; un montant sans signe.
+    //  - Choix 3 de la PR (alerte « même s'il l'était déjà avant ») : E, + 10,00 €, saisie quand le montant dû est déjà négatif
+    //    (− 20,00 €, sans alerte : positive), puis annulée : − 30,00 €, alerte « (−30,00 €) ». Écarte : l'alerte seulement quand
+    //    l'annulation fait passer le montant dû de positif ou nul à négatif (lecture littérale de « rend négatif », R-1104-3 c).
+    //  - D, − 0,01 € : alerte à la saisie (− 30,01 €). Annulation de D (négative) : montant dû − 30,00 €, encore négatif, alerte
+    //    nulle (règle : jamais d'alerte à l'annulation d'une négative). Annulation de B (négative) : 20,00 €, alerte nulle.
+    // Chaque annulation : 200, annulation lue et écrite en base. K6 finit à 20,00 € : l'arrêté de juin (test suivant) passe.
+    test('I-3b : l’annulation d’une régularisation positive qui rend négatif le montant dû du mois ouvert rend l’alerte de la saisie (− 30,00 €) ; nulle si le montant dû reste positif ou nul, et pour l’annulation d’une négative, même si le montant dû reste négatif', async () => {
+      s.K6 = await nouveauCommercial('K6 annulations');
+      await planDe(s.K6, [['2025-01-01', { baremeStandard: PLAT(10) }]]);
+      s.C6 = await poserAffaire({ commercial: s.K6, nom: 'C6', signeLe: '2025-06-05T08:00:00.000Z', totalHt: 200 });
+      assert.equal((await pour('2025-06', s.K6)).montantDu, 20, 'témoin : K6, 20,00 € en juin');
+      const corps = (montant, motif) => corpsValide(s.K6, { montant, motif, jour: '06-06-2025' });
+      const A = await saisie(corps('30,00', 'TEST prime oubliée'));
+      const B = await saisie(corps('-50,00', 'TEST trop-perçu'));
+      const C = await saisie(corps('5,00', 'TEST prime en double'));
+      assert.deepEqual([A.alerte, B.alerte, C.alerte], [null, null, null], 'saisies : montants dus 50,00, 0,00 et 5,00');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, 5);
+      const annulerLire = async (r, motif) => {
+        const rendu = await ok(annuler(r.regularisation.id, { motif }));
+        assert.deepEqual(Object.keys(rendu).sort(), ['alerte', 'regularisation']);
+        assert.deepEqual([rendu.regularisation.id, rendu.regularisation.annulation?.motif, rendu.regularisation.mois], [r.regularisation.id, motif, '2025-06']);
+        const base = await ligneBase(r.regularisation.id);
+        assert.deepEqual([base.annulee, base.motifAnnulation, base.releveId], [true, motif, null], 'annulation écrite en base');
+        return rendu;
+      };
+      assert.equal((await annulerLire(C, 'TEST saisie en double')).alerte, null, 'positive annulée, montant dû 0,00 : pas d’alerte');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, 0);
+      assert.equal((await annulerLire(A, 'TEST prime déjà versée')).alerte, alerteNegatif(s.K6.name, '06-2025', `${MOINS}30,00 €`), 'positive annulée, montant dû −30,00 €');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, -30);
+      const E = await saisie(corps('10,00', 'TEST prime à reprendre'));
+      assert.equal(E.alerte, null, 'positive saisie, montant dû −20,00 € : pas d’alerte à la saisie d’une positive');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, -20);
+      assert.equal((await annulerLire(E, 'TEST prime reprise')).alerte, alerteNegatif(s.K6.name, '06-2025', `${MOINS}30,00 €`), 'positive annulée, montant dû déjà négatif avant (−20,00 €) et −30,00 € après : alerte (choix 3)');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, -30);
+      const D = await saisie(corps('-0,01', 'TEST centime'));
+      assert.equal(D.alerte, alerteNegatif(s.K6.name, '06-2025', `${MOINS}30,01 €`));
+      assert.equal((await annulerLire(D, 'TEST centime en trop')).alerte, null, 'négative annulée, montant dû encore −30,00 € : pas d’alerte');
+      assert.equal((await pour('2025-06', s.K6)).montantDu, -30);
+      assert.equal((await annulerLire(B, 'TEST à répartir')).alerte, null, 'négative annulée, montant dû 20,00 €');
+      const k6 = await pour('2025-06', s.K6);
+      assert.deepEqual([k6.montantCalcule, k6.totalRegularisations, k6.montantDu, k6.regularisations.length], [20, 0, 20, 5]);
     });
 
     // v4 choix 6 : « verrou partagé des arrêtés à la saisie et à l'annulation ». L'arrêté de juin et une saisie lancés ensemble :

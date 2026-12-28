@@ -2,9 +2,10 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
   LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
-  TEXTE_PREMIER_ARRETE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative, bornesLisibles, dernierMoisNavigable, estEnPerte, libelleBareme,
-  libelleMois, moisDecale, montantParDifferenceLisible, texteComplement, texteConfirmationArrete, texteDateFin, texteTransition, triParFaitGenerateur,
-  type Complement, type LigneAffaire, type ProchainArrete, type RegularisationLue, type ReleveCommercial,
+  TEXTE_MOIS_ORIGINE_INVALIDE, TEXTE_PREMIER_ARRETE, TEXTE_PRESCRIPTION, TEXTE_RETENUE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative,
+  bornesLisibles, chantiersDuReleve, cleDuMoisSaisi, dernierMoisNavigable, estEnPerte, libelleBareme, libelleMois, moisDecale,
+  montantParDifferenceLisible, texteComplement, texteConfirmationArrete, texteDateFin, texteTransition, triParFaitGenerateur,
+  type Complement, type LigneAffaire, type LigneComptee, type LigneSansMontant, type ProchainArrete, type RegularisationLue, type ReleveCommercial,
 } from '../src/lib/commissions.ts';
 
 // Lot (i), sous-lot I-3a (écran des commissions de l'administration) : cadrage d'I-3, version 2, #1080, commentaire 8157037985,
@@ -175,12 +176,66 @@ test('tri des affaires par date du fait générateur, croissant par défaut, pui
 });
 
 // R-1104-3 (a) de l'avis sur #1104 : la note R-I2b-1 au relevé « dès qu'une [régularisation] est négative » (cadrage, § 3, écran,
-// point 4). Lecture retenue par le code : une régularisation négative non annulée. Écarte : la note pour une régularisation
-// positive seule ; pour une régularisation négative annulée ; pas de note quand une négative est mêlée à des positives.
-test('note des régularisations négatives : dès qu’une régularisation négative non annulée figure au relevé', () => {
+// point 4). Depuis I-3b (N5 du contrôle de cohérence de #1110, consigne de Claude Code au rédacteur des tests) : « dès qu'une
+// régularisation négative y figure », annulée ou non, puisque l'annulée reste listée au relevé. Écarte : la note pour une
+// régularisation positive seule ; pas de note pour une négative annulée ; pas de note quand une négative est mêlée à des positives.
+test('note des régularisations négatives : dès qu’une régularisation négative figure au relevé, annulée ou non', () => {
   assert.equal(aRegularisationNegative(releveAvec([])), false);
   assert.equal(aRegularisationNegative(releveAvec([regularisation(120)])), false);
-  assert.equal(aRegularisationNegative(releveAvec([regularisation(-50, true)])), false);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(120, true)])), false);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(-50, true)])), true);
   assert.equal(aRegularisationNegative(releveAvec([regularisation(120), regularisation(-0.01)])), true);
   assert.equal(aRegularisationNegative(releveAvec([regularisation(-50, true), regularisation(-20)])), true);
+});
+
+// --- Saisie des régularisations (sous-lot I-3b ; cadrage d'I-3, version 2, #1080, commentaire 8157037985, § 2) ---
+
+// Mois d'origine saisi à l'écran en MM-AAAA, comme tous les mois affichés (M4 du contrôle de cohérence d'I-3), envoyé à l'API en
+// clé AAAA-MM ; vide : aucun mois d'origine (facultatif, null) ; toute autre saisie : undefined, refusée par l'écran sans appel
+// (« Mois d'origine attendu au format MM-AAAA. »). Écarte : la clé AAAA-MM acceptée telle quelle à la saisie (l'écran ne l'affiche
+// jamais) ; un mois 13 ou 00 ; un mois sans zéro ; une année à deux chiffres ; la barre oblique ; un vide envoyé comme chaîne.
+test('mois d’origine saisi : « MM-AAAA » donne la clé AAAA-MM de l’API, le vide donne null, toute autre saisie undefined', () => {
+  assert.equal(cleDuMoisSaisi('03-2025'), '2025-03');
+  assert.equal(cleDuMoisSaisi('12-2024'), '2024-12');
+  assert.equal(cleDuMoisSaisi('  01-2026  '), '2026-01', 'blancs de bord retirés');
+  assert.equal(cleDuMoisSaisi(''), null);
+  assert.equal(cleDuMoisSaisi('   '), null);
+  for (const saisie of ['2025-03', '13-2025', '00-2025', '3-2025', '03-25', '03/2025', '03-20255', 'mars 2025', '03-2025-01']) {
+    assert.equal(cleDuMoisSaisi(saisie), undefined, saisie);
+  }
+});
+
+// Chantier d'une régularisation, facultatif : proposé parmi les affaires du relevé (affaires comptées, sans montant, et celles des
+// compléments), une fois chacun (par identifiant), triés par nom dans l'ordre français. Écarte : les affaires des compléments
+// oubliées ; un chantier répété ; deux chantiers homonymes fusionnés (l'un deviendrait impossible à choisir) ; un tri par code
+// (« Étang » après « Zèbre »).
+test('chantiers proposés pour une régularisation : affaires du mois, sans montant et des compléments, une fois chacune, triées par nom', () => {
+  const comptee = (chantier: string, id = `id-${chantier}`): LigneComptee => ({
+    ...ligne('2025-05-10', chantier), chantierId: id, version: { id: 'v', dateEffet: '2025-01-01', plan: { id: 'p', nom: 'TEST Plan' } }, montantIndicatif: 1,
+  });
+  const sansMontant = (chantier: string): LigneSansMontant => ({ ...ligne('2025-05-20', chantier), motif: 'APRES_FIN_CONTRAT', montantParDifference: 1, montantParDifferenceAffiche: 1 });
+  const complement: Complement = {
+    moisOrigine: '2025-04', statutOrigine: 'ARRETE', montantRecalcule: 0, montantArreteOrigine: 0, complementsAnterieurs: 0, montant: 0,
+    lignes: [comptee('Béton')], sansMontant: [sansMontant('Zèbre'), sansMontant('Hangar')],
+  };
+  const releve: ReleveCommercial = {
+    ...releveAvec([]), lignes: [comptee('Zèbre'), comptee('Atelier'), comptee('Atelier', 'id-Atelier-2')], sansMontant: [sansMontant('Étang'), sansMontant('Atelier')],
+    complements: [complement],
+  };
+  assert.deepEqual(chantiersDuReleve(releve), [
+    { id: 'id-Atelier', nom: 'Atelier' }, { id: 'id-Atelier-2', nom: 'Atelier' }, { id: 'id-Béton', nom: 'Béton' },
+    { id: 'id-Étang', nom: 'Étang' }, { id: 'id-Hangar', nom: 'Hangar' }, { id: 'id-Zèbre', nom: 'Zèbre' },
+  ]);
+  assert.deepEqual(chantiersDuReleve(releveAvec([regularisation(10)])), [], 'relevé sans affaire : aucun chantier');
+});
+
+// Textes de la saisie, mot pour mot : R-1104-3 (d) de l'avis sur #1104 (commentaire 8152943374 de #1104, § 3.5 et § 7 :
+// « Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants. », apostrophe typographique de
+// l'écran) ; rappel de la prescription (même réserve ; texte de Claude Code complété du point de départ recommandé par l'avis de
+// l'expert-comptable sur #1112, L. 3245-1 lu sur code.travail.gouv.fr) ; refus de l'écran pour un mois d'origine mal saisi
+// (consigne de Claude Code au rédacteur des tests).
+test('textes de la saisie des régularisations, mot pour mot : retenue, prescription, mois d’origine mal saisi', () => {
+  assert.equal(TEXTE_RETENUE, 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.');
+  assert.equal(TEXTE_PRESCRIPTION, 'L’action en paiement ou en répétition du salaire se prescrit par trois ans à compter du jour où celui qui l’exerce a connu ou aurait dû connaître les faits lui permettant de l’exercer (C. trav. L. 3245-1).');
+  assert.equal(TEXTE_MOIS_ORIGINE_INVALIDE, 'Mois d’origine attendu au format MM-AAAA.');
 });
