@@ -11,7 +11,8 @@ ALTER TABLE "LigneArreteCommission" ADD COLUMN "source" TEXT NOT NULL DEFAULT 'M
 ALTER TABLE "LigneArreteCommission" ADD COLUMN "moisOrigine" TEXT;
 ALTER TABLE "LigneArreteCommission" ADD CONSTRAINT "LigneArreteCommission_source_check" CHECK ("source" IN ('MOIS', 'COMPLEMENT'));
 ALTER TABLE "LigneArreteCommission" ADD CONSTRAINT "LigneArreteCommission_mois_origine_check" CHECK (
-  ("source" = 'MOIS' AND "moisOrigine" IS NULL) OR ("source" = 'COMPLEMENT' AND "moisOrigine" ~ '^2[0-9]{3}-(0[1-9]|1[0-2])$')
+  ("source" = 'MOIS' AND "moisOrigine" IS NULL)
+  OR ("source" = 'COMPLEMENT' AND "moisOrigine" IS NOT NULL AND "moisOrigine" ~ '^2[0-9]{3}-(0[1-9]|1[0-2])$')
 );
 CREATE INDEX "LigneArreteCommission_moisOrigine_idx" ON "LigneArreteCommission"("moisOrigine");
 

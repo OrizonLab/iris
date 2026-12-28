@@ -65,7 +65,8 @@ const REFUS = {
 const INTITULE = 'Relevé de commissions : état préparatoire à la paie, ne vaut pas bulletin de paie';
 const METHODE = 'Prorata des affaires positives, réponse de Nelson du 28-12-2026 à R-1096-1';
 const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
-const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont listées au premier mois ouvert.';
+// Texte du choix 12 du sous-lot I-2b-2b (les affaires tardives d'un mois réputé arrêté sont payées par un complément).
+const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont payées au premier mois ouvert par un complément.';
 const MESSAGE_FIGE = { modification: 'Un arrêté des commissions ne se modifie pas.', suppression: 'Un arrêté des commissions ne se supprime pas.' };
 const MESSAGE_JOURNAL_REMUNERATION = 'Journal des paramètres et des droits : une entrée de la rémunération des commerciaux ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
 const MESSAGE_JOURNAL_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';
@@ -746,11 +747,16 @@ if (!TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // § 2.8 et § 3 (10) : « Affaire tardive : affaire jamais comptée dont le fait générateur, inchangé, tombe entre les dates figées
-    // d'un mois arrêté (ou dans un mois antérieur au premier arrêté) » ; listée au premier mois ouvert, sans montant, en attendant
-    // le complément d'I-2b-2. Après l'arrêté, deux affaires de K1 apparaissent, à la commande : T1 signée le 18-04 (avril, arrêté)
-    // et T0 signée le 10-02 (antérieur au premier arrêté) ; N1, signée le 06-05, compte en mai. Écarte : une affaire tardive comptée
-    // dans le mois ouvert (montant), oubliée, ou listée encore au mois suivant ; une affaire du mois ouvert prise pour tardive.
-    test('affaires tardives : une affaire jamais figée dont le fait générateur, inchangé, tombe dans un mois arrêté ou antérieur au premier arrêté est listée dans « tardives » du premier mois ouvert (mai 2025, du 01-05 au 31-05), sans montant ni place dans les totaux ; pas au mois suivant', async () => {
+    // d'un mois arrêté (ou dans un mois antérieur au premier arrêté) » ; listée au premier mois ouvert avec son mois d'origine et
+    // payée par le complément cumulatif de ce mois (sous-lot I-2b-2b ; cadrage, version 3, § 3.10 ; choix 1 et 9, choix par défaut,
+    // à confirmer), hors des lignes et des totaux du mois. Après l'arrêté, deux affaires de K1 apparaissent, à la commande : T1
+    // signée le 18-04 (avril, arrêté : complément de 04-2025, montant arrêté 1 258,00 €, celui du relevé d'avril) et T0 signée le
+    // 10-02 (antérieur au premier arrêté : complément de 02-2025, réputé arrêté, montant arrêté 0) ; N1, signée le 06-05, compte en
+    // mai. Les montants des compléments ne sont pas vérifiés ici : les tranches de V1 ont été réécrites en SQL direct par un test
+    // précédent (état que le déclencheur de #1081 interdit) ; ils le sont, calculés à la main, dans commissions-complements.test.mjs.
+    // Écarte : une affaire tardive comptée dans les lignes ou les totaux du mois ouvert, oubliée, sans complément, ou listée encore au
+    // mois suivant ; une affaire du mois ouvert prise pour tardive ; un montant dû sans les compléments.
+    test('affaires tardives : une affaire jamais figée dont le fait générateur, inchangé, tombe dans un mois arrêté ou antérieur au premier arrêté est listée dans « tardives » du premier mois ouvert (mai 2025, du 01-05 au 31-05) avec son mois d’origine, payée par le complément de ce mois (arrêté ou réputé arrêté), hors des lignes et des totaux du mois ; pas au mois suivant', async () => {
       s.T1 = await poserAffaire({ commercial: s.K1, nom: 'T1', signeLe: '2025-04-18T08:00:00.000Z', totalHt: 700 });
       s.T0 = await poserAffaire({ commercial: s.K1, nom: 'T0', signeLe: '2025-02-10T09:00:00.000Z', totalHt: 1000 });
       s.N1 = await poserAffaire({ commercial: s.K1, nom: 'N1', signeLe: '2025-05-06T08:00:00.000Z', totalHt: 900 });
@@ -759,14 +765,22 @@ if (!TEST_DATABASE_URL) {
       const k1 = duCommercial(mai, s.K1);
       assert.deepEqual(k1.lignes.map((l) => l.chantierId), [s.N1.id], 'seule N1 compte en mai');
       assert.deepEqual([...k1.tardives].sort((a, b) => (a.jourFaitGenerateur < b.jourFaitGenerateur ? -1 : 1)), [
-        { chantierId: s.T0.id, chantier: s.T0.nom, commercialId: s.K1.id, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2025-02-10' },
-        { chantierId: s.T1.id, chantier: s.T1.nom, commercialId: s.K1.id, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2025-04-18' },
+        { chantierId: s.T0.id, chantier: s.T0.nom, commercialId: s.K1.id, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2025-02-10', moisOrigine: '2025-02' },
+        { chantierId: s.T1.id, chantier: s.T1.nom, commercialId: s.K1.id, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2025-04-18', moisOrigine: '2025-04' },
       ]);
       assert.deepEqual([k1.totaux.baseStandard, k1.totaux.chiffreAffaires], [900, 900], 'les affaires tardives restent hors des totaux');
-      assert.deepEqual((await ok(lireMes('2025-05', s.K1.auth))).commercial.tardives.map((t) => t.chantierId).sort(), [s.T0.id, s.T1.id].sort(), 'le commercial lit ses affaires tardives');
-      for (const autre of mai.commerciaux.filter((c) => c.commercial.id !== s.K1.id)) assert.deepEqual(autre.tardives, [], `${autre.commercial.name} : aucune affaire tardive`);
-      assert.deepEqual(duCommercial(await calcul('2025-06'), s.K1).tardives, [], 'juin n’est pas le premier mois ouvert');
-      assert.deepEqual(duCommercial(await calcul('2025-04'), s.K1).tardives, [], 'le relevé d’avril ne gagne pas T1');
+      assert.deepEqual(k1.complements.map((k) => [k.moisOrigine, k.statutOrigine, k.montantArreteOrigine, k.complementsAnterieurs, k.lignes.map((l) => l.chantierId), k.sansMontant]), [
+        ['2025-02', 'REPUTE_ARRETE', 0, 0, [s.T0.id], []], ['2025-04', 'ARRETE', 1258, 0, [s.T1.id], []],
+      ], 'chaque affaire tardive payée par le complément de son mois d’origine');
+      assert.equal(k1.totalComplements, Math.round(k1.complements.reduce((t, k) => t + k.montant, 0) * 100) / 100);
+      assert.equal(k1.montantDu, Math.round((k1.montantCalcule + k1.totalComplements) * 100) / 100, 'montant dû = montant calculé + compléments');
+      const sien = (await ok(lireMes('2025-05', s.K1.auth))).commercial;
+      assert.deepEqual([sien.tardives.map((t) => t.chantierId).sort(), sien.complements.map((k) => k.moisOrigine)], [[s.T0.id, s.T1.id].sort(), ['2025-02', '2025-04']], 'le commercial lit ses affaires tardives et leurs compléments');
+      for (const autre of mai.commerciaux.filter((c) => c.commercial.id !== s.K1.id)) assert.deepEqual([autre.tardives, autre.complements], [[], []], `${autre.commercial.name} : aucune affaire tardive`);
+      const juin = duCommercial(await calcul('2025-06'), s.K1);
+      assert.deepEqual([juin.tardives, juin.complements], [[], []], 'juin n’est pas le premier mois ouvert');
+      const avril = duCommercial(await calcul('2025-04'), s.K1);
+      assert.deepEqual([avril.tardives, avril.complements, avril.totalComplements], [[], [], 0], 'le relevé d’avril ne gagne pas T1');
     });
 
     // § 2.8 : « Un fait générateur changé vaut à partir du premier mois ouvert ; une affaire jamais comptée dont le nouveau fait
@@ -1057,8 +1071,13 @@ if (!TEST_DATABASE_URL) {
     // § 2.4 (« Base figée : avoirs partiels émis et coûts saisis jusqu'à l'arrêté, même après la fin du mois ») : Z1, close le 15-07,
     // vendu 5 000,05 €, achats de 1 000,00 € (01-07) et de 500,00 € (10-08, après la fin du mois), avoir partiel de 300,00 € HT émis
     // le 05-08 sur sa facture : base 5 000,05 − 1 500 − 300 = 3 200,05. Écarte : les avoirs (base 3 500,05) ou les coûts (base
-    // 3 700,05) arrêtés à la fin du mois. S = 1 000 + 2 000 + 3 200,05 = 6 200,05 → 620,005 € exact, montant dû 620,01 €.
-    test('premier mois ouvert après trois arrêtés (juillet 2025) : rattachement selon le fait générateur figé du mois d’origine (Q1, Q2 comptées ; Q3, Q4 tardives, Q4 close le dernier jour arrêté) ; avoir et coût postérieurs à la fin du mois déduits de la base', async () => {
+    // 3 700,05) arrêtés à la fin du mois. S = 1 000 + 2 000 + 3 200,05 = 6 200,05 → 620,005 € exact, montant calculé 620,01 €.
+    // Depuis I-2b-2b (cadrage, version 3, § 3.10 ; choix 1 à 3 et 7, choix par défaut, à confirmer), Q3 et Q4 sont payées par le
+    // complément de leur mois d'origine. K12, créé après les arrêtés de mai et de juin, n'a pas de relevé pour ces mois : montant
+    // arrêté 0 ; objectifs de la version du premier jour (aucun objectif). Q3 (marge 4 000) : recalcul de mai 400,00 €, complément
+    // 400,00 € ; Q4 (marge 8 000) : recalcul de juin 800,00 €, complément 800,00 €. Montant dû 620,01 + 400 + 800 = 1 820,01 €.
+    // Écarte : les affaires tardives comptées dans le mois (S = 18 200,05) ; un montant dû sans les compléments (620,01 €).
+    test('premier mois ouvert après trois arrêtés (juillet 2025) : rattachement selon le fait générateur figé du mois d’origine (Q1, Q2 comptées ; Q3, Q4 tardives, Q4 close le dernier jour arrêté, payées par les compléments de mai et de juin) ; avoir et coût postérieurs à la fin du mois déduits de la base ; montant dû 1 820,01 €', async () => {
       const K12 = s.K12 = await nouveauCommercial('K12');
       s.P12 = await planDe(K12, [['2025-01-01', { baremeStandard: PLAT(10) }]]);
       s.Q1 = await poserAffaire({ commercial: K12, nom: 'Q1', signeLe: '2025-02-01T09:00:00.000Z', totalHt: 900, vendu: 1000, statut: 'TERMINE', premiereCloture: '2025-03-15' });
@@ -1074,15 +1093,18 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([...k12.lignes].sort(parJourPuisNom).map((l) => [l.chantierId, l.jourFaitGenerateur, l.base, l.montantIndicatif]), [
         [s.Q1.id, '2025-03-15', 1000, 100], [s.Q2.id, '2025-04-15', 2000, 200], [s.Z1.id, '2025-07-15', 3200.05, 320.005],
       ]);
-      assert.deepEqual([...k12.tardives].sort((a, b) => (a.jourFaitGenerateur < b.jourFaitGenerateur ? -1 : 1)).map((t) => [t.chantierId, t.faitGenerateur, t.jourFaitGenerateur]), [
-        [s.Q3.id, 'FIN_TRAVAUX', '2025-05-15'], [s.Q4.id, 'FIN_TRAVAUX', '2025-06-20'],
+      assert.deepEqual([...k12.tardives].sort((a, b) => (a.jourFaitGenerateur < b.jourFaitGenerateur ? -1 : 1)).map((t) => [t.chantierId, t.faitGenerateur, t.jourFaitGenerateur, t.moisOrigine]), [
+        [s.Q3.id, 'FIN_TRAVAUX', '2025-05-15', '2025-05'], [s.Q4.id, 'FIN_TRAVAUX', '2025-06-20', '2025-06'],
+      ]);
+      assert.deepEqual(k12.complements.map((k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantArreteOrigine, k.complementsAnterieurs, k.montant, k.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif])]), [
+        ['2025-05', 'ARRETE', 400, 0, 0, 400, [[s.Q3.id, 4000, 400]]], ['2025-06', 'ARRETE', 800, 0, 0, 800, [[s.Q4.id, 8000, 800]]],
       ]);
       const z1 = k12.lignes.find((l) => l.chantierId === s.Z1.id);
       assert.deepEqual([z1.avoirsPartielsHt, z1.chiffreAffaires, z1.detailBase], [300, 4700.05, {
         vendu: 5000.05, avoirs: [{ numero: await numeroFacture(s.AZ1.id), jour: '2025-08-05', totalHt: 300, factureOrigine: await numeroFacture(s.FZ1.id), origine: 'CHANTIER' }],
         depenses: { materielReel: 1500, mainOeuvreReelle: 0, totalDepenses: 1500, heuresRealisees: 0 }, marge: 3500.05,
       }]);
-      assert.deepEqual([k12.totaux.baseStandard, k12.commission, k12.montantDu], [6200.05, 620.005, 620.01]);
+      assert.deepEqual([k12.totaux.baseStandard, k12.commission, k12.montantCalcule, k12.totalComplements, k12.montantDu], [6200.05, 620.005, 620.01, 1200, 1820.01]);
     });
 
     // R-1096-3 (méthode de l'avis : « mois recalculé avec l'affaire, moins le même mois sans elle »), deux affaires après la date de
@@ -1135,19 +1157,22 @@ if (!TEST_DATABASE_URL) {
     });
 
     // § 2.5 et § 2.7 : l'arrêté de juillet fige ce que la lecture indicative rendait juste avant ; journal (§ 2.1) : montant dû total
-    // égal à la somme des montants dus figés, chacun arrondi une fois (K12 620,01 € et K13 10,01 € : la somme des totaux exacts,
-    // arrondie, donnerait un centime de moins ; témoin vérifié) ; en base, valeurs exactes et non
+    // égal à la somme des montants dus figés, compléments compris ; chaque montant calculé arrondi une fois (K12 620,01 € et K13
+    // 10,01 € : la somme des totaux exacts, arrondie, donnerait un centime de moins que celle des montants calculés, montants dus moins
+    // compléments et régularisations ; témoin vérifié) ; en base, valeurs exactes et non
     // arrondies : commission et total exacts de K11 à trente décimales (383,333… : 30 chiffres après la virgule, et non le nombre
     // binaire 383,3333333333333), part de Y1 à moins de 1e-15 près de 1 000 000 / 3 000, chaînes décimales dans le JSON des
     // versions (part de V1 au même écart) ; montants par différence de X2 et X3 ; base de Z1 (3 200) et son avoir du 05-08 ; Q3 et Q4,
-    // tardives, non figées, listées au mois ouvert suivant (août). Écarte : un relevé figé en nombres binaires (part, commission,
-    // JSON) ; une valeur figée arrondie ; une affaire tardive figée ou perdue ; le journal qui arrondit la somme des totaux exacts.
-    test('arrêté de juillet 2025 : relevé figé égal à la lecture indicative juste avant ; en base, commission et total exacts à trente décimales, part et JSON des versions en décimal exact, montants par différence, base figée de Z1 ; Q3 et Q4 non figées, tardives d’août', async () => {
+    // tardives, figées avec les compléments de mai et de juin qui les paient (lignes de source COMPLEMENT et leur mois d'origine,
+    // sous-lot I-2b-2b, choix 10), et non plus listées au mois ouvert suivant (août). Écarte : un relevé figé en nombres binaires
+    // (part, commission, JSON) ; une valeur figée arrondie ; une affaire tardive non figée, figée comme une affaire du mois, ou
+    // encore tardive en août ; le journal qui arrondit la somme des totaux exacts.
+    test('arrêté de juillet 2025 : relevé figé égal à la lecture indicative juste avant ; en base, commission et total exacts à trente décimales, part et JSON des versions en décimal exact, montants par différence, base figée de Z1 ; Q3 et Q4 figées avec leurs compléments (source COMPLEMENT, mois d’origine), plus tardives en août', async () => {
       const indicatif = await calcul('2025-07');
       const avantJournal = await idsJournal();
       const cree = await ok(arreter('2025-07'), 201);
-      const { rows: [somme] } = await sql.query(`SELECT count(*)::int AS n, sum("montantDu")::text AS du, round(sum("totalExact"), 2)::text AS exact FROM "ReleveCommission" WHERE "arreteId" = $1`, [cree.id]);
-      assert.notEqual(somme.du, somme.exact, `témoin : la somme des totaux exacts arrondie (${somme.exact}) diffère de celle des montants dus (${somme.du})`);
+      const { rows: [somme] } = await sql.query(`SELECT count(*)::int AS n, sum("montantDu")::text AS du, sum("montantDu" - "totalComplements" - "totalRegularisations")::text AS calcule, round(sum("totalExact"), 2)::text AS exact FROM "ReleveCommission" WHERE "arreteId" = $1`, [cree.id]);
+      assert.notEqual(somme.calcule, somme.exact, `témoin : la somme des totaux exacts arrondie (${somme.exact}) diffère de celle des montants calculés (${somme.calcule})`);
       const journal = (await nouvellesEntrees(avantJournal)).filter((e) => e.type === 'REMUNERATION');
       assert.deepEqual(journal.map((e) => [e.action, e.cibleId, e.detail]), [['ARRETE', cree.id, `Mois du 21-06-2025 au 25-07-2025 : ${somme.n} relevé(s), montant dû total ${euros(Number(somme.du))}`]]);
       const fige = await calcul('2025-07');
@@ -1167,11 +1192,19 @@ if (!TEST_DATABASE_URL) {
       const lignes = Object.fromEntries((await sql.query(`SELECT "chantierId", "base"::numeric::float8 AS base, "motifSansMontant" AS motif, "montantParDifference"::numeric::float8 AS difference, "detailBase" FROM "LigneArreteCommission" WHERE "chantierId" = ANY($1::text[])`, [[s.X2, s.X3, s.Z1, s.Q1, s.Q2, s.Q3, s.Q4].map((c) => c.id)])).rows.map((l) => [l.chantierId, l]));
       assert.deepEqual([lignes[s.X2.id].motif, lignes[s.X2.id].difference, lignes[s.X3.id].motif, lignes[s.X3.id].difference], ['APRES_FIN_CONTRAT', 150, 'APRES_FIN_CONTRAT', 300]);
       assert.deepEqual([lignes[s.Z1.id].base, lignes[s.Z1.id].detailBase.avoirs.map((a) => [a.jour, a.totalHt]), lignes[s.Q1.id].base, lignes[s.Q2.id].base], [3200.05, [['2025-08-05', 300]], 1000, 2000]);
-      assert.deepEqual([lignes[s.Q3.id], lignes[s.Q4.id]], [undefined, undefined], 'affaires tardives non figées (complément : I-2b-2)');
+      const { rows: tardivesFigees } = await sql.query(`SELECT l."chantierId", l."source", l."moisOrigine", l."part"::numeric::float8 AS part, r."commercialId" FROM "LigneArreteCommission" l JOIN "ReleveCommission" r ON r."id" = l."releveId"
+        WHERE r."arreteId" = $1 AND l."chantierId" = ANY($2::text[]) ORDER BY l."moisOrigine"`, [cree.id, [s.Q3.id, s.Q4.id]]);
+      assert.deepEqual(tardivesFigees, [
+        { chantierId: s.Q3.id, source: 'COMPLEMENT', moisOrigine: '2025-05', part: 400, commercialId: s.K12.id },
+        { chantierId: s.Q4.id, source: 'COMPLEMENT', moisOrigine: '2025-06', part: 800, commercialId: s.K12.id },
+      ], 'affaires tardives figées avec les compléments de leur mois d’origine');
+      assert.deepEqual((await sql.query(`SELECT c."moisOrigine", c."montant"::text AS montant FROM "ComplementCommission" c JOIN "ReleveCommission" r ON r."id" = c."releveId" WHERE r."arreteId" = $1 AND r."commercialId" = $2 ORDER BY c."moisOrigine"`, [cree.id, s.K12.id])).rows,
+        [{ moisOrigine: '2025-05', montant: '400.00' }, { moisOrigine: '2025-06', montant: '800.00' }]);
+      assert.deepEqual([lignes[s.Q3.id].motif, lignes[s.Q4.id].motif], [null, null]);
       const aout = await calcul('2025-08');
       assert.deepEqual([aout.premierJour, aout.dernierJour], ['2025-07-26', '2025-08-25']);
       const k12 = duCommercial(aout, s.K12);
-      assert.deepEqual([k12.lignes, k12.tardives.map((t) => t.chantierId).sort()], [[], [s.Q3.id, s.Q4.id].sort()]);
+      assert.deepEqual([k12.lignes, k12.tardives, k12.complements], [[], [], []], 'août : Q3 et Q4 figées, plus tardives');
     });
   });
 }
