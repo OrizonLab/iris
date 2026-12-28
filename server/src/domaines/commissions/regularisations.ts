@@ -14,10 +14,13 @@ import { nombreDecimalNonNegatif } from '../../commun/validation';
 
 type Client = Prisma.TransactionClient | typeof prisma;
 
-// Aides reprises au relevé (cadrage, version 3, § 3.11 ; textes de R-I2b-1 et de R-1100-2 b).
+// Aides de la saisie (cadrage, version 3, § 3.11 ; textes de R-I2b-1 et de R-1100-2 b), rendues par la liste et la saisie pour les
+// écrans d'I-3, qui les reprendront au relevé (R-1104-3 a de l'avis sur #1104).
 export const AIDE_REGULARISATION_NEGATIVE = 'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.';
 export const AIDE_REGULARISATION_AVOIRS = 'Les avoirs partiels émis avant l\'arrêté sur les factures du chantier et de l\'intervention issue de son devis sont déjà déduits de la base. Une régularisation ne sert que pour un autre cas, par exemple un avoir émis après l\'arrêté.';
-export const AIDES_REGULARISATION = [AIDE_REGULARISATION_NEGATIVE, AIDE_REGULARISATION_AVOIRS] as const;
+// Mois d'origine facultatif (cadrage, version 4, § 2.2) : troisième aide, texte de R-1104-2 (option B) de l'avis sur #1104.
+export const AIDE_REGULARISATION_MOIS_ORIGINE = 'Indiquez le mois d\'origine quand la régularisation corrige un mois arrêté : la paie et la clôture des comptes la rattachent à cette période.';
+export const AIDES_REGULARISATION = [AIDE_REGULARISATION_NEGATIVE, AIDE_REGULARISATION_AVOIRS, AIDE_REGULARISATION_MOIS_ORIGINE] as const;
 
 export const REFUS_REGULARISATION_SOI = 'Vous ne pouvez pas régulariser vos propres commissions : un autre super administrateur le fait.';
 export const REFUS_ANNULATION_REGULARISATION_SOI = 'Vous ne pouvez pas annuler une régularisation de vos propres commissions : un autre super administrateur le fait.';

@@ -62,6 +62,8 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   // Régularisations motivées des commissions (lot (i), I-2b-2a, type REMUNERATION).
   REGULARISATION: 'Régularisation des commissions',
   ANNULATION_REGULARISATION: 'Annulation d’une régularisation des commissions',
+  // Date de fin du contrat saisie dans un mois arrêté, portée au premier jour ouvert (R-1104-1, type REMUNERATION).
+  FIN_CONTRAT_PORTEE: 'Date de fin du contrat portée au mois ouvert',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.

@@ -45,9 +45,17 @@ ALTER TABLE "RegularisationCommission" ADD CONSTRAINT "RegularisationCommission_
 ALTER TABLE "ReleveCommission" ADD COLUMN "totalRegularisations" DECIMAL(12,2) NOT NULL DEFAULT 0;
 
 -- 3. Figé en base (règle 5) : jamais supprimée ni vidée ; une seule modification avant le figement pour l'annuler, une seule
--- pour la figer (relevé posé), le reste inchangé ; plus rien ensuite.
+-- pour la figer (relevé posé), le reste inchangé ; plus rien ensuite. Saisie toujours ouverte (aucun relevé à l'insertion) ;
+-- figement sur le relevé de son commercial, au dernier arrêté (celui qui la fige) : un relevé figé ne gagne jamais une
+-- régularisation d'un autre commercial ni d'un autre mois.
 CREATE FUNCTION figer_regularisation_commission() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW."releveId" IS NOT NULL THEN
+      RAISE EXCEPTION 'Une régularisation se saisit ouverte : son relevé est posé par l''arrêté de son mois.' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'DELETE' THEN
     RAISE EXCEPTION 'Une régularisation des commissions ne se supprime pas.' USING ERRCODE = 'check_violation';
   END IF;
@@ -69,8 +77,13 @@ BEGIN
      OR NEW."annuleeParNom" IS DISTINCT FROM OLD."annuleeParNom" OR NEW."motifAnnulation" IS DISTINCT FROM OLD."motifAnnulation" THEN
     -- Figement : le relevé seul change.
     RAISE EXCEPTION 'Une régularisation se fige telle quelle.' USING ERRCODE = 'check_violation';
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM "ReleveCommission" r JOIN "ArreteCommission" a ON a."id" = r."arreteId"
+    WHERE r."id" = NEW."releveId" AND r."commercialId" = OLD."commercialId" AND a."mois" = (SELECT max("mois") FROM "ArreteCommission")
+  ) THEN
+    RAISE EXCEPTION 'Une régularisation se fige sur le relevé de son commercial, à l''arrêté de son mois.' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER regularisation_commission_figee BEFORE UPDATE OR DELETE ON "RegularisationCommission" FOR EACH ROW EXECUTE FUNCTION figer_regularisation_commission();
+CREATE TRIGGER regularisation_commission_figee BEFORE INSERT OR UPDATE OR DELETE ON "RegularisationCommission" FOR EACH ROW EXECUTE FUNCTION figer_regularisation_commission();
 CREATE TRIGGER regularisation_commission_sans_vidage BEFORE TRUNCATE ON "RegularisationCommission" FOR EACH STATEMENT EXECUTE FUNCTION refuser_vidage_sans_suppression();

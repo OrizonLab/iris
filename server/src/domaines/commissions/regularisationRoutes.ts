@@ -114,12 +114,18 @@ export function enregistrerRoutesRegularisationsCommissions(app: Express): void 
       });
 
       // Alerte (choix par défaut, à confirmer) : montant dû du mois ouvert calculé à ce jour, régularisation comprise, négatif.
+      // La régularisation est déjà enregistrée : un échec de ce calcul rend une alerte nulle, jamais une erreur (qui ferait
+      // ressaisir la régularisation).
       let alerte: string | null = null;
       if (montant.isNegative()) {
-        const mois = await calculerMoisExact(resultat.ouvert, resultat.arretes, { commercialId: resultat.cree.commercialId });
-        const du = mois.commerciaux.find((c) => c.compte.id === resultat.cree.commercialId)?.montantDu;
-        if (du && du.isNegative()) {
-          alerte = `Le montant dû de ${resultat.cree.commercialNom} pour le mois ${libelleMois(resultat.ouvert)} est négatif à ce jour (${montantSigne(du)}) : l'arrêté de ce mois sera refusé s'il le reste.`;
+        try {
+          const mois = await calculerMoisExact(resultat.ouvert, resultat.arretes, { commercialId: resultat.cree.commercialId });
+          const du = mois.commerciaux.find((c) => c.compte.id === resultat.cree.commercialId)?.montantDu;
+          if (du && du.isNegative()) {
+            alerte = `Le montant dû de ${resultat.cree.commercialNom} pour le mois ${libelleMois(resultat.ouvert)} est négatif à ce jour (${montantSigne(du)}) : l'arrêté de ce mois sera refusé s'il le reste.`;
+          }
+        } catch {
+          alerte = null;
         }
       }
       res.status(201).json({ regularisation: { ...regularisationLue(resultat.cree), mois: resultat.ouvert }, alerte, aides: AIDES_REGULARISATION });

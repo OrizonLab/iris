@@ -33,9 +33,13 @@ export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : i
 const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${cle.slice(5, 7)}-${cle.slice(0, 4)}.`;
 const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
 
-const refusMontantNegatif = (liste: { nom: string; excedent: number }[]) =>
+// Commercial parti (compte désactivé) : aucune commission à venir, la répartition sur les mois suivants est impossible (texte de
+// R-1104-3 b de l'avis de l'expert-comptable sur #1104).
+export const REFUS_ARRETE_COMMERCIAL_PARTI = 'Commercial parti, sans commission à venir : annulez la régularisation négative ; la société la poursuit hors d\'Iris, dans les limites des retenues et dans le délai de trois ans (C. trav. L. 3245-1).';
+const refusMontantNegatif = (liste: { nom: string; excedent: number; parti: boolean }[]) =>
   `L'arrêté est refusé : le montant dû serait négatif pour ${liste.map((c) => `${c.nom} (excédent de ${formatMontantFacture(c.excedent)})`).join(', ')}. `
-  + 'Annulez la régularisation négative et saisissez-la en plusieurs fois, sur ce mois et les suivants.';
+  + 'Annulez la régularisation négative et saisissez-la en plusieurs fois, sur ce mois et les suivants.'
+  + (liste.some((c) => c.parti) ? ` ${REFUS_ARRETE_COMMERCIAL_PARTI}` : '');
 
 class RefusArrete extends Error {}
 
@@ -72,7 +76,7 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         // Montant dû négatif (réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois ») : seules les régularisations
         // négatives peuvent le rendre négatif ; le refus nomme chaque commercial et son excédent.
         const negatifs = mois.commerciaux.filter((c) => c.montantDu.isNegative());
-        if (negatifs.length) throw new RefusArrete(refusMontantNegatif(negatifs.map((c) => ({ nom: c.compte.name, excedent: c.montantDu.negated().toNumber() }))));
+        if (negatifs.length) throw new RefusArrete(refusMontantNegatif(negatifs.map((c) => ({ nom: c.compte.name, excedent: c.montantDu.negated().toNumber(), parti: !c.compte.actif }))));
         const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { name: true } });
         const arrete = await figerMois(tx, mois, { methode: METHODE_REPARTITION, auteurId: auteur.id, auteurNom: compte?.name ?? '' });
         const total = mois.commerciaux.reduce((s, c) => s.plus(c.montantDu), new Prisma.Decimal(0));

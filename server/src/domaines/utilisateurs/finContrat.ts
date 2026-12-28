@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { dateIsoStricte } from '../../commun/dates';
-import { isCommercialLike } from '../../droits/roles';
+import { journaliserAdministration } from '../../commun/journal-administration';
+import { isCommercialLike, isSuperAdminRole } from '../../droits/roles';
 import type { AuthRequest } from '../../http/auth';
 import { jourSociete } from '../plansCommerciaux/metier';
 import { VERROU_ARRETES, dernierJourArrete, lendemain } from '../commissions/arretes';
@@ -90,8 +91,10 @@ export const detailFinContratPortee = (saisie: string, portee: string) =>
 // Après un changement d'activation, de type ou de « aussi commercial » (déjà écrit sur `apres`) : pose, exige ou efface la date
 // de fin du contrat, et rend le compte relu. `saisie` : champ lu par lireFinContratCorps avant la transaction. Une date envoyée
 // hors d'une sortie des commerciaux est ignorée (le formulaire ne l'envoie qu'à la sortie).
-// `trace` reçoit, quand la date saisie est portée, le texte qui la garde au journal (R-1102-3 de l'avis de l'expert-comptable sur
-// #1102 ; cadrage d'I-2b, version 4, § 2.7).
+// `trace` reçoit, quand la date saisie est portée, le texte qui la garde au journal des comptes (R-1102-3 de l'avis de
+// l'expert-comptable sur #1102 ; cadrage d'I-2b, version 4, § 2.7). Le même texte est écrit aussi au journal de la rémunération
+// (type REMUNERATION, gardé dix ans comme les relevés), pour que la date saisie survive à la purge du journal des comptes
+// (R-1104-1 de l'avis sur #1104, option (a)).
 export async function appliquerFinContrat<T extends CompteFin>(
   tx: Prisma.TransactionClient, req: AuthRequest, avant: CompteFin, apres: T, saisie: string | null | undefined,
   select: Record<string, boolean>, trace: { detail?: string } = {},
@@ -107,7 +110,14 @@ export async function appliquerFinContrat<T extends CompteFin>(
     // au plus tard le dernier jour arrêté est portée au premier jour ouvert ; la date portée est rendue et journalisée.
     const dernier = await dernierJourArreteVerrouille(tx);
     const date = dernier && saisie <= dernier ? lendemain(dernier) : saisie;
-    if (date !== saisie) trace.detail = detailFinContratPortee(saisie, date);
+    if (date !== saisie) {
+      trace.detail = detailFinContratPortee(saisie, date);
+      const compte = await tx.user.findUnique({ where: { id: apres.id }, select: { name: true } });
+      await journaliserAdministration(tx, req, {
+        domaine: 'REGLAGES', type: 'REMUNERATION', action: 'FIN_CONTRAT_PORTEE', cibleId: apres.id, cibleLibelle: compte?.name ?? '',
+        detail: trace.detail, concerneSuperAdmin: isSuperAdminRole(avant.role) || isSuperAdminRole(apres.role),
+      });
+    }
     return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: dateColonne(date) }, select }) as unknown as Promise<T>;
   }
   if (!commercialActif(avant) && commercialActif(apres) && apres.dateFinContrat) {

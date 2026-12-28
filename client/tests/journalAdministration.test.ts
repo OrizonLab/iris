@@ -535,3 +535,14 @@ test('au journal, la régularisation des commissions et son annulation se lisent
   );
   for (const action of ['REGULARISATION', 'ANNULATION_REGULARISATION']) assert.ok(!ACTIONS_JOURNAL[action].includes('\''), `${action} : apostrophe typographique`);
 });
+
+// R-1104-1 de l'avis de l'expert-comptable sur #1104 (option (a)), consigne de Claude Code du 28-12-2026 : la date de fin du contrat
+// saisie dans un mois arrêté, portée au premier jour ouvert, est aussi écrite au journal de la rémunération (type REMUNERATION,
+// action FIN_CONTRAT_PORTEE), qui l'affiche sous son libellé français. Texte exact : celui de la consigne et de
+// client/src/lib/journalAdministration.ts. Écarte : une action sans libellé (le journal afficherait « FIN_CONTRAT_PORTEE ») ; le
+// libellé d'une action voisine (désactivation, type de compte) ; un libellé qui dit la date saisie et non la date portée.
+test('au journal, la date de fin du contrat portée au mois ouvert se lit sous son libellé, jamais sous son code (R-1104-1)', () => {
+  assert.equal(ACTIONS_JOURNAL.FIN_CONTRAT_PORTEE, 'Date de fin du contrat portée au mois ouvert');
+  const libelles = Object.entries(ACTIONS_JOURNAL).filter(([, libelle]) => libelle === ACTIONS_JOURNAL.FIN_CONTRAT_PORTEE).map(([action]) => action);
+  assert.deepEqual(libelles, ['FIN_CONTRAT_PORTEE'], 'libellé propre à cette action');
+});

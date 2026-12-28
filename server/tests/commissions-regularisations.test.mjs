@@ -9,7 +9,11 @@
 //  - réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois » : l'arrêté est refusé (409) tant qu'une régularisation
 //    négative rend négatif le montant dû d'un commercial, avec son nom et l'excédent ; la saisie qui le rend négatif est acceptée
 //    avec une alerte (choix par défaut, à confirmer) ;
-//  - réserve 1 du lot et R-I2b-1, R-1100-2 b de l'avis de l'expert-comptable : deux aides, textes exacts ;
+//  - réserve 1 du lot et R-I2b-1, R-1100-2 b de l'avis de l'expert-comptable : trois aides, textes exacts (la troisième, sur le
+//    mois d'origine : R-1104-2, option B, de l'avis sur #1104) ;
+//  - R-1104-1 de l'avis sur #1104 (option (a)) : la date de fin portée s'écrit aussi au journal de la rémunération, gardé dix ans ;
+//  - R-1104-3 b de l'avis sur #1104 : le refus de l'arrêté pour un montant dû négatif ajoute une phrase quand un commercial nommé
+//    est parti (compte désactivé) ;
 //  - R-1102-3 de l'avis de l'expert-comptable sur #1102 (version 4, choix 7) : la date de fin du contrat saisie reste au journal
 //    quand elle est portée au premier jour ouvert ;
 //  - choix par défaut de la version 4, à confirmer : 409 avant le premier arrêté (choix 1) ; montant au centime, motif de 500
@@ -63,12 +67,18 @@ const REFUS = {
   introuvable: 'Régularisation introuvable.',
   // Arrêté refusé pour un montant dû négatif (arreteRoutes.ts, Q-I-21) : chaque commercial, nom et excédent au format français.
   arreteNegatif: (liste) => `L'arrêté est refusé : le montant dû serait négatif pour ${liste}. Annulez la régularisation négative et saisissez-la en plusieurs fois, sur ce mois et les suivants.`,
+  // Phrase ajoutée quand un des commerciaux nommés est parti (compte désactivé) : texte de R-1104-3 b de l'avis de l'expert-comptable
+  // sur #1104 (REFUS_ARRETE_COMMERCIAL_PARTI, arreteRoutes.ts), écrite ici en toutes lettres.
+  commercialParti: 'Commercial parti, sans commission à venir : annulez la régularisation négative ; la société la poursuit hors d\'Iris, dans les limites des retenues et dans le délai de trois ans (C. trav. L. 3245-1).',
   donneesTracees: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.',
 };
-// Aides (cadrage, version 3, § 3.11 : texte de R-I2b-1 ; seconde phrase de R-1100-2 b, texte de l'avis).
+// Aides (cadrage, version 3, § 3.11 : texte de R-I2b-1 ; seconde phrase de R-1100-2 b, texte de l'avis ; troisième aide, sur le
+// mois d'origine facultatif : texte de R-1104-2, option B, de l'avis de l'expert-comptable sur #1104, consigne de Claude Code du
+// 28-12-2026). Écarte : l'aide du mois d'origine absente, ou placée avant les deux premières.
 const AIDES = [
   'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.',
   'Les avoirs partiels émis avant l\'arrêté sur les factures du chantier et de l\'intervention issue de son devis sont déjà déduits de la base. Une régularisation ne sert que pour un autre cas, par exemple un avoir émis après l\'arrêté.',
+  'Indiquez le mois d\'origine quand la régularisation corrige un mois arrêté : la paie et la clôture des comptes la rattachent à cette période.',
 ];
 const alerteNegatif = (nom, mmaaaa, montant) => `Le montant dû de ${nom} pour le mois ${mmaaaa} est négatif à ce jour (${montant}) : l'arrêté de ce mois sera refusé s'il le reste.`;
 const detailPortee = (saisie, portee) => `Date de fin du contrat saisie : ${saisie} ; portée au ${portee}, premier jour du mois de commission ouvert.`;
@@ -78,6 +88,9 @@ const MESSAGE_BASE = {
   modification: 'Une régularisation des commissions ne se modifie pas : seule son annulation motivée est permise.',
   uneFois: 'Une régularisation ne s\'annule qu\'une fois.',
   telleQuelle: 'Une régularisation se fige telle quelle.',
+  // Garde proposée par l'audit des droits de #1104 (N1) : figement sur le relevé de son commercial, au dernier arrêté ; saisie ouverte.
+  autreReleve: 'Une régularisation se fige sur le relevé de son commercial, à l\'arrêté de son mois.',
+  neeFigee: 'Une régularisation se saisit ouverte : son relevé est posé par l\'arrêté de son mois.',
 };
 const PLAT = (taux) => [{ plafond: null, taux }];
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -334,7 +347,7 @@ if (!TEST_DATABASE_URL) {
     // l'administration » ; préalable de la v3 : « routes en session seulement, sans clé ni /api/v1 ». Corps valides : le refus vient
     // de la garde. Écarte : la saisie ou l'annulation ouvertes à l'administration (requireAdmin), à l'administrateur « aussi
     // commercial » ou au commercial ; la liste ouverte au commercial ; une écriture malgré le refus ; une route /api/v1.
-    test('droits : la saisie et l’annulation sont réservées au super administrateur (403 pour l’administrateur, l’administrateur « aussi commercial », le directeur, le commercial et le conducteur, 401 sans session), sans écriture ; la liste (vide, avec les deux aides) est lue par le super administrateur, l’administrateur et le directeur, refusée au commercial et au conducteur ; aucune route /api/v1', async () => {
+    test('droits : la saisie et l’annulation sont réservées au super administrateur (403 pour l’administrateur, l’administrateur « aussi commercial », le directeur, le commercial et le conducteur, 401 sans session), sans écriture ; la liste (vide, avec les trois aides) est lue par le super administrateur, l’administrateur et le directeur, refusée au commercial et au conducteur ; aucune route /api/v1', async () => {
       const corps = corpsValide(comptes.COM);
       for (const qui of ['AD', 'AD-COM', 'DIR', 'COM', 'CT']) {
         await sansEcriture(() => saisir(corps, auth(qui)), 403, REFUS.superAdmin, `saisie par ${qui}`);
@@ -343,7 +356,7 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => saisir(corps, null), 401, REFUS.authentification, 'saisie sans session');
       await sansEcriture(() => annuler(randomUUID(), { motif: 'TEST motif' }, null), 401, REFUS.authentification, 'annulation sans session');
       for (const qui of ['SA', 'AD', 'AD-COM', 'DIR']) {
-        assert.deepEqual(await ok(lister('', auth(qui))), { aides: AIDES, regularisations: [] }, `${qui} : liste vide à l’installation, avec les deux aides`);
+        assert.deepEqual(await ok(lister('', auth(qui))), { aides: AIDES, regularisations: [] }, `${qui} : liste vide à l’installation, avec les trois aides`);
       }
       for (const qui of ['COM', 'CT']) await sansEcriture(() => lister('', auth(qui)), 403, REFUS.administration, `liste par ${qui}`);
       await sansEcriture(() => lister('', null), 401, REFUS.authentification, 'liste sans session');
@@ -486,12 +499,12 @@ if (!TEST_DATABASE_URL) {
     // d'origine 04-2025, chantier A1, par SA ; R2, « -20,25 » (virgule) datée « 2025-05-20 » (champ natif), sans chantier ni mois
     // d'origine, motif entouré d'espaces, par SA-COM (super administrateur « aussi commercial », pour un autre) ; R3, 10 (nombre)
     // datée du jour de la société (borne), « à annuler ». Réponse 201 : la régularisation lue (mois 05-2025, non figée, sans
-    // annulation), alerte nulle, les deux aides ; en base : noms copiés, montant au centime, jour, motif sans espaces autour ; journal
+    // annulation), alerte nulle, les trois aides ; en base : noms copiés, montant au centime, jour, motif sans espaces autour ; journal
     // REMUNERATION, action REGULARISATION, domaine REGLAGES, cible le commercial, détail au format français (signe, montant, mois,
     // date, mois d'origine). Écarte : la régularisation rangée au mois de sa date ou au mois d'origine (avril) ; une alerte pour une
     // régularisation négative qui laisse le montant dû positif ; un montant arrondi ou mal signé ; le jour du serveur en UTC ; un
     // journal sans montant signé ni mois.
-    test('saisie nominale (K1, mai 2025 ouvert) : 201 avec la régularisation lue, mois 05-2025, alerte nulle et les deux aides ; en base, noms copiés et montant au centime ; journal REMUNERATION, action REGULARISATION, détail au format français', async () => {
+    test('saisie nominale (K1, mai 2025 ouvert) : 201 avec la régularisation lue, mois 05-2025, alerte nulle et les trois aides ; en base, noms copiés et montant au centime ; journal REMUNERATION, action REGULARISATION, détail au format français', async () => {
       await horsDuPassageDeMinuit();
       s.B1 = await poserAffaire({ commercial: s.K1, nom: 'B1', signeLe: '2025-05-12T08:00:00.000Z', totalHt: '1234.45' });
       const avant = await idsJournal();
@@ -768,10 +781,28 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([mes.montantCalcule, mes.totalRegularisations, mes.montantDu, mes.regularisations.map((r) => [r.motif, r.figee])], [153.45, 29.75, 183.2, [['TEST oubli de l’affaire A1', true], ['TEST trop-perçu', true], ['TEST à annuler', true]]]);
     });
 
+    // Montant dû total de l'arrêté de mai (v3 § 2.5 : « Montant dû = arrondi au centime du total exact du mois (commission et
+    // primes), plus les compléments (en centimes) et les régularisations » ; v4 choix 3) : le détail du journal de l'arrêté
+    // (« montant dû total », arreteRoutes.ts) et la liste des arrêtés (GET /api/commissions/arretes, montantDu, releve.ts) somment
+    // les montants dus des relevés, régularisations non annulées comprises : K1 183,20 + K3 0 + K4 0 + K2 15,00 + KV 19,51 + SA-COM
+    // 5,00 + KX 3,00 + KX2 3,50 + KR 2,00 + KP 4,00 + AD-COM 1,00 = 236,21 €, onze relevés. Lectures écartées : la somme des montants
+    // calculés, sans les régularisations (153,45 + 30,00 = 183,45 € : total du journal tel que #1102 l'écrivait, c.exact.montantDu) ;
+    // un total de la liste lu hors des relevés figés (montant dû moins régularisations, ou régularisations comptées deux fois).
+    test('montant dû total de l’arrêté de mai, régularisations comprises : journal de l’arrêté et liste des arrêtés (236,21 € pour onze relevés, et non 183,45 €)', async () => {
+      const { rows: [somme] } = await sql.query(`SELECT count(*)::int AS n, sum("montantDu")::text AS du, sum("montantDu" - "totalRegularisations")::text AS calcule FROM "ReleveCommission" WHERE "arreteId" = $1`, [s.arreteMai]);
+      assert.deepEqual(somme, { n: 11, du: '236.21', calcule: '183.45' }, 'relevés de mai en base');
+      const { rows: entrees } = await sql.query(`SELECT "detail" FROM "JournalAdministration" WHERE "type" = 'REMUNERATION' AND "action" = 'ARRETE' AND "cibleId" = $1`, [s.arreteMai]);
+      assert.deepEqual(entrees.map((e) => e.detail), ['Mois du 01-05-2025 au 31-05-2025 : 11 relevé(s), montant dû total 236,21 €'], 'journal de l’arrêté de mai');
+      for (const qui of ['SA', 'AD', 'DIR']) {
+        const mai = (await ok(appeler('get', '/commissions/arretes', undefined, auth(qui)))).find((a) => a.id === s.arreteMai);
+        assert.deepEqual([mai?.mois, mai?.commerciaux, mai?.montantDu], ['2025-05', 11, 236.21], `${qui} : liste des arrêtés`);
+      }
+    });
+
     // Copie figée (v3 § 2.5 : noms copiés ; v4 choix 6) : le commercial, le chantier et l'auteur de l'annulation renommés après coup
     // ne changent ni la liste ni le relevé. La liste de l'administration rend le mois de chaque régularisation : celui de son arrêté
     // pour une figée (05-2025), le mois ouvert sinon (06-2025, après une nouvelle saisie) ; filtre par commercial ; ordre du plus
-    // récent au plus ancien ; les deux aides. Écarte : un nom lu en direct ; une figée rendue au mois ouvert ; un filtre ignoré.
+    // récent au plus ancien ; les trois aides. Écarte : un nom lu en direct ; une figée rendue au mois ouvert ; un filtre ignoré.
     test('liste de l’administration après l’arrêté de mai : mois de l’arrêté pour une figée (05-2025), mois ouvert pour une nouvelle (06-2025), filtre par commercial, du plus récent au plus ancien ; noms copiés (commercial, chantier, auteur de l’annulation renommés après coup)', async () => {
       await renommer('User', s.K1.id, 'TEST K1 renommé');
       await renommer('Chantier', s.A1.id, 'TEST A1 renommé');
@@ -843,7 +874,15 @@ if (!TEST_DATABASE_URL) {
       const { rows: [releveK2] } = await sql.query(`SELECT "id" FROM "ReleveCommission" WHERE "arreteId" = $1 AND "commercialId" = $2`, [s.arreteMai, s.K2.id]);
       await refuse(`UPDATE "RegularisationCommission" SET "releveId" = $2, ${annulation.replace('$2', '$3')} WHERE "id" = $1`, [s.R4, releveK2.id, comptes.SA2.id], MESSAGE_BASE.telleQuelle, 'figement qui annule');
       await refuse(`UPDATE "RegularisationCommission" SET "releveId" = $2, "motifAnnulation" = 'TEST autre' WHERE "id" = $1`, [ouverte, releveK2.id], MESSAGE_BASE.telleQuelle, 'figement qui réécrit l’annulation');
-      assert.equal(await essai(`UPDATE "RegularisationCommission" SET "releveId" = $2 WHERE "id" = $1`, [s.R4, releveK2.id]), null, 'témoin : le figement seul admis');
+      // Audit des droits de #1104 (N1) : un relevé figé ne gagne jamais la régularisation d'un autre commercial (K1 sur le relevé de
+      // K2 : K2 lirait son motif par /mes-commissions) ni celle d'un autre mois (relevé d'avril de K1, arrêté passé) ; une
+      // régularisation ne naît pas figée. Écarte : un rattachement après coup qui change un relevé figé sans en changer les totaux.
+      await refuse(`UPDATE "RegularisationCommission" SET "releveId" = $2 WHERE "id" = $1`, [s.R4, releveK2.id], MESSAGE_BASE.autreReleve, 'figement sur le relevé d’un autre commercial');
+      const { rows: [releveK1Avril] } = await sql.query(`SELECT "id" FROM "ReleveCommission" WHERE "arreteId" = $1 AND "commercialId" = $2`, [s.arreteAvril, s.K1.id]);
+      await refuse(`UPDATE "RegularisationCommission" SET "releveId" = $2 WHERE "id" = $1`, [s.R4, releveK1Avril.id], MESSAGE_BASE.autreReleve, 'figement sur un relevé d’un arrêté passé');
+      await refuse(`INSERT INTO "RegularisationCommission" ("id", "commercialId", "commercialNom", "montant", "motif", "jour", "auteurId", "auteurNom", "releveId") VALUES ($1, $2, 'TEST', 1, 'TEST née figée', '2025-05-15', $3, 'TEST', $4)`, [randomUUID(), s.K1.id, comptes.SA.id, releveK1Avril.id], MESSAGE_BASE.neeFigee, 'régularisation née figée');
+      const { rows: [releveK1] } = await sql.query(`SELECT "id" FROM "ReleveCommission" WHERE "arreteId" = $1 AND "commercialId" = $2`, [s.arreteMai, s.K1.id]);
+      assert.equal(await essai(`UPDATE "RegularisationCommission" SET "releveId" = $2 WHERE "id" = $1`, [s.R4, releveK1.id]), null, 'témoin : le figement seul admis, sur le relevé de son commercial au dernier arrêté');
       for (const id of [s.R1, s.R4, ouverte]) await refuse('DELETE FROM "RegularisationCommission" WHERE "id" = $1', [id], MESSAGE_BASE.suppression, `suppression ${id}`);
       await refuse('TRUNCATE "RegularisationCommission"', [], 'Vidage de « RegularisationCommission » interdit', 'vidage');
       await refuse('TRUNCATE "RegularisationCommission" CASCADE', [], 'Vidage de « RegularisationCommission » interdit', 'vidage en cascade');
@@ -913,25 +952,67 @@ if (!TEST_DATABASE_URL) {
     // commerciaux d'un administrateur « aussi commercial » (AUSSI_COMMERCIAL) et changement de type (TYPE_COMPTE) → même detail ;
     // date du 01-06-2025 (premier jour ouvert) → gardée, sans detail. Écarte : la date saisie perdue au journal (seule la date portée
     // dans « après ») ; un detail écrit quand rien n'est porté ; la borne du dernier jour arrêté lue « strictement avant ».
-    test('R-1102-3 : désactivation, sortie des commerciaux ou changement de type avec une date de fin au plus tard le dernier jour arrêté (31-05-2025) : date portée au 01-06-2025 et journal qui garde la date saisie (detail exact) ; une date non portée n’écrit aucun detail', async () => {
+    // R-1104-1 de l'avis de l'expert-comptable sur #1104, option (a) (consigne de Claude Code du 28-12-2026) : quand la date est
+    // portée, une seconde entrée, au journal de la rémunération (gardé dix ans) : domaine REGLAGES, type REMUNERATION, action
+    // FIN_CONTRAT_PORTEE, cible le compte et son nom, même texte que le detail, sans avant ni après, auteur celui de la requête,
+    // concerneSuperAdmin pour un super administrateur (SAF, super administrateur « aussi commercial » sorti des commerciaux par un
+    // autre super administrateur), faux sinon ; par chacune des trois routes ; aucune quand la date n'est pas portée (KF3). Écarte :
+    // la seule entrée des comptes (purgée à 90 jours au plus, test suivant) ; une entrée écrite sans portée ; une entrée sous un autre
+    // type (COMPTE, purgé) ou sans la date saisie ; une entrée d'un super administrateur visible de l'administration.
+    test('R-1102-3 et R-1104-1 : désactivation, sortie des commerciaux ou changement de type avec une date de fin au plus tard le dernier jour arrêté (31-05-2025) : date portée au 01-06-2025, journal des comptes qui garde la date saisie (detail exact) et entrée FIN_CONTRAT_PORTEE au journal de la rémunération ; une date non portée n’écrit ni detail ni entrée de la rémunération', async () => {
       const cas = [
-        ['KF1', 'actif', { actif: false, dateFinContrat: '10-05-2025' }, 'DESACTIVATION', '10-05-2025', '2025-06-01'],
-        ['KF2', 'actif', { actif: false, dateFinContrat: '2025-05-31' }, 'DESACTIVATION', '31-05-2025', '2025-06-01'],
-        ['KF3', 'actif', { actif: false, dateFinContrat: '01-06-2025' }, 'DESACTIVATION', null, '2025-06-01'],
-        ['KF4', 'role', { role: 'CONDUCTEUR_TRAVAUX', dateFinContrat: '15-05-2025' }, 'TYPE_COMPTE', '15-05-2025', '2025-06-01'],
-        ['ADF', 'est-commercial', { estCommercial: false, dateFinContrat: '01-05-2025' }, 'AUSSI_COMMERCIAL', '01-05-2025', '2025-06-01'],
+        ['KF1', 'actif', { actif: false, dateFinContrat: '10-05-2025' }, 'DESACTIVATION', '10-05-2025', '2025-06-01', 'AD'],
+        ['KF2', 'actif', { actif: false, dateFinContrat: '2025-05-31' }, 'DESACTIVATION', '31-05-2025', '2025-06-01', 'AD'],
+        ['KF3', 'actif', { actif: false, dateFinContrat: '01-06-2025' }, 'DESACTIVATION', null, '2025-06-01', 'AD'],
+        ['KF4', 'role', { role: 'CONDUCTEUR_TRAVAUX', dateFinContrat: '15-05-2025' }, 'TYPE_COMPTE', '15-05-2025', '2025-06-01', 'AD'],
+        ['ADF', 'est-commercial', { estCommercial: false, dateFinContrat: '01-05-2025' }, 'AUSSI_COMMERCIAL', '01-05-2025', '2025-06-01', 'AD'],
+        ['SAF', 'est-commercial', { estCommercial: false, dateFinContrat: '20-05-2025' }, 'AUSSI_COMMERCIAL', '20-05-2025', '2025-06-01', 'SA2'],
       ];
-      for (const [cle, route, corps, action, saisieFr, portee] of cas) {
-        const compte = cle === 'ADF' ? await creerCompte('ADMIN', 'ADF aussi commercial', { estCommercial: true }) : await nouveauCommercial(cle);
+      for (const [cle, route, corps, action, saisieFr, portee, auteur] of cas) {
+        const compte = cle === 'ADF' ? await creerCompte('ADMIN', 'ADF aussi commercial', { estCommercial: true })
+          : cle === 'SAF' ? await creerCompte('SUPERADMIN', 'SAF aussi commercial', { estCommercial: true }) : await nouveauCommercial(cle);
+        s[cle] = compte;
         await poserAttribution(compte.id, s.P1.id, '2025-01-01');
         const avant = await idsJournal();
-        const rendu = await ok(appeler('patch', `/users/${compte.id}/${route}`, corps, auth('AD')));
+        const rendu = await ok(appeler('patch', `/users/${compte.id}/${route}`, corps, auth(auteur)));
         assert.equal(rendu.dateFinContrat, portee, `${cle} : date rendue`);
-        const entrees = (await nouvellesEntrees(avant)).filter((e) => e.domaine === 'DROITS' && e.action === action);
+        const nouvelles = await nouvellesEntrees(avant);
+        const entrees = nouvelles.filter((e) => e.domaine === 'DROITS' && e.action === action);
         assert.equal(entrees.length, 1, `${cle} : une entrée ${action}`);
         assert.equal(entrees[0].apres.dateFinContrat, portee, `${cle} : date portée dans « après »`);
         assert.equal(entrees[0].detail, saisieFr ? detailPortee(saisieFr, fr(portee)) : null, `${cle} : detail`);
+        assert.equal(entrees[0].concerneSuperAdmin, cle === 'SAF', `${cle} : entrée des comptes, concerneSuperAdmin`);
+        const remuneration = nouvelles.filter((e) => e.action === 'FIN_CONTRAT_PORTEE');
+        // Nom actuel de l'auteur (SA2 a été renommé par le test de la copie figée, plus haut).
+        const { name: auteurNom } = await prisma.user.findUniqueOrThrow({ where: { id: comptes[auteur].id }, select: { name: true } });
+        assert.deepEqual(remuneration, saisieFr ? [{
+          domaine: 'REGLAGES', type: 'REMUNERATION', action: 'FIN_CONTRAT_PORTEE', cibleId: compte.id, cibleLibelle: compte.name,
+          avant: null, apres: null, detail: detailPortee(saisieFr, fr(portee)), auteurId: comptes[auteur].id, auteurNom,
+          concerneSuperAdmin: cle === 'SAF',
+        }] : [], `${cle} : entrée de la rémunération`);
       }
+    });
+
+    // R-1104-1 de l'avis sur #1104, option (a) : la date saisie « survive à la purge du journal des comptes » (commentaire de
+    // finContrat.ts) parce que l'entrée FIN_CONTRAT_PORTEE est du type REMUNERATION, gardé dix ans (TYPES_JOURNAL_DIX_ANS, cadrage
+    // d'I-2b, version 3, § 4). Les deux entrées de la désactivation de KF1 sont vieillies de 100 jours (en mode réplica, le journal
+    // étant en ajout seul), au-delà de la durée réglée du journal des comptes (90 jours, valeur à l'installation et plafond du
+    // réglage) ; la purge à la lecture du journal (purgerJournalAdministration) supprime l'entrée DESACTIVATION et garde
+    // FIN_CONTRAT_PORTEE, avec la date saisie (10-05-2025), que la base refuse aussi de supprimer directement. Écarte : une entrée
+    // FIN_CONTRAT_PORTEE d'un type purgé à la durée réglée (la date saisie disparaîtrait avec l'entrée des comptes) ; une purge qui
+    // n'aurait pas tourné (témoin : l'entrée DESACTIVATION vieillie est supprimée).
+    test('R-1104-1 : vieillie de 100 jours, l’entrée FIN_CONTRAT_PORTEE survit à la purge du journal, qui supprime l’entrée de la désactivation du même compte', async () => {
+      const { rows: [reglage] } = await sql.query(`SELECT "journalConservationJours" AS jours FROM "Parametres" WHERE "id" = 'singleton'`);
+      assert.equal(reglage.jours, 90, 'durée réglée du journal des comptes : 90 jours');
+      const { rows } = await sql.query(`SELECT "id", "type", "action", "detail" FROM "JournalAdministration" WHERE "cibleId" = $1 AND "action" IN ('DESACTIVATION', 'FIN_CONTRAT_PORTEE') ORDER BY "action"`, [s.KF1.id]);
+      assert.deepEqual(rows.map((e) => [e.type, e.action]), [['COMPTE', 'DESACTIVATION'], ['REMUNERATION', 'FIN_CONTRAT_PORTEE']], 'entrées de la désactivation de KF1');
+      const [droits, remuneration] = rows;
+      await enReplica([`UPDATE "JournalAdministration" SET "createdAt" = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - interval '100 days' WHERE "id" = ANY($1::text[])`, [[droits.id, remuneration.id]]]);
+      const refus = await essai('DELETE FROM "JournalAdministration" WHERE "id" = $1', [remuneration.id]);
+      assert.ok(refus, 'suppression directe de l’entrée de la rémunération vieillie refusée par la base');
+      await ok(appeler('get', '/journal-administration'));
+      const { rows: restent } = await sql.query(`SELECT "id", "detail" FROM "JournalAdministration" WHERE "id" = ANY($1::text[])`, [[droits.id, remuneration.id]]);
+      assert.deepEqual(restent, [{ id: remuneration.id, detail: detailPortee('10-05-2025', '01-06-2025') }], 'seule l’entrée de la rémunération reste, avec la date saisie');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -965,6 +1046,41 @@ if (!TEST_DATABASE_URL) {
         await verrou.query('ROLLBACK').catch(() => {});
         await verrou.end();
       }
+    });
+
+    // R-1104-3 b de l'avis de l'expert-comptable sur #1104 (consigne de Claude Code du 28-12-2026) : quand un des commerciaux nommés
+    // par le refus de l'arrêté (Q-I-21) est parti (compte désactivé), le message se termine par la phrase du commercial parti, une
+    // seule fois. Juin ouvert : KN1, actif, sans plan, − 2,22 € ; KN2 et KN3, désactivés par l'administrateur (sans plan : sans date
+    // de fin), − 7,77 € et − 3,33 € (saisies acceptées pour un compte parti, avec l'alerte). Refus de l'arrêté de juin : KN1, KN2, KN3
+    // (ordre des noms), puis la phrase, une fois ; KN1 annulée, refus pour KN2 et KN3 seuls, avec la phrase, une fois ; KN2 et KN3
+    // annulées, les montants dus reviennent à 0 (l'arrêté de juin passe au test suivant). Le refus de mai (K3 et K4, actifs) reste
+    // sans la phrase (test plus haut, message exact). Écarte : la phrase lue sur le seul premier nommé (KN1, actif) ; la phrase
+    // exigée de tous les nommés ; la phrase ajoutée pour des commerciaux actifs ; la phrase répétée par commercial parti ; une
+    // écriture malgré le refus.
+    test('arrêté refusé pour un montant dû négatif de commerciaux partis (comptes désactivés) : le message se termine par la phrase du commercial parti, une seule fois, qu’ils soient nommés après un commercial actif ou sans lui ; sans écriture', async () => {
+      s.KN1 = await nouveauCommercial('KN1');
+      s.KN2 = await nouveauCommercial('KN2');
+      s.KN3 = await nouveauCommercial('KN3');
+      for (const cle of ['KN2', 'KN3']) {
+        const desactive = await ok(appeler('patch', `/users/${s[cle].id}/actif`, { actif: false }, auth('AD')));
+        assert.deepEqual([desactive.actif, desactive.dateFinContrat], [false, null], `${cle} désactivé, sans date de fin (aucun plan)`);
+      }
+      const saisies = {};
+      for (const [cle, montant, affiche] of [['KN1', '-2,22', '2,22'], ['KN2', '-7,77', '7,77'], ['KN3', '-3,33', '3,33']]) {
+        const r = await saisie(corpsValide(s[cle], { montant, motif: `TEST trop-perçu de ${cle}`, jour: '05-06-2025' }));
+        assert.equal(r.alerte, alerteNegatif(s[cle].name, '06-2025', `${MOINS}${affiche} €`), `${cle} : alerte`);
+        saisies[cle] = r.regularisation.id;
+      }
+      const kn2 = await pour('2025-06', s.KN2);
+      assert.deepEqual([kn2.commercial.actif, kn2.montantDu], [false, -7.77], 'KN2, parti, calculé en juin');
+      const trois = `${REFUS.arreteNegatif(`${s.KN1.name} (excédent de 2,22 €), ${s.KN2.name} (excédent de 7,77 €), ${s.KN3.name} (excédent de 3,33 €)`)} ${REFUS.commercialParti}`;
+      await sansEcriture(() => arreter('2025-06'), 409, trois, 'arrêté de juin : KN1 actif, puis KN2 et KN3 partis');
+      await ok(annuler(saisies.KN1, { motif: 'TEST à répartir' }));
+      const partis = `${REFUS.arreteNegatif(`${s.KN2.name} (excédent de 7,77 €), ${s.KN3.name} (excédent de 3,33 €)`)} ${REFUS.commercialParti}`;
+      await sansEcriture(() => arreter('2025-06'), 409, partis, 'arrêté de juin : KN2 et KN3 partis, sans commercial actif');
+      for (const cle of ['KN2', 'KN3']) await ok(annuler(saisies[cle], { motif: 'TEST poursuivie hors d’Iris' }));
+      for (const cle of ['KN1', 'KN2', 'KN3']) assert.equal((await pour('2025-06', s[cle])).montantDu, 0, `${cle} : montant dû revenu à 0`);
+      assert.equal((await sql.query(`SELECT count(*)::int AS n FROM "ArreteCommission" WHERE "mois" = '2025-06'`)).rows[0].n, 0, 'juin non arrêté');
     });
 
     // v4 choix 6 : « verrou partagé des arrêtés à la saisie et à l'annulation ». L'arrêté de juin et une saisie lancés ensemble :
