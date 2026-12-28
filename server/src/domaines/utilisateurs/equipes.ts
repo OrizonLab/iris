@@ -258,8 +258,8 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
   // Suivi administratif (qualité et rigueur) d'un commercial, validé à la main par un
   // administrateur, mois par mois (periode "YYYY-MM", clé du mois de commission, M9 du cadrage
   // d'I-2a), et journalisé. Il ouvre la prime de suivi de la version du plan en vigueur le
-  // premier jour du mois (calcul des commissions, sous-lot I-2a-2) ; pas de saisie à l'écran
-  // avant I-3 (choix par défaut, à confirmer).
+  // premier jour du mois (calcul des commissions, sous-lot I-2a-2) ; saisie à l'écran des
+  // commissions, au mois ouvert, depuis I-3a.
   app.put('/api/commerciaux/:id/prime-mensuelle', requireAuth, requireAdmin, async (req, res) => {
     try {
       // Corps absent (Express 5 laisse alors `req.body` à `undefined`) : lu comme vide, d'où le 400 de la période (#587).

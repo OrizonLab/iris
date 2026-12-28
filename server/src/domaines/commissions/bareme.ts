@@ -44,3 +44,12 @@ export function commissionExacte(base: Prisma.Decimal, tranches: readonly Tranch
 export function auCentime(montant: Prisma.Decimal): Prisma.Decimal {
   return montant.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
+
+// Montant par différence affiché d'une affaire après la fin du contrat (R-1102-4 (b) de l'avis de l'expert-comptable sur #1102,
+// cadrage d'I-3, version 2, #1080) : arrondi au centime du total avec l'affaire, moins arrondi du total sans elle, comme le
+// complément (R-I2b-2), et plancher à zéro (une perte ne se lit pas comme une somme due par le salarié parti). Calculé à la
+// lecture, depuis le total exact et la différence exacte, au mois ouvert comme au relevé figé, qui n'est pas réécrit.
+export function montantParDifferenceAffiche(totalSans: Prisma.Decimal, difference: Prisma.Decimal): Prisma.Decimal {
+  const montant = auCentime(totalSans.plus(difference)).minus(auCentime(totalSans));
+  return montant.isNegative() ? new Prisma.Decimal(0) : montant;
+}

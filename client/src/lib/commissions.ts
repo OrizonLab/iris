@@ -1,0 +1,109 @@
+// Écran des commissions (lot (i), sous-lot I-3a ; cadrage d'I-3, version 2, #1080, commentaire 8157037985) : forme des
+// réponses du serveur (GET /api/commissions, /api/commissions/prochain-arrete), libellés et textes. Aucun montant ne se calcule
+// ici : chaque montant est lu tel que le serveur le rend (M12 du contrôle de cohérence ; R-1102-4 (c) de l'avis de
+// l'expert-comptable sur #1102) et affiché au centime (B6), jamais à l'euro.
+import { jourFrancais } from './dateFormatting';
+import { fmtEuroCentime } from './formats';
+
+export type StatutMoisCommission = 'OUVERT' | 'ARRETE' | 'REPUTE_ARRETE';
+export type MotifSansMontant = 'SANS_PLAN' | 'APRES_FIN_CONTRAT';
+
+type VersionLue = { id: string; dateEffet: string; plan: { id: string; nom: string } };
+export type LigneAffaire = {
+  chantierId: string; chantier: string; devis: { id: string; numero: string; version: number } | null;
+  faitGenerateur: string; jourFaitGenerateur: string; jourPlan: string; nature: 'CA' | 'MARGE'; base: number | null;
+  avoirsPartielsHt: number; chiffreAffaires: number; bareme: 'STANDARD' | 'REDUIT';
+};
+export type LigneComptee = LigneAffaire & { version: VersionLue; montantIndicatif: number };
+export type LigneSansMontant = LigneAffaire & { motif: MotifSansMontant; montantParDifference: number | null; montantParDifferenceAffiche: number | null };
+export type Complement = {
+  moisOrigine: string; statutOrigine: 'ARRETE' | 'REPUTE_ARRETE'; montantRecalcule: number; montantArreteOrigine: number;
+  complementsAnterieurs: number; montant: number; lignes: LigneComptee[]; sansMontant: LigneSansMontant[];
+};
+export type RegularisationLue = {
+  id: string; montant: number; motif: string; jour: string; chantier: { id: string; nom: string } | null; moisOrigine: string | null;
+  auteur: string; creeLe: string; annulation: { le: string; par: string; motif: string } | null; figee: boolean;
+};
+export type ReleveCommercial = {
+  commercial: { id: string; name: string; actif: boolean }; superAdmin: boolean; dateFinContrat: string | null;
+  lignes: LigneComptee[]; sansMontant: LigneSansMontant[];
+  totaux: { chiffreAffaires: number; baseStandard: number | null; baseReduite: number | null };
+  objectifs: {
+    objectifCaMensuel: number | null; caAtteint: boolean; primeObjectifCa: number;
+    objectifMargeMensuel: number | null; margeAtteinte: boolean; primeObjectifMarge: number;
+    suiviAdministratif: boolean; primeSuiviAdministratif: number;
+  };
+  commission: number; montantCalcule: number; complements: Complement[]; totalComplements: number;
+  regularisations: RegularisationLue[]; totalRegularisations: number; montantDu: number;
+};
+export type MoisCommissions = {
+  mois: string; statut: StatutMoisCommission; indicatif: boolean; mention?: string; intitule?: string;
+  premierJour?: string; dernierJour?: string; reglages?: { faitGenerateur: string | null; jourCoupure: number | null };
+  arrete?: { id: string; methode: string; auteur: string; creeLe: string }; transition?: boolean;
+  noteRegularisationNegative?: string; avertissements: string[]; commerciaux: ReleveCommercial[];
+};
+export type ProchainArrete = { mois: string; premierJour: string; dernierJour: string; termine: boolean; moisDuJour: string; premier: boolean };
+
+// Mois de commission « MM-AAAA », comme les refus et le journal du serveur (M4 du contrôle de cohérence).
+export const libelleMois = (cle: string): string => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
+
+// Clé AAAA-MM décalée de n mois.
+export function moisDecale(cle: string, n: number): string {
+  const [annee, mois] = cle.split('-').map(Number);
+  const rang = annee * 12 + (mois - 1) + n;
+  return `${Math.floor(rang / 12)}-${String((rang % 12) + 1).padStart(2, '0')}`;
+}
+
+// Dernier mois navigable : le mois de commission du jour, ou le prochain mois à arrêter s'il le dépasse (jour de coupure changé).
+export const dernierMoisNavigable = (p: ProchainArrete): string => (p.mois > p.moisDuJour ? p.mois : p.moisDuJour);
+
+export const bornesLisibles = (premierJour: string, dernierJour: string): string => `du ${jourFrancais(premierJour)} au ${jourFrancais(dernierJour)}`;
+
+export const LIBELLES_STATUT_MOIS: Record<StatutMoisCommission, string> = {
+  OUVERT: 'Mois ouvert : montants indicatifs',
+  ARRETE: 'Mois arrêté',
+  REPUTE_ARRETE: 'Mois réputé arrêté',
+};
+export const LIBELLES_NATURE: Record<LigneAffaire['nature'], string> = { CA: 'Chiffre d’affaires', MARGE: 'Marge' };
+export const libelleBareme = (bareme: LigneAffaire['bareme'], libelleBaremeReduit: string): string =>
+  (bareme === 'REDUIT' ? libelleBaremeReduit || 'Barème réduit' : 'Barème standard');
+
+// Textes des réserves de l'expert-comptable, repris mot pour mot.
+// R-1102-4 (a) de l'avis sur #1102 (R-1100-1) : affaire en perte ; R-1106-2 (e) de l'avis sur #1106, dans un complément.
+export const TEXTE_PERTE = 'réduit la base du mois, sans part';
+export const TEXTE_PERTE_COMPLEMENT = 'réduit la base du mois d’origine, sans part';
+// R-1102-4 (b) (R-1096-3) : affaire après la fin du contrat.
+export const TEXTE_APRES_FIN_CONTRAT = 'Montant indicatif, non compté : fait générateur postérieur à la date de fin du contrat.';
+// R-1106-2 (b) : affaire tardive, dans le complément de son mois d'origine.
+export const TEXTE_TARDIVE = 'Part indicative dans le mois d’origine recalculé ; le montant versé est le complément de ce mois.';
+
+// Textes rédigés par Claude Code (cadrage d'I-3, version 2, § 3), soumis à l'avis de l'expert-comptable.
+// R-1102-4 (b) : chaque montant par différence est calculé seul.
+export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois : plusieurs affaires ajoutées ensemble peuvent donner davantage (tranche supérieure, prime d’objectif). Une régularisation qui en couvre plusieurs se calcule ensemble.';
+export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué au jour du plan : aucune commission.';
+export const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
+export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre.';
+export const texteDateFin = (jour: string): string => `Date de fin appliquée aux commissions : ${jourFrancais(jour)}.`;
+export const texteTransition = (premierJour: string, dernierJour: string): string =>
+  `Mois de transition, après un changement du jour de coupure : ${bornesLisibles(premierJour, dernierJour)} ; les objectifs restent entiers.`;
+export const texteConfirmationArrete = (cle: string): string =>
+  `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire connue plus tard est payée par un complément.`;
+
+// R-1106-2 (a) : libellé du complément, avec ses quatre montants rendus par le serveur.
+export const texteComplement = (k: Complement): string =>
+  `Complément du mois d’origine ${libelleMois(k.moisOrigine)} (affaires tardives) : mois recalculé ${fmtEuroCentime(k.montantRecalcule)} − montant arrêté ${fmtEuroCentime(k.montantArreteOrigine)} − compléments déjà versés ${fmtEuroCentime(k.complementsAnterieurs)} = ${fmtEuroCentime(k.montant)} (jamais négatif).`;
+
+// Montant par différence affiché (R-1102-4 b) : arrondi et plancher faits par le serveur ; zéro se lit « aucun montant ».
+export const montantParDifferenceLisible = (montant: number | null): string => (montant === null || montant === 0 ? 'aucun montant' : fmtEuroCentime(montant));
+
+// Une affaire en perte réduit la base sans part : sa base est négative.
+export const estEnPerte = (l: LigneAffaire): boolean => l.base !== null && l.base < 0;
+
+// Tri des affaires par date du fait générateur (règle 9 du cadrage du lot (i)), puis par chantier.
+export function triParFaitGenerateur<T extends LigneAffaire>(lignes: readonly T[], sens: 'asc' | 'desc' = 'asc'): T[] {
+  const signe = sens === 'asc' ? 1 : -1;
+  return [...lignes].sort((a, b) => signe * (a.jourFaitGenerateur.localeCompare(b.jourFaitGenerateur) || a.chantier.localeCompare(b.chantier, 'fr')));
+}
+
+// Une régularisation négative non annulée figure au relevé : la note R-I2b-1 s'affiche (R-1104-3 a).
+export const aRegularisationNegative = (r: ReleveCommercial): boolean => r.regularisations.some((g) => !g.annulation && g.montant < 0);

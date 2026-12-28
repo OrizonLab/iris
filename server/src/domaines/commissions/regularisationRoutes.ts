@@ -24,7 +24,7 @@ import { lireArretes } from './releve';
 // ---------------------------------------------------------------------------
 // Routes des régularisations motivées (lot (i), sous-lot I-2b-2a ; cadrage d'I-2b, version 3, § 3.11 et § 5, et version 4,
 // § 2, #1080, commentaires 8145394636 et 8149529018). En session seulement : aucune clé d'intégration, aucune route /api/v1,
-// aucun écran avant I-3.
+// aucun écran avant I-3b.
 // - GET /api/commissions/regularisations[?commercialId=] : l'administration (super administrateur, administrateur, directeur ;
 //   droit cible remuneration.consulter), toutes les régularisations, figées ou non, avec leur mois et les aides (AIDES_REGULARISATION).
 // - POST /api/commissions/regularisations : le super administrateur (droit cible remuneration.modifier) saisit une régularisation

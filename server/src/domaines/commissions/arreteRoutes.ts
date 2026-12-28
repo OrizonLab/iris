@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { Prisma } from '@prisma/client';
-import { transactionVerifiee } from '../../db';
+import { prisma, transactionVerifiee } from '../../db';
 import { aujourdHuiEntreprise, FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
 import { journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { isSuperAdminRole } from '../../droits/roles';
@@ -16,7 +16,7 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 
 // ---------------------------------------------------------------------------
 // Arrêté des commissions (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2, #1080, commentaire 8145394636). En
-// session seulement : aucune clé d'intégration, aucune route /api/v1, aucun écran avant I-3.
+// session seulement : aucune clé d'intégration, aucune route /api/v1 ; écran « Commissions » depuis I-3a.
 // - POST /api/commissions/arretes { mois } : le super administrateur (droit cible remuneration.modifier) arrête un mois pour
 //   tous les commerciaux (règle 10 ; Q-I-4, « Arrêté, puis complément ou correction ») ; il fige aussi les lignes d'un super
 //   administrateur « aussi commercial », les siennes comprises : exception déclarée au refus « à soi-même » (choix 8 de #1081),
@@ -31,6 +31,8 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 //   ce mois-là, et rien ne se perd.
 // - GET /api/commissions/arretes : l'administration (super administrateur, administrateur, directeur ; droit cible
 //   remuneration.consulter), liste des arrêtés.
+// - GET /api/commissions/prochain-arrete (I-3a) : l'administration, prochain mois à arrêter, avec ses bornes et l'indication
+//   « terminé », le mois de commission du jour et l'indication « premier arrêté ».
 // ---------------------------------------------------------------------------
 
 export const REFUS_ARRETE_DEJA = 'Ce mois de commission est déjà arrêté.';
@@ -68,6 +70,37 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
       res.json(await listerArretes());
     } catch {
       res.status(500).json({ error: 'Lecture des arrêtés impossible.' });
+    }
+  });
+
+  // Prochain mois à arrêter, pour l'écran des commissions (I-3a ; cadrage d'I-3, version 2, #1080, § 3, B1 du contrôle de
+  // cohérence) : avec un arrêté, le mois qui suit le dernier ; sans arrêté, le mois le plus ancien qui a une affaire ou une prime
+  // de suivi marquée (règle du refus du premier arrêté), à défaut le mois de commission du jour (fuseau et coupure de la société).
+  // Lecture indicative : l'arrêté refait chaque contrôle sous verrou.
+  app.get('/api/commissions/prochain-arrete', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      const societe = await getCompanySettings();
+      const fuseau = societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT;
+      const aujourdhui = aujourdHuiEntreprise(fuseau);
+      const [arretes, reglages] = await Promise.all([
+        lireArretes(),
+        prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
+      ]);
+      const jourCoupure = reglages?.commissionJourCoupure ?? null;
+      const duJour = moisDuJour(aujourdhui, jourCoupure);
+      let mois = moisOuvert(arretes);
+      if (!mois) {
+        mois = duJour;
+        if (reglages?.commissionFaitGenerateur) {
+          const { premierJour } = bornesMoisOuvert(duJour, jourCoupure, arretes);
+          const plusAncien = await moisAnterieurNonVide(prisma, duJour, premierJour, reglages.commissionFaitGenerateur as FaitGenerateur, jourCoupure, fuseau);
+          if (plusAncien) mois = plusAncien;
+        }
+      }
+      const { premierJour, dernierJour } = bornesMoisOuvert(mois, jourCoupure, arretes);
+      res.json({ mois, premierJour, dernierJour, termine: dernierJour < aujourdhui, moisDuJour: duJour, premier: !arretes.length });
+    } catch {
+      res.status(500).json({ error: 'Lecture du prochain mois à arrêter impossible.' });
     }
   });
 

@@ -6,7 +6,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Activity, Award, BookOpen, Briefcase, Building2, CalendarCheck, CalendarDays, CalendarRange, CheckCircle2, Clock, FileText, FolderOpen,
-  HandCoins, KeyRound, Landmark, LayoutDashboard, Percent, PieChart, Receipt, Repeat, ScrollText, Settings, ShoppingCart, TrendingUp, Wrench,
+  HandCoins, KeyRound, Landmark, LayoutDashboard, Percent, PieChart, Receipt, Repeat, ScrollText, Settings, ShoppingCart, TrendingUp, Wallet, Wrench,
 } from 'lucide-react';
 import {
   gereLesContrats, gereLesContratsRecurrents, gereLesFactures, isAdminRole, isSuperAdminRole, peutAccederAuxDevis, peutConsulterAnnuaire, peutConsulterPlanning, peutOuvrirAdministration, peutVoirInterventions,
@@ -76,6 +76,8 @@ export function sectionsMenu(user: CurrentUser | null | undefined, planningActif
       { to: '/resultat-commercial', libelle: 'Résultat commercial', icone: TrendingUp, visible: isCommercial },
       { to: '/performances', libelle: 'Performances', icone: Activity, visible: isAdmin },
       { to: '/commerciaux', libelle: 'Mes commerciaux', icone: Award, visible: isAdmin },
+      // Relevés et arrêté des commissions (lot (i), I-3a) : l'administration, comme la route et GET /api/commissions.
+      { to: '/commissions', libelle: 'Commissions', icone: Wallet, visible: isAdmin },
     ] },
     { titre: 'Référentiels', entrees: [
       { to: '/clients', libelle: 'Clients', icone: Building2, visible: peutConsulterAnnuaire(user) },

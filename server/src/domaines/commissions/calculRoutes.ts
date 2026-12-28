@@ -13,7 +13,7 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 
 // ---------------------------------------------------------------------------
 // Lecture du calcul des commissions (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, version 1 § 3.1 et version 2, M1, M7).
-// En session seulement : aucune clé d'intégration, aucune route /api/v1. Aucun écran avant I-3.
+// En session seulement : aucune clé d'intégration, aucune route /api/v1. Écran « Commissions » de l'administration depuis I-3a.
 // - GET /api/commissions?mois=AAAA-MM : l'administration (super administrateur, administrateur, directeur ; droit cible
 //   remuneration.consulter), tous les comptes calculés ; les lignes d'un super administrateur « aussi commercial » sont lues
 //   comme son plan aujourd'hui (M1).

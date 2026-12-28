@@ -2,9 +2,10 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../../db';
 import { dateSeuleEnJourCivil } from '../../commun/dates';
 import type { DetailBase } from './affaires';
-import { type ArreteResume, INTITULE_RELEVE, resumeArrete } from './arretes';
+import { type ArreteResume, INTITULE_RELEVE, moisDeTransition, resumeArrete } from './arretes';
 import type { CommercialExact, Version, calculerMoisExact } from './calcul';
-import { regularisationLue } from './regularisations';
+import { AIDE_REGULARISATION_NEGATIVE, regularisationLue } from './regularisations';
+import { auCentime, montantParDifferenceAffiche } from './bareme';
 
 // ---------------------------------------------------------------------------
 // Relevé figé d'un mois arrêté (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.5 et 2.7, #1080, commentaire
@@ -155,8 +156,11 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
   type VersionJson = { version: unknown; baseStandard: string; baseReduite: string; poidsStandard: string; poidsReduit: string; baremeStandardDuTotal: string; baremeReduitDuTotal: string; part: string; baremeStandard: unknown; baremeReduit: unknown };
   type ObjectifsJson = Record<string, unknown> & { objectifCaMensuel: string | null; primeObjectifCa: string; objectifMargeMensuel: string | null; primeObjectifMarge: string; primeSuiviAdministratif: string };
   const comptee = (l: LigneFigee) => ({ ...ligneAffaire(l), version: versionLue(l)!, montantIndicatif: nombre(l.part!) });
-  const sansMontant = (l: LigneFigee) => ({
+  // Montant par différence affiché (R-1102-4 b), calculé à la lecture sur le total exact figé sans l'affaire : celui du relevé, ou
+  // le recalcul figé du mois d'origine pour une affaire d'un complément ; le relevé n'est pas réécrit.
+  const sansMontant = (l: LigneFigee, totalSans: Prisma.Decimal) => ({
     ...ligneAffaire(l), motif: l.motifSansMontant as 'SANS_PLAN' | 'APRES_FIN_CONTRAT', montantParDifference: l.montantParDifference === null ? null : nombre(l.montantParDifference),
+    montantParDifferenceAffiche: l.montantParDifference === null ? null : montantParDifferenceAffiche(totalSans, new Prisma.Decimal(l.montantParDifference.toString())).toNumber(),
   });
   const commerciaux = releves.map((r) => {
     const o = r.objectifs as ObjectifsJson;
@@ -166,7 +170,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
       superAdmin: r.superAdmin,
       dateFinContrat: r.dateFinContrat ? dateSeuleEnJourCivil(r.dateFinContrat) : null,
       lignes: duMois.filter((l) => l.part !== null).map(comptee),
-      sansMontant: duMois.filter((l) => l.part === null).map(sansMontant),
+      sansMontant: duMois.filter((l) => l.part === null).map((l) => sansMontant(l, new Prisma.Decimal(r.totalExact.toString()))),
       tardives: [],
       totaux: {
         baseStandard: nombre(r.baseStandard) as number | null, baseReduite: nombre(r.baseReduite) as number | null, chiffreAffaires: nombre(r.chiffreAffaires),
@@ -190,9 +194,10 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
         const siennes = r.lignes.filter((l) => l.source === 'COMPLEMENT' && l.moisOrigine === k.moisOrigine);
         return {
           moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine as 'ARRETE' | 'REPUTE_ARRETE', recalculExact: nombre(k.recalculExact),
+          montantRecalcule: nombre(auCentime(new Prisma.Decimal(k.recalculExact.toString()))),
           montantArreteOrigine: nombre(k.montantArreteOrigine), complementsAnterieurs: nombre(k.complementsAnterieurs), montant: nombre(k.montant),
           lignes: siennes.filter((l) => l.part !== null).map(comptee),
-          sansMontant: siennes.filter((l) => l.part === null).map(sansMontant),
+          sansMontant: siennes.filter((l) => l.part === null).map((l) => sansMontant(l, new Prisma.Decimal(k.recalculExact.toString()))),
         };
       }),
       totalComplements: nombre(r.totalComplements),
@@ -205,6 +210,8 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
     mois: cle, premierJour: dateSeuleEnJourCivil(arrete.premierJour), dernierJour: dateSeuleEnJourCivil(arrete.dernierJour),
     reglages: { faitGenerateur: arrete.faitGenerateur, jourCoupure: arrete.jourCoupure },
     statut: 'ARRETE' as const, indicatif: false, intitule: INTITULE_RELEVE,
+    transition: moisDeTransition(cle, { premierJour: dateSeuleEnJourCivil(arrete.premierJour), dernierJour: dateSeuleEnJourCivil(arrete.dernierJour) }, arrete.jourCoupure),
+    noteRegularisationNegative: AIDE_REGULARISATION_NEGATIVE,
     arrete: { id: arrete.id, methode: arrete.methode, auteur: arrete.auteurNom, creeLe: arrete.creeLe.toISOString() },
     avertissements: [] as string[], commerciaux,
   };
