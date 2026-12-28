@@ -25,7 +25,8 @@ import { type AffaireCalculee, type Attribution, type Version, calculerCompte, v
 //   le super administrateur, retour du compte aux commerciaux) ne fait pas payer une affaire de k que son relevé excluait.
 // - Complément jamais négatif ; dû au commercial parti. Une affaire tardive en perte, figée avec un complément nul, reste dans le
 //   recalcul de son mois d'origine et réduit les compléments suivants de ce mois ; elle ne se régularise pas, sinon elle serait
-//   déduite deux fois (option (A) de R-1106-1 de l'avis de l'expert-comptable sur #1106, choix par défaut, à confirmer).
+//   déduite deux fois (option (A) de R-1106-1 de l'avis de l'expert-comptable sur #1106, confirmée par Nelson le 28-12-2026 :
+//   « Oui, ne pas la régulariser », #1080, commentaire 8161952880).
 // ---------------------------------------------------------------------------
 
 type AffaireRecalcul = AffaireCalculee & { tardive: AffaireTardiveDetaillee | null };

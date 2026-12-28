@@ -15,6 +15,9 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // R-1102-4 (b) affaire après la fin du contrat (0,00 € affiché « aucun montant »), R-1104-3 (a) note d'une régularisation
 // négative, R-1104-3 (b) commercial parti. Q-I-5 (« CA à la commande, marge sinon ») : affaire signée en chiffre d'affaires,
 // affaire sans devis en marge.
+// Sous-lot I-3b (même cadrage, § 2) : saisie et annulation motivée des régularisations par le super administrateur au mois ouvert
+// qui suit le dernier arrêté, aides du serveur, alertes de la saisie et de l'annulation, refus de l'écran et du serveur ; ni
+// saisie ni « Annuler » pour l'administrateur et le directeur, ni au mois arrêté.
 //
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre et
 // se rejoue sur une base conservée. Un arrêté ne s'annule pas : chaque parcours arrête (ou tente d'arrêter) le prochain mois à
@@ -43,10 +46,26 @@ const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qu
 const NOTE_REGULARISATION_NEGATIVE = 'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.';
 const REFUS_PRIME_SOI = 'Votre propre prime de suivi se marque par un autre administrateur.';
 const REFUS_ARRETE_COMMERCIAL_PARTI = 'Commercial parti, sans commission à venir : annulez la régularisation négative ; la société la poursuit hors d\'Iris, dans les limites des retenues et dans le délai de trois ans (C. trav. L. 3245-1).';
+// Sous-lot I-3b (régularisations à l'écran ; cadrage d'I-3, version 2, § 2) : les quatre aides du serveur (AIDES_REGULARISATION :
+// R-I2b-1, R-1100-2 b, R-1104-2 option B, R-1106-1 option A), la phrase de R-1104-3 (d) (avis sur #1104, § 3.5), le rappel de la
+// prescription (texte rédigé par Claude Code), le refus de l'écran pour un mois d'origine mal saisi et celui du serveur pour un
+// mois d'origine ouvert (texte sans format depuis I-3b).
+const AIDES = [
+  NOTE_REGULARISATION_NEGATIVE,
+  'Les avoirs partiels émis avant l\'arrêté sur les factures du chantier et de l\'intervention issue de son devis sont déjà déduits de la base. Une régularisation ne sert que pour un autre cas, par exemple un avoir émis après l\'arrêté.',
+  'Indiquez le mois d\'origine quand la régularisation corrige un mois arrêté : la paie et la clôture des comptes la rattachent à cette période.',
+  'Une affaire tardive en perte ne se régularise pas : elle reste dans le recalcul de son mois d\'origine et réduit les compléments suivants de ce mois. Une régularisation qui reprendrait le trop-versé serait déduite une seconde fois par ces compléments.',
+];
+const TEXTE_RETENUE = 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.';
+const TEXTE_PRESCRIPTION = 'L’action en paiement ou en répétition du salaire se prescrit par trois ans (C. trav. L. 3245-1).';
+const TEXTE_MOIS_ORIGINE_INVALIDE = 'Mois d’origine attendu au format MM-AAAA.';
+const REFUS_MOIS_ORIGINE = 'Le mois d\'origine doit être un mois arrêté ou réputé arrêté.';
+const alerteNegatif = (nom: string, cle: string, montant: string) => `Le montant dû de ${nom} pour le mois ${libelleMois(cle)} est négatif à ce jour (\u2212${montant} €) : l'arrêté de ce mois sera refusé s'il le reste.`;
 const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
 
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const fr = (iso: string) => iso.split('-').reverse().join('-');
+const moisPrecedent = (cle: string) => { const [a, m] = cle.split('-').map(Number); return new Date(Date.UTC(a, m - 2, 1)).toISOString().slice(0, 7); };
 const decaler = (iso: string, jours: number) => { const [a, m, j] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, j + jours)).toISOString().slice(0, 10); };
 // Montant au centime tel que l'affiche fmtEuroCentime (fr-FR) : espace fine insécable des milliers, insécable avant « € ».
 const eur = (texte: string) => `${texte.replace(/ /g, '\u202f')}\u00a0€`;
@@ -185,15 +204,17 @@ async function assurerUnArrete(appel: Appel, auteurId: string) {
 const releveDe = (page: Page, compte: Compte): Locator => page.locator('details').filter({ has: page.locator('summary', { hasText: compte.name }) });
 const bandeau = (page: Page) => page.locator('div.rounded-lg.border.bg-gray-50');
 // Relevé déplié : les éléments d'un <details> fermé sont masqués, et une absence (case, bouton) ne se prouve qu'une fois ouvert.
+// Son propre résumé seulement (:scope > summary) : depuis I-3b, le relevé du super administrateur au mois ouvert contient un second
+// <details>, « Saisir une régularisation ».
 async function ouvrir(releve: Locator) {
-  if ((await releve.getAttribute('open')) === null) await releve.locator('summary').click();
+  if ((await releve.getAttribute('open')) === null) await releve.locator(':scope > summary').click();
   await expect(releve).toHaveAttribute('open', '');
 }
 const messageArrete = (page: Page) => page.getByRole('status').filter({ hasText: /^Commissions de \d{2}-\d{4} arrêtées\.$/ });
 const instantSociete = (iso: string) => new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Paris' })
   .format(new Date(iso)).replace(/(\d{2})\/(\d{2})\/(\d{4})/, '$1-$2-$3');
 
-test.describe('Commissions (I-3a) : écran de l’administration', () => {
+test.describe('Commissions (I-3a, I-3b) : écran de l’administration', () => {
   let reglagesInitiaux: Reglages | null = null;
   test.beforeEach(async ({ request, session }) => {
     reglagesInitiaux = (await clientApi(request, session.token)<{ reglages: Reglages }>('get', '/plans-commerciaux')).reglages;
@@ -255,7 +276,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
 
     // Relevé de K au mois ouvert : affaires triées par date du fait générateur (règle 9, B4), perte libellée (R-1102-4 a).
     const releveK = releveDe(page, K);
-    await expect(releveK.locator('summary')).toContainText(`Montant dû : ${eur('73,45')}`);
+    await expect(releveK.locator(':scope > summary')).toContainText(`Montant dû : ${eur('73,45')}`);
     await ouvrir(releveK);
     const lignesK = releveK.locator('table').first().locator('tbody tr');
     await expect(lignesK).toHaveCount(2);
@@ -278,7 +299,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
 
     // Relevé de K2 : date de fin, affaire comptée, affaires après la fin du contrat (R-1102-4 b), « aucun montant » pour zéro.
     const releveK2 = releveDe(page, K2);
-    await expect(releveK2.locator('summary')).toContainText(`Montant dû : ${eur('200,00')}`);
+    await expect(releveK2.locator(':scope > summary')).toContainText(`Montant dû : ${eur('200,00')}`);
     await ouvrir(releveK2);
     await expect(releveK2.getByText(`Date de fin appliquée aux commissions : ${fr(j(14))}.`, { exact: true })).toBeVisible();
     const compteesK2 = releveK2.locator('table').nth(0).locator('tbody tr');
@@ -301,7 +322,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
     // Case contrôlée : elle reste décochée jusqu'à la relecture du relevé, après la réponse du serveur (d'où click et non check).
     await caseK.click();
     await expect(caseK).toBeChecked();
-    await expect(releveK.locator('summary')).toContainText(`Montant dû : ${eur('118,95')}`);
+    await expect(releveK.locator(':scope > summary')).toContainText(`Montant dû : ${eur('118,95')}`);
     await expect(releveK.getByText(`Suivi administratif marqué : oui ; prime : ${eur('45,50')}`)).toBeVisible();
     expect(await lire('SELECT "periode", "suiviAdministratif" FROM "PrimeMensuelleCommercial" WHERE "commercialId" = $1', [K.id])).toEqual([{ periode: cible.mois, suiviAdministratif: true }]);
     expect(await nombreArretes()).toBe(arretesAvant);
@@ -323,8 +344,8 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
     await expect(bandeau(page)).toContainText(`Arrêté par ${moi.name} le ${instant} ; méthode de répartition : ${METHODE}.`);
     await expect(bandeau(page)).not.toContainText('Mois ouvert');
     await expect(page.getByRole('button', { name: /^Arrêter le mois/ })).toHaveCount(0);
-    await expect(releveK.locator('summary')).toContainText(`Montant dû : ${eur('118,95')}`);
-    await expect(releveK2.locator('summary')).toContainText(`Montant dû : ${eur('200,00')}`);
+    await expect(releveK.locator(':scope > summary')).toContainText(`Montant dû : ${eur('118,95')}`);
+    await expect(releveK2.locator(':scope > summary')).toContainText(`Montant dû : ${eur('200,00')}`);
     // Prime de suivi d'un mois arrêté non modifiable (règle 9) : plus de case.
     await ouvrir(releveK);
     await ouvrir(releveK2);
@@ -353,22 +374,34 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
   // point 5 : la case de la prime de suivi leur est ouverte au mois ouvert, et le refus « à soi-même » du serveur s'affiche tel
   // quel pour un administrateur aussi commercial (choix B5 du cadrage d'I-2a, refus REFUS_PRIME_SOI).
   // Montant : K', devis de 845,60 € HT à 10 % : 84,56 € (lecture écartée : arrondi à l'euro, « 85 € »).
-  test('l’administrateur et le directeur lisent le relevé du mois ouvert et du mois arrêté sans le bouton d’arrêt ; le refus de marquer sa propre prime de suivi s’affiche tel quel', async ({ request, session, connexion }) => {
+  // Sous-lot I-3b (cadrage d'I-3, version 2, § 2 : saisie et annulation par le super administrateur ; règle 10) : R1, + 7,77 €,
+  // saisie au mois cible avant son arrêté, figée sur le relevé de K' (montant dû figé 84,56 + 7,77 = 92,33 € ; lecture écartée : la
+  // régularisation non comptée, 84,56 €) ; R2, + 12,34 €, au mois ouvert qui suit (montant dû 12,34 €). L'administrateur et le
+  // directeur lisent les deux, sans « Annuler » ni formulaire « Saisir une régularisation » ; le super administrateur, témoin, a
+  // les deux au mois ouvert, et aucun au mois arrêté. Le parcours commence par un arrêté (sur une base sans arrêté) : une
+  // régularisation ne se saisit qu'après le premier.
+  test('l’administrateur et le directeur lisent le relevé et ses régularisations au mois ouvert et au mois arrêté, sans le bouton d’arrêt, sans « Annuler » ni saisie ; le super administrateur n’a ni l’un ni l’autre au mois arrêté ; le refus de marquer sa propre prime de suivi s’affiche tel quel', async ({ request, session, connexion }) => {
     test.setTimeout(120_000);
     await horsDuPassageDeMinuit();
     const appel = clientApi(request, session.token);
     const moi = session.user as { id: string; name: string };
+    await assurerUnArrete(appel, moi.id);
     const cible = await moisArretable(appel);
+    expect(cible.premier).toBe(false);
     const { plan, affaire } = await preparer(moi.id);
     const K = await creerCompte(appel, 'Commercial lecture', 'COMMERCIAL');
     const adminCommercial = await creerCompte(appel, 'Administrateur aussi commercial', 'ADMIN', { estCommercial: true });
     await plan(10, '0', [K, adminCommercial]);
     await affaire({ commercial: K, nom: 'Affaire lue', signeLe: decaler(cible.premierJour, 4), totalHt: '845.60' });
     await verifierProchain(appel, cible);
+    const motifR1 = `TEST régularisation figée ${suffixe()}`;
+    await appel('post', '/commissions/regularisations', { commercialId: K.id, montant: '7.77', motif: motifR1, jour: dateDuJour() });
     await appel('post', '/commissions/arretes', { mois: cible.mois });
-    expect(await relevesFiges(K.id)).toEqual([{ mois: cible.mois, montantDu: '84.56' }]);
+    expect(await relevesFiges(K.id)).toEqual([{ mois: cible.mois, montantDu: '92.33' }]);
     const ouvert = await appel<Prochain>('get', '/commissions/prochain-arrete');
     expect(ouvert).toMatchObject({ premierJour: decaler(cible.dernierJour, 1), termine: true, premier: false });
+    const motifR2 = `TEST régularisation du mois ouvert ${suffixe()}`;
+    await appel('post', '/commissions/regularisations', { commercialId: K.id, montant: '12.34', motif: motifR2, jour: dateDuJour() });
     const administrateur = await creerCompte(appel, 'Administrateur', 'ADMIN');
     const directeur = await creerCompte(appel, 'Directeur', 'DIRECTEUR');
 
@@ -383,9 +416,13 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await expect(page.getByText(/pourra être arrêté le lendemain/)).toHaveCount(0);
       await expect(page.getByRole('note').filter({ hasText: TEXTE_PREMIER_ARRETE })).toHaveCount(0);
       const releveOuvert = releveDe(page, K);
-      await expect(releveOuvert.locator('summary')).toContainText(`Montant dû : ${eur('0,00')}`);
+      await expect(releveOuvert.locator(':scope > summary')).toContainText(`Montant dû : ${eur('12,34')}`);
       await ouvrir(releveOuvert);
       await expect(releveOuvert.getByRole('checkbox', { name: `Marquer le suivi administratif de ${libelleMois(ouvert.mois)}` })).toBeEnabled();
+      await expect(releveOuvert.locator('li').filter({ hasText: motifR2 })).toContainText(`${eur('12,34')} le ${dateDuJour()} : ${motifR2}`);
+      await expect(releveOuvert.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+      await expect(releveOuvert.getByText('Saisir une régularisation')).toHaveCount(0);
+      await expect(releveOuvert.getByRole('button', { name: 'Enregistrer la régularisation' })).toHaveCount(0);
 
       // Mois arrêté : relevé figé lu, sans bouton ni case.
       await page.getByTitle('Mois précédent').click();
@@ -393,14 +430,35 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await expect(bandeau(page)).toContainText(INTITULE);
       await expect(bandeau(page)).toContainText(`Arrêté par ${moi.name} le ${dateDuJour()} `);
       const releveFige = releveDe(page, K);
-      await expect(releveFige.locator('summary')).toContainText(`Montant dû : ${eur('84,56')}`);
+      await expect(releveFige.locator(':scope > summary')).toContainText(`Montant dû : ${eur('92,33')}`);
       await ouvrir(releveFige);
       await expect(releveFige.locator('table').first().locator('tbody tr').first().locator('td').nth(5)).toHaveText(eur('84,56'));
       await expect(releveFige.getByRole('checkbox')).toHaveCount(0);
+      await expect(releveFige.locator('li').filter({ hasText: motifR1 })).toContainText(`${eur('7,77')} le ${dateDuJour()} : ${motifR1}`);
+      await expect(releveFige.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+      await expect(releveFige.getByText('Saisir une régularisation')).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^Arrêter le mois/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: `Prochain mois à arrêter (${libelleMois(ouvert.mois)})`, exact: true })).toBeVisible();
       await page.close();
     }
+
+    // Super administrateur, témoin : « Annuler » et la saisie au mois ouvert qui suit le dernier arrêté ; ni l'un ni l'autre au mois
+    // arrêté (régularisation figée).
+    const pageSa = await connexion('SA');
+    await pageSa.goto('/commissions', { waitUntil: 'networkidle' });
+    await expect(bandeau(pageSa)).toContainText(`mois de commission ${libelleMois(ouvert.mois)}`);
+    const releveSaOuvert = releveDe(pageSa, K);
+    await ouvrir(releveSaOuvert);
+    await expect(releveSaOuvert.locator('li').filter({ hasText: motifR2 }).getByRole('button', { name: 'Annuler', exact: true })).toBeVisible();
+    await expect(releveSaOuvert.locator('details').locator(':scope > summary')).toHaveText('Saisir une régularisation');
+    await pageSa.getByTitle('Mois précédent').click();
+    await expect(bandeau(pageSa)).toContainText(`Mois arrêté : mois de commission ${libelleMois(cible.mois)}`);
+    const releveSaFige = releveDe(pageSa, K);
+    await ouvrir(releveSaFige);
+    await expect(releveSaFige.locator('li').filter({ hasText: motifR1 })).toBeVisible();
+    await expect(releveSaFige.getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+    await expect(releveSaFige.getByText('Saisir une régularisation')).toHaveCount(0);
+    await pageSa.close();
 
     // Refus « à soi-même » : l'administrateur aussi commercial ne marque pas sa propre prime ; rien n'est écrit.
     const journalAvant = Number((await lire('SELECT count(*)::int AS n FROM "JournalAdministration"'))[0].n);
@@ -444,8 +502,8 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await page.goto('/commissions', { waitUntil: 'networkidle' });
       await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(ouvert.mois)}`);
       const releve = releveDe(page, K3);
-      await expect(releve.locator('summary')).toContainText(`${K3.name} (inactif)`);
-      await expect(releve.locator('summary')).toContainText(eurNegatif('212,40'));
+      await expect(releve.locator(':scope > summary')).toContainText(`${K3.name} (inactif)`);
+      await expect(releve.locator(':scope > summary')).toContainText(eurNegatif('212,40'));
       await ouvrir(releve);
       await expect(releve.getByRole('alert')).toHaveText(TEXTE_MONTANT_DU_NEGATIF);
       await expect(releve.locator('li').filter({ hasText: motif })).toContainText(new RegExp(`[-\u2212]312,40\u00a0€ le ${echapper(dateDuJour())} : ${echapper(motif)}`));
@@ -471,6 +529,147 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       expect(await appel<Prochain>('get', '/commissions/prochain-arrete')).toEqual(ouvert);
     } finally {
       await appel('post', `/commissions/regularisations/${saisie.regularisation.id}/annulation`, { motif: 'TEST fin du parcours de l’écran des commissions' });
+    }
+  });
+
+  // Sous-lot I-3b : régularisations à l'écran (cadrage d'I-3, version 2, #1080, commentaire 8157037985, § 2 : « Liste, saisie et
+  // annulation motivée (super administrateur) ; les quatre aides […] et la phrase de R-1104-3 (d) ; l'alerte à la saisie, et aussi à
+  // l'annulation d'une régularisation positive qui rend le montant dû négatif (R-1104-3 c, ajout serveur) ; refus du serveur au
+  // format MM-AAAA »). Au mois ouvert qui suit le dernier arrêté (le parcours en assure un sur une base qui n'en a pas). Montants,
+  // lus du serveur (M12) : K4, devis de 1 000,00 € HT à 10 % → 100,00 €.
+  //  - N1, − 312,40 € : montant dû − 212,40 €, alerte « (−212,40 €) » (lectures écartées : régularisation ignorée, 100,00 € ;
+  //    commission ignorée, − 312,40 €) ; note R-I2b-1. Annulée avec un motif : 100,00 €, aucune alerte (négative annulée), ligne
+  //    grisée « Annulée par … », note toujours affichée (l'annulée reste au relevé, N5 de la cohérence de #1110).
+  //  - P, + 150,00 €, mois d'origine du dernier arrêté (MM-AAAA) : 250,00 € ; N2, − 200,00 € : 50,00 €, sans alerte ; P annulée :
+  //    100,00 − 200,00 = − 100,00 €, alerte « (−100,00 €) » (lecture écartée : l'alerte calculée avant l'annulation, 50,00 €).
+  //  - Mois d'origine « AAAA-MM » : refusé par l'écran, sans appel ; mois d'origine ouvert (MM-AAAA) : refus du serveur tel quel,
+  //    rien d'écrit.
+  // Toute régularisation encore active de K4 est annulée en fin de parcours, même en cas d'échec : un montant dû négatif laissé au
+  // mois ouvert bloquerait les arrêtés des passages suivants sur une base conservée.
+  test('le super administrateur, au mois ouvert après un arrêté, lit les quatre aides et les deux phrases, saisit une régularisation négative (alerte, montant dû relu, note), l’annule avec un motif, saisit une positive puis l’annule (alerte) ; mois d’origine mal saisi refusé par l’écran sans appel ; mois d’origine ouvert refusé par le serveur, tel quel', async ({ request, session, connexion }) => {
+    test.setTimeout(120_000);
+    await horsDuPassageDeMinuit();
+    const appel = clientApi(request, session.token);
+    const moi = session.user as { id: string; name: string };
+    await assurerUnArrete(appel, moi.id);
+    const ouvert = await appel<Prochain>('get', '/commissions/prochain-arrete');
+    expect(ouvert).toMatchObject({ termine: true, premier: false });
+    const moisArrete = moisPrecedent(ouvert.mois);
+    const { plan, affaire } = await preparer(moi.id);
+    const K4 = await creerCompte(appel, 'Commercial régularisé à l’écran', 'COMMERCIAL');
+    await plan(10, '0', [K4]);
+    const A4 = await affaire({ commercial: K4, nom: 'Affaire régularisable', signeLe: decaler(ouvert.premierJour, 4), totalHt: '1000.00' });
+    const regularisationsDeK4 = () => lire(
+      'SELECT "montant"::text AS "montant", "motif", "chantierId", "moisOrigine", "annuleeLe" IS NOT NULL AS "annulee", "motifAnnulation" FROM "RegularisationCommission" WHERE "commercialId" = $1 ORDER BY "creeLe"',
+      [K4.id],
+    );
+    const s = suffixe();
+    const motifs = { N1: `TEST trop-perçu ${s}`, annulationN1: `TEST saisie en trop ${s}`, P: `TEST prime oubliée ${s}`, N2: `TEST avoir après l’arrêté ${s}`, annulationP: `TEST prime déjà versée ${s}` };
+    const page = await connexion('SA');
+    const ecritures: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && new URL(r.url()).pathname.startsWith('/api/commissions/regularisations')) ecritures.push(new URL(r.url()).pathname); });
+    try {
+      await page.goto('/commissions', { waitUntil: 'networkidle' });
+      await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(ouvert.mois)}`);
+      const releve = releveDe(page, K4);
+      const resume = releve.locator(':scope > summary');
+      await expect(resume).toContainText(`Montant dû : ${eur('100,00')}`);
+      await ouvrir(releve);
+      await expect(releve.getByText('Aucune régularisation ce mois-ci.', { exact: true })).toBeVisible();
+
+      // Formulaire replié, puis déplié : les quatre aides du serveur, la phrase de la retenue et la prescription, dans l'ordre.
+      const formulaire = releve.locator('details');
+      await expect(formulaire.locator(':scope > summary')).toHaveText('Saisir une régularisation');
+      await ouvrir(formulaire);
+      await expect(formulaire.getByRole('note').locator('p')).toHaveText([...AIDES, TEXTE_RETENUE, TEXTE_PRESCRIPTION]);
+      const montant = formulaire.getByLabel(/^Montant/);
+      const jour = formulaire.getByLabel(/^Date de la régularisation/);
+      const motif = formulaire.getByLabel(/^Motif/);
+      const chantier = formulaire.getByLabel(/^Chantier/);
+      const moisOrigine = formulaire.getByLabel(/^Mois d’origine/);
+      const enregistrer = formulaire.getByRole('button', { name: 'Enregistrer la régularisation', exact: true });
+      await expect(jour).toHaveValue(dateDuJour());
+      await expect(chantier.locator('option')).toHaveText(['Aucun', A4.nom]);
+      const alerteServeur = releve.locator('p[role="alert"]').filter({ hasText: 'Le montant dû de' });
+      const refus = releve.locator('p[role="alert"].text-red-600');
+      const message = releve.getByRole('status');
+      const ligne = (texte: string) => releve.locator('li').filter({ hasText: texte });
+      const note = releve.locator('p[role="note"]').filter({ hasText: NOTE_REGULARISATION_NEGATIVE });
+
+      // N1 : négative qui rend le montant dû négatif.
+      await montant.fill('-312,40');
+      await motif.fill(motifs.N1);
+      await chantier.selectOption(A4.id);
+      await enregistrer.click();
+      await expect(message).toHaveText('Régularisation enregistrée.');
+      await expect(alerteServeur).toHaveText(alerteNegatif(K4.name, ouvert.mois, '212,40'));
+      await expect(resume).toContainText(eurNegatif('212,40'));
+      await expect(releve.locator('p[role="alert"]').filter({ hasText: TEXTE_MONTANT_DU_NEGATIF })).toBeVisible();
+      await expect(ligne(motifs.N1)).toContainText(new RegExp(`^[-\u2212]312,40\u00a0€ le ${echapper(dateDuJour())} : ${echapper(motifs.N1)} ; chantier ${echapper(A4.nom)} ; saisie par ${echapper(moi.name)} le ${echapper(dateDuJour())} \\d{2}:\\d{2}:\\d{2}`));
+      await expect(note).toHaveText(NOTE_REGULARISATION_NEGATIVE);
+      await expect(montant).toHaveValue('');
+      expect(await regularisationsDeK4()).toEqual([{ montant: '-312.40', motif: motifs.N1, chantierId: A4.id, moisOrigine: null, annulee: false, motifAnnulation: null }]);
+
+      // Annulation de N1 avec un motif : aucune alerte (négative annulée), ligne grisée et « Annulée par … », note gardée.
+      await ligne(motifs.N1).getByRole('button', { name: 'Annuler', exact: true }).click();
+      await ligne(motifs.N1).getByLabel(/^Motif de l’annulation/).fill(motifs.annulationN1);
+      await ligne(motifs.N1).getByRole('button', { name: 'Confirmer l’annulation', exact: true }).click();
+      await expect(message).toHaveText('Régularisation annulée.');
+      await expect(ligne(motifs.N1)).toContainText(new RegExp(`Annulée par ${echapper(moi.name)} le ${echapper(dateDuJour())} \\d{2}:\\d{2}:\\d{2} : ${echapper(motifs.annulationN1)}`));
+      await expect(ligne(motifs.N1)).toHaveClass(/text-gray-400/);
+      await expect(ligne(motifs.N1).getByRole('button', { name: 'Annuler', exact: true })).toHaveCount(0);
+      await expect(alerteServeur).toHaveCount(0);
+      await expect(resume).toContainText(`Montant dû : ${eur('100,00')}`);
+      await expect(releve.locator('p[role="alert"]').filter({ hasText: TEXTE_MONTANT_DU_NEGATIF })).toHaveCount(0);
+      await expect(note).toHaveText(NOTE_REGULARISATION_NEGATIVE);
+      expect((await regularisationsDeK4()).map((r) => [r.motif, r.annulee, r.motifAnnulation])).toEqual([[motifs.N1, true, motifs.annulationN1]]);
+
+      // Mois d'origine mal saisi : refus de l'écran, sans appel au serveur.
+      await ouvrir(formulaire);
+      const appelsAvant = ecritures.length;
+      await montant.fill('10,00');
+      await motif.fill(`TEST mois mal saisi ${s}`);
+      await moisOrigine.fill(moisArrete);
+      await enregistrer.click();
+      await expect(refus).toHaveText(TEXTE_MOIS_ORIGINE_INVALIDE);
+      expect(ecritures.length).toBe(appelsAvant);
+      // Mois d'origine ouvert (au bon format) : refus du serveur, affiché tel quel ; rien d'écrit.
+      await moisOrigine.fill(libelleMois(ouvert.mois));
+      await enregistrer.click();
+      await expect(refus).toHaveText(REFUS_MOIS_ORIGINE);
+      expect(ecritures.length).toBe(appelsAvant + 1);
+      expect(await regularisationsDeK4()).toHaveLength(1);
+
+      // P, positive, mois d'origine du dernier arrêté ; N2, négative qui laisse le montant dû positif : sans alerte.
+      await montant.fill('150,00');
+      await motif.fill(motifs.P);
+      await moisOrigine.fill(libelleMois(moisArrete));
+      await enregistrer.click();
+      await expect(message).toHaveText('Régularisation enregistrée.');
+      await expect(refus).toHaveCount(0);
+      await expect(alerteServeur).toHaveCount(0);
+      await expect(resume).toContainText(`Montant dû : ${eur('250,00')}`);
+      await expect(ligne(motifs.P)).toContainText(`${eur('150,00')} le ${dateDuJour()} : ${motifs.P} (mois d’origine ${libelleMois(moisArrete)})`);
+      await montant.fill('-200,00');
+      await motif.fill(motifs.N2);
+      await enregistrer.click();
+      await expect(ligne(motifs.N2)).toBeVisible();
+      await expect(resume).toContainText(`Montant dû : ${eur('50,00')}`);
+      await expect(alerteServeur).toHaveCount(0);
+
+      // Annulation de P : le montant dû devient négatif, l'alerte du serveur s'affiche.
+      await ligne(motifs.P).getByRole('button', { name: 'Annuler', exact: true }).click();
+      await ligne(motifs.P).getByLabel(/^Motif de l’annulation/).fill(motifs.annulationP);
+      await ligne(motifs.P).getByRole('button', { name: 'Confirmer l’annulation', exact: true }).click();
+      await expect(message).toHaveText('Régularisation annulée.');
+      await expect(alerteServeur).toHaveText(alerteNegatif(K4.name, ouvert.mois, '100,00'));
+      await expect(resume).toContainText(eurNegatif('100,00'));
+      expect((await regularisationsDeK4()).map((r) => [r.montant, r.moisOrigine, r.annulee])).toEqual([['-312.40', null, true], ['150.00', moisArrete, true], ['-200.00', null, false]]);
+    } finally {
+      const { regularisations } = await appel<{ regularisations: { id: string; annulation: unknown; figee: boolean }[] }>('get', `/commissions/regularisations?commercialId=${K4.id}`);
+      for (const r of regularisations.filter((g) => !g.annulation && !g.figee)) {
+        await appel('post', `/commissions/regularisations/${r.id}/annulation`, { motif: 'TEST fin du parcours des régularisations' });
+      }
     }
   });
 });

@@ -711,6 +711,8 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   ['pages/Commissions.tsx', 'centime en devise'],
   ['components/commissions/ReleveCommissions.tsx', 'centime en devise'],
   ['components/commissions/AffairesCommissions.tsx', 'centime en devise'],
+  // Sous-lot I-3b : liste, saisie et annulation des régularisations du relevé, montants au centime (cadrage d'I-3, § 3, point 7).
+  ['components/commissions/RegularisationsReleve.tsx', 'centime en devise'],
   ['lib/commissions.ts', 'centime en devise'],
 ];
 

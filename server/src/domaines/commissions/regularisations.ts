@@ -20,8 +20,9 @@ export const AIDE_REGULARISATION_NEGATIVE = 'Régularisation négative : à rés
 export const AIDE_REGULARISATION_AVOIRS = 'Les avoirs partiels émis avant l\'arrêté sur les factures du chantier et de l\'intervention issue de son devis sont déjà déduits de la base. Une régularisation ne sert que pour un autre cas, par exemple un avoir émis après l\'arrêté.';
 // Mois d'origine facultatif (cadrage, version 4, § 2.2) : troisième aide, texte de R-1104-2 (option B) de l'avis sur #1104.
 export const AIDE_REGULARISATION_MOIS_ORIGINE = 'Indiquez le mois d\'origine quand la régularisation corrige un mois arrêté : la paie et la clôture des comptes la rattachent à cette période.';
-// Affaire tardive en perte (I-2b-2b) : quatrième aide, texte de l'option (A) de R-1106-1 de l'avis sur #1106 (choix par défaut, à
-// confirmer) : la perte figée reste dans le recalcul de son mois d'origine ; une régularisation la déduirait deux fois.
+// Affaire tardive en perte (I-2b-2b) : quatrième aide, texte de l'option (A) de R-1106-1 de l'avis sur #1106, confirmée par Nelson
+// le 28-12-2026 (« Oui, ne pas la régulariser », #1080, commentaire 8161952880) : la perte figée reste dans le recalcul de son
+// mois d'origine ; une régularisation la déduirait deux fois.
 export const AIDE_REGULARISATION_PERTE_TARDIVE = 'Une affaire tardive en perte ne se régularise pas : elle reste dans le recalcul de son mois d\'origine et réduit les compléments suivants de ce mois. Une régularisation qui reprendrait le trop-versé serait déduite une seconde fois par ces compléments.';
 export const AIDES_REGULARISATION = [AIDE_REGULARISATION_NEGATIVE, AIDE_REGULARISATION_AVOIRS, AIDE_REGULARISATION_MOIS_ORIGINE, AIDE_REGULARISATION_PERTE_TARDIVE] as const;
 
