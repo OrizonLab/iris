@@ -662,5 +662,41 @@ if (!TEST_DATABASE_URL) {
       const attendues = [[s.D1, s.jourD1], [s.D2, s.jourD2]].filter(([, j]) => j.slice(0, 7) === duJour).map(([a]) => a.id);
       assert.deepEqual(lu.commercial.lignes.map((l) => l.chantierId).sort(), attendues.sort());
     });
+
+    // Audit des montants de #1116 : mois de transition (jour de coupure changé après le dernier arrêté ; réponse de Nelson à Q-I-19,
+    // « Mois ajusté, objectifs entiers » ; R-1102-4 d de l'avis sur #1102). Un jour que la nouvelle coupure placerait dans un mois
+    // déjà arrêté appartient au mois ouvert (arretes.ts, moisDeLAffaire) : l'affaire signée ce jour y compte. Sans mois, le
+    // commercial lit ce mois ouvert, et moisDuJour (borne de sa navigation) le désigne, comme la borne de l'administration
+    // (dernierMoisNavigable : le plus tardif du prochain mois à arrêter et du mois du jour). Scénario : les mois de 06-2025 à la
+    // veille du mois civil du jour sont arrêtés sans coupure (mois civils) ; le mois civil l'est avec la coupure J = veille du jour
+    // (il finit hier) ; la coupure est retirée : le jour est, par le mois civil, dans un mois arrêté, mais il appartient au mois
+    // suivant, ouvert depuis ce matin. Exemple au 28-12-2026 : 12-2026 arrêté du 01-12 au 27-12 ; sans coupure, le 28-12 est dans
+    // 01-2027 (du 28-12-2026 au 31-01-2027). Montant : D3, devis de 1 000,00 € HT signé à l'instant, barème plat de 10 % : 100,00 €,
+    // plus D2 (234,56 € HT, signé au premier test) s'il est du jour : 123,46 €. Écarte : le mois civil arrêté lu comme mois du jour
+    // (relevé figé sans l'affaire du jour ; mois ouvert hors de la navigation du commercial). Limite : le 1er du mois et du 30 au 31,
+    // aucune coupure (1 à 28) ne crée ce cas ; le test s'annonce alors ignoré. Dernier test du scénario : il arrête tous les mois.
+    test('mois de transition (coupure retirée après l’arrêté du mois civil) : sans mois, le commercial lit le mois ouvert qui contient le jour, et non le mois civil arrêté ; moisDuJour égal ; l’affaire du jour y compte', async (t) => {
+      await horsDuPassageDeMinuit();
+      const aujourdhui = jourDans(FUSEAU_PAR_DEFAUT);
+      const jour = Number(aujourdhui.slice(8, 10));
+      if (jour < 2 || jour > 29) { t.skip(`jour ${jour} : aucune coupure de 1 à 28 ne crée de mois de transition`); return; }
+      const civil = aujourdhui.slice(0, 7);
+      for (let mois = '2025-06'; mois < civil; mois = moisDecale(mois, 1)) await ok(appeler('post', '/commissions/arretes', { mois }), 201);
+      await regler('COMMANDE', jour - 1);
+      await ok(appeler('post', '/commissions/arretes', { mois: civil }), 201);
+      await regler('COMMANDE', null);
+      const ouvert = moisDecale(civil, 1);
+      assert.equal(moisDuJour(aujourdhui, null), civil, 'témoin : par le mois civil, le jour est dans le mois arrêté');
+      s.D3 = await signee(comptes.K, 'D3 de transition', new Date(Date.now() - 60_000).toISOString(), '1000.00');
+      const attendues = [s.D3.id, ...(s.jourD2 === aujourdhui ? [s.D2.id] : [])].sort();
+      const montant = s.jourD2 === aujourdhui ? 123.46 : 100;
+      const admin = de(await calcul(ouvert), comptes.K);
+      assert.deepEqual([admin.lignes.map((l) => l.chantierId).sort(), admin.montantDu], [attendues, montant], 'témoin : l’affaire du jour compte au mois ouvert');
+      const lu = (await sansEcriture(() => lireSansMois(auth('K')), 200, undefined, 'K sans mois, mois de transition')).body;
+      assert.deepEqual([lu.mois, lu.moisDuJour, lu.statut, lu.premierJour], [ouvert, ouvert, 'OUVERT', aujourdhui], 'mois du jour du commercial : le mois ouvert qui contient le jour');
+      assert.deepEqual([lu.commercial.lignes.map((l) => l.chantierId).sort(), lu.commercial.montantDu], [attendues, montant]);
+      const civilLu = await lireMes(civil, auth('K'));
+      assert.deepEqual([civilLu.statut, civilLu.moisDuJour], ['ARRETE', ouvert], 'le mois civil est arrêté ; moisDuJour désigne le mois ouvert');
+    });
   });
 }

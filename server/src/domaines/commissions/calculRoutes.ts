@@ -9,7 +9,7 @@ import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { REFUS_PAS_COMMERCIAL } from '../plansCommerciaux/metier';
 import { calculerCommissions } from './calcul';
-import { statutMois } from './arretes';
+import { moisOuvert, statutMois } from './arretes';
 import { lireArretes, lireReleveArrete } from './releve';
 import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCommission';
 
@@ -28,7 +28,10 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCom
 //   pour que l'écran écrive la perte « sans part » au lieu d'une part de 0,00 € (N-3 de l'avis de l'expert-comptable sur #1110,
 //   N7 de #1111) : seul le signe de la base est rendu, que la part nulle laissait déjà deviner.
 // - Écran « Mes commissions » de Résultat commercial depuis I-3c-1 : sans `mois`, la route lit le mois de commission du jour
-//   (fuseau et jour de coupure de la société) ; la réponse porte toujours `moisDuJour`, borne de la navigation de l'écran.
+//   (fuseau et jour de coupure de la société) ; la réponse porte toujours `moisDuJour`, borne de la navigation de l'écran. Mois
+//   de transition (coupure changée après le dernier arrêté, Q-I-19) : un jour que la nouvelle coupure placerait dans un mois déjà
+//   arrêté appartient au mois ouvert (moisDeLAffaire, arretes.ts) ; le mois du jour est alors ce mois ouvert, comme la borne de
+//   l'écran de l'administration (dernierMoisNavigable).
 // - Mois arrêté (I-2b-1, releve.ts) : les deux routes lisent le relevé figé, dans la même forme, avec le même masquage (poids
 //   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
 // - Compléments des affaires tardives (I-2b-2b, complements.ts) : au premier mois ouvert, calculés ; au mois arrêté, figés ; les
@@ -97,11 +100,14 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
       const authUser = (req as AuthRequest).user!;
       const compte = await prisma.user.findUnique({ where: { id: authUser.id }, select: { role: true, estCommercial: true } });
       if (!compte || !isCommercialLike(compte)) return res.status(403).json({ error: REFUS_PAS_COMMERCIAL });
-      const [societe, reglages] = await Promise.all([
+      const [societe, reglages, arretes] = await Promise.all([
         getCompanySettings(),
         prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionJourCoupure: true } }),
+        lireArretes(),
       ]);
-      const duJour = moisDuJour(aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT), reglages?.commissionJourCoupure ?? null);
+      const civil = moisDuJour(aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT), reglages?.commissionJourCoupure ?? null);
+      const ouvert = moisOuvert(arretes);
+      const duJour = ouvert && ouvert > civil ? ouvert : civil;
       const mois = req.query.mois === undefined ? duJour : lireMoisCommission(req.query.mois);
       if (!mois) return res.status(400).json({ error: REFUS_MOIS_COMMISSION });
       const [calcul, parametres] = await Promise.all([lireCommissions(mois, { commercialId: authUser.id }), getParametres()]);
