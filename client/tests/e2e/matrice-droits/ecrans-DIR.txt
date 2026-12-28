@@ -32,6 +32,7 @@ DIR | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessibl
 DIR | route /clients | — | défaut | menu « Référentiels › Clients » ; accessible
 DIR | route /clients/:id | client | défaut | hors menu ; accessible
 DIR | route /commerciaux | — | défaut | menu « Pilotage › Mes commerciaux » ; accessible
+DIR | route /commissions | — | défaut | menu « Pilotage › Commissions » ; accessible
 DIR | route /comptabilite | — | défaut | menu « Facturation › Plan comptable » ; accessible
 DIR | route /contrats-maintenance | — | défaut | menu « Interventions › Contrats de maintenance » ; accessible
 DIR | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible

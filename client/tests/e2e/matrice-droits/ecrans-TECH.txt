@@ -27,6 +27,7 @@ TECH | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessib
 TECH | route /clients | — | défaut | menu « Référentiels › Clients » ; accessible
 TECH | route /clients/:id | client | défaut | hors menu ; accessible
 TECH | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+TECH | route /commissions | — | défaut | hors menu ; redirigée vers /
 TECH | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 TECH | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 TECH | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

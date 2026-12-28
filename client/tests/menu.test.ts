@@ -50,6 +50,9 @@ function attendu(role: string, planningActif: boolean, permissions: string[]) {
     // ni pour les trois types que #179 en écarte.
     ['/admin', !exclu && role !== 'TECHNICIEN' && !sansPlanning], ['/societe', admin], ['/administration/api', role === 'SUPERADMIN'],
     ['/performances', admin], ['/commerciaux', admin],
+    // Lot (i), sous-lot I-3a (cadrage d'I-3, version 2, #1080, § 3, écran, point 1 : « Page séparée "Commissions", au menu de
+    // l'administration (mêmes rôles que la route) ») : super administrateur, administrateur et directeur, comme GET /api/commissions.
+    ['/commissions', admin],
   ];
   return regles.filter(([, visible]) => visible).map(([to]) => to).sort();
 }
@@ -530,5 +533,35 @@ test('« TVA à 0 % et unités » (D1) : entrée de la Facturation juste après 
   const garde = (chemin: string) => app.match(new RegExp(`<Route path="${chemin}" element=\\{\\s*<PrivateRoute requiredRoles=\\{(\\w+)\\}`))?.[1];
   assert.equal(garde('/comptabilite'), 'ROLES_ADMIN');
   assert.equal(garde('/tva-zero-et-unites'), 'ROLES_ADMIN', 'route sous ROLES_ADMIN, comme /comptabilite');
+  assert.match(app, /const ROLES_ADMIN = \[\.\.\.TYPES_ADMINISTRATION\];/);
+});
+
+// Lot (i), sous-lot I-3a (cadrage d'I-3, version 2, #1080, commentaire 8157037985, § 3, écran, point 1 : « Page séparée
+// "Commissions", au menu de l'administration (mêmes rôles que la route), et non un onglet de Mes commerciaux ni de Marges &
+// Commissions » ; règle 10 du cadrage du lot : lecture des relevés par le super administrateur, l'administrateur et le directeur).
+// Écarte : l'entrée montrée au commercial, au directeur commercial ou au comptable ; une entrée hors du Pilotage ; une route ouverte
+// à d'autres types que ceux de GET /api/commissions (requireAdmin).
+test('« Commissions » (I-3a) : entrée du Pilotage juste après « Mes commerciaux », pour l’administration seule, type par type ; route /commissions sous ROLES_ADMIN', () => {
+  const ADMINISTRATION = ['SUPERADMIN', 'ADMIN', 'DIRECTEUR'];
+  assert.equal(TYPES_COMPTE.length, 11);
+  for (const { valeur } of TYPES_COMPTE) {
+    for (const permissions of [[], ['devis:read', 'devis:write'], ['clients:read', 'chantiers:read', 'chantiers:write', 'devis:read', 'devis:write']]) {
+      for (const planningActif of [true, false]) {
+        for (const accesFinance of [false, true]) {
+          const vue = sectionsMenu({ role: valeur, permissions, accesFinance }, planningActif).flatMap((s) => s.entrees).filter((e) => e.to === '/commissions');
+          assert.equal(vue.length, ADMINISTRATION.includes(valeur) ? 1 : 0, `${valeur} ${permissions.join(',')} planning=${planningActif} finance=${accesFinance}`);
+        }
+      }
+    }
+  }
+  for (const role of ADMINISTRATION) {
+    const pilotage = sectionsMenu({ role, permissions: [] }, true).find((s) => s.titre === 'Pilotage')!;
+    const rang = pilotage.entrees.findIndex((e) => e.to === '/commissions');
+    assert.equal(pilotage.entrees[rang].libelle, 'Commissions', role);
+    assert.equal(pilotage.entrees[rang - 1].to, '/commerciaux', `${role} : juste après « Mes commerciaux »`);
+  }
+  const app = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'App.tsx'), 'utf8');
+  const garde = (chemin: string) => app.match(new RegExp(`<Route path="${chemin}" element=\\{\\s*<PrivateRoute requiredRoles=\\{(\\w+)\\}`))?.[1];
+  assert.equal(garde('/commissions'), 'ROLES_ADMIN', 'route sous ROLES_ADMIN, comme GET /api/commissions (requireAdmin)');
   assert.match(app, /const ROLES_ADMIN = \[\.\.\.TYPES_ADMINISTRATION\];/);
 });

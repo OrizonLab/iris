@@ -29,6 +29,7 @@ DC | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessible
 DC | route /clients | — | défaut | hors menu ; redirigée vers /
 DC | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 DC | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+DC | route /commissions | — | défaut | hors menu ; redirigée vers /
 DC | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 DC | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 DC | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

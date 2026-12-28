@@ -490,6 +490,12 @@ const FAMILLES_MONTANT: Record<string, string> = {
   // forme des documents, celle du PDF de la facture (lib/factureEcheance.ts).
   colonnesLigneApercu: 'forme des documents',
   apercuMentionRegularisation: 'forme des documents',
+  // Lot (i), sous-lot I-3a (cadrage d'I-3, version 2, #1080, § 3, écran, point 7 : montants au centime, fmtEuroCentime) : libellé
+  // du complément d'un relevé de commissions avec ses quatre montants (texte de R-1106-2 a de l'avis de l'expert-comptable sur
+  // #1106) et montant par différence affiché d'une affaire après la fin du contrat (R-1102-4 b de l'avis sur #1102 ; « aucun
+  // montant » pour zéro), au centime en devise (lib/commissions.ts).
+  texteComplement: 'centime en devise',
+  montantParDifferenceLisible: 'centime en devise',
 };
 // Relevé par le parseur TypeScript : seuls les identifiants du code comptent (N9 de la vérification de l'audit de #500).
 // Un commentaire, une chaîne, une expression régulière ou un texte JSX peuvent nommer une famille, ou contenir « /* » et
@@ -695,6 +701,17 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // du cadrage, qui a une espace ordinaire avant « € ». Lectures écartées : l'euro près des étiquettes de l'éditeur des barèmes
   // (EditeurBareme.tsx, « dès 10 000 € »), sans centimes ; le centime en devise (une espace insécable avant « € »).
   ['lib/plansCommerciaux.ts', 'forme des documents'],
+  // Lot (i), sous-lot I-3a (écran des commissions de l'administration ; cadrage d'I-3, version 2, #1080, commentaire 8157037985,
+  // § 3, écran, point 7 : « Tous les montants au centime (fmtEuroCentime, jamais fmtEuro, qui arrondit à l'euro), ici et dans les
+  // lots suivants » ; B6 du contrôle de cohérence) : la page « Commissions » (montant dû de chaque commercial), le relevé d'un
+  // commercial (objectifs, primes, régularisations, totaux), ses affaires (chiffre d'affaires, base, part, montant par différence)
+  // et les textes de l'écran (libellé du complément de R-1106-2 a, montant par différence affiché), au centime en devise. Lectures
+  // écartées : l'euro près (fmtEuro : « 150 € » pour un montant dû de 150,01 €) ; la forme des documents des plans commerciaux
+  // (lib/plansCommerciaux.ts, espace ordinaire avant « € »).
+  ['pages/Commissions.tsx', 'centime en devise'],
+  ['components/commissions/ReleveCommissions.tsx', 'centime en devise'],
+  ['components/commissions/AffairesCommissions.tsx', 'centime en devise'],
+  ['lib/commissions.ts', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

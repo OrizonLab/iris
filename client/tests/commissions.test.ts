@@ -1,0 +1,179 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import {
+  LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
+  TEXTE_PREMIER_ARRETE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative, bornesLisibles, dernierMoisNavigable, estEnPerte, libelleBareme,
+  libelleMois, moisDecale, montantParDifferenceLisible, texteComplement, texteConfirmationArrete, texteDateFin, texteTransition, triParFaitGenerateur,
+  type Complement, type LigneAffaire, type ProchainArrete, type RegularisationLue, type ReleveCommercial,
+} from '../src/lib/commissions.ts';
+
+// Lot (i), sous-lot I-3a (écran des commissions de l'administration) : cadrage d'I-3, version 2, #1080, commentaire 8157037985,
+// § 3 (« Écran », « Textes repris mot pour mot », « Textes rédigés par Claude Code ») et § 4 (« Unitaires du client : libellés,
+// formats, fmtEuroCentime »). Fonctions pures et textes de client/src/lib/commissions.ts, appelés directement. Réserves de
+// l'expert-comptable citées : R-1102-4 (avis sur #1102), R-1104-3 (avis sur #1104), R-1106-2 (avis sur #1106).
+//
+// Ce fichier doit être inscrit au script `test:unit` de client/package.json, sans quoi il n'est pas lancé (demande faite à Claude
+// Code : le rédacteur des tests ne modifie pas package.json). `test:unit` tourne sous TZ=Pacific/Gambier (UTC−9) : les jours et les
+// mois sont des textes AAAA-MM-JJ et AAAA-MM, aucun n'est lu au fuseau du processus (un jour lu ainsi reculerait d'un jour).
+
+// Format monétaire fr-FR d'Intl (fmtEuroCentime, lib/formats.ts) : espace fine insécable (U+202F) des milliers, espace insécable
+// (U+00A0) avant « € ».
+const F = '\u202f';
+const N = '\u00a0';
+
+const ligne = (jourFaitGenerateur: string, chantier: string, base: number | null = 1000): LigneAffaire => ({
+  chantierId: `id-${chantier}`, chantier, devis: null, faitGenerateur: 'COMMANDE', jourFaitGenerateur, jourPlan: jourFaitGenerateur,
+  nature: 'CA', base, avoirsPartielsHt: 0, chiffreAffaires: base ?? 0, bareme: 'STANDARD',
+});
+const regularisation = (montant: number, annulee = false): RegularisationLue => ({
+  id: `r-${montant}-${annulee}`, montant, motif: 'TEST motif', jour: '2025-05-10', chantier: null, moisOrigine: null, auteur: 'TEST Auteur',
+  creeLe: '2025-05-10T08:00:00.000Z', annulation: annulee ? { le: '2025-05-11T08:00:00.000Z', par: 'TEST Autre', motif: 'TEST annulation' } : null, figee: false,
+});
+const releveAvec = (regularisations: RegularisationLue[]): ReleveCommercial => ({
+  commercial: { id: 'k', name: 'TEST K', actif: true }, superAdmin: false, dateFinContrat: null, lignes: [], sansMontant: [],
+  totaux: { chiffreAffaires: 0, baseStandard: 0, baseReduite: 0 },
+  objectifs: { objectifCaMensuel: null, caAtteint: false, primeObjectifCa: 0, objectifMargeMensuel: null, margeAtteinte: false, primeObjectifMarge: 0, suiviAdministratif: false, primeSuiviAdministratif: 0 },
+  commission: 0, montantCalcule: 0, complements: [], totalComplements: 0, regularisations, totalRegularisations: 0, montantDu: 0,
+});
+
+// --- Mois de commission ---
+
+// Cadrage, § 3, écran, point 2 : « Mois affiché MM-AAAA avec ses bornes JJ-MM-AAAA » (M4 du contrôle de cohérence : le format des
+// refus et du journal du serveur). Écarte : la clé AAAA-MM affichée telle quelle ; « 4-2025 » sans zéro ; un mois lu au fuseau.
+test('mois de commission affiché MM-AAAA, bornes « du JJ-MM-AAAA au JJ-MM-AAAA »', () => {
+  assert.equal(libelleMois('2025-04'), '04-2025');
+  assert.equal(libelleMois('2024-12'), '12-2024');
+  assert.equal(libelleMois('2027-01'), '01-2027');
+  assert.equal(bornesLisibles('2025-05-21', '2025-06-20'), 'du 21-05-2025 au 20-06-2025');
+  assert.equal(bornesLisibles('2026-12-21', '2027-01-20'), 'du 21-12-2026 au 20-01-2027');
+});
+
+// Cadrage, § 3, écran, point 2 : « mois précédent et suivant ». Écarte : un passage d'année faux (« 2025-00 », « 2024-13 ») ; un
+// décalage qui ne compte que les mois sans les années.
+test('mois précédent et suivant : passage d’année dans les deux sens, décalages de plusieurs mois, zéro', () => {
+  assert.equal(moisDecale('2025-01', -1), '2024-12');
+  assert.equal(moisDecale('2024-12', 1), '2025-01');
+  assert.equal(moisDecale('2025-06', 1), '2025-07');
+  assert.equal(moisDecale('2025-03', -15), '2023-12');
+  assert.equal(moisDecale('2025-12', 13), '2027-01');
+  assert.equal(moisDecale('2025-03', 0), '2025-03');
+  assert.equal(moisDecale('2000-01', -1), '1999-12');
+});
+
+// Cadrage, § 3, écran, point 2 : « mois précédent et suivant, jusqu'au mois de commission du jour ». Le prochain mois à arrêter peut
+// dépasser le mois du jour quand le jour de coupure a changé (bornes du mois ouvert) : il reste alors atteignable. Écarte : une
+// navigation bornée au seul prochain mois à arrêter (le mois du jour, ouvert, deviendrait inaccessible) ; bornée au seul mois du
+// jour (le prochain mois à arrêter serait hors d'atteinte).
+test('dernier mois navigable : le mois de commission du jour, ou le prochain mois à arrêter s’il le dépasse', () => {
+  const prochain = (mois: string, moisDuJour: string): ProchainArrete => ({ mois, premierJour: `${mois}-01`, dernierJour: `${mois}-28`, termine: mois < moisDuJour, moisDuJour, premier: false });
+  assert.equal(dernierMoisNavigable(prochain('2024-03', '2026-12')), '2026-12');
+  assert.equal(dernierMoisNavigable(prochain('2027-01', '2026-12')), '2027-01');
+  assert.equal(dernierMoisNavigable(prochain('2026-12', '2026-12')), '2026-12');
+});
+
+// --- Libellés des codes (cadrage, § 3, écran, point 4 : « Chaque code reçoit un libellé ») ---
+
+test('libellés des statuts du mois, de la nature de la base et du barème (libellé de la société pour le barème réduit)', () => {
+  assert.deepEqual(LIBELLES_STATUT_MOIS, { OUVERT: 'Mois ouvert : montants indicatifs', ARRETE: 'Mois arrêté', REPUTE_ARRETE: 'Mois réputé arrêté' });
+  assert.deepEqual(LIBELLES_NATURE, { CA: 'Chiffre d’affaires', MARGE: 'Marge' });
+  assert.equal(libelleBareme('STANDARD', 'Barème SAV'), 'Barème standard');
+  assert.equal(libelleBareme('REDUIT', 'Barème SAV'), 'Barème SAV');
+  // Libellé de la société vide : repli sur « Barème réduit », et non une cellule vide.
+  assert.equal(libelleBareme('REDUIT', ''), 'Barème réduit');
+});
+
+// --- Textes repris mot pour mot des réserves de l'expert-comptable (cadrage, § 3, « Textes repris mot pour mot ») ---
+
+// R-1102-4 (a) de l'avis sur #1102 (R-1100-1) : « réduit la base du mois, sans part » ; R-1106-2 (e) de l'avis sur #1106, dans un
+// complément : « réduit la base du mois d'origine, sans part » ; R-1102-4 (b) (R-1096-3) : « Montant indicatif, non compté : fait
+// générateur postérieur à la date de fin du contrat. » ; R-1106-2 (b) : « Part indicative dans le mois d'origine recalculé ; le
+// montant versé est le complément de ce mois. » Apostrophes typographiques à l'écran, comme les autres textes des écrans.
+test('textes des réserves repris mot pour mot : perte (mois et complément), affaire après la fin du contrat, affaire tardive', () => {
+  assert.equal(TEXTE_PERTE, 'réduit la base du mois, sans part');
+  assert.equal(TEXTE_PERTE_COMPLEMENT, 'réduit la base du mois d’origine, sans part');
+  assert.equal(TEXTE_APRES_FIN_CONTRAT, 'Montant indicatif, non compté : fait générateur postérieur à la date de fin du contrat.');
+  assert.equal(TEXTE_TARDIVE, 'Part indicative dans le mois d’origine recalculé ; le montant versé est le complément de ce mois.');
+});
+
+// Cadrage, § 3, « Textes rédigés par Claude Code », soumis à l'avis de l'expert-comptable sur la PR : R-1102-4 (b) (calcul seul),
+// sans plan, date de fin (R-1102-4 d, R-1104-3 c), mois de transition (R-1102-4 d ; Q-I-19, « Mois ajusté, objectifs entiers »),
+// montant dû négatif au mois ouvert (R-1104-3 c), confirmation de l'arrêté ; texte du premier arrêté (N-5 de l'avis sur #1106,
+// § 3, écran, point 6). Dates en JJ-MM-AAAA, mois en MM-AAAA. Écarte : une date en AAAA-MM-JJ dans un texte ; un mois en AAAA-MM
+// dans la confirmation.
+test('textes rédigés par Claude Code, mot pour mot du cadrage : calcul seul, sans plan, date de fin, mois de transition, montant dû négatif, confirmation de l’arrêté, premier arrêté', () => {
+  assert.equal(TEXTE_CALCUL_SEUL, 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois : plusieurs affaires ajoutées ensemble peuvent donner davantage (tranche supérieure, prime d’objectif). Une régularisation qui en couvre plusieurs se calcule ensemble.');
+  assert.equal(TEXTE_SANS_PLAN, 'Aucun plan commercial attribué au jour du plan : aucune commission.');
+  assert.equal(texteDateFin('2025-04-15'), 'Date de fin appliquée aux commissions : 15-04-2025.');
+  assert.equal(texteTransition('2025-06-01', '2025-06-20'), 'Mois de transition, après un changement du jour de coupure : du 01-06-2025 au 20-06-2025 ; les objectifs restent entiers.');
+  assert.equal(TEXTE_MONTANT_DU_NEGATIF, 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.');
+  assert.equal(texteConfirmationArrete('2025-04'), 'Arrêter les commissions de 04-2025 ? Le relevé de chaque commercial sera figé. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire connue plus tard est payée par un complément.');
+  assert.equal(TEXTE_PREMIER_ARRETE, 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre.');
+});
+
+// --- Montants, au centime (cadrage, § 3, écran, point 7 : « Tous les montants au centime (fmtEuroCentime, jamais fmtEuro) ») ---
+
+// R-1106-2 (a) de l'avis sur #1106 : « Complément du mois d'origine MM-AAAA (affaires tardives) : mois recalculé X € − montant arrêté
+// Y € − compléments déjà versés Z € = C € (jamais négatif). », les quatre montants lus du serveur (montantRecalcule, montant arrêté
+// d'origine, compléments antérieurs, montant), au centime en devise. Valeurs choisies pour que chaque autre lecture se voie :
+// 1 234,50 € (à l'euro près, fmtEuro : « 1 235 € ») ; 84,49 € (à l'euro près : « 84 € ») ; 150,01 € (à l'euro près : « 150 € ») ;
+// 1 000,00 € (forme des documents, fmtMontantDocument : espace ordinaire avant « € », et non l'espace insécable d'Intl). Les quatre
+// montants sont distincts : un montant mis à la place d'un autre se voit.
+test('libellé du complément (R-1106-2 a) : mois d’origine MM-AAAA et ses quatre montants, au centime en devise, dans l’ordre du texte', () => {
+  const k: Complement = { moisOrigine: '2024-08', statutOrigine: 'ARRETE', montantRecalcule: 1234.5, montantArreteOrigine: 1000, complementsAnterieurs: 84.49, montant: 150.01, lignes: [], sansMontant: [] };
+  assert.equal(texteComplement(k),
+    `Complément du mois d’origine 08-2024 (affaires tardives) : mois recalculé 1${F}234,50${N}€ − montant arrêté 1${F}000,00${N}€ − compléments déjà versés 84,49${N}€ = 150,01${N}€ (jamais négatif).`);
+  // Mois réputé arrêté (montant arrêté nul) : même texte, 0,00 € pour le montant arrêté et les compléments déjà versés.
+  assert.equal(texteComplement({ ...k, moisOrigine: '2024-12', statutOrigine: 'REPUTE_ARRETE', montantRecalcule: 150, montantArreteOrigine: 0, complementsAnterieurs: 0, montant: 150 }),
+    `Complément du mois d’origine 12-2024 (affaires tardives) : mois recalculé 150,00${N}€ − montant arrêté 0,00${N}€ − compléments déjà versés 0,00${N}€ = 150,00${N}€ (jamais négatif).`);
+});
+
+// R-1102-4 (b) de l'avis sur #1102 : plancher à zéro, « Il faut afficher 0,00 € ou "aucun montant" » ; cadrage, § 3 : « 0,00 €
+// affiché "aucun montant" ». L'arrondi et le plancher sont faits par le serveur (montantParDifferenceAffiche) : l'écran ne fait que
+// les lire. Valeurs : 5,01 € (exemple 7 de l'avis : différence des arrondis), 580,00 € (K3 des tests de #1102). Écarte : « 0,00 € »
+// affiché pour un montant nul ; « null » ou une cellule vide pour une affaire sans montant par différence (version absente) ; un
+// montant à l'euro près (« 5 € »).
+test('montant par différence affiché : « aucun montant » pour 0 et pour null, sinon au centime en devise', () => {
+  assert.equal(montantParDifferenceLisible(0), 'aucun montant');
+  assert.equal(montantParDifferenceLisible(null), 'aucun montant');
+  assert.equal(montantParDifferenceLisible(5.01), `5,01${N}€`);
+  assert.equal(montantParDifferenceLisible(580), `580,00${N}€`);
+  assert.equal(montantParDifferenceLisible(1250.5), `1${F}250,50${N}€`);
+});
+
+// R-1102-4 (a) : une affaire en perte (base négative) « réduit la base du mois, sans part ». Écarte : une base nulle lue comme une
+// perte ; une base masquée (null, marge masquée au commercial) lue comme une perte.
+test('affaire en perte : base strictement négative seulement (ni nulle, ni masquée)', () => {
+  assert.equal(estEnPerte(ligne('2025-04-10', 'A', -500)), true);
+  assert.equal(estEnPerte(ligne('2025-04-10', 'A', -0.01)), true);
+  assert.equal(estEnPerte(ligne('2025-04-10', 'A', 0)), false);
+  assert.equal(estEnPerte(ligne('2025-04-10', 'A', null)), false);
+  assert.equal(estEnPerte(ligne('2025-04-10', 'A', 3600)), false);
+});
+
+// --- Tri et notes ---
+
+// Règle 9 du cadrage du lot (i) : tri par date du fait générateur ; cadrage, § 3, écran, point 4 : « affaires comptées (triables par
+// date du fait générateur) ». Données dans un ordre qui n'est ni celui des dates ni celui des noms. Écarte : un tri par nom (Alpha,
+// Bravo, Zulu) ; l'ordre reçu ; un tri décroissant par défaut ; un tri qui modifie la liste reçue (état de React).
+test('tri des affaires par date du fait générateur, croissant par défaut, puis par chantier à date égale ; décroissant sur demande ; liste reçue inchangée', () => {
+  const lignes = [ligne('2025-04-10', 'Bravo'), ligne('2025-04-26', 'Alpha'), ligne('2025-04-05', 'Zulu'), ligne('2025-04-10', 'Alpha')];
+  const copie = lignes.map((l) => l.chantier);
+  assert.deepEqual(triParFaitGenerateur(lignes).map((l) => [l.jourFaitGenerateur, l.chantier]),
+    [['2025-04-05', 'Zulu'], ['2025-04-10', 'Alpha'], ['2025-04-10', 'Bravo'], ['2025-04-26', 'Alpha']]);
+  assert.deepEqual(triParFaitGenerateur(lignes, 'asc').map((l) => l.chantier), ['Zulu', 'Alpha', 'Bravo', 'Alpha']);
+  assert.deepEqual(triParFaitGenerateur(lignes, 'desc').map((l) => l.jourFaitGenerateur), ['2025-04-26', '2025-04-10', '2025-04-10', '2025-04-05']);
+  assert.deepEqual(lignes.map((l) => l.chantier), copie, 'liste reçue inchangée');
+  // Changement de mois et d'année : comparaison des jours AAAA-MM-JJ, et non du texte JJ-MM-AAAA (« 31-12-2026 » > « 01-01-2027 »).
+  assert.deepEqual(triParFaitGenerateur([ligne('2027-01-01', 'B'), ligne('2026-12-31', 'A')]).map((l) => l.jourFaitGenerateur), ['2026-12-31', '2027-01-01']);
+});
+
+// R-1104-3 (a) de l'avis sur #1104 : la note R-I2b-1 au relevé « dès qu'une [régularisation] est négative » (cadrage, § 3, écran,
+// point 4). Lecture retenue par le code : une régularisation négative non annulée. Écarte : la note pour une régularisation
+// positive seule ; pour une régularisation négative annulée ; pas de note quand une négative est mêlée à des positives.
+test('note des régularisations négatives : dès qu’une régularisation négative non annulée figure au relevé', () => {
+  assert.equal(aRegularisationNegative(releveAvec([])), false);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(120)])), false);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(-50, true)])), false);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(120), regularisation(-0.01)])), true);
+  assert.equal(aRegularisationNegative(releveAvec([regularisation(-50, true), regularisation(-20)])), true);
+});

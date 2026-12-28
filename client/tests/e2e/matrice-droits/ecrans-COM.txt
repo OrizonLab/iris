@@ -29,6 +29,7 @@ COM | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessibl
 COM | route /clients | — | défaut | hors menu ; redirigée vers /
 COM | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 COM | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+COM | route /commissions | — | défaut | hors menu ; redirigée vers /
 COM | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 COM | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 COM | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

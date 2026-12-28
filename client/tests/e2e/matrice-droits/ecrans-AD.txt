@@ -32,6 +32,7 @@ AD | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessible
 AD | route /clients | — | défaut | menu « Référentiels › Clients » ; accessible
 AD | route /clients/:id | client | défaut | hors menu ; accessible
 AD | route /commerciaux | — | défaut | menu « Pilotage › Mes commerciaux » ; accessible
+AD | route /commissions | — | défaut | menu « Pilotage › Commissions » ; accessible
 AD | route /comptabilite | — | défaut | menu « Facturation › Plan comptable » ; accessible
 AD | route /contrats-maintenance | — | défaut | menu « Interventions › Contrats de maintenance » ; accessible
 AD | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible
