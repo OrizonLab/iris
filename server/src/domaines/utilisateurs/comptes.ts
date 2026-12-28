@@ -106,12 +106,12 @@ export async function lireCompteVerrouille(tx: any, id: string) {
 }
 
 // Journalise un changement de droits d'un compte, s'il change quelque chose.
-export async function journaliserDroitsCompte(tx: any, req: express.Request, action: string, avant: any, apres: any, champs: readonly string[]) {
+export async function journaliserDroitsCompte(tx: any, req: express.Request, action: string, avant: any, apres: any, champs: readonly string[], detail?: string) {
   const changements = changementsJournal(avant, apres, champs);
   if (!changements) return;
   await journaliserAdministration(tx, req as AuthRequest, {
     domaine: 'DROITS', type: 'COMPTE', action, cibleId: apres.id, cibleLibelle: libelleCompteJournal(apres),
-    concerneSuperAdmin: isSuperAdminRole(avant?.role) || isSuperAdminRole(apres.role), ...changements,
+    concerneSuperAdmin: isSuperAdminRole(avant?.role) || isSuperAdminRole(apres.role), ...changements, ...(detail ? { detail } : {}),
   });
 }
 
@@ -263,7 +263,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }
       // Les clés étrangères RESTRICT restent le verrou contre une course ; ce contrôle rend le refus
       // lisible à l’administrateur lorsqu’un compte porte une preuve de traçabilité métier.
-      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees, devisCommercial, arretesPasses, relevesCommission] = await Promise.all([
+      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees, devisCommercial, arretesPasses, relevesCommission, regularisationsCommission] = await Promise.all([
         prisma.achatReel.count({ where: { createdById: id } }),
         prisma.achatReel.count({ where: { updatedById: id } }),
         prisma.achatReel.count({ where: { archivedById: id } }),
@@ -300,8 +300,10 @@ export function enregistrerRoutesComptes(app: Express): void {
         // Arrêtés des commissions (lot (i), I-2b-1) : auteur d'un arrêté, et relevé figé d'un commercial (clés RESTRICT).
         prisma.arreteCommission.count({ where: { auteurId: id } }),
         prisma.releveCommission.count({ where: { commercialId: id } }),
+        // Régularisations des commissions (I-2b-2a) : commercial, auteur ou auteur de l'annulation (clés RESTRICT).
+        prisma.regularisationCommission.count({ where: { OR: [{ commercialId: id }, { auteurId: id }, { annuleeParId: id }] } }),
       ]);
-      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees + devisCommercial + arretesPasses + relevesCommission > 0) {
+      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees + devisCommercial + arretesPasses + relevesCommission + regularisationsCommission > 0) {
         return res.status(409).json({ error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' });
       }
       await transactionVerifiee(async (tx) => {
@@ -422,8 +424,9 @@ export function enregistrerRoutesComptes(app: Express): void {
         data: peutEtreAussiCommercial(role) ? { role } : { role, estCommercial: false },
         select: SELECTION_COMPTE,
         });
-        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
-        await journaliserDroitsCompte(tx, req, 'TYPE_COMPTE', pourJournal(avant), pourJournal(apres), ['role', 'estCommercial', 'dateFinContrat']);
+        const trace: { detail?: string } = {};
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE, trace);
+        await journaliserDroitsCompte(tx, req, 'TYPE_COMPTE', pourJournal(avant), pourJournal(apres), ['role', 'estCommercial', 'dateFinContrat'], trace.detail);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte a quitté les commerciaux (changement de type)', isSuperAdminRole(avant.role));
         await delierFicheSiPlusTechnicien(tx, req as AuthRequest, avant, apres.role, fiches);
         return apres;
@@ -544,8 +547,9 @@ export function enregistrerRoutesComptes(app: Express): void {
           data: { estCommercial },
           select: SELECTION_COMPTE,
         });
-        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
-        await journaliserDroitsCompte(tx, req, 'AUSSI_COMMERCIAL', pourJournal(avant), pourJournal(apres), ['estCommercial', 'dateFinContrat']);
+        const trace: { detail?: string } = {};
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE, trace);
+        await journaliserDroitsCompte(tx, req, 'AUSSI_COMMERCIAL', pourJournal(avant), pourJournal(apres), ['estCommercial', 'dateFinContrat'], trace.detail);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte n’est plus « aussi commercial »');
         return apres;
       }, ISOLATION_RETRAIT);
@@ -686,8 +690,9 @@ export function enregistrerRoutesComptes(app: Express): void {
           data: { actif },
           select: SELECTION_COMPTE,
         });
-        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
-        await journaliserDroitsCompte(tx, req, actif ? 'ACTIVATION' : 'DESACTIVATION', pourJournal(avant), pourJournal(apres), ['actif', 'dateFinContrat']);
+        const trace: { detail?: string } = {};
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE, trace);
+        await journaliserDroitsCompte(tx, req, actif ? 'ACTIVATION' : 'DESACTIVATION', pourJournal(avant), pourJournal(apres), ['actif', 'dateFinContrat'], trace.detail);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'compte désactivé');
         return apres;
       }, ISOLATION_RETRAIT);

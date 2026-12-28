@@ -22,7 +22,8 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 //   parce qu'un arrêté refusé à cause d'un seul compte bloquerait toute la société (choix par défaut, à confirmer).
 //   Conditions (409) : fait générateur réglé ; mois qui suit le dernier arrêté (pour le premier arrêté, tout mois terminé) ;
 //   mois terminé (son dernier jour précède le jour de la société). Un arrêté ne s'annule jamais. Journal REMUNERATION, action
-//   ARRETE. Verrou des arrêtés : deux arrêtés, ou un arrêté et une prime de suivi, ne se croisent pas.
+//   ARRETE. Verrou des arrêtés : deux arrêtés, ou un arrêté et une prime de suivi, ne se croisent pas. Depuis I-2b-2a : refus
+//   (409) si le montant dû d'un commercial serait négatif (Q-I-21) ; les régularisations du mois sont figées sur les relevés.
 // - GET /api/commissions/arretes : l'administration (super administrateur, administrateur, directeur ; droit cible
 //   remuneration.consulter), liste des arrêtés.
 // ---------------------------------------------------------------------------
@@ -31,6 +32,10 @@ export const REFUS_ARRETE_DEJA = 'Ce mois de commission est déjà arrêté.';
 export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : il est réputé arrêté, sans relevé.';
 const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${cle.slice(5, 7)}-${cle.slice(0, 4)}.`;
 const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
+
+const refusMontantNegatif = (liste: { nom: string; excedent: number }[]) =>
+  `L'arrêté est refusé : le montant dû serait négatif pour ${liste.map((c) => `${c.nom} (excédent de ${formatMontantFacture(c.excedent)})`).join(', ')}. `
+  + 'Annulez la régularisation négative et saisissez-la en plusieurs fois, sur ce mois et les suivants.';
 
 class RefusArrete extends Error {}
 
@@ -64,9 +69,13 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         const { dernierJour } = bornesMoisOuvert(cle, reglages.commissionJourCoupure ?? null, arretes);
         if (dernierJour >= aujourdhui) throw new RefusArrete(refusNonTermine(lendemain(dernierJour)));
         const mois = await calculerMoisExact(cle, arretes, { reglages });
+        // Montant dû négatif (réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois ») : seules les régularisations
+        // négatives peuvent le rendre négatif ; le refus nomme chaque commercial et son excédent.
+        const negatifs = mois.commerciaux.filter((c) => c.montantDu.isNegative());
+        if (negatifs.length) throw new RefusArrete(refusMontantNegatif(negatifs.map((c) => ({ nom: c.compte.name, excedent: c.montantDu.negated().toNumber() }))));
         const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { name: true } });
         const arrete = await figerMois(tx, mois, { methode: METHODE_REPARTITION, auteurId: auteur.id, auteurNom: compte?.name ?? '' });
-        const total = mois.commerciaux.reduce((s, c) => s.plus(c.exact.montantDu), new Prisma.Decimal(0));
+        const total = mois.commerciaux.reduce((s, c) => s.plus(c.montantDu), new Prisma.Decimal(0));
         const jj = (jour: string) => jour.split('-').reverse().join('-');
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'ARRETE', cibleId: arrete.id, cibleLibelle: `Commissions ${cle.slice(5, 7)}-${cle.slice(0, 4)}`,

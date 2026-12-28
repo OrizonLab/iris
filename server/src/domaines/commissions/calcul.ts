@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type RegularisationCommission } from '@prisma/client';
 import { prisma } from '../../db';
 import { FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
 import { getCompanySettings } from '../administration/metier';
@@ -7,6 +7,7 @@ import { enVigueur, jourDe } from '../plansCommerciaux/metier';
 import { auCentime, commissionExacte, tranchesExactes } from './bareme';
 import { type AffaireDuMois, type AffaireTardive, type FaitGenerateur, affairesDuMois } from './affaires';
 import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisOuvert, statutMois } from './arretes';
+import { regularisationLue, regularisationsOuvertes, totalRegularisations } from './regularisations';
 
 // ---------------------------------------------------------------------------
 // Calcul des commissions d'un mois, en lecture (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, versions 1 et 2). Réponses
@@ -132,6 +133,10 @@ export type CommercialExact = {
   exact: CompteExact;
   sansMontant: SansMontant[];
   tardives: AffaireTardive[];
+  // Régularisations du mois ouvert (I-2b-2a), annulées comprises ; montant dû = montant calculé au centime + celles non annulées.
+  regularisations: RegularisationCommission[];
+  totalRegularisations: Prisma.Decimal;
+  montantDu: Prisma.Decimal;
 };
 
 // Calcul exact d'un mois non arrêté (ouvert ou à venir) : base de la lecture indicative et de l'arrêté (arreteRoutes.ts).
@@ -150,6 +155,8 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
   const entete = { mois: cle, premierJour, dernierJour, reglages: { faitGenerateur, jourCoupure } };
   if (!faitGenerateur) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
 
+  // Régularisations non figées : celles du mois ouvert seulement (cadrage d'I-2b, version 4, § 2.1).
+  const regularisations = arretes.length && cle === moisOuvert(arretes) ? await regularisationsOuvertes(prisma, options.commercialId) : [];
   const { affaires, tardives } = await affairesDuMois({
     cle, faitGenerateur, fuseau, parametres, commercialId: options.commercialId,
     moisDe: (jour) => moisDeLAffaire(jour, faitGenerateur, jourCoupure, arretes), listerTardives: cle === moisOuvert(arretes),
@@ -158,7 +165,9 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
   const attributionsBrutes = await prisma.attributionPlanCommercial.findMany({
     where: options.commercialId ? { commercialId: options.commercialId } : {}, select: { commercialId: true, planId: true, dateEffet: true },
   });
-  const ids = [...new Set([...affaires.map((a) => a.commercialId), ...tardives.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId)])];
+  const ids = [...new Set([
+    ...affaires.map((a) => a.commercialId), ...tardives.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId), ...regularisations.map((r) => r.commercialId),
+  ])];
   if (!ids.length) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
   const [comptes, versionsBrutes, suivis] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, actif: true, role: true, dateFinContrat: true }, orderBy: { name: 'asc' } }),
@@ -197,7 +206,9 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
         s.difference = calculerCompte([...comptees, { affaire: s.affaire, version: s.version }], versionObjectifs, marques.has(compte.id), faitGenerateur).totalExact.minus(exact.totalExact);
       }
     }
-    return { compte, finContrat, exact, sansMontant, tardives: tardives.filter((t) => t.commercialId === compte.id) };
+    const siennes = regularisations.filter((r) => r.commercialId === compte.id);
+    const total = totalRegularisations(siennes);
+    return { compte, finContrat, exact, sansMontant, tardives: tardives.filter((t) => t.commercialId === compte.id), regularisations: siennes, totalRegularisations: total, montantDu: exact.montantDu.plus(total) };
   });
   return { ...entete, faitGenerateur, commerciaux };
 }
@@ -214,7 +225,7 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
   if (!mois.faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
   const plans = await prisma.planCommercial.findMany({ select: { id: true, nom: true } });
   const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
-  const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives }) => {
+  const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives, regularisations, totalRegularisations: totalRegul, montantDu }) => {
     const ligneAffaire = (a: AffaireDuMois) => ({
       chantierId: a.chantierId, chantier: a.chantier, devis: a.devis, faitGenerateur: a.faitGenerateur, jourFaitGenerateur: a.jourFaitGenerateur,
       jourPlan: a.jourPlan, nature: a.nature, base: masquable(a.base), avoirsPartielsHt: nombre(a.avoirsPartielsHt), chiffreAffaires: nombre(a.chiffreAffaires),
@@ -241,7 +252,10 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
         suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: nombre(o.primeSuivi),
       },
       commission: nombre(exact.commission),
-      montantDu: nombre(exact.montantDu),
+      montantCalcule: nombre(exact.montantDu),
+      regularisations: regularisations.map(regularisationLue),
+      totalRegularisations: nombre(totalRegul),
+      montantDu: nombre(montantDu),
     };
   });
   return { ...entete, avertissements: [] as string[], commerciaux };

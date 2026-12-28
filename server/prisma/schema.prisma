@@ -71,6 +71,9 @@ model User {
   // Arrêtés des commissions (lot (i), I-2b-1) : arrêtés passés par ce compte, et relevés figés de ce commercial.
   arretesCommissionPasses         ArreteCommission[]          @relation("ArreteCommissionAuteur")
   relevesCommission               ReleveCommission[]          @relation("ReleveCommissionCommercial")
+  regularisationsCommission       RegularisationCommission[]  @relation("RegularisationCommissionCommercial")
+  regularisationsCommissionSaisies RegularisationCommission[] @relation("RegularisationCommissionAuteur")
+  regularisationsCommissionAnnulees RegularisationCommission[] @relation("RegularisationCommissionAnnulation")
   profilIntervenant       Intervenant?               @relation("IntervenantCompte")
   rapportsIntervention    InterventionRapport[]
   reglementsSaisis        Reglement[]                @relation("ReglementAuteur")
@@ -2296,10 +2299,41 @@ model ReleveCommission {
   commissionExacte Decimal                 @db.Decimal(65, 30)
   totalExact       Decimal                 @db.Decimal(65, 30)
   montantDu        Decimal                 @db.Decimal(12, 2)
+  totalRegularisations Decimal             @default(0) @db.Decimal(12, 2)
   lignes           LigneArreteCommission[]
+  regularisations  RegularisationCommission[]
 
   @@unique([arreteId, commercialId])
   @@index([commercialId])
+}
+
+// Régularisation motivée des commissions (I-2b-2a) : mois ouvert, figée par l'arrêté de ce mois (releveId) ; annulation motivée
+// une seule fois avant l'arrêté ; jamais supprimée (déclencheur figer_regularisation_commission).
+model RegularisationCommission {
+  id              String            @id @default(uuid())
+  commercialId    String
+  commercial      User              @relation("RegularisationCommissionCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
+  commercialNom   String
+  montant         Decimal           @db.Decimal(12, 2)
+  motif           String
+  jour            DateTime          @db.Date
+  chantierId      String?
+  chantierNom     String?
+  moisOrigine     String?
+  auteurId        String
+  auteur          User              @relation("RegularisationCommissionAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+  auteurNom       String
+  creeLe          DateTime          @default(now())
+  annuleeLe       DateTime?
+  annuleeParId    String?
+  annuleePar      User?             @relation("RegularisationCommissionAnnulation", fields: [annuleeParId], references: [id], onDelete: Restrict)
+  annuleeParNom   String?
+  motifAnnulation String?
+  releveId        String?
+  releve          ReleveCommission? @relation(fields: [releveId], references: [id], onDelete: Restrict)
+
+  @@index([commercialId])
+  @@index([releveId])
 }
 
 // Ligne d'affaire figée : comptée (part exacte, version) ou listée sans montant (motif). Un chantier n'est figé qu'une fois.

@@ -83,13 +83,18 @@ export async function aEuPlanCommercial(tx: Prisma.TransactionClient, userId: st
 
 type CompteFin = { id: string; role: string; estCommercial: boolean | null; actif: boolean; dateFinContrat: Date | null };
 const commercialActif = (c: CompteFin) => c.actif && isCommercialLike(c);
+const jj = (jour: string) => jour.split('-').reverse().join('-');
+export const detailFinContratPortee = (saisie: string, portee: string) =>
+  `Date de fin du contrat saisie : ${jj(saisie)} ; portée au ${jj(portee)}, premier jour du mois de commission ouvert.`;
 
 // Après un changement d'activation, de type ou de « aussi commercial » (déjà écrit sur `apres`) : pose, exige ou efface la date
 // de fin du contrat, et rend le compte relu. `saisie` : champ lu par lireFinContratCorps avant la transaction. Une date envoyée
 // hors d'une sortie des commerciaux est ignorée (le formulaire ne l'envoie qu'à la sortie).
+// `trace` reçoit, quand la date saisie est portée, le texte qui la garde au journal (R-1102-3 de l'avis de l'expert-comptable sur
+// #1102 ; cadrage d'I-2b, version 4, § 2.7).
 export async function appliquerFinContrat<T extends CompteFin>(
   tx: Prisma.TransactionClient, req: AuthRequest, avant: CompteFin, apres: T, saisie: string | null | undefined,
-  select: Record<string, boolean>,
+  select: Record<string, boolean>, trace: { detail?: string } = {},
 ): Promise<T> {
   if (commercialActif(avant) && !commercialActif(apres)) {
     const aEuPlan = await aEuPlanCommercial(tx, apres.id);
@@ -102,6 +107,7 @@ export async function appliquerFinContrat<T extends CompteFin>(
     // au plus tard le dernier jour arrêté est portée au premier jour ouvert ; la date portée est rendue et journalisée.
     const dernier = await dernierJourArreteVerrouille(tx);
     const date = dernier && saisie <= dernier ? lendemain(dernier) : saisie;
+    if (date !== saisie) trace.detail = detailFinContratPortee(saisie, date);
     return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: dateColonne(date) }, select }) as unknown as Promise<T>;
   }
   if (!commercialActif(avant) && commercialActif(apres) && apres.dateFinContrat) {

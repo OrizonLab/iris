@@ -177,14 +177,14 @@ PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulem
 PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
 GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98e9e7bf7a4e
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
-DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1531d87366ab
-PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#eb3f71964289
+DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e367283e8750
+PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#bfacc39ec3c8
 PATCH /api/users/:id/responsable-hierarchique requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
-PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#48ba0adb353a
+PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#6bfae75ab698
 PUT /api/users/:id/permissions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#aa7a7f3e5c06
 PATCH /api/users/:id/acces-finance requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#dad51a8aa964
 PATCH /api/users/:id/fin-contrat requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#28f6801990b0
-PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#52454b4cf911
+PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5f9d401c89e3
 GET /api/commerciaux requireAuth#a7a161b93d66 > <anonymous>#f81bc61b6c55
 GET /api/conducteurs requireAuth#a7a161b93d66 > <anonymous>#e7d2350e8e82
 GET /api/intervenants requireAuth#a7a161b93d66 > <anonymous>#cce3361ae960
@@ -341,7 +341,10 @@ GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
 GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1e18c09d98b6
 GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#5593d804d5c7
 GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
-POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ded8cf8342d5
+POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#91ea991c7c31
+GET /api/commissions/regularisations requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#922587ff7174
+POST /api/commissions/regularisations requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#1fe13dc47ed3
+POST /api/commissions/regularisations/:id/annulation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#cdf56f4579d9
 GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a05acaf58ee8
 GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#a89ee9a667bd
 POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#14320b56a36f
