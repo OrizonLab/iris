@@ -9,7 +9,7 @@
 //  - réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois » : l'arrêté est refusé (409) tant qu'une régularisation
 //    négative rend négatif le montant dû d'un commercial, avec son nom et l'excédent ; la saisie qui le rend négatif est acceptée
 //    avec une alerte (choix par défaut, à confirmer) ;
-//  - réserve 1 du lot et R-I2b-1, R-1100-2 b de l'avis de l'expert-comptable : trois aides, textes exacts (la troisième, sur le
+//  - réserve 1 du lot et R-I2b-1, R-1100-2 b de l'avis de l'expert-comptable : quatre aides, textes exacts (la troisième, sur le
 //    mois d'origine : R-1104-2, option B, de l'avis sur #1104) ;
 //  - R-1104-1 de l'avis sur #1104 (option (a)) : la date de fin portée s'écrit aussi au journal de la rémunération, gardé dix ans ;
 //  - R-1104-3 b de l'avis sur #1104 : le refus de l'arrêté pour un montant dû négatif ajoute une phrase quand un commercial nommé
@@ -79,6 +79,8 @@ const AIDES = [
   'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.',
   'Les avoirs partiels émis avant l\'arrêté sur les factures du chantier et de l\'intervention issue de son devis sont déjà déduits de la base. Une régularisation ne sert que pour un autre cas, par exemple un avoir émis après l\'arrêté.',
   'Indiquez le mois d\'origine quand la régularisation corrige un mois arrêté : la paie et la clôture des comptes la rattachent à cette période.',
+  // Quatrième aide (I-2b-2b) : texte de l'option (A) de R-1106-1 de l'avis de l'expert-comptable sur #1106 (mise à jour mécanique).
+  'Une affaire tardive en perte ne se régularise pas : elle reste dans le recalcul de son mois d\'origine et réduit les compléments suivants de ce mois. Une régularisation qui reprendrait le trop-versé serait déduite une seconde fois par ces compléments.',
 ];
 const alerteNegatif = (nom, mmaaaa, montant) => `Le montant dû de ${nom} pour le mois ${mmaaaa} est négatif à ce jour (${montant}) : l'arrêté de ce mois sera refusé s'il le reste.`;
 const detailPortee = (saisie, portee) => `Date de fin du contrat saisie : ${saisie} ; portée au ${portee}, premier jour du mois de commission ouvert.`;
@@ -347,7 +349,7 @@ if (!TEST_DATABASE_URL) {
     // l'administration » ; préalable de la v3 : « routes en session seulement, sans clé ni /api/v1 ». Corps valides : le refus vient
     // de la garde. Écarte : la saisie ou l'annulation ouvertes à l'administration (requireAdmin), à l'administrateur « aussi
     // commercial » ou au commercial ; la liste ouverte au commercial ; une écriture malgré le refus ; une route /api/v1.
-    test('droits : la saisie et l’annulation sont réservées au super administrateur (403 pour l’administrateur, l’administrateur « aussi commercial », le directeur, le commercial et le conducteur, 401 sans session), sans écriture ; la liste (vide, avec les trois aides) est lue par le super administrateur, l’administrateur et le directeur, refusée au commercial et au conducteur ; aucune route /api/v1', async () => {
+    test('droits : la saisie et l’annulation sont réservées au super administrateur (403 pour l’administrateur, l’administrateur « aussi commercial », le directeur, le commercial et le conducteur, 401 sans session), sans écriture ; la liste (vide, avec les quatre aides) est lue par le super administrateur, l’administrateur et le directeur, refusée au commercial et au conducteur ; aucune route /api/v1', async () => {
       const corps = corpsValide(comptes.COM);
       for (const qui of ['AD', 'AD-COM', 'DIR', 'COM', 'CT']) {
         await sansEcriture(() => saisir(corps, auth(qui)), 403, REFUS.superAdmin, `saisie par ${qui}`);
@@ -356,7 +358,7 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => saisir(corps, null), 401, REFUS.authentification, 'saisie sans session');
       await sansEcriture(() => annuler(randomUUID(), { motif: 'TEST motif' }, null), 401, REFUS.authentification, 'annulation sans session');
       for (const qui of ['SA', 'AD', 'AD-COM', 'DIR']) {
-        assert.deepEqual(await ok(lister('', auth(qui))), { aides: AIDES, regularisations: [] }, `${qui} : liste vide à l’installation, avec les trois aides`);
+        assert.deepEqual(await ok(lister('', auth(qui))), { aides: AIDES, regularisations: [] }, `${qui} : liste vide à l’installation, avec les quatre aides`);
       }
       for (const qui of ['COM', 'CT']) await sansEcriture(() => lister('', auth(qui)), 403, REFUS.administration, `liste par ${qui}`);
       await sansEcriture(() => lister('', null), 401, REFUS.authentification, 'liste sans session');
@@ -499,12 +501,12 @@ if (!TEST_DATABASE_URL) {
     // d'origine 04-2025, chantier A1, par SA ; R2, « -20,25 » (virgule) datée « 2025-05-20 » (champ natif), sans chantier ni mois
     // d'origine, motif entouré d'espaces, par SA-COM (super administrateur « aussi commercial », pour un autre) ; R3, 10 (nombre)
     // datée du jour de la société (borne), « à annuler ». Réponse 201 : la régularisation lue (mois 05-2025, non figée, sans
-    // annulation), alerte nulle, les trois aides ; en base : noms copiés, montant au centime, jour, motif sans espaces autour ; journal
+    // annulation), alerte nulle, les quatre aides ; en base : noms copiés, montant au centime, jour, motif sans espaces autour ; journal
     // REMUNERATION, action REGULARISATION, domaine REGLAGES, cible le commercial, détail au format français (signe, montant, mois,
     // date, mois d'origine). Écarte : la régularisation rangée au mois de sa date ou au mois d'origine (avril) ; une alerte pour une
     // régularisation négative qui laisse le montant dû positif ; un montant arrondi ou mal signé ; le jour du serveur en UTC ; un
     // journal sans montant signé ni mois.
-    test('saisie nominale (K1, mai 2025 ouvert) : 201 avec la régularisation lue, mois 05-2025, alerte nulle et les trois aides ; en base, noms copiés et montant au centime ; journal REMUNERATION, action REGULARISATION, détail au format français', async () => {
+    test('saisie nominale (K1, mai 2025 ouvert) : 201 avec la régularisation lue, mois 05-2025, alerte nulle et les quatre aides ; en base, noms copiés et montant au centime ; journal REMUNERATION, action REGULARISATION, détail au format français', async () => {
       await horsDuPassageDeMinuit();
       s.B1 = await poserAffaire({ commercial: s.K1, nom: 'B1', signeLe: '2025-05-12T08:00:00.000Z', totalHt: '1234.45' });
       const avant = await idsJournal();
@@ -802,7 +804,7 @@ if (!TEST_DATABASE_URL) {
     // Copie figée (v3 § 2.5 : noms copiés ; v4 choix 6) : le commercial, le chantier et l'auteur de l'annulation renommés après coup
     // ne changent ni la liste ni le relevé. La liste de l'administration rend le mois de chaque régularisation : celui de son arrêté
     // pour une figée (05-2025), le mois ouvert sinon (06-2025, après une nouvelle saisie) ; filtre par commercial ; ordre du plus
-    // récent au plus ancien ; les trois aides. Écarte : un nom lu en direct ; une figée rendue au mois ouvert ; un filtre ignoré.
+    // récent au plus ancien ; les quatre aides. Écarte : un nom lu en direct ; une figée rendue au mois ouvert ; un filtre ignoré.
     test('liste de l’administration après l’arrêté de mai : mois de l’arrêté pour une figée (05-2025), mois ouvert pour une nouvelle (06-2025), filtre par commercial, du plus récent au plus ancien ; noms copiés (commercial, chantier, auteur de l’annulation renommés après coup)', async () => {
       await renommer('User', s.K1.id, 'TEST K1 renommé');
       await renommer('Chantier', s.A1.id, 'TEST A1 renommé');

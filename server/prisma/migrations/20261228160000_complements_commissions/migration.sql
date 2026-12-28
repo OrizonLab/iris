@@ -18,8 +18,8 @@ CREATE INDEX "LigneArreteCommission_moisOrigine_idx" ON "LigneArreteCommission"(
 
 -- 2. Complément d'un mois d'origine, figé sur le relevé de l'arrêté qui le paie : recalcul exact du mois d'origine avec ses
 -- affaires tardives, montant calculé arrêté de ce mois (0 pour un mois réputé arrêté), compléments déjà figés pour lui, et
--- montant, jamais négatif : arrondi au centime du recalcul, moins les deux autres, au moins 0 (une affaire tardive en perte
--- passe par une régularisation). Un mois d'origine, un complément par relevé.
+-- montant, jamais négatif : arrondi au centime du recalcul, moins les deux autres, au moins 0 (une affaire tardive en perte reste
+-- dans le recalcul de son mois et réduit les compléments suivants de ce mois). Un mois d'origine, un complément par relevé.
 CREATE TABLE "ComplementCommission" (
   "id" TEXT NOT NULL,
   "releveId" TEXT NOT NULL,

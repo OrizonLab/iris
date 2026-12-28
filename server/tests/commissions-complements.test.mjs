@@ -57,7 +57,7 @@ const REFUS = {
   primeArretee: 'Ce mois de commission est arrêté, ou réputé arrêté : sa prime de suivi ne se modifie plus.',
 };
 // Choix 12 : mention d'un mois réputé arrêté.
-const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont payées au premier mois ouvert par un complément.';
+const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont reprises au premier mois ouvert, dans un complément calculé pour ce mois.';
 const MESSAGE_BASE = {
   modification: 'Un arrêté des commissions ne se modifie pas.',
   suppression: 'Un arrêté des commissions ne se supprime pas.',
@@ -657,7 +657,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([kc.objectifs.suiviAdministratif, kc.montantCalcule, kc.montantDu], [false, 0, 70], 'janvier non marqué : seule la prime de décembre, déjà payée');
     });
 
-    // Choix 6 : « Complément nul : figé comme les autres […] ; une affaire tardive en perte passe par une régularisation » ; § 3.10
+    // Choix 6 : « Complément nul : figé comme les autres […] ; une affaire tardive en perte reste dans le recalcul de son mois d'origine et réduit les compléments suivants de ce mois » ; § 3.10
     // « Jamais négatif ». KE (10 %) : décembre, E1 5 000,00 € → 500,00 €. TE, sans devis (repli sur la fin des travaux, close le
     // 15-12), vendu 1 000,00 €, achats 1 600,00 € : marge − 600. Recalcul : S = 4 400 → 440,00 € ; 440 − 500 < 0 → complément 0 ;
     // TE sans part (affaire en perte). Écarte : un complément négatif (− 60,00 €) ; l'affaire en perte omise du complément.
@@ -995,6 +995,127 @@ if (!TEST_DATABASE_URL) {
       const refus = await essai([s.ligne(s.releveFevrier, 'COMPLEMENT', null)], { replica: true });
       assert.equal(refus?.code, '23514', `source COMPLEMENT sans mois d’origine, contrainte seule : ${JSON.stringify(refus)}`);
       assert.match(refus.message, /LigneArreteCommission_mois_origine_check/);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Mars et avril 2025 : tests de l'audit des montants (lectures plausibles que les tests précédents ne séparaient pas)
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Mars 2025, premier mois ouvert (du 01-03 au 31-03), après l'arrêté de février :
+    //  - A1, choix 13 (« Affaire tardive en perte, une fois figée : elle reste dans le recalcul de son mois d'origine […] et réduit
+    //    donc les compléments suivants de ce mois ») : KE (10 %), décembre : E1 5 000,00 € (500,00 € arrêtés), TE en perte (− 600,
+    //    figée en janvier, part nulle, complément 0). TE2, 1 000,00 € signée le 11-12-2024 : recalcul S = 5 000 − 600 + 1 000 = 5 400
+    //    → 540,00 € ; complément 540 − 500 − 0 = 40,00 € ; part de TE2 540 × 1 000 / 6 000 = 90,00 €. Écarte : TE exclue des
+    //    recalculs une fois figée (S = 6 000 → 600,00 € : 100,00 €).
+    //  - A2, choix 3 (« arrondi au centime du total exact figé du relevé de k (commission et primes, hors compléments et
+    //    régularisations) ») : KA, janvier : A2 1 000,10 € → 50,005 € exact, 50,01 € ; régularisation de + 12,34 € et complément de
+    //    210,01 € figés sur ce relevé. TA3, 1 000,00 € signée le 15-01-2025 : recalcul S = 2 000,10 → 100,005 €, arrondi 100,01 € ;
+    //    complément 100,01 − 50,01 = 50,00 €. Écarte : le montant dû moins les compléments, régularisation comprise (62,35 € :
+    //    37,66 €) ; le total exact non arrondi (50,005 € : 50,005 €).
+    //  - A3, Q-I-2 B (« Celui du jour de la commande ») et règle 4 (chantier sans devis signé : plan en vigueur à sa création) : KX
+    //    (V1 du 01-01-2024 : 5 % puis 8 % ; V2 du 16-12-2024 : 3 %). TX3, chantier sans devis créé le 20-11-2024 (V1), clos le
+    //    20-12-2024 (V2), vendu 1 000,00 €, sans coût : marge 1 000. Recalcul : X1 9 000 (V1), TX 2 000 (V2, figée), TX3 1 000 (V1) ;
+    //    S = 12 000 ; V1 → 660,00 €, V2 → 360,00 € ; (660 × 9 000 + 360 × 2 000 + 660 × 1 000) / 12 000 = 610,00 € ; complément
+    //    610 − 450 − 84,55 = 75,45 €. Écarte : la version du jour du fait générateur (TX3 en V2 : 585,00 €, complément 50,45 €).
+    //  - A4, Q-I-16 (« Fin du contrat, préavis compris ») : KG (fin du contrat le 10-12-2024). TG4, 1 000,00 € signée le 10-12-2024,
+    //    jour de la fin du contrat : comptée ; recalcul G1 9 000 + TG4 1 000 = 10 000 → 500,00 € (CA 10 000 < 12 000) ; complément
+    //    500 − 450 − 0 = 50,00 €. Écarte : l'affaire du dernier jour du contrat exclue (complément 0).
+    //  - A5, choix 1 (« lignes de source COMPLEMENT, même mois d'origine ») : K1 (5 % puis 8 %). TN2 (1 000,00 €, 13-11-2024) :
+    //    recalcul de novembre TN 2 000 (figée) + TN2 1 000 = 3 000 → 150,00 € ; complément 150 − 0 − 100 = 50,00 €. TK2 (1 000,00 €,
+    //    30-12-2024) : recalcul de décembre A0 4 000 + TK1 1 000 (figée) + TK2 1 000 = 6 000 → 300,00 € ; complément 300 − 200 − 50
+    //    = 50,00 €. Écarte : les affaires déjà payées d'un autre mois d'origine comptées (novembre 4 000 → 100,00 € ; décembre
+    //    8 000 → 150,00 €).
+    //  - A6, choix 2 et 4 (« sans relevé de k : version du premier jour de k » ; « premier jour selon la coupure figée du premier
+    //    arrêté, et non la coupure du jour ») : KR, plan à 10 % et objectif de CA de 2 000,00 €, trois versions : V0 du 01-01-2024
+    //    (prime 999,00 €), V1 du 20-06-2024 (prime 100,00 €), V2 du 20-07-2024 (prime 555,00 €). TR, 3 000,00 € signée le 10-07-2024
+    //    (mois réputé arrêté 07-2024, premier jour 01-07-2024, sans coupure au premier arrêté) : recalcul 300 + 100 (V1) = 400,00 € ;
+    //    complément 400,00 €, le même avec une coupure du jour de 10. Écarte : un mois réputé arrêté sans objectifs (300,00 €) ; le
+    //    premier jour selon la coupure du jour (11-06-2024, V0 : 1 299,00 €) ; la version du dernier jour (31-07-2024, V2 : 855,00 €).
+    //  - A7, choix 7 (« la garde de Q-I-21 est inchangée ») : régularisation de − 40,00 € pour KA, sans alerte (montant dû
+    //    0 + 50,00 − 40,00 = 10,00 €) ; l'arrêté de mars passe (201), relevé figé égal à la lecture indicative. Écarte : une garde qui
+    //    ignorerait les compléments (− 40,00 € : 409).
+    //  - Préparation d'avril, règle 1 du corps de #1080 (« une affaire en perte réduit la base du mois ») : KE, affaires de mars EM1
+    //    (2 000,00 €, signée le 05-03-2025) et EP (sans devis, close le 10-03-2025, vendu 100,00 €, achats 300,00 € : − 200) ;
+    //    montant calculé de mars 1 800 × 10 % = 180,00 € ; montant dû 180 + 40 = 220,00 €.
+    test('audit des montants, mars 2025 : perte figée gardée (KE, 40,00 €), montant arrêté hors régularisation, arrondi (KA, 50,00 €), version du jour du plan (KX, 75,45 €), affaire du jour de fin du contrat (KG, 50,00 €), mois d’origine distincts (K1), objectifs d’un mois réputé arrêté (KR, 400,00 €), garde de Q-I-21 avec les compléments (arrêté 201)', async () => {
+      s.TE2 = await signee(s.KE, 'TE2', '2024-12-11', 1000);
+      s.TA3 = await signee(s.KA, 'TA3', '2025-01-15', 1000);
+      s.TX3 = await poserAffaire({ commercial: s.KX, nom: 'TX3', vendu: 1000, statut: 'TERMINE', premiereCloture: '2024-12-20', creeLe: '2024-11-20T09:00:00.000Z' });
+      s.TG4 = await signee(s.KG, 'TG4', '2024-12-10', 1000);
+      s.TN2 = await signee(s.K1, 'TN2', '2024-11-13', 1000);
+      s.TK2 = await signee(s.K1, 'TK2', '2024-12-30', 1000);
+      s.KR = await nouveauCommercial('KR');
+      s.PR = await planDe(s.KR, [
+        ['2024-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 2000, primeObjectifCa: 999 }],
+        ['2024-06-20', { baremeStandard: PLAT(10), objectifCaMensuel: 2000, primeObjectifCa: 100 }],
+        ['2024-07-20', { baremeStandard: PLAT(10), objectifCaMensuel: 2000, primeObjectifCa: 555 }],
+      ]);
+      s.TR = await signee(s.KR, 'TR', '2024-07-10', 3000);
+      s.EM1 = await signee(s.KE, 'EM1', '2025-03-05', 2000);
+      s.EP = await poserAffaire({ commercial: s.KE, nom: 'EP', vendu: 100, statut: 'TERMINE', premiereCloture: '2025-03-10', creeLe: '2025-02-01T09:00:00.000Z', achats: [['2025-03-01', 300]] });
+      const mars = await calcul('2025-03');
+      assert.deepEqual([mars.statut, mars.premierJour, mars.dernierJour], ['OUVERT', '2025-03-01', '2025-03-31']);
+      const ke = de(mars, s.KE);
+      assert.deepEqual(ke.complements.map(valeurs), [['2024-12', 'ARRETE', 540, 500, 0, 40, [[s.TE2.id, 90]], []]], 'A1 : TE, en perte et figée, reste dans le recalcul');
+      assert.deepEqual([ke.montantCalcule, ke.totalComplements, ke.montantDu], [180, 40, 220]);
+      const ka = de(mars, s.KA);
+      assert.deepEqual(ka.complements.map(valeurs), [['2025-01', 'ARRETE', 100.005, 50.01, 0, 50, [[s.TA3.id, 50]], []]], 'A2 : montant arrêté de janvier 50,01 €, hors régularisation et complément');
+      const kx = de(mars, s.KX);
+      assert.deepEqual(kx.complements.map(valeurs), [['2024-12', 'ARRETE', 610, 450, 84.55, 75.45, [[s.TX3.id, 55]], []]], 'A3 : TX3 en V1, version du jour de sa création');
+      assert.equal(kx.complements[0].lignes[0].version.id, s.PX.versions[0]);
+      const kg = de(mars, s.KG);
+      assert.deepEqual(kg.complements.map(valeurs), [['2024-12', 'ARRETE', 500, 450, 0, 50, [[s.TG4.id, 50]], []]], 'A4 : affaire du jour de la fin du contrat comptée');
+      const k1 = de(mars, s.K1);
+      assert.deepEqual(k1.complements.map(valeurs), [['2024-11', 'ARRETE', 150, 0, 100, 50, [[s.TN2.id, 50]], []], ['2024-12', 'ARRETE', 300, 200, 50, 50, [[s.TK2.id, 50]], []]], 'A5 : chaque recalcul avec les seules affaires déjà payées de son mois d’origine');
+      const kr = de(mars, s.KR);
+      assert.deepEqual(kr.complements.map(valeurs), [['2024-07', 'REPUTE_ARRETE', 400, 0, 0, 400, [[s.TR.id, 300]], []]], 'A6 : objectifs de V1, version du 01-07-2024');
+      await regler('COMMANDE', 10);
+      try {
+        assert.deepEqual(de(await calcul('2025-03'), s.KR).complements.map(valeurs), [['2024-07', 'REPUTE_ARRETE', 400, 0, 0, 400, [[s.TR.id, 300]], []]], 'A6 : coupure du jour 10, premier jour du mois réputé inchangé');
+      } finally {
+        await regler('COMMANDE', null);
+      }
+      const regul = await ok(appeler('post', '/commissions/regularisations', { commercialId: s.KA.id, montant: '-40,00', motif: 'TEST régularisation négative I2b2b audit', jour: '15-03-2025' }), 201);
+      assert.equal(regul.alerte, null, 'A7 : montant dû de KA positif, compléments compris');
+      const indicatif = await calcul('2025-03');
+      assert.deepEqual([de(indicatif, s.KA).montantCalcule, de(indicatif, s.KA).totalComplements, de(indicatif, s.KA).totalRegularisations, de(indicatif, s.KA).montantDu], [0, 50, -40, 10]);
+      s.arreteMars = (await ok(arreter('2025-03'), 201)).id;
+      figeCommeIndicatif(await calcul('2025-03'), indicatif);
+      const releveKA = await releveDe('2025-03', s.KA);
+      assert.deepEqual([releveKA.du, releveKA.complements, releveKA.regularisations], ['10.00', '50.00', '-40.00']);
+    });
+
+    // Avril 2025, A8 : règle 1 du corps de #1080 (« une affaire en perte réduit la base du mois ») et choix 1 (« affaires comptées
+    // figées par l'arrêté de k (lignes de source MOIS) ») : KE, mars arrêté (EM1 2 000, EP − 200, part nulle : 180,00 €). TE3,
+    // 1 000,00 € signée le 20-03-2025 : recalcul S = 2 000 − 200 + 1 000 = 2 800 → 280,00 € ; complément 280 − 180 = 100,00 € ; part
+    // de TE3 280 × 1 000 / 3 000. Écarte : la ligne du mois en perte (part nulle) hors du recalcul (S = 3 000 → 300,00 € : 120,00 €).
+    test('audit des montants, avril 2025 : ligne du mois en perte gardée dans le recalcul (KE, complément de 03-2025 de 100,00 €)', async () => {
+      s.TE3 = await signee(s.KE, 'TE3', '2025-03-20', 1000);
+      const avril = await calcul('2025-04');
+      const [k] = de(avril, s.KE).complements;
+      assert.deepEqual(valeurs({ ...k, lignes: [] }), ['2025-03', 'ARRETE', 280, 180, 0, 100, [], []]);
+      assert.deepEqual(k.lignes.map((l) => l.chantierId), [s.TE3.id]);
+      proche(k.lignes[0].montantIndicatif, 280 * 1000 / 3000, 'part de TE3');
+    });
+
+    // R1 de l'audit des montants : § 3.10 du cadrage, version 3 (« refait sur ses données figées ») et § 2.5 (« par commercial :
+    // date de fin du contrat appliquée ») ; réponse de Nelson à Q-I-16 (« Fin du contrat, préavis compris »). KG, relevé de
+    // décembre : date de fin du contrat appliquée 10-12-2024 (G1 comptée ; TG et TG2, après cette date, figées sans montant). Le super
+    // administrateur reporte la date du compte au 15-04-2025 (au-delà du dernier jour arrêté, 31-03-2025 : admis). TG3, 1 000,00 €
+    // signée le 21-12-2024, après la date appliquée à décembre : sans montant, comme TG2 ; recalcul G1 9 000 + TG4 1 000 (figée en
+    // mars) = 10 000 → 500,00 € ; complément 500 − 450 − 50 = 0 ; montant par différence 11 000 → 580,00 €, 580 − 500 = 80,00 €.
+    // Écarte : la date du compte au jour du calcul (TG3 payée : recalcul 580,00 €, complément 80,00 €), qui paierait TG3 et non TG2,
+    // de même mois et postérieures à la même date appliquée.
+    test('R1 de l’audit des montants : date de fin du contrat figée sur le relevé du mois d’origine (KG, TG3 sans montant malgré la date du compte reportée au 15-04-2025), arrêté d’avril figé égal à la lecture indicative', async () => {
+      assert.equal((await ok(appeler('patch', `/users/${s.KG.id}/fin-contrat`, { dateFinContrat: '15-04-2025' }))).dateFinContrat, '2025-04-15');
+      s.TG3 = await signee(s.KG, 'TG3', '2024-12-21', 1000);
+      const avril = await calcul('2025-04');
+      const kg = de(avril, s.KG);
+      assert.equal(kg.dateFinContrat, '2025-04-15', 'témoin : date du compte reportée');
+      assert.deepEqual(kg.complements.map(valeurs), [['2024-12', 'ARRETE', 500, 450, 50, 0, [], [[s.TG3.id, 'APRES_FIN_CONTRAT', 80]]]]);
+      s.arreteAvril = (await ok(arreter('2025-04'), 201)).id;
+      figeCommeIndicatif(await calcul('2025-04'), avril);
+      assert.deepEqual(await ligneFigee(s.TG3), [{ source: 'COMPLEMENT', moisOrigine: '2024-12', commercialId: s.KG.id, mois: '2025-04', part: null, motif: 'APRES_FIN_CONTRAT', difference: 80, versionId: s.PG.versions[0] }]);
     });
   });
 }

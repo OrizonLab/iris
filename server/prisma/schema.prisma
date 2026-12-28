@@ -2339,6 +2339,8 @@ model RegularisationCommission {
 }
 
 // Ligne d'affaire figée : comptée (part exacte, version) ou listée sans montant (motif). Un chantier n'est figé qu'une fois.
+// Source (I-2b-2b) : MOIS, affaire du mois du relevé ; COMPLEMENT, affaire tardive payée par le complément de son mois d'origine
+// (moisOrigine, obligatoire pour elle seule).
 model LigneArreteCommission {
   id                   String                 @id @default(uuid())
   releveId             String

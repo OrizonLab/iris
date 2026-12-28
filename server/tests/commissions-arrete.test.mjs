@@ -66,7 +66,7 @@ const INTITULE = 'Relevé de commissions : état préparatoire à la paie, ne va
 const METHODE = 'Prorata des affaires positives, réponse de Nelson du 28-12-2026 à R-1096-1';
 const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
 // Texte du choix 12 du sous-lot I-2b-2b (les affaires tardives d'un mois réputé arrêté sont payées par un complément).
-const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont payées au premier mois ouvert par un complément.';
+const MENTION_REPUTE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont reprises au premier mois ouvert, dans un complément calculé pour ce mois.';
 const MESSAGE_FIGE = { modification: 'Un arrêté des commissions ne se modifie pas.', suppression: 'Un arrêté des commissions ne se supprime pas.' };
 const MESSAGE_JOURNAL_REMUNERATION = 'Journal des paramètres et des droits : une entrée de la rémunération des commerciaux ne se supprime qu\'au-delà de dix ans après la plus tardive de deux dates, le 31-12 de son année ou la clôture de l\'exercice qui la contient, une fois cet exercice connu';
 const MESSAGE_JOURNAL_DUREE = 'Journal des paramètres et des droits : une entrée ne se supprime qu\'au-delà de la durée de conservation';

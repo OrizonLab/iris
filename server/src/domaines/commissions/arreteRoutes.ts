@@ -21,7 +21,7 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 //   tous les commerciaux (règle 10 ; Q-I-4, « Arrêté, puis complément ou correction ») ; il fige aussi les lignes d'un super
 //   administrateur « aussi commercial », les siennes comprises : exception déclarée au refus « à soi-même » (choix 8 de #1081),
 //   parce qu'un arrêté refusé à cause d'un seul compte bloquerait toute la société (choix par défaut, à confirmer).
-//   Conditions (409) : fait générateur réglé ; mois qui suit le dernier arrêté (pour le premier arrêté, tout mois terminé) ;
+//   Conditions (409) : fait générateur réglé ; mois qui suit le dernier arrêté (pour le premier arrêté, voir plus bas) ;
 //   mois terminé (son dernier jour précède le jour de la société). Un arrêté ne s'annule jamais. Journal REMUNERATION, action
 //   ARRETE. Verrou des arrêtés : deux arrêtés, ou un arrêté et une prime de suivi, ne se croisent pas. Depuis I-2b-2a : refus
 //   (409) si le montant dû d'un commercial serait négatif (Q-I-21) ; les régularisations du mois sont figées sur les relevés.
@@ -35,9 +35,9 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 
 export const REFUS_ARRETE_DEJA = 'Ce mois de commission est déjà arrêté.';
 export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : il est réputé arrêté, sans relevé.';
-const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${cle.slice(5, 7)}-${cle.slice(0, 4)}.`;
-const jjmmaaaa = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
-export const refusPremierArrete = (cle: string) => `Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée : arrêtez d'abord le mois ${jjmmaaaa(cle)}.`;
+const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
+const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${libelleMois(cle)}.`;
+export const refusPremierArrete = (cle: string) => `Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée : arrêtez d'abord le mois ${libelleMois(cle)}.`;
 const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
 
 // Commercial parti (compte désactivé) : aucune commission à venir, la répartition sur les mois suivants est impossible (texte de

@@ -20,7 +20,12 @@ import { type AffaireCalculee, type Attribution, type Version, calculerCompte, v
 //   (R-1102-1 de l'avis de l'expert-comptable sur #1102 : complément calculé mois par mois, coupure figée du premier arrêté).
 // - Une affaire tardive sans plan, ou postérieure à la date de fin du contrat, est listée sans montant avec son mois d'origine
 //   (montant par différence après la fin du contrat, comme au mois) ; figée avec le complément, elle ne compte plus (règle 2).
-// - Complément jamais négatif (une affaire tardive en perte passe par une régularisation) ; dû au commercial parti.
+//   Date de fin du contrat : celle appliquée au mois d'origine, figée sur son relevé (§ 2.5 et § 3.10 : « refait sur ses données
+//   figées ») ; sans relevé de k, celle du compte au jour du calcul. Une date reportée ou effacée après l'arrêté de k (report par
+//   le super administrateur, retour du compte aux commerciaux) ne fait pas payer une affaire de k que son relevé excluait.
+// - Complément jamais négatif ; dû au commercial parti. Une affaire tardive en perte, figée avec un complément nul, reste dans le
+//   recalcul de son mois d'origine et réduit les compléments suivants de ce mois ; elle ne se régularise pas, sinon elle serait
+//   déduite deux fois (option (A) de R-1106-1 de l'avis de l'expert-comptable sur #1106, choix par défaut, à confirmer).
 // ---------------------------------------------------------------------------
 
 type AffaireRecalcul = AffaireCalculee & { tardive: AffaireTardiveDetaillee | null };
@@ -55,7 +60,7 @@ export async function complementsDuMois(options: {
     prisma.releveCommission.findMany({
       where: { commercialId: { in: ids }, arrete: { mois: { in: moisOrigines } } },
       select: {
-        commercialId: true, totalExact: true, objectifs: true, arrete: { select: { mois: true } },
+        commercialId: true, totalExact: true, objectifs: true, dateFinContrat: true, arrete: { select: { mois: true } },
         lignes: { where: { source: 'MOIS', part: { not: null } }, select: { versionId: true, bareme: true, base: true, chiffreAffaires: true } },
       },
     }),
@@ -97,6 +102,7 @@ export async function complementsDuMois(options: {
       const premierJour = arrete ? arrete.premierJour : bornesMoisRepute(k, arretes).premierJour;
       const faitGenerateur: FaitGenerateur = (arrete ?? arretes[0]).faitGenerateur;
       const releve = releves.find((r) => r.commercialId === compte.id && r.arrete.mois === k);
+      const finContrat = releve ? (releve.dateFinContrat ? jourDe(releve.dateFinContrat) : null) : compte.finContrat;
       const comptees: Array<{ affaire: AffaireRecalcul; version: Version }> = [
         ...(releve?.lignes ?? []).map(figee),
         ...lignesComplements.filter((l) => l.moisOrigine === k && l.releve.commercialId === compte.id).map(figee),
@@ -104,7 +110,7 @@ export async function complementsDuMois(options: {
       const sansMontant: ComplementExact['sansMontant'] = [];
       for (const affaire of deK) {
         const version = versionDuJour(compte.attributions, versionsParPlan, affaire.jourPlan) ?? versionDuJour(compte.attributions, versionsParPlan, affaire.jourFaitGenerateur);
-        if (compte.finContrat && affaire.jourFaitGenerateur > compte.finContrat) sansMontant.push({ affaire, motif: 'APRES_FIN_CONTRAT', version, difference: null });
+        if (finContrat && affaire.jourFaitGenerateur > finContrat) sansMontant.push({ affaire, motif: 'APRES_FIN_CONTRAT', version, difference: null });
         else if (!version) sansMontant.push({ affaire, motif: 'SANS_PLAN', version: null, difference: null });
         else comptees.push({ affaire: { ...affaire, tardive: affaire }, version });
       }

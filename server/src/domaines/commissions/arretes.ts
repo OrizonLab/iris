@@ -28,7 +28,7 @@ export const VERROU_ARRETES = 'commissions-arretes';
 export const METHODE_REPARTITION = 'Prorata des affaires positives, réponse de Nelson du 28-12-2026 à R-1096-1';
 // Intitulé d'un relevé arrêté (règle 9 du corps de #1080).
 export const INTITULE_RELEVE = 'Relevé de commissions : état préparatoire à la paie, ne vaut pas bulletin de paie';
-export const MENTION_REPUTE_ARRETE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont payées au premier mois ouvert par un complément.';
+export const MENTION_REPUTE_ARRETE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont reprises au premier mois ouvert, dans un complément calculé pour ce mois.';
 
 export function resumeArrete(a: { mois: string; premierJour: Date; dernierJour: Date; faitGenerateur: string; jourCoupure: number | null }): ArreteResume {
   return {
