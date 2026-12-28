@@ -339,7 +339,7 @@ GET /api/stats/fournisseurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c
 GET /api/stats/types-chantiers requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#fd822165f6fc
 GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
 GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1e18c09d98b6
-GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#5593d804d5c7
+GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#06bce1970753
 GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
 GET /api/commissions/prochain-arrete requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#0cf09b36df76
 POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e6a0d239e19d

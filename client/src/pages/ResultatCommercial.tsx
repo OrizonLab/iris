@@ -6,6 +6,7 @@ import { useReferencePeriode } from '../lib/referencePeriode';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { AvisSansPlanCommercial } from '../components/AvisSansPlanCommercial';
 import { MonPlanCommercial } from '../components/MonPlanCommercial';
+import { MesCommissions } from '../components/commissions/MesCommissions';
 import { arrondiEuro } from '../lib/montants';
 import { fmtEuro } from '../lib/formats';
 
@@ -52,6 +53,9 @@ const ResultatCommercial = () => {
 
       {/* Plan commercial du commercial (lot (i), I-1b) : la page n'est ouverte qu'au compte commercial (App.tsx). */}
       <MonPlanCommercial />
+
+      {/* Relevé de commissions du commercial selon son plan (I-3c-1) ; les statistiques ci-dessous seront rebranchées en I-3c-2. */}
+      <MesCommissions />
 
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">

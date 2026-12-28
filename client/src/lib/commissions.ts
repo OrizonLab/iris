@@ -13,6 +13,8 @@ export type LigneAffaire = {
   chantierId: string; chantier: string; devis: { id: string; numero: string; version: number } | null;
   faitGenerateur: string; jourFaitGenerateur: string; jourPlan: string; nature: 'CA' | 'MARGE'; base: number | null;
   avoirsPartielsHt: number; chiffreAffaires: number; bareme: 'STANDARD' | 'REDUIT';
+  // Vue du commercial, marge masquée (I-3c-1) : base de nature marge non rendue, signe de la perte rendu par le serveur.
+  enPerte?: boolean;
 };
 export type LigneComptee = LigneAffaire & { version: VersionLue; montantIndicatif: number };
 export type LigneSansMontant = LigneAffaire & { motif: MotifSansMontant; montantParDifference: number | null; montantParDifferenceAffiche: number | null };
@@ -36,12 +38,15 @@ export type ReleveCommercial = {
   commission: number; montantCalcule: number; complements: Complement[]; totalComplements: number;
   regularisations: RegularisationLue[]; totalRegularisations: number; montantDu: number;
 };
-export type MoisCommissions = {
+export type EnteteMois = {
   mois: string; statut: StatutMoisCommission; indicatif: boolean; mention?: string; intitule?: string;
   premierJour?: string; dernierJour?: string; reglages?: { faitGenerateur: string | null; jourCoupure: number | null };
   arrete?: { id: string; methode: string; auteur: string; creeLe: string }; transition?: boolean;
-  noteRegularisationNegative?: string; avertissements: string[]; commerciaux: ReleveCommercial[];
+  noteRegularisationNegative?: string; avertissements: string[];
 };
+export type MoisCommissions = EnteteMois & { commerciaux: ReleveCommercial[] };
+// GET /api/commissions/mes-commissions (I-3c-1) : le relevé du seul compte connecté, et le mois de commission du jour.
+export type MesCommissions = EnteteMois & { moisDuJour: string; commercial: ReleveCommercial | null };
 export type ProchainArrete = { mois: string; premierJour: string; dernierJour: string; termine: boolean; moisDuJour: string; premier: boolean };
 
 // Mois de commission « MM-AAAA », comme les refus et le journal du serveur (M4 du contrôle de cohérence).
@@ -83,6 +88,7 @@ export const TEXTE_TARDIVE = 'Part indicative dans le mois d’origine recalcul�
 // R-1102-4 (b) : chaque montant par différence est calculé seul.
 export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois. Plusieurs affaires ajoutées ensemble ne donnent pas la somme de leurs montants : davantage par une tranche supérieure ou une prime d’objectif, moins par une affaire en perte ou une tranche à taux plus bas. Une régularisation qui en couvre plusieurs se calcule ensemble.';
 export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué ni au jour du plan (signature du devis, à défaut création du chantier), ni au jour du fait générateur : aucune commission.';
+export const TEXTE_MES_COMMISSIONS = 'Votre relevé par mois de commission, selon votre plan commercial : indicatif tant que le mois n’est pas arrêté, figé ensuite.';
 export const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
 export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
 export const texteDateFin = (jour: string): string => `Date de fin appliquée aux commissions : ${jourFrancais(jour)}.`;
@@ -98,8 +104,9 @@ export const texteComplement = (k: Complement): string =>
 // Montant par différence affiché (R-1102-4 b) : arrondi et plancher faits par le serveur ; zéro se lit « aucun montant ».
 export const montantParDifferenceLisible = (montant: number | null): string => (montant === null || montant === 0 ? 'aucun montant' : fmtEuroCentime(montant));
 
-// Une affaire en perte réduit la base sans part : sa base est négative.
-export const estEnPerte = (l: LigneAffaire): boolean => l.base !== null && l.base < 0;
+// Une affaire en perte réduit la base sans part : sa base est négative ; base masquée au commercial, l'indicateur du serveur
+// (N-3 de l'avis de l'expert-comptable sur #1110).
+export const estEnPerte = (l: LigneAffaire): boolean => l.enPerte ?? (l.base !== null && l.base < 0);
 
 // Tri des affaires par date du fait générateur (règle 9 du cadrage du lot (i)), puis par chantier.
 export function triParFaitGenerateur<T extends LigneAffaire>(lignes: readonly T[], sens: 'asc' | 'desc' = 'asc'): T[] {
