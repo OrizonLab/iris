@@ -40,6 +40,7 @@ type Reponse = {
   conservationJours: number;
   conservationReferentielsAns: number;
   typesReferentielsFacturation: string[];
+  typesRemuneration?: string[];
   conservationSansLienComptableAns: number;
   conservationComptesRendusSupplementAns: number;
 };
@@ -202,7 +203,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
         <h2 id="journal-administration" className="text-lg font-bold">Journal des paramètres et des droits</h2>
         <p className="text-sm text-gray-500">
           Qui a changé quoi, avant et après : réglages de l’instance et droits des comptes.
-          {donnees && <> {texteConservationJournal(donnees.conservationJours, donnees.typesReferentielsFacturation ?? [], donnees.conservationReferentielsAns, donnees.conservationSansLienComptableAns)}</>}
+          {donnees && <> {texteConservationJournal(donnees.conservationJours, donnees.typesReferentielsFacturation ?? [], donnees.conservationReferentielsAns, donnees.conservationSansLienComptableAns, donnees.typesRemuneration ?? [])}</>}
         </p>
       </div>
 

@@ -64,8 +64,9 @@ export function dureeEnAns(ans: number): string {
 // réponse « E6: ok » du 13-12-2026, puis réponse de Nelson du 17-12-2026 « Oui, la date la plus tardive »). Sans type protégé, le texte d'avant NC-2.
 // Suivie, dans les deux cas, de la phrase des entrées d'un gel en cas de litige, gardées la durée des entrées sans lien
 // comptable (ansSansLien, lue de l'API : conservationSansLienComptableAns) et tant que le client est gelé (réponse du 21-12-2026).
-export function texteConservationJournal(conservationJours: number, typesProteges: readonly string[], ans: number, ansSansLien: number): string {
-  const gel = phraseConservationGel(ansSansLien);
+export function texteConservationJournal(conservationJours: number, typesProteges: readonly string[], ans: number, ansSansLien: number, typesRemuneration: readonly string[] = []): string {
+  const remuneration = typesRemuneration.length ? ` Celles de la rémunération des commerciaux (${typesRemuneration.map(nomTypeProtege).join(', ')}) sont conservées de même.` : '';
+  const gel = `${phraseConservationGel(ansSansLien)}${remuneration}`;
   if (!typesProteges.length) return `Les entrées sont conservées ${conservationJours} jours. ${gel}`;
   const noms = typesProteges.map(nomTypeProtege).join(', ');
   return `Les entrées sont conservées ${conservationJours} jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées ${dureeEnAns(ans)} comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient (obligation fiscale) ; tant que cet exercice n’est pas connu (date de clôture non renseignée dans le bloc « Exercice comptable » de la page Société, ou entrée antérieure au premier exercice), elles ne sont pas supprimées. ${gel}`;

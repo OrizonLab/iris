@@ -6,7 +6,6 @@ import { dateSeuleEnJourCivil, jourCivilEntreprise } from '../../commun/dates';
 import type { Parametres } from '../parametres/metier';
 import { computeChantierMetrics } from '../chantiers/suivi';
 import { avecCoutsSuites, interventionsDuDevisDesChantiers } from '../chantiers/coutsSuites';
-import { moisDuJour } from './moisCommission';
 import { joursPaiementComplet } from './paiementComplet';
 
 // ---------------------------------------------------------------------------
@@ -35,6 +34,19 @@ import { joursPaiementComplet } from './paiementComplet';
 
 export type FaitGenerateur = 'COMMANDE' | 'FIN_TRAVAUX' | 'PAIEMENT_COMPLET';
 
+// Détail de la base, figé à l'arrêté (R-I2-5, R-1100-2 a) : vendu ou total HT du devis, avoirs partiels déduits (numéro, jour,
+// HT, facture d'origine), et, pour une base marge, dépenses par poste, heures comprises, et marge commerciale réelle.
+export type AvoirDeduit = { numero: string | null; jour: string; totalHt: number; factureOrigine: string | null; origine: 'CHANTIER' | 'INTERVENTION_DEVIS' };
+export type DetailBase = {
+  vendu: number;
+  avoirs: AvoirDeduit[];
+  depenses: { materielReel: number; mainOeuvreReelle: number; totalDepenses: number; heuresRealisees: number } | null;
+  marge: number | null;
+};
+
+// Affaire tardive (arretes.ts) : listée au premier mois ouvert, sans montant, avec le jour de son fait générateur.
+export type AffaireTardive = { chantierId: string; chantier: string; commercialId: string; faitGenerateur: FaitGenerateur; jourFaitGenerateur: string };
+
 export type AffaireDuMois = {
   chantierId: string;
   chantier: string;
@@ -48,6 +60,7 @@ export type AffaireDuMois = {
   base: Prisma.Decimal;
   chiffreAffaires: Prisma.Decimal;
   avoirsPartielsHt: Prisma.Decimal;
+  detail: DetailBase;
 };
 
 // Jour d'une date métier : une date-seule (minuit UTC) est lue telle quelle, un instant dans le fuseau de la société.
@@ -62,15 +75,19 @@ export function jourClotureCalcul(c: { premiereClotureLe: Date | null; statut: s
   return null;
 }
 
+// Affaires d'un mois : celles dont le fait générateur tombe dans le mois `cle` selon `moisDe` (arretes.ts : mois d'une affaire
+// d'après les arrêtés), jamais celles déjà figées par un arrêté (règle 2) ; avec `listerTardives`, les affaires tardives.
 export async function affairesDuMois(options: {
-  cle: string; jourCoupure: number | null; faitGenerateur: FaitGenerateur; fuseau: string; parametres: Parametres; commercialId?: string;
-}): Promise<AffaireDuMois[]> {
-  const { cle, jourCoupure, faitGenerateur, fuseau, parametres } = options;
+  cle: string; moisDe: (jour: string) => string; faitGenerateur: FaitGenerateur; fuseau: string; parametres: Parametres; commercialId?: string;
+  listerTardives?: boolean;
+}): Promise<{ affaires: AffaireDuMois[]; tardives: AffaireTardive[] }> {
+  const { cle, moisDe, faitGenerateur, fuseau, parametres } = options;
+  const tardives: AffaireTardive[] = [];
   const chantiers = await prisma.chantier.findMany({
-    where: { ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null } },
+    where: { ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null }, ligneArreteCommission: { is: null } },
     select: { id: true, nom: true, commercialId: true, baremeReduit: true, statut: true, dateFin: true, premiereClotureLe: true, createdAt: true, budgetGlobalVendu: true },
   });
-  if (!chantiers.length) return [];
+  if (!chantiers.length) return { affaires: [], tardives };
   const conversions = await prisma.devisConversion.findMany({
     where: { cibleType: 'CHANTIER', cibleId: { in: chantiers.map((c) => c.id) } },
     select: { cibleId: true, devis: { select: { id: true, numero: true, version: true, totalHt: true, signature: { select: { signeLe: true } } } } },
@@ -89,9 +106,12 @@ export async function affairesDuMois(options: {
     if (faitGenerateur === 'COMMANDE' && devis?.signature) jour = jourCivilEntreprise(devis.signature.signeLe, fuseau);
     else if (faitGenerateur === 'PAIEMENT_COMPLET') jour = paiements.get(c.id);
     else { fait = 'FIN_TRAVAUX'; jour = clos.get(c.id); }
-    if (jour && moisDuJour(jour, jourCoupure) === cle) retenus.push({ c, fait, jour });
+    if (!jour) continue;
+    const mois = moisDe(jour);
+    if (mois === cle) retenus.push({ c, fait, jour });
+    else if (options.listerTardives && mois === 'TARDIVE') tardives.push({ chantierId: c.id, chantier: c.nom, commercialId: c.commercialId!, faitGenerateur: fait, jourFaitGenerateur: jour });
   }
-  if (!retenus.length) return [];
+  if (!retenus.length) return { affaires: [], tardives };
 
   const ids = retenus.map((r) => r.c.id);
   const interventionsDevis = await interventionsDuDevisDesChantiers(prisma, ids);
@@ -100,18 +120,30 @@ export async function affairesDuMois(options: {
       type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' },
       factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] }, intervention: { chantierId: { in: ids } } }] },
     },
-    select: { totalHt: true, factureOrigine: { select: { chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } } },
+    select: {
+      numero: true, dateEmission: true, totalHt: true,
+      factureOrigine: { select: { numero: true, chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } },
+    },
+    orderBy: [{ dateEmission: 'asc' }, { numero: 'asc' }],
   });
   const avoirsParChantier = new Map<string, Prisma.Decimal>();
+  const detailAvoirs = new Map<string, AvoirDeduit[]>();
   for (const a of avoirs) {
     const origine = a.factureOrigine!;
     const duDevis = origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined;
     const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (duDevis && origine.intervention?.chantierId === duDevis ? duDevis : undefined);
     if (!id) continue;
     avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
+    const liste = detailAvoirs.get(id) ?? [];
+    liste.push({
+      numero: a.numero, jour: jourMetier(a.dateEmission, fuseau), totalHt: new Prisma.Decimal(a.totalHt).toNumber(), factureOrigine: origine.numero,
+      origine: origine.chantierId === id ? 'CHANTIER' : 'INTERVENTION_DEVIS',
+    });
+    detailAvoirs.set(id, liste);
   }
   const aMarge = retenus.filter((r) => !(r.fait === 'COMMANDE')).map((r) => r.c.id);
   const marges = new Map<string, Prisma.Decimal>();
+  const depenses = new Map<string, NonNullable<DetailBase['depenses']>>();
   if (aMarge.length) {
     const complets = await avecCoutsSuites(decimalToNumber(await prisma.chantier.findMany({
       where: { id: { in: aMarge } },
@@ -120,10 +152,11 @@ export async function affairesDuMois(options: {
     for (const c of complets) {
       const m = computeChantierMetrics(c, { ...parametres, margeCommercialeActive: true }, true);
       marges.set(c.id, new Prisma.Decimal(String(m.margeCommerciale ?? 0)));
+      depenses.set(c.id, { materielReel: m.materielReel, mainOeuvreReelle: m.moReel, totalDepenses: m.totalDepenses, heuresRealisees: m.heuresRealisees });
     }
   }
 
-  return retenus.map(({ c, fait, jour }) => {
+  const affaires = retenus.map(({ c, fait, jour }) => {
     const devis = devisDuChantier.get(c.id) ?? null;
     const avoirsPartielsHt = avoirsParChantier.get(c.id) ?? new Prisma.Decimal(0);
     const nature = fait === 'COMMANDE' ? 'CA' as const : 'MARGE' as const;
@@ -135,6 +168,11 @@ export async function affairesDuMois(options: {
       faitGenerateur: fait, jourFaitGenerateur: jour,
       jourPlan: devis?.signature ? jourCivilEntreprise(devis.signature.signeLe, fuseau) : jourCivilEntreprise(c.createdAt, fuseau),
       nature, base: brute.minus(avoirsPartielsHt), chiffreAffaires: vendu.minus(avoirsPartielsHt), avoirsPartielsHt,
+      detail: {
+        vendu: vendu.toNumber(), avoirs: detailAvoirs.get(c.id) ?? [],
+        depenses: nature === 'MARGE' ? (depenses.get(c.id) ?? null) : null, marge: nature === 'MARGE' ? brute.toNumber() : null,
+      },
     };
   });
+  return { affaires, tardives };
 }

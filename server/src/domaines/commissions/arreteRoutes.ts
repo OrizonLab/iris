@@ -1,0 +1,82 @@
+import type { Express } from 'express';
+import { Prisma } from '@prisma/client';
+import { transactionVerifiee } from '../../db';
+import { aujourdHuiEntreprise, FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
+import { journaliserAdministration } from '../../commun/journal-administration';
+import { isSuperAdminRole } from '../../droits/roles';
+import { type AuthRequest, requireAuth } from '../../http/auth';
+import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
+import { getCompanySettings } from '../administration/metier';
+import { AVERTISSEMENT_SANS_FAIT_GENERATEUR, calculerMoisExact } from './calcul';
+import { METHODE_REPARTITION, VERROU_ARRETES, bornesMoisOuvert, lendemain, moisOuvert } from './arretes';
+import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
+import { figerMois, lireArretes, listerArretes } from './releve';
+
+// ---------------------------------------------------------------------------
+// Arrêté des commissions (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2, #1080, commentaire 8145394636). En
+// session seulement : aucune clé d'intégration, aucune route /api/v1, aucun écran avant I-3.
+// - POST /api/commissions/arretes { mois } : le super administrateur (droit cible remuneration.modifier) arrête un mois pour
+//   tous les commerciaux (règle 10 ; Q-I-4, « Arrêté, puis complément ou correction ») ; il fige aussi les lignes d'un super
+//   administrateur « aussi commercial », les siennes comprises : exception déclarée au refus « à soi-même » (choix 8 de #1081),
+//   parce qu'un arrêté refusé à cause d'un seul compte bloquerait toute la société (choix par défaut, à confirmer).
+//   Conditions (409) : fait générateur réglé ; mois qui suit le dernier arrêté (pour le premier arrêté, tout mois terminé) ;
+//   mois terminé (son dernier jour précède le jour de la société). Un arrêté ne s'annule jamais. Journal REMUNERATION, action
+//   ARRETE. Verrou des arrêtés : deux arrêtés, ou un arrêté et une prime de suivi, ne se croisent pas.
+// - GET /api/commissions/arretes : l'administration (super administrateur, administrateur, directeur ; droit cible
+//   remuneration.consulter), liste des arrêtés.
+// ---------------------------------------------------------------------------
+
+export const REFUS_ARRETE_DEJA = 'Ce mois de commission est déjà arrêté.';
+export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : il est réputé arrêté, sans relevé.';
+const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${cle.slice(5, 7)}-${cle.slice(0, 4)}.`;
+const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
+
+class RefusArrete extends Error {}
+
+export function enregistrerRoutesArretesCommissions(app: Express): void {
+  app.get('/api/commissions/arretes', requireAuth, requireAdmin, async (_req, res) => {
+    try {
+      res.json(await listerArretes());
+    } catch {
+      res.status(500).json({ error: 'Lecture des arrêtés impossible.' });
+    }
+  });
+
+  app.post('/api/commissions/arretes', requireAuth, requireSuperAdmin, async (req, res) => {
+    const cle = lireMoisCommission(req.body?.mois);
+    if (!cle) return res.status(400).json({ error: REFUS_MOIS_COMMISSION });
+    const auteur = (req as AuthRequest).user!;
+    try {
+      const societe = await getCompanySettings();
+      const aujourdhui = aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
+      const resultat = await transactionVerifiee(async (tx) => {
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${VERROU_ARRETES}))::text AS verrou`;
+        const arretes = await lireArretes(tx);
+        const ouvert = moisOuvert(arretes);
+        if (ouvert && cle < arretes[0].mois) throw new RefusArrete(REFUS_ARRETE_ANTERIEUR);
+        if (ouvert && cle < ouvert) throw new RefusArrete(REFUS_ARRETE_DEJA);
+        if (ouvert && cle !== ouvert) throw new RefusArrete(refusOrdre(ouvert));
+        const reglages = await tx.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } });
+        if (!reglages?.commissionFaitGenerateur) throw new RefusArrete(AVERTISSEMENT_SANS_FAIT_GENERATEUR);
+        const { dernierJour } = bornesMoisOuvert(cle, reglages.commissionJourCoupure ?? null, arretes);
+        if (dernierJour >= aujourdhui) throw new RefusArrete(refusNonTermine(lendemain(dernierJour)));
+        const mois = await calculerMoisExact(cle, arretes);
+        const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { name: true } });
+        const arrete = await figerMois(tx, mois, { methode: METHODE_REPARTITION, auteurId: auteur.id, auteurNom: compte?.name ?? '' });
+        const total = mois.commerciaux.reduce((s, c) => s.plus(c.exact.montantDu), new Prisma.Decimal(0));
+        const jj = (jour: string) => jour.split('-').reverse().join('-');
+        await journaliserAdministration(tx, req as AuthRequest, {
+          domaine: 'REGLAGES', type: 'REMUNERATION', action: 'ARRETE', cibleId: arrete.id, cibleLibelle: `Commissions ${cle.slice(5, 7)}-${cle.slice(0, 4)}`,
+          detail: `Mois du ${jj(mois.premierJour)} au ${jj(mois.dernierJour)} : ${mois.commerciaux.length} relevé(s), montant dû total ${total.toFixed(2).replace('.', ',')} €`,
+          concerneSuperAdmin: mois.commerciaux.some((c) => isSuperAdminRole(c.compte.role)),
+        });
+        return arrete;
+      }, { timeout: 60000 });
+      res.status(201).json({ id: resultat.id, mois: resultat.mois });
+    } catch (error) {
+      if (error instanceof RefusArrete) return res.status(409).json({ error: error.message });
+      if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: REFUS_ARRETE_DEJA });
+      res.status(500).json({ error: 'Arrêté des commissions impossible.' });
+    }
+  });
+}

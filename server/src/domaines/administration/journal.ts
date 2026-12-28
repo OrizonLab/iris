@@ -9,7 +9,7 @@ import {
 } from '../../commun/dates';
 import { csvComptable } from '../../commun/csv';
 import {
-  CONSERVATION_REFERENTIELS_ANS, TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION,
+  CONSERVATION_REFERENTIELS_ANS, TYPES_JOURNAL_ADMINISTRATION, TYPES_JOURNAL_REFERENTIELS_FACTURATION, TYPES_JOURNAL_REMUNERATION,
   changementsJournal, journaliserAdministration, purgerJournalAdministration, verrouillerReglage,
 } from '../../commun/journal-administration';
 import {
@@ -114,6 +114,8 @@ export function enregistrerRoutesJournalAdministration(app: Express): void {
         // l'écran au lieu de les écrire en dur.
         conservationReferentielsAns: CONSERVATION_REFERENTIELS_ANS,
         typesReferentielsFacturation: [...TYPES_JOURNAL_REFERENTIELS_FACTURATION],
+        // Types de la rémunération des commerciaux, gardés dix ans selon la même règle (cadrage d'I-2b, version 3, § 4).
+        typesRemuneration: [...TYPES_JOURNAL_REMUNERATION],
         // Durée des entrées de journal sans lien comptable (lot B des durées de conservation), en années.
         conservationSansLienComptableAns: parametres.conservationSansLienComptableAns,
         // Durée supplémentaire de conservation des comptes rendus (signés ou non depuis le lot C-b), en années ajoutées aux dix ans (lot C-a).

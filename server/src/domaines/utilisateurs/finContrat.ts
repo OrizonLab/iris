@@ -3,6 +3,8 @@ import { dateIsoStricte } from '../../commun/dates';
 import { isCommercialLike } from '../../droits/roles';
 import type { AuthRequest } from '../../http/auth';
 import { jourSociete } from '../plansCommerciaux/metier';
+import { VERROU_ARRETES, dernierJourArrete, lendemain } from '../commissions/arretes';
+import { lireArretes } from '../commissions/releve';
 
 // ---------------------------------------------------------------------------
 // Date de fin du contrat d'un commercial, préavis compris (lot (i), sous-lot I-2a-1). Réponse de Nelson du 27-12-2026 à Q-I-16,
@@ -19,6 +21,10 @@ import { jourSociete } from '../plansCommerciaux/metier';
 //   est désactivé ou hors des commerciaux ;
 // - elle est effacée quand le compte redevient actif et commercial (les deux), et non au seul retour de l'un des deux ; un compte
 //   qui a eu un plan ne se rend pas lui-même aux commerciaux tant que sa date est posée (403) : il effacerait sa propre date ;
+// - jamais dans un mois arrêté (cadrage d'I-2b, version 3, § 2.9 ; lecture retenue de Q-I-16) : refusée par la route du super
+//   administrateur au plus tard le dernier jour arrêté (409) ; saisie à une désactivation ou une sortie des commerciaux, portée
+//   au premier jour ouvert, date rendue par la route et journalisée (choix par défaut, à confirmer : l'alerte à l'écran vient
+//   avec I-3) ;
 // - chaque changement est journalisé avec celui du compte (domaine DROITS, champ dateFinContrat, en AAAA-MM-JJ).
 // ---------------------------------------------------------------------------
 
@@ -28,6 +34,16 @@ export const REFUS_FIN_CONTRAT_SOI = 'Vous avez eu un plan commercial : un autre
 export const REFUS_FIN_CONTRAT_COMPTE_COMMERCIAL = 'La date de fin du contrat se saisit pour un compte désactivé ou sorti des commerciaux.';
 export const REFUS_FIN_CONTRAT_SOI_MODIFICATION = 'La date de fin de votre propre contrat se modifie par un autre super administrateur.';
 export const REFUS_FIN_CONTRAT_SOI_RETOUR = 'Vous avez eu un plan commercial et la date de fin de votre contrat est posée : un autre compte vous rend aux commerciaux.';
+
+export const refusFinContratMoisArrete = (premierJourOuvert: string) =>
+  `La date de fin du contrat ne peut tomber dans un mois de commission arrêté : au plus tôt le ${premierJourOuvert.split('-').reverse().join('-')}.`;
+
+// Dernier jour arrêté (cadrage d'I-2b, version 3, § 2.9 ; lecture retenue de Q-I-16 : « jamais dans un mois arrêté »), lu sous le
+// verrou partagé des arrêtés.
+async function dernierJourArreteVerrouille(tx: Prisma.TransactionClient): Promise<string | null> {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${VERROU_ARRETES}))::text AS verrou`;
+  return dernierJourArrete(await lireArretes(tx));
+}
 
 export class RefusFinContrat extends Error {
   constructor(readonly statut: number, message: string) { super(message); }
@@ -75,7 +91,11 @@ export async function appliquerFinContrat<T extends CompteFin>(
       if (aEuPlan) throw new RefusFinContrat(400, REFUS_FIN_CONTRAT_REQUISE);
       return apres;
     }
-    return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: dateColonne(saisie) }, select }) as unknown as Promise<T>;
+    // Désactivation ou sortie des commerciaux, jamais refusées à l'administrateur ni au directeur (B1 d'I-2a v2) : une date saisie
+    // au plus tard le dernier jour arrêté est portée au premier jour ouvert ; la date portée est rendue et journalisée.
+    const dernier = await dernierJourArreteVerrouille(tx);
+    const date = dernier && saisie <= dernier ? lendemain(dernier) : saisie;
+    return tx.user.update({ where: { id: apres.id }, data: { dateFinContrat: dateColonne(date) }, select }) as unknown as Promise<T>;
   }
   if (!commercialActif(avant) && commercialActif(apres) && apres.dateFinContrat) {
     // Retour de soi-même (marque « aussi commercial » recochée, type commercial pris) : il effacerait sa propre date, ce que le
@@ -94,6 +114,10 @@ export async function modifierFinContrat<T extends CompteFin>(
   if (req.user?.id === avant.id) throw new RefusFinContrat(403, REFUS_FIN_CONTRAT_SOI_MODIFICATION);
   if (commercialActif(avant)) throw new RefusFinContrat(400, REFUS_FIN_CONTRAT_COMPTE_COMMERCIAL);
   if (!saisie && await aEuPlanCommercial(tx, avant.id)) throw new RefusFinContrat(400, REFUS_FIN_CONTRAT_REQUISE);
+  if (saisie) {
+    const dernier = await dernierJourArreteVerrouille(tx);
+    if (dernier && saisie <= dernier) throw new RefusFinContrat(409, refusFinContratMoisArrete(lendemain(dernier)));
+  }
   return tx.user.update({ where: { id: avant.id }, data: { dateFinContrat: saisie ? dateColonne(saisie) : null }, select }) as unknown as Promise<T>;
 }
 

@@ -68,6 +68,7 @@ import { enregistrerRoutesStatistiques } from './src/domaines/statistiques/route
 import { commissionBaremeProgressif } from './src/domaines/commissions/metier';
 import { enregistrerRoutesCommissions } from './src/domaines/commissions/routes';
 import { enregistrerRoutesCalculCommissions } from './src/domaines/commissions/calculRoutes';
+import { enregistrerRoutesArretesCommissions } from './src/domaines/commissions/arreteRoutes';
 import { enregistrerRoutesPlansCommerciaux } from './src/domaines/plansCommerciaux/routes';
 import { demarrerPurgeConservation } from './src/commun/conservation';
 import { demarrerAugmentationsAbonnements } from './src/domaines/contratsRecurrents/augmentationsPose';
@@ -192,6 +193,7 @@ enregistrerRoutesStatistiques(app);
 // --- Résultat commercial et commissions (src/domaines/commissions/routes.ts) ---
 enregistrerRoutesCommissions(app);
 enregistrerRoutesCalculCommissions(app);
+enregistrerRoutesArretesCommissions(app);
 // --- Plans commerciaux : plans versionnés, attributions, fait générateur et jour de coupure (lot (i), I-1a) ---
 enregistrerRoutesPlansCommerciaux(app);
 

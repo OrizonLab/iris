@@ -44,6 +44,14 @@ export type TypeJournalAdministration = (typeof TYPES_JOURNAL_ADMINISTRATION)[nu
 export const TYPES_JOURNAL_REFERENTIELS_FACTURATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'] as const satisfies readonly TypeJournalAdministration[];
 export const CONSERVATION_REFERENTIELS_ANS = 10;
 
+// Types de la rémunération des commerciaux (règles, plans, attributions, arrêtés des commissions ; prime de suivi), gardés dix
+// ans selon la même règle (d) que les référentiels de facturation : cadrage d'I-2b, version 3, § 4 (#1080, commentaire
+// 8145394636), qui reclasse ces actions comme le prévoyait R-C6 (QN-C6 A du 18-12-2026, « reclassement au plus tard au
+// cadrage du lot (i) »). Plancher gardé dans le code ; même liste recopiée dans proteger_journal_administration() (migration
+// 20261228120000_arretes_commissions).
+export const TYPES_JOURNAL_REMUNERATION = ['REMUNERATION', 'PRIME_COMMERCIAL'] as const satisfies readonly TypeJournalAdministration[];
+export const TYPES_JOURNAL_DIX_ANS = [...TYPES_JOURNAL_REFERENTIELS_FACTURATION, ...TYPES_JOURNAL_REMUNERATION] as const;
+
 // Type des entrées d'un gel en cas de litige (pose et levée), gardées comme les données sans lien comptable
 // (Parametres.conservationSansLienComptableAns, 1 à 5 ans, cinq à l'installation, comptés depuis le 31-12 de l'année de
 // l'entrée) et jamais supprimées tant que le client est gelé : réponse de Nelson du 21-12-2026 à la question QN-964-1,
@@ -126,7 +134,7 @@ export function changementsJournal(avant: Record<string, unknown> | null | undef
 export async function purgerJournalAdministration() {
   await prisma.$executeRaw(Prisma.sql`DELETE FROM "JournalAdministration"
     WHERE "createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(days => COALESCE((SELECT "journalConservationJours" FROM "Parametres" WHERE "id" = 'singleton'), 90))
-      AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_REFERENTIELS_FACTURATION)})
+      AND ("type" NOT IN (${Prisma.join(TYPES_JOURNAL_DIX_ANS)})
         OR ("createdAt" < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - make_interval(years => ${CONSERVATION_REFERENTIELS_ANS}::integer) + interval '1 day'
           AND "conservation_dix_ans_echue"("createdAt")))
       AND ("type" <> ${TYPE_JOURNAL_TRACE_GEL}
