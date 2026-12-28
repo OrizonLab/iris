@@ -2,7 +2,7 @@ import type { Express } from 'express';
 import { Prisma } from '@prisma/client';
 import { transactionVerifiee } from '../../db';
 import { aujourdHuiEntreprise, FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
-import { journaliserAdministration } from '../../commun/journal-administration';
+import { journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
 import { isSuperAdminRole } from '../../droits/roles';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
@@ -57,11 +57,13 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         if (ouvert && cle < arretes[0].mois) throw new RefusArrete(REFUS_ARRETE_ANTERIEUR);
         if (ouvert && cle < ouvert) throw new RefusArrete(REFUS_ARRETE_DEJA);
         if (ouvert && cle !== ouvert) throw new RefusArrete(refusOrdre(ouvert));
+        // Réglages lus une fois, sous le verrou de leur ligne, et passés au calcul : les bornes figées sont celles contrôlées.
+        await verrouillerReglage(tx, 'ParametresRemuneration');
         const reglages = await tx.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } });
         if (!reglages?.commissionFaitGenerateur) throw new RefusArrete(AVERTISSEMENT_SANS_FAIT_GENERATEUR);
         const { dernierJour } = bornesMoisOuvert(cle, reglages.commissionJourCoupure ?? null, arretes);
         if (dernierJour >= aujourdhui) throw new RefusArrete(refusNonTermine(lendemain(dernierJour)));
-        const mois = await calculerMoisExact(cle, arretes);
+        const mois = await calculerMoisExact(cle, arretes, { reglages });
         const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { name: true } });
         const arrete = await figerMois(tx, mois, { methode: METHODE_REPARTITION, auteurId: auteur.id, auteurNom: compte?.name ?? '' });
         const total = mois.commerciaux.reduce((s, c) => s.plus(c.exact.montantDu), new Prisma.Decimal(0));

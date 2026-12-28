@@ -504,6 +504,12 @@ if (!TEST_DATABASE_URL) {
       const saCom = duCommercial(avril, comptes['SA-COM']);
       assert.deepEqual([saCom.superAdmin, saCom.commission, saCom.montantDu], [true, 150.005, 150.01]);
       s.indicatifAvril = avril;
+      // Coût de main-d'œuvre et totaux qui l'incluent (moReel, totalDepenses) : réservés à l'administration (MODELE-DROITS-COMPTES,
+      // « Taux horaire et coût de main-d'œuvre », #134). Le commercial (type COMMERCIAL) garde le matériel et les heures du détail de
+      // la base, marge active (Q-I-9) ; l'administration lit tout. Écarte : 400 € pour 10 h rendus au commercial (taux de 40 €/h).
+      const gIndicatif = (await ok(lireMes('2025-04', K1.auth))).commercial.lignes.find((l) => l.chantierId === s.G.id);
+      assert.deepEqual(gIndicatif.detailBase.depenses, { materielReel: 1000, mainOeuvreReelle: null, totalDepenses: null, heuresRealisees: 10 }, 'commercial, mois ouvert : sans coût de main-d’œuvre');
+      assert.deepEqual(k1.lignes.find((l) => l.chantierId === s.G.id).detailBase.depenses, { materielReel: 1000, mainOeuvreReelle: 400, totalDepenses: 1400, heuresRealisees: 10 }, 'administration : tout');
     });
 
     // § 2.1, § 2.5 et § 2.7 ; règle 9 ; R-I2b-4 ; Q-I-4. L'arrêté est fait par le super administrateur « aussi commercial »,
@@ -673,7 +679,12 @@ if (!TEST_DATABASE_URL) {
       const sien = await ok(lireMes('2025-04', s.K1.auth));
       assert.deepEqual(Object.keys(sien).sort(), ['arrete', 'avertissements', 'commercial', 'dernierJour', 'indicatif', 'intitule', 'mois', 'premierJour', 'reglages', 'statut']);
       assert.deepEqual([sien.statut, sien.indicatif, sien.intitule, sien.arrete.methode], ['ARRETE', false, INTITULE, METHODE]);
-      assert.deepEqual(sien.commercial, duCommercial(s.figeAvril, s.K1), 'marge active : le relevé de l’administration, pour lui seul');
+      // Coût de main-d'œuvre réservé à l'administration (#134) : le relevé de l'administration, pour lui seul, sans ce coût ni le
+      // total des dépenses qui l'inclut.
+      const sansCoutMainOeuvre = (l) => (l.detailBase?.depenses ? { ...l, detailBase: { ...l.detailBase, depenses: { ...l.detailBase.depenses, mainOeuvreReelle: null, totalDepenses: null } } } : l);
+      const releveAdmin = duCommercial(s.figeAvril, s.K1);
+      assert.deepEqual(sien.commercial, { ...releveAdmin, lignes: releveAdmin.lignes.map(sansCoutMainOeuvre), sansMontant: releveAdmin.sansMontant.map(sansCoutMainOeuvre) }, 'marge active : le relevé de l’administration, pour lui seul, sans coût de main-d’œuvre');
+      assert.deepEqual(sien.commercial.lignes.find((l) => l.chantierId === s.G.id).detailBase.depenses, { materielReel: 1000, mainOeuvreReelle: null, totalDepenses: null, heuresRealisees: 10 }, 'commercial, mois arrêté : sans coût de main-d’œuvre');
       assert.equal(sien.commercial.commercial.id, s.K1.id);
       assert.equal((await ok(lireMes('2025-04', comptes.COM.auth))).commercial, null, 'commercial sans relevé');
       await margeActive(false);
@@ -1028,6 +1039,139 @@ if (!TEST_DATABASE_URL) {
       await serveur.initDb();
       assert.deepEqual(await compter(), avant);
       assert.deepEqual(avant.a, 3);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Juillet 2025, premier mois ouvert (du 21-06 au 25-07, fin des travaux, jour de coupure 25), puis son arrêté : tests de
+    // montants ajoutés par l'audit des montants de #1102 (rattachement des affaires, base figée, montant par différence, poids par
+    // version, précision du relevé figé).
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // § 2.8 (« Fait générateur inchangé : celui figé par l'arrêté du mois d'origine est le réglage actuel » ; pour un jour antérieur
+    // au premier arrêté, le premier arrêté, arretes.ts) et § 3 (10). Réglage actuel : fin des travaux ; arrêtés : avril (commande),
+    // mai et juin (fin des travaux, juin jusqu'au 20-06). K12 (plan à 10 %), affaires closes : Q1 le 15-03 (antérieur au premier
+    // arrêté, à la commande) et Q2 le 15-04 (avril, à la commande) comptent en juillet ; Q3 le 15-05 (mai, fin des travaux) et Q4 le
+    // 20-06 (dernier jour arrêté, fin des travaux) sont tardives. Écarte : le fait générateur comparé à celui du dernier arrêté (Q1
+    // et Q2 tardives) ; un jour antérieur au premier arrêté toujours tardif (Q1) ; le fait générateur du premier arrêté pour tout
+    // jour (Q3 comptée) ; le dernier jour arrêté exclu de l'arrêté (Q4 comptée en juillet).
+    // § 2.4 (« Base figée : avoirs partiels émis et coûts saisis jusqu'à l'arrêté, même après la fin du mois ») : Z1, close le 15-07,
+    // vendu 5 000,05 €, achats de 1 000,00 € (01-07) et de 500,00 € (10-08, après la fin du mois), avoir partiel de 300,00 € HT émis
+    // le 05-08 sur sa facture : base 5 000,05 − 1 500 − 300 = 3 200,05. Écarte : les avoirs (base 3 500,05) ou les coûts (base
+    // 3 700,05) arrêtés à la fin du mois. S = 1 000 + 2 000 + 3 200,05 = 6 200,05 → 620,005 € exact, montant dû 620,01 €.
+    test('premier mois ouvert après trois arrêtés (juillet 2025) : rattachement selon le fait générateur figé du mois d’origine (Q1, Q2 comptées ; Q3, Q4 tardives, Q4 close le dernier jour arrêté) ; avoir et coût postérieurs à la fin du mois déduits de la base', async () => {
+      const K12 = s.K12 = await nouveauCommercial('K12');
+      s.P12 = await planDe(K12, [['2025-01-01', { baremeStandard: PLAT(10) }]]);
+      s.Q1 = await poserAffaire({ commercial: K12, nom: 'Q1', signeLe: '2025-02-01T09:00:00.000Z', totalHt: 900, vendu: 1000, statut: 'TERMINE', premiereCloture: '2025-03-15' });
+      s.Q2 = await poserAffaire({ commercial: K12, nom: 'Q2', signeLe: '2025-01-20T09:00:00.000Z', totalHt: 1900, vendu: 2000, statut: 'TERMINE', premiereCloture: '2025-04-15' });
+      s.Q3 = await poserAffaire({ commercial: K12, nom: 'Q3', signeLe: '2025-01-21T09:00:00.000Z', totalHt: 3900, vendu: 4000, statut: 'TERMINE', premiereCloture: '2025-05-15' });
+      s.Q4 = await poserAffaire({ commercial: K12, nom: 'Q4', signeLe: '2025-01-22T09:00:00.000Z', totalHt: 7900, vendu: 8000, statut: 'TERMINE', premiereCloture: '2025-06-20' });
+      s.Z1 = await poserAffaire({ commercial: K12, nom: 'Z1', vendu: '5000.05', statut: 'TERMINE', premiereCloture: '2025-07-15', achats: [['2025-07-01', 1000], ['2025-08-10', 500]] });
+      s.FZ1 = await poserFacture({ chantierId: s.Z1.id, jour: '2025-07-16', ht: 5000, ttc: 6000 });
+      s.AZ1 = await poserAvoir(s.FZ1, { jour: '2025-08-05', ht: 300, ttc: 360 });
+      const juillet = await calcul('2025-07');
+      assert.deepEqual([juillet.statut, juillet.premierJour, juillet.dernierJour, juillet.reglages], ['OUVERT', '2025-06-21', '2025-07-25', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 25 }]);
+      const k12 = duCommercial(juillet, K12);
+      assert.deepEqual([...k12.lignes].sort(parJourPuisNom).map((l) => [l.chantierId, l.jourFaitGenerateur, l.base, l.montantIndicatif]), [
+        [s.Q1.id, '2025-03-15', 1000, 100], [s.Q2.id, '2025-04-15', 2000, 200], [s.Z1.id, '2025-07-15', 3200.05, 320.005],
+      ]);
+      assert.deepEqual([...k12.tardives].sort((a, b) => (a.jourFaitGenerateur < b.jourFaitGenerateur ? -1 : 1)).map((t) => [t.chantierId, t.faitGenerateur, t.jourFaitGenerateur]), [
+        [s.Q3.id, 'FIN_TRAVAUX', '2025-05-15'], [s.Q4.id, 'FIN_TRAVAUX', '2025-06-20'],
+      ]);
+      const z1 = k12.lignes.find((l) => l.chantierId === s.Z1.id);
+      assert.deepEqual([z1.avoirsPartielsHt, z1.chiffreAffaires, z1.detailBase], [300, 4700.05, {
+        vendu: 5000.05, avoirs: [{ numero: await numeroFacture(s.AZ1.id), jour: '2025-08-05', totalHt: 300, factureOrigine: await numeroFacture(s.FZ1.id), origine: 'CHANTIER' }],
+        depenses: { materielReel: 1500, mainOeuvreReelle: 0, totalDepenses: 1500, heuresRealisees: 0 }, marge: 3500.05,
+      }]);
+      assert.deepEqual([k12.totaux.baseStandard, k12.commission, k12.montantDu], [6200.05, 620.005, 620.01]);
+    });
+
+    // R-1096-3 (méthode de l'avis : « mois recalculé avec l'affaire, moins le même mois sans elle »), deux affaires après la date de
+    // fin du contrat dans le même mois. K10 (parti, fin du contrat le 30-06-2025 ; 5 % jusqu'à 10 000,00 € puis 8 % ; objectif de
+    // CA 9 500,00 €, prime 100,00 €) : X1 close le 25-06 (vendu 6 000,00 €) comptée : 300,00 €, CA 6 000 sous l'objectif ; X2 (3 000)
+    // et X3 (4 000), closes les 05-07 et 10-07, listées. X2 : S = 9 000 → 450,00 €, CA 9 000 < 9 500 : 450 − 300 = 150,00 € ; X3 :
+    // S = 10 000 → 500,00 €, CA 10 000 ≥ 9 500 → prime 100,00 € : 600 − 300 = 300,00 €. Écarte : chaque affaire ajoutée aux
+    // précédentes (X3 : 840 − 450 = 390,00 €, ou X2 : 840 − 600 = 240,00 € dans l'autre ordre) ; la commission seule (X3 : 200,00 €).
+    test('montant par différence de deux affaires après la date de fin du contrat dans un même mois : chacune contre le mois sans elle (150,00 € et 300,00 €, objectif de CA compris), et non cumulées', async () => {
+      const K10 = s.K10 = await nouveauCommercial('K10 parti', { actif: false, dateFinContrat: new Date('2025-06-30T00:00:00.000Z') });
+      await planDe(K10, [['2025-01-01', { baremeStandard: PROGRESSIF, objectifCaMensuel: 9500, primeObjectifCa: 100 }]]);
+      s.X1 = await poserAffaire({ commercial: K10, nom: 'X1', vendu: 6000, statut: 'TERMINE', premiereCloture: '2025-06-25' });
+      s.X2 = await poserAffaire({ commercial: K10, nom: 'X2', vendu: 3000, statut: 'TERMINE', premiereCloture: '2025-07-05' });
+      s.X3 = await poserAffaire({ commercial: K10, nom: 'X3', vendu: 4000, statut: 'TERMINE', premiereCloture: '2025-07-10' });
+      const k10 = await pour('2025-07', K10);
+      assert.deepEqual(k10.lignes.map((l) => [l.chantierId, l.montantIndicatif]), [[s.X1.id, 300]]);
+      assert.deepEqual([...k10.sansMontant].sort(parJourPuisNom).map((l) => [l.chantierId, l.motif, l.montantParDifference]), [[s.X2.id, 'APRES_FIN_CONTRAT', 150], [s.X3.id, 'APRES_FIN_CONTRAT', 300]]);
+      assert.deepEqual([k10.objectifs.caAtteint, k10.commission, k10.montantDu], [false, 300, 300]);
+    });
+
+    // R-1100-1 (« pour chaque version, la somme de ses bases positives ») et § 2.5 (« part exacte en décimal », « commission exacte
+    // avant arrondi »). K11 : version V1 (01-01-2025, 10 %) et V2 (01-06-2025, 3 %), choisies par le jour de création du chantier
+    // (sans devis). Y1 (V1, 4 000), Y2 (V1, perte de − 1 000), Y3 (V2, 2 000), closes en juillet. S = 5 000 ; barèmes du total :
+    // 500,00 € (V1) et 150,00 € (V2) ; P = 6 000. Parts : Y1 500 × 4 000 / 6 000 = 333,333…, Y2 0, Y3 50 ; commission 2 300 000 /
+    // 6 000 = 383,333… ; montant dû 383,33 €. Poids par version : V1 4 000 (et non sa base nette 3 000, ni P = 6 000), V2 2 000.
+    // Écarte : le poids total recopié sur chaque version.
+    test('deux versions dans le mois avec une perte : poids de chaque version (somme de ses bases positives), parts et commission non bornées (383,333…), montant dû 383,33 €', async () => {
+      const K11 = s.K11 = await nouveauCommercial('K11');
+      s.P11 = await planDe(K11, [['2025-01-01', { baremeStandard: PLAT(10) }], ['2025-06-01', { baremeStandard: PLAT(3) }]]);
+      s.Y1 = await poserAffaire({ commercial: K11, nom: 'Y1', vendu: 4000, statut: 'TERMINE', premiereCloture: '2025-07-02', creeLe: '2025-05-10T09:00:00.000Z' });
+      s.Y2 = await poserAffaire({ commercial: K11, nom: 'Y2', vendu: 1000, statut: 'TERMINE', premiereCloture: '2025-07-03', creeLe: '2025-05-11T09:00:00.000Z', achats: [['2025-05-20', 2000]] });
+      s.Y3 = await poserAffaire({ commercial: K11, nom: 'Y3', vendu: 2000, statut: 'TERMINE', premiereCloture: '2025-07-04', creeLe: '2025-06-10T09:00:00.000Z' });
+      const k11 = await pour('2025-07', K11);
+      const [V1, V2] = s.P11.versions;
+      assert.deepEqual([...k11.versions].sort((a, b) => (a.version.dateEffet < b.version.dateEffet ? -1 : 1)).map((v) => [v.version.id, v.baseStandard, v.poidsStandard, v.baremeStandardDuTotal]), [[V1, 3000, 4000, 500], [V2, 2000, 2000, 150]]);
+      assert.deepEqual([k11.totaux.baseStandard, k11.totaux.poidsStandard], [5000, 6000]);
+      proche(k11.lignes.find((l) => l.chantierId === s.Y1.id).montantIndicatif, 500 * 4000 / 6000, 'part de Y1');
+      proche(k11.commission, 2300000 / 6000, 'commission de K11');
+      assert.equal(k11.montantDu, 383.33);
+    });
+
+    // Second relevé à un demi-centime en juillet (journal de l'arrêté, § 2.1) : K13 (plan à 10 %), W1 close le 10-07, vendu
+    // 100,05 € : 10,005 € exact, montant dû 10,01 €.
+    test('un second relevé à un demi-centime en juillet (K13 : 10,005 € exact, montant dû 10,01 €)', async () => {
+      const K13 = s.K13 = await nouveauCommercial('K13');
+      await planDe(K13, [['2025-01-01', { baremeStandard: PLAT(10) }]]);
+      s.W1 = await poserAffaire({ commercial: K13, nom: 'W1', vendu: '100.05', statut: 'TERMINE', premiereCloture: '2025-07-10' });
+      const k13 = await pour('2025-07', K13);
+      assert.deepEqual([k13.commission, k13.montantDu], [10.005, 10.01]);
+    });
+
+    // § 2.5 et § 2.7 : l'arrêté de juillet fige ce que la lecture indicative rendait juste avant ; journal (§ 2.1) : montant dû total
+    // égal à la somme des montants dus figés, chacun arrondi une fois (K12 620,01 € et K13 10,01 € : la somme des totaux exacts,
+    // arrondie, donnerait un centime de moins ; témoin vérifié) ; en base, valeurs exactes et non
+    // arrondies : commission et total exacts de K11 à trente décimales (383,333… : 30 chiffres après la virgule, et non le nombre
+    // binaire 383,3333333333333), part de Y1 à moins de 1e-15 près de 1 000 000 / 3 000, chaînes décimales dans le JSON des
+    // versions (part de V1 au même écart) ; montants par différence de X2 et X3 ; base de Z1 (3 200) et son avoir du 05-08 ; Q3 et Q4,
+    // tardives, non figées, listées au mois ouvert suivant (août). Écarte : un relevé figé en nombres binaires (part, commission,
+    // JSON) ; une valeur figée arrondie ; une affaire tardive figée ou perdue ; le journal qui arrondit la somme des totaux exacts.
+    test('arrêté de juillet 2025 : relevé figé égal à la lecture indicative juste avant ; en base, commission et total exacts à trente décimales, part et JSON des versions en décimal exact, montants par différence, base figée de Z1 ; Q3 et Q4 non figées, tardives d’août', async () => {
+      const indicatif = await calcul('2025-07');
+      const avantJournal = await idsJournal();
+      const cree = await ok(arreter('2025-07'), 201);
+      const { rows: [somme] } = await sql.query(`SELECT count(*)::int AS n, sum("montantDu")::text AS du, round(sum("totalExact"), 2)::text AS exact FROM "ReleveCommission" WHERE "arreteId" = $1`, [cree.id]);
+      assert.notEqual(somme.du, somme.exact, `témoin : la somme des totaux exacts arrondie (${somme.exact}) diffère de celle des montants dus (${somme.du})`);
+      const journal = (await nouvellesEntrees(avantJournal)).filter((e) => e.type === 'REMUNERATION');
+      assert.deepEqual(journal.map((e) => [e.action, e.cibleId, e.detail]), [['ARRETE', cree.id, `Mois du 21-06-2025 au 25-07-2025 : ${somme.n} relevé(s), montant dû total ${euros(Number(somme.du))}`]]);
+      const fige = await calcul('2025-07');
+      assert.equal(fige.statut, 'ARRETE');
+      for (const c of [s.K10, s.K11, s.K12, s.K13]) assert.deepEqual(sansCopies(duCommercial(fige, c)), commeFige(duCommercial(indicatif, c)), `${c.name} : relevé figé = lecture indicative`);
+      const releve = async (compte) => (await sql.query(`SELECT "id", "commissionExacte"::text AS c, "totalExact"::text AS t, "montantDu"::text AS du, "versions", "objectifs" FROM "ReleveCommission" WHERE "arreteId" = $1 AND "commercialId" = $2`, [cree.id, compte.id])).rows[0];
+      const r11 = await releve(s.K11);
+      assert.deepEqual([r11.c, r11.t, r11.du], ['383.333333333333333333333333333333', '383.333333333333333333333333333333', '383.33']);
+      const { rows: [y1] } = await sql.query(`SELECT abs("part" - 1000000::numeric / 3000) < 1e-15 AS exacte FROM "LigneArreteCommission" WHERE "chantierId" = $1`, [s.Y1.id]);
+      assert.equal(y1.exacte, true, 'part de Y1 figée en décimal exact');
+      const v1 = r11.versions.find((v) => v.version.id === s.P11.versions[0]);
+      for (const cle of ['baseStandard', 'baseReduite', 'poidsStandard', 'poidsReduit', 'baremeStandardDuTotal', 'baremeReduitDuTotal', 'part']) assert.equal(typeof v1[cle], 'string', `versions[V1].${cle} figé en chaîne décimale`);
+      assert.deepEqual([v1.baseStandard, v1.poidsStandard, v1.baremeStandardDuTotal], ['3000', '4000', '500']);
+      const { rows: [jsonExact] } = await sql.query('SELECT abs($1::numeric - 1000000::numeric / 3000) < 1e-15 AS exacte', [v1.part]);
+      assert.equal(jsonExact.exacte, true, `part de V1 dans le JSON : ${v1.part}`);
+      for (const cle of ['primeObjectifCa', 'primeObjectifMarge', 'primeSuiviAdministratif']) assert.equal(typeof r11.objectifs[cle], 'string', `objectifs.${cle} figé en chaîne décimale`);
+      const lignes = Object.fromEntries((await sql.query(`SELECT "chantierId", "base"::numeric::float8 AS base, "motifSansMontant" AS motif, "montantParDifference"::numeric::float8 AS difference, "detailBase" FROM "LigneArreteCommission" WHERE "chantierId" = ANY($1::text[])`, [[s.X2, s.X3, s.Z1, s.Q1, s.Q2, s.Q3, s.Q4].map((c) => c.id)])).rows.map((l) => [l.chantierId, l]));
+      assert.deepEqual([lignes[s.X2.id].motif, lignes[s.X2.id].difference, lignes[s.X3.id].motif, lignes[s.X3.id].difference], ['APRES_FIN_CONTRAT', 150, 'APRES_FIN_CONTRAT', 300]);
+      assert.deepEqual([lignes[s.Z1.id].base, lignes[s.Z1.id].detailBase.avoirs.map((a) => [a.jour, a.totalHt]), lignes[s.Q1.id].base, lignes[s.Q2.id].base], [3200.05, [['2025-08-05', 300]], 1000, 2000]);
+      assert.deepEqual([lignes[s.Q3.id], lignes[s.Q4.id]], [undefined, undefined], 'affaires tardives non figées (complément : I-2b-2)');
+      const aout = await calcul('2025-08');
+      assert.deepEqual([aout.premierJour, aout.dernierJour], ['2025-07-26', '2025-08-25']);
+      const k12 = duCommercial(aout, s.K12);
+      assert.deepEqual([k12.lignes, k12.tardives.map((t) => t.chantierId).sort()], [[], [s.Q3.id, s.Q4.id].sort()]);
     });
   });
 }

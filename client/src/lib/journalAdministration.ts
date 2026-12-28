@@ -57,6 +57,8 @@ export const ACTIONS_JOURNAL: Record<string, string> = {
   VERSION_PLAN: 'Nouvelle version d’un plan commercial',
   ATTRIBUTION_PLAN: 'Attribution d’un plan commercial',
   RETRAIT_PLAN: 'Retrait du plan commercial',
+  // Arrêté des commissions d'un mois (lot (i), I-2b-1, type REMUNERATION).
+  ARRETE: 'Arrêté des commissions',
 };
 
 // Libellés des champs journalisés ; un champ absent de la liste garde son nom technique.

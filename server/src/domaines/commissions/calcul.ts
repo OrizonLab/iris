@@ -135,9 +135,12 @@ export type CommercialExact = {
 };
 
 // Calcul exact d'un mois non arrêté (ouvert ou à venir) : base de la lecture indicative et de l'arrêté (arreteRoutes.ts).
-export async function calculerMoisExact(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string } = {}) {
+// `reglages` : ceux que l'arrêté a lus sous verrou (arreteRoutes.ts), pour figer les bornes qu'il a contrôlées ; lus ici sinon.
+type ReglagesCommission = { commissionFaitGenerateur: string | null; commissionJourCoupure: number | null } | null;
+export async function calculerMoisExact(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string; reglages?: ReglagesCommission } = {}) {
   const [reglages, societe, parametres] = await Promise.all([
-    prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
+    options.reglages !== undefined ? options.reglages
+      : prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
     getCompanySettings(), getParametres(),
   ]);
   const faitGenerateur = (reglages?.commissionFaitGenerateur ?? null) as FaitGenerateur | null;

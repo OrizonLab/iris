@@ -40,8 +40,15 @@ export const refusFinContratMoisArrete = (premierJourOuvert: string) =>
 
 // Dernier jour arrêté (cadrage d'I-2b, version 3, § 2.9 ; lecture retenue de Q-I-16 : « jamais dans un mois arrêté »), lu sous le
 // verrou partagé des arrêtés.
-async function dernierJourArreteVerrouille(tx: Prisma.TransactionClient): Promise<string | null> {
+// Verrou partagé des arrêtés, pris en tête de transaction par les routes des comptes (comptes.ts), avant tout verrou de ligne :
+// l'arrêté, sous le verrou exclusif, attend la ligne du compte d'un commercial (clé étrangère de son relevé) ; pris après
+// lireCompteVerrouille, il formait un interblocage (désactivation ou arrêté refusé en 500).
+export async function verrouillerArretesPartage(tx: Prisma.TransactionClient): Promise<void> {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${VERROU_ARRETES}))::text AS verrou`;
+}
+
+async function dernierJourArreteVerrouille(tx: Prisma.TransactionClient): Promise<string | null> {
+  await verrouillerArretesPartage(tx);
   return dernierJourArrete(await lireArretes(tx));
 }
 

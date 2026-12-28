@@ -284,7 +284,7 @@ export default function JournalAdministration({ isSuper }: { isSuper: boolean })
           </label>
           <button className="btn bg-white" type="submit">Enregistrer la durée</button>
           <p className="text-xs text-gray-500 w-full">
-            {donnees && texteReductionConservation(donnees.conservationReferentielsAns, donnees.conservationSansLienComptableAns)}
+            {donnees && texteReductionConservation(donnees.conservationReferentielsAns, donnees.conservationSansLienComptableAns, donnees.typesRemuneration ?? [])}
           </p>
         </form>
       )}

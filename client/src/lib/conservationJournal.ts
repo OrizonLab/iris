@@ -88,8 +88,10 @@ function phraseConservationGel(ansSansLien: number): string {
 // Avertissement sous le réglage de la durée, réservé au super administrateur. La durée des types protégés est celle
 // que rend l'API (conservationReferentielsAns), seule source, jamais écrite ici ; de même pour celle des entrées d'un gel
 // (conservationSansLienComptableAns).
-export function texteReductionConservation(ans: number, ansSansLien: number): string {
-  return `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${dureeEnAns(ans)} comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient ; celles d’un gel en cas de litige restent conservées ${comptesDepuis(ansSansLien)} depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
+// Types de la rémunération des commerciaux (typesRemuneration de l'API, I-2b-1) : gardés comme les référentiels, nommés aussi.
+export function texteReductionConservation(ans: number, ansSansLien: number, typesRemuneration: readonly string[] = []): string {
+  const remuneration = typesRemuneration.length ? ` ; celles de la rémunération des commerciaux (${typesRemuneration.map(nomTypeProtege).join(', ')}) de même` : '';
+  return `Réduire la durée supprime aussitôt les autres entrées plus anciennes ; celles qui tracent un référentiel de facturation restent conservées ${dureeEnAns(ans)} comptés depuis le 31-12 de leur année ou, si elle est plus tardive, depuis la clôture de l’exercice qui les contient${remuneration} ; celles d’un gel en cas de litige restent conservées ${comptesDepuis(ansSansLien)} depuis le 31-12 de leur année, et tant que le client est gelé. La durée conforme au RGPD reste à faire valider par le cabinet juridique.`;
 }
 
 // Durée des entrées de journal sans lien comptable (lot B des durées de conservation ; QN-C4 A, réponse de Nelson du

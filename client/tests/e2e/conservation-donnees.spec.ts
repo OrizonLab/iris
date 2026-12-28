@@ -352,7 +352,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // lignes 1 et 2 (lecture écartée : la ligne du compte rendu non signé restée « Sans limite »).
   test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran ; un an s’écrit au singulier, « compté » (N3)', async ({ allerSurPageAdmin, page }) => {
     const servies: Valeurs[] = [];
-    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
+    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'], typesRemuneration: ['PRIME_COMMERCIAL', 'REMUNERATION'] };
     await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
       const reponse = await route.fetch();
@@ -368,8 +368,11 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       expect(corps.conservationReferentielsAns).toBe(10);
       expect(corps.typesReferentielsFacturation).toEqual(PROTEGES_INSTALLATION);
       expect(corps.conservationComptesRendusSupplementAns).toBe(0);
+      expect(corps.typesRemuneration).toEqual(REMUNERATION_INSTALLATION);
     }
     await verifierOnglet(vue, 'valeurs modifiées', modifiees);
+    // Sous-lot I-2b-1 : la liste des types de la rémunération vient de l'API (autre ordre que celui du serveur).
+    expect((await lignesAffichees(vue))[RANG_REMUNERATION][0]).toBe('Journal des paramètres et des droits : prime mensuelle d’un commercial et rémunération commerciale');
     const lignes = await lignesAffichees(vue);
     expect(lignes[RANG_COMPTE_RENDU_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
     expect(lignes[RANG_COMPTE_RENDU_NON_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');

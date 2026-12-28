@@ -183,6 +183,10 @@ test('l’avertissement du réglage dit que la réduction ne supprime que les au
   assert.equal(texteReductionConservation(1, 5), reduction('un an'), '« an » au singulier pour un');
   assert.equal(texteReductionConservation(12, 5), reduction('12 ans'), 'en chiffres au-delà de dix');
   assert.equal(texteReductionConservation(10, 3), reduction('dix ans', 'trois ans'), 'durée du gel reprise de l’API, distincte de celle des référentiels');
+  // I-2b-1 : les types de la rémunération reçus de l'API sont nommés parmi les entrées gardées ; sans type reçu, texte inchangé.
+  const avecRemuneration = texteReductionConservation(10, 5, ['REMUNERATION', 'PRIME_COMMERCIAL']);
+  assert.ok(avecRemuneration.includes('depuis la clôture de l’exercice qui les contient ; celles de la rémunération des commerciaux (rémunération commerciale, prime mensuelle d’un commercial) de même ; celles d’un gel'), avecRemuneration);
+  assert.equal(texteReductionConservation(10, 5, []), texteReductionConservation(10, 5));
 });
 
 // Accord du participe de la phrase du gel (décision de Claude Code du 21-12-2026, sur le point remonté par le rédacteur des tests :

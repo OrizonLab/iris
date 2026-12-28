@@ -7,7 +7,7 @@
 - La `Facture` actuelle reste le **seul document facturé**, avec ses montants figés, sa numérotation et ses avoirs. Règlements, banque et contrats s'y raccordent par des liens ; ils ne la réécrivent jamais.
 - Toute écriture d'argent est **immuable** : une erreur se corrige par une contre-écriture motivée et journalisée, jamais par une modification.
 - Une génération récurrente (échéances, visites) est **idempotente** : une clé unique empêche les doublons.
-- Les montants qui ouvrent une commission sont **figés à l'arrêté du mois** qui contient leur fait générateur, avec la version du plan appliqué (réponse de Nelson du 27-12-2026 à Q-I-4, « Arrêté, puis complément ou correction » ; sous-lot I-2b-1).
+- Les montants qui ouvrent une commission sont **figés à l'arrêté de leur mois de commission**, avec la version du plan appliqué (réponse de Nelson du 27-12-2026 à Q-I-4, « Arrêté, puis complément ou correction » ; sous-lot I-2b-1) : en principe le mois qui contient leur fait générateur ; une affaire jamais comptée dont le nouveau fait générateur, après un changement de ce réglage, tombe dans un mois arrêté l'est à l'arrêté du premier mois ouvert (règle 2 de #1080) ; une affaire tardive, avec son complément, à un arrêté suivant (I-2b-2).
 
 ## Contrats récurrents (lot (k), décisions A4)
 

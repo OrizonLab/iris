@@ -7,7 +7,7 @@ import {
   ROLE_RESPONSABLE, ROLE_DIRECTEUR, ROLE_SYSTEME, isSuperAdminRole, peutEtreAussiCommercial,
 } from '../../droits/roles';
 import { RefusPlanCommercial, annulerAttributionsSiPlusCommercial } from '../plansCommerciaux/metier';
-import { RefusFinContrat, appliquerFinContrat, jourFinContrat, lireFinContratCorps, modifierFinContrat, pourJournal } from './finContrat';
+import { RefusFinContrat, appliquerFinContrat, jourFinContrat, lireFinContratCorps, modifierFinContrat, pourJournal, verrouillerArretesPartage } from './finContrat';
 import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits/permissions';
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
@@ -401,6 +401,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(403).json({ error: refus });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         // Un autre type peut retirer un super administrateur : verrou des retraits en tête. Puis la
         // fiche intervenant, verrouillée avant le compte, dans le même ordre que la route qui la relie.
         if (!isSuperAdminRole(role)) await verrouillerRetraitsComptes(tx);
@@ -531,6 +532,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(404).json({ error: COMPTE_INTROUVABLE });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, avant.role);
@@ -636,6 +638,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
       if (!target) return res.status(404).json({ error: 'Utilisateur introuvable.' });
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         const apres = await modifierFinContrat(tx, req as AuthRequest, avant, saisie, SELECTION_COMPTE);
@@ -672,6 +675,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(400).json({ error: 'Vous ne pouvez pas désactiver votre propre compte.' });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         if (!actif) await verrouillerRetraitsComptes(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });

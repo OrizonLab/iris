@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 import { prisma } from '../../db';
 import { isCommercialLike } from '../../droits/roles';
+import { voitCoutMainOeuvre } from '../../droits/visibilite';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin } from '../../http/gardes';
 import { getParametres } from '../parametres/metier';
@@ -55,6 +56,17 @@ function sansMargeMasquee<C extends Masquable>(c: C): C {
   };
 }
 
+// Coût de main-d'œuvre et total des dépenses qui l'inclut, dans le détail de la base : réservés à l'administration, comme sur la
+// fiche des chantiers (MODELE-DROITS-COMPTES, « Taux horaire et coût de main-d'œuvre », #134 ; chantierSansCoutMainOeuvre). Le
+// commercial garde le matériel, les heures et la marge (Q-I-9) ; la déduction par différence reste la limite documentée.
+function sansCoutMainOeuvre<C extends Masquable>(c: C): C {
+  const retirer = <T extends LigneMasquable>(l: T): T => {
+    const detail = l.detailBase as { depenses?: Record<string, unknown> | null } | null;
+    return detail?.depenses ? { ...l, detailBase: { ...detail, depenses: { ...detail.depenses, mainOeuvreReelle: null, totalDepenses: null } } } : l;
+  };
+  return { ...c, lignes: c.lignes.map(retirer), sansMontant: c.sansMontant.map(retirer) };
+}
+
 export function enregistrerRoutesCalculCommissions(app: Express): void {
   app.get('/api/commissions', requireAuth, requireAdmin, async (req, res) => {
     const mois = lireMoisCommission(req.query.mois);
@@ -76,7 +88,8 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
       const [calcul, parametres] = await Promise.all([lireCommissions(mois, { commercialId: authUser.id }), getParametres()]);
       const siennes = (calcul.commerciaux as Array<Masquable & { commercial: { id: string } }>).filter((c) => c.commercial.id === authUser.id);
       const { commerciaux: _tous, ...entete } = calcul;
-      const ligne = siennes[0] ?? null;
+      const lue = siennes[0] ?? null;
+      const ligne = lue && !voitCoutMainOeuvre(req) ? sansCoutMainOeuvre(lue) : lue;
       res.json({ ...entete, commercial: ligne && !parametres.margeCommercialeActive ? sansMargeMasquee(ligne) : ligne });
     } catch {
       res.status(500).json({ error: 'Calcul de vos commissions impossible.' });
