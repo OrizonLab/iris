@@ -4,12 +4,14 @@ import { isCommercialLike } from '../../droits/roles';
 import { voitCoutMainOeuvre } from '../../droits/visibilite';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin } from '../../http/gardes';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise } from '../../commun/dates';
+import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { REFUS_PAS_COMMERCIAL } from '../plansCommerciaux/metier';
 import { calculerCommissions } from './calcul';
-import { statutMois } from './arretes';
+import { moisOuvert, statutMois } from './arretes';
 import { lireArretes, lireReleveArrete } from './releve';
-import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
+import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCommission';
 
 // ---------------------------------------------------------------------------
 // Lecture du calcul des commissions (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, version 1 § 3.1 et version 2, M1, M7).
@@ -22,14 +24,22 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 //   société (margeCommercialeActive décochée) : le montant reste lu, mais aucune base de nature marge ne lui est rendue, ni les
 //   totaux qui en dépendent, comme sa marge aujourd'hui (M7). Limite (choix 8 de #1096, à confirmer) : les montants rendus par
 //   affaire et par version, rapportés à une ligne de CA du même barème ou au barème de « mon plan », redonnent cette base par
-//   le calcul ; le masquage ne la protège pas.
+//   le calcul ; le masquage ne la protège pas. Une ligne comptée de nature marge masquée (mois et compléments) garde l'indicateur
+//   `enPerte` (base négative), pour que l'écran écrive la perte « sans part » au lieu d'une part de 0,00 € (N-3 de l'avis de
+//   l'expert-comptable sur #1110, N7 de #1111) : seul le signe de la base est rendu ; la part nulle le laisse deviner quand la
+//   commission du mois est positive, pas quand elle est nulle. Une affaire sans montant ne le reçoit pas.
+// - Écran « Mes commissions » de Résultat commercial depuis I-3c-1 : sans `mois`, la route lit le mois de commission du jour
+//   (fuseau et jour de coupure de la société) ; la réponse porte toujours `moisDuJour`, borne de la navigation de l'écran. Mois
+//   de transition (coupure changée après le dernier arrêté, Q-I-19) : un jour que la nouvelle coupure placerait dans un mois déjà
+//   arrêté appartient au mois ouvert (moisDeLAffaire, arretes.ts) ; le mois du jour est alors ce mois ouvert, comme la borne de
+//   l'écran de l'administration (dernierMoisNavigable).
 // - Mois arrêté (I-2b-1, releve.ts) : les deux routes lisent le relevé figé, dans la même forme, avec le même masquage (poids
 //   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
 // - Compléments des affaires tardives (I-2b-2b, complements.ts) : au premier mois ouvert, calculés ; au mois arrêté, figés ; les
 //   lignes de leurs affaires suivent le même masquage que celles du mois.
 // ---------------------------------------------------------------------------
 
-type LigneMasquable = { nature: string; base: number | null; detailBase: unknown };
+type LigneMasquable = { nature: string; base: number | null; detailBase: unknown; enPerte?: boolean };
 type Masquable = {
   lignes: LigneMasquable[]; sansMontant: LigneMasquable[];
   complements: Array<{ lignes: LigneMasquable[]; sansMontant: LigneMasquable[] }>;
@@ -48,13 +58,18 @@ async function lireCommissions(mois: string, options: { commercialId?: string } 
 // restent rendus et redonnent cette base par le calcul (limite ci-dessus).
 function sansMargeMasquee<C extends Masquable>(c: C): C {
   const masquer = <T extends LigneMasquable>(l: T): T => (l.nature === 'MARGE' ? { ...l, base: null, detailBase: null } : l);
+  // Indicateur de perte sur les seules lignes comptées (mois et compléments), où l'écran écrit la perte « sans part » : une affaire
+  // sans montant n'a pas de part et l'écran ne lit pas l'indicateur pour elle ; le signe de sa base y serait la seule donnée de
+  // marge rendue.
+  const masquerComptee = <T extends LigneMasquable>(l: T): T =>
+    (l.nature === 'MARGE' ? { ...masquer(l), enPerte: l.base !== null && Number(l.base) < 0 } : l);
   const aMarge = c.lignes.some((l) => l.nature === 'MARGE') || c.sansMontant.some((l) => l.nature === 'MARGE');
   const sansBases = <T extends Masquable['versions'][number]>(v: T): T => ({ ...v, baseStandard: null, baseReduite: null, poidsStandard: null, poidsReduit: null });
   return {
     ...c,
-    lignes: c.lignes.map(masquer),
+    lignes: c.lignes.map(masquerComptee),
     sansMontant: c.sansMontant.map(masquer),
-    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(masquer), sansMontant: k.sansMontant.map(masquer) })),
+    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(masquerComptee), sansMontant: k.sansMontant.map(masquer) })),
     totaux: aMarge ? sansBases(c.totaux) : c.totaux,
     versions: aMarge ? c.versions.map(sansBases) : c.versions,
   };
@@ -90,14 +105,22 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
       const authUser = (req as AuthRequest).user!;
       const compte = await prisma.user.findUnique({ where: { id: authUser.id }, select: { role: true, estCommercial: true } });
       if (!compte || !isCommercialLike(compte)) return res.status(403).json({ error: REFUS_PAS_COMMERCIAL });
-      const mois = lireMoisCommission(req.query.mois);
+      const [societe, reglages, arretes] = await Promise.all([
+        getCompanySettings(),
+        prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionJourCoupure: true } }),
+        lireArretes(),
+      ]);
+      const civil = moisDuJour(aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT), reglages?.commissionJourCoupure ?? null);
+      const ouvert = moisOuvert(arretes);
+      const duJour = ouvert && ouvert > civil ? ouvert : civil;
+      const mois = req.query.mois === undefined ? duJour : lireMoisCommission(req.query.mois);
       if (!mois) return res.status(400).json({ error: REFUS_MOIS_COMMISSION });
       const [calcul, parametres] = await Promise.all([lireCommissions(mois, { commercialId: authUser.id }), getParametres()]);
       const siennes = (calcul.commerciaux as Array<Masquable & { commercial: { id: string } }>).filter((c) => c.commercial.id === authUser.id);
       const { commerciaux: _tous, ...entete } = calcul;
       const lue = siennes[0] ?? null;
       const ligne = lue && !voitCoutMainOeuvre(req) ? sansCoutMainOeuvre(lue) : lue;
-      res.json({ ...entete, commercial: ligne && !parametres.margeCommercialeActive ? sansMargeMasquee(ligne) : ligne });
+      res.json({ ...entete, moisDuJour: duJour, commercial: ligne && !parametres.margeCommercialeActive ? sansMargeMasquee(ligne) : ligne });
     } catch {
       res.status(500).json({ error: 'Calcul de vos commissions impossible.' });
     }

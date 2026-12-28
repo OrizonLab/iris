@@ -2131,7 +2131,7 @@ AD-COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Cl
 AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/commissions | — | défaut | 400
 AD-COM | GET /api/commissions/arretes | — | défaut | 200
-AD-COM | GET /api/commissions/mes-commissions | — | défaut | 400
+AD-COM | GET /api/commissions/mes-commissions | — | défaut | 200
 AD-COM | GET /api/commissions/prochain-arrete | — | défaut | 200
 AD-COM | GET /api/commissions/regularisations | — | défaut | 200
 AD-COM | GET /api/company | — | défaut | 200
@@ -4415,7 +4415,7 @@ COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accè
 COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
-COM | GET /api/commissions/mes-commissions | — | défaut | 400
+COM | GET /api/commissions/mes-commissions | — | défaut | 200
 COM | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/company | — | défaut | 200

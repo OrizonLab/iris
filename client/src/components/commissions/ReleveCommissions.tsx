@@ -16,6 +16,8 @@ type Props = {
   actionSuivi?: ReactNode;
   // Saisie et annulation des régularisations (I-3b), pour le super administrateur au mois ouvert.
   edition?: EditionRegularisations;
+  // Vue du commercial (I-3c-1) : l'alerte sur l'arrêté refusé s'adresse à l'administration, qui arrête le mois.
+  sansAlerteArrete?: boolean;
 };
 
 const ouiNon = (v: boolean) => (v ? 'oui' : 'non');
@@ -29,13 +31,13 @@ function Total({ libelle, montant, fort }: { libelle: string; montant: number; f
   );
 }
 
-export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition }: Props) {
+export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition, sansAlerteArrete }: Props) {
   const o = releve.objectifs;
   const rien = !releve.lignes.length && !releve.sansMontant.length && !releve.complements.length;
   return (
     <div className="text-sm">
       {releve.dateFinContrat && <p className="text-xs text-gray-600 mb-2">{texteDateFin(releve.dateFinContrat)}</p>}
-      {statut === 'OUVERT' && releve.montantDu < 0 && (
+      {statut === 'OUVERT' && releve.montantDu < 0 && !sansAlerteArrete && (
         <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2 mb-2">{TEXTE_MONTANT_DU_NEGATIF}</p>
       )}
 

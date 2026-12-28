@@ -4,8 +4,9 @@ import { apiFetch } from '../api';
 import { decalerReference, jourCivilChantier } from '../lib/dateFormatting';
 import { useReferencePeriode } from '../lib/referencePeriode';
 import { useCompanyTimezone } from '../companyTimezoneContext';
-import { AvisSansPlanCommercial } from '../components/AvisSansPlanCommercial';
 import { MonPlanCommercial } from '../components/MonPlanCommercial';
+import { MesCommissions } from '../components/commissions/MesCommissions';
+import { TEXTE_ANCIEN_CALCUL, TEXTE_TUILE_ANCIEN_CALCUL } from '../lib/commissions';
 import { arrondiEuro } from '../lib/montants';
 import { fmtEuro } from '../lib/formats';
 
@@ -53,6 +54,9 @@ const ResultatCommercial = () => {
       {/* Plan commercial du commercial (lot (i), I-1b) : la page n'est ouverte qu'au compte commercial (App.tsx). */}
       <MonPlanCommercial />
 
+      {/* Relevé de commissions du commercial selon son plan (I-3c-1) ; les statistiques ci-dessous seront rebranchées en I-3c-2. */}
+      <MesCommissions />
+
       <div className="card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-fit">
@@ -98,22 +102,13 @@ const ResultatCommercial = () => {
               <div className="bg-gray-50 rounded-xl border border-gray-100 p-5">
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-1">Rémunération variable (période)</div>
                 <div className="text-2xl font-black text-purple-600">{fmtEuro(moi.commissionTotal)}</div>
-                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">Calcul selon les plans : pas encore disponible</div>}
+                {moi.sansPlanCommercial && <div className="text-xs text-gray-400">{TEXTE_TUILE_ANCIEN_CALCUL}</div>}
               </div>
             </div>
 
-            <p className="text-xs text-gray-400 mb-6 italic">
-              Jusqu'au calcul selon les plans commerciaux, seuls les chantiers Terminés et Encaissés comptent dans ces
-              totaux : voir la colonne « Statut » ci-dessous.
-            </p>
-
-            {/* Le calcul selon les plans commerciaux n'existe pas encore (I-2) : le serveur ne rend aucune commission. */}
-            {moi.sansPlanCommercial && (
-              <AvisSansPlanCommercial className="mb-8">
-                Vos commissions suivront votre plan commercial, présenté plus haut, à partir de sa date d'attribution. Le
-                chiffre d'affaires et la marge restent suivis.
-              </AvisSansPlanCommercial>
-            )}
+            {/* Jusqu'à I-3c-2, ces totaux suivent l'ancien calcul ; les commissions selon le plan sont dans « Mes commissions » (C1 du
+                contrôle de cohérence de #1116 : plus d'avis « pas encore disponible » sur cette page). */}
+            <p role="note" className="text-xs text-gray-500 mb-6 italic">{TEXTE_ANCIEN_CALCUL}</p>
 
             <h3 className="mb-4 text-primary-dark">Mes chantiers</h3>
             {chantiers.length === 0 ? (

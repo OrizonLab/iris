@@ -713,6 +713,11 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   ['components/commissions/AffairesCommissions.tsx', 'centime en devise'],
   // Sous-lot I-3b : liste, saisie et annulation des régularisations du relevé, montants au centime (cadrage d'I-3, § 3, point 7).
   ['components/commissions/RegularisationsReleve.tsx', 'centime en devise'],
+  // Sous-lot I-3c-1 (« Mes commissions » du commercial ; cadrage d'I-3, version 2, § 2, I-3c, et § 3, point 7, « ici et dans les
+  // lots suivants ») : montant dû du mois, au centime en devise, comme la page « Commissions » (lecture écartée : l'euro près des
+  // statistiques voisines de la page Résultat commercial, fmtEuro, « 148 € » pour 148,14 €). BandeauMois.tsx, extrait de la page
+  // « Commissions », ne met en forme aucun montant.
+  ['components/commissions/MesCommissions.tsx', 'centime en devise'],
   ['lib/commissions.ts', 'centime en devise'],
 ];
 
