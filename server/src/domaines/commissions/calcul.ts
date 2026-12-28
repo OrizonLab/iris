@@ -255,10 +255,10 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       bareme: a.baremeReduit ? 'REDUIT' as const : 'STANDARD' as const, detailBase: a.detail as typeof a.detail | null,
     });
     // Montant par différence exact et montant affiché (R-1102-4 b), sur le total sans l'affaire : celui du mois, ou le recalcul du
-    // mois d'origine pour une affaire d'un complément.
-    const ligneSansMontant = (s: { affaire: AffaireDuMois; motif: SansMontant['motif']; difference: Prisma.Decimal | null }, totalSans: Prisma.Decimal) => ({
+    // mois d'origine pour une affaire d'un complément, net de ce qui est déjà versé pour ce mois (R-1110-1).
+    const ligneSansMontant = (s: { affaire: AffaireDuMois; motif: SansMontant['motif']; difference: Prisma.Decimal | null }, totalSans: Prisma.Decimal, dejaVerse?: Prisma.Decimal) => ({
       ...ligneAffaire(s.affaire), motif: s.motif, montantParDifference: s.difference ? nombre(s.difference) : null,
-      montantParDifferenceAffiche: s.difference ? nombre(montantParDifferenceAffiche(totalSans, s.difference)) : null,
+      montantParDifferenceAffiche: s.difference ? nombre(montantParDifferenceAffiche(totalSans, s.difference, dejaVerse)) : null,
     });
     const o = exact.objectifs;
     return {
@@ -287,7 +287,7 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
         moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine, recalculExact: nombre(k.recalculExact), montantRecalcule: nombre(auCentime(k.recalculExact)),
         montantArreteOrigine: nombre(k.montantArreteOrigine), complementsAnterieurs: nombre(k.complementsAnterieurs), montant: nombre(k.montant),
         lignes: k.lignes.map((l) => ({ ...ligneAffaire(l.affaire), version: versionLue(l.version, nomPlan), montantIndicatif: nombre(l.part) })),
-        sansMontant: k.sansMontant.map((s) => ligneSansMontant(s, k.recalculExact)),
+        sansMontant: k.sansMontant.map((s) => ligneSansMontant(s, k.recalculExact, k.montantArreteOrigine.plus(k.complementsAnterieurs))),
       })),
       totalComplements: nombre(totalComplements),
       regularisations: regularisations.map(regularisationLue),

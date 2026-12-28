@@ -60,7 +60,7 @@ export const dernierMoisNavigable = (p: ProchainArrete): string => (p.mois > p.m
 export const bornesLisibles = (premierJour: string, dernierJour: string): string => `du ${jourFrancais(premierJour)} au ${jourFrancais(dernierJour)}`;
 
 export const LIBELLES_STATUT_MOIS: Record<StatutMoisCommission, string> = {
-  OUVERT: 'Mois ouvert : montants indicatifs',
+  OUVERT: 'Mois ouvert (montants indicatifs)',
   ARRETE: 'Mois arrêté',
   REPUTE_ARRETE: 'Mois réputé arrêté',
 };
@@ -77,17 +77,19 @@ export const TEXTE_APRES_FIN_CONTRAT = 'Montant indicatif, non compté : fait g�
 // R-1106-2 (b) : affaire tardive, dans le complément de son mois d'origine.
 export const TEXTE_TARDIVE = 'Part indicative dans le mois d’origine recalculé ; le montant versé est le complément de ce mois.';
 
-// Textes rédigés par Claude Code (cadrage d'I-3, version 2, § 3), soumis à l'avis de l'expert-comptable.
+// Textes rédigés par Claude Code (cadrage d'I-3, version 2, § 3), soumis à l'avis de l'expert-comptable ; calcul seul, sans plan et
+// confirmation de l'arrêté corrigés selon R-1110-2 de l'avis sur #1110, qui recommande aussi la phrase de la base figée et celle des
+// commissions déjà versées hors d'Iris (V-I2b-4).
 // R-1102-4 (b) : chaque montant par différence est calculé seul.
-export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois : plusieurs affaires ajoutées ensemble peuvent donner davantage (tranche supérieure, prime d’objectif). Une régularisation qui en couvre plusieurs se calcule ensemble.';
-export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué au jour du plan : aucune commission.';
+export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois. Plusieurs affaires ajoutées ensemble ne donnent pas la somme de leurs montants : davantage par une tranche supérieure ou une prime d’objectif, moins par une affaire en perte ou une tranche à taux plus bas. Une régularisation qui en couvre plusieurs se calcule ensemble.';
+export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué ni au jour du plan (signature du devis, à défaut création du chantier), ni au jour du fait générateur : aucune commission.';
 export const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
-export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre.';
+export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
 export const texteDateFin = (jour: string): string => `Date de fin appliquée aux commissions : ${jourFrancais(jour)}.`;
 export const texteTransition = (premierJour: string, dernierJour: string): string =>
   `Mois de transition, après un changement du jour de coupure : ${bornesLisibles(premierJour, dernierJour)} ; les objectifs restent entiers.`;
 export const texteConfirmationArrete = (cle: string): string =>
-  `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire connue plus tard est payée par un complément.`;
+  `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
 
 // R-1106-2 (a) : libellé du complément, avec ses quatre montants rendus par le serveur.
 export const texteComplement = (k: Complement): string =>

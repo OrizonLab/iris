@@ -159,8 +159,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const fenetres: string[] = [];
     page.on('dialog', (fenetre) => { fenetres.push(fenetre.message()); void fenetre.accept(); });
     await ouvrirOnglet(page);
-    // Texte transitoire (cadrage v1, point 7 ; v2, B2) : aucune commission n'est encore calculée selon les plans.
-    await expect(page.getByRole('note').filter({ hasText: exactement(TEXTE_SANS_CALCUL) })).toBeVisible();
+    // Texte transitoire d'I-1b retiré de l'onglet depuis I-3a : le calcul selon les plans est lu sur la page « Commissions ».
+    await expect(page.getByText(TEXTE_SANS_CALCUL)).toHaveCount(0);
 
     // 1. Réglages (cadrage v1, point 2 ; v2, B3 et M4) : fait générateur et jour de coupure enregistrés ensemble ; « Non réglé »
     // proposé ; aucune alerte au premier réglage ; ensuite, la générale à tout changement, celle de la nature en plus en quittant
@@ -485,7 +485,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       const ecritures: string[] = [];
       page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/plans-commerciaux') && r.method() !== 'GET') ecritures.push(`${r.method()} ${new URL(r.url()).pathname}`); });
       await ouvrirOnglet(page);
-      await expect(page.getByRole('note').filter({ hasText: exactement(TEXTE_SANS_CALCUL) })).toBeVisible();
+      await expect(page.getByText(TEXTE_SANS_CALCUL)).toHaveCount(0);
       // Réglages lus, champs désactivés, aucune alerte, la phrase de la lecture seule à la place du bouton.
       const reglages = page.getByRole('form', { name: 'Réglages des commissions' });
       await expect(reglages.getByLabel('Fait générateur', { exact: true })).toHaveValue('PAIEMENT_COMPLET');

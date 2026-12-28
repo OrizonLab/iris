@@ -74,7 +74,9 @@ test('dernier mois navigable : le mois de commission du jour, ou le prochain moi
 // --- Libellés des codes (cadrage, § 3, écran, point 4 : « Chaque code reçoit un libellé ») ---
 
 test('libellés des statuts du mois, de la nature de la base et du barème (libellé de la société pour le barème réduit)', () => {
-  assert.deepEqual(LIBELLES_STATUT_MOIS, { OUVERT: 'Mois ouvert : montants indicatifs', ARRETE: 'Mois arrêté', REPUTE_ARRETE: 'Mois réputé arrêté' });
+  // « Mois ouvert (montants indicatifs) » : libellé changé par les corrections d'audit de #1110 (consigne de Claude Code au rédacteur
+  // des tests). Écarte : l'ancien libellé « Mois ouvert : montants indicatifs ».
+  assert.deepEqual(LIBELLES_STATUT_MOIS, { OUVERT: 'Mois ouvert (montants indicatifs)', ARRETE: 'Mois arrêté', REPUTE_ARRETE: 'Mois réputé arrêté' });
   assert.deepEqual(LIBELLES_NATURE, { CA: 'Chiffre d’affaires', MARGE: 'Marge' });
   assert.equal(libelleBareme('STANDARD', 'Barème SAV'), 'Barème standard');
   assert.equal(libelleBareme('REDUIT', 'Barème SAV'), 'Barème SAV');
@@ -100,14 +102,19 @@ test('textes des réserves repris mot pour mot : perte (mois et complément), af
 // montant dû négatif au mois ouvert (R-1104-3 c), confirmation de l'arrêté ; texte du premier arrêté (N-5 de l'avis sur #1106,
 // § 3, écran, point 6). Dates en JJ-MM-AAAA, mois en MM-AAAA. Écarte : une date en AAAA-MM-JJ dans un texte ; un mois en AAAA-MM
 // dans la confirmation.
-test('textes rédigés par Claude Code, mot pour mot du cadrage : calcul seul, sans plan, date de fin, mois de transition, montant dû négatif, confirmation de l’arrêté, premier arrêté', () => {
-  assert.equal(TEXTE_CALCUL_SEUL, 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois : plusieurs affaires ajoutées ensemble peuvent donner davantage (tranche supérieure, prime d’objectif). Une régularisation qui en couvre plusieurs se calcule ensemble.');
-  assert.equal(TEXTE_SANS_PLAN, 'Aucun plan commercial attribué au jour du plan : aucune commission.');
+// Avis de l'expert-comptable sur #1110 (/home/user/travail-expert-1110/avis-1110.md), textes proposés repris mot pour mot, avec
+// les apostrophes typographiques des écrans : R-1110-2 (a), calcul seul (§ 4.1 : « davantage … moins … ») ; R-1110-2 (b), sans plan,
+// les deux conditions de Q-I-17 (§ 4.2) ; R-1110-2 (c), confirmation (§ 4.7 : « est reprise dans un complément calculé pour ce
+// mois », et non « est payée par un complément ») ; recommandations du § 7.2 : phrase de la base figée dans la confirmation (§ 4.7)
+// et phrase V-I2b-4 au premier arrêté (§ 4.6). Écarte : les textes d'avant l'avis.
+test('textes rédigés par Claude Code, corrigés par l’avis sur #1110, mot pour mot : calcul seul, sans plan, date de fin, mois de transition, montant dû négatif, confirmation de l’arrêté, premier arrêté', () => {
+  assert.equal(TEXTE_CALCUL_SEUL, 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois. Plusieurs affaires ajoutées ensemble ne donnent pas la somme de leurs montants : davantage par une tranche supérieure ou une prime d’objectif, moins par une affaire en perte ou une tranche à taux plus bas. Une régularisation qui en couvre plusieurs se calcule ensemble.');
+  assert.equal(TEXTE_SANS_PLAN, 'Aucun plan commercial attribué ni au jour du plan (signature du devis, à défaut création du chantier), ni au jour du fait générateur : aucune commission.');
   assert.equal(texteDateFin('2025-04-15'), 'Date de fin appliquée aux commissions : 15-04-2025.');
   assert.equal(texteTransition('2025-06-01', '2025-06-20'), 'Mois de transition, après un changement du jour de coupure : du 01-06-2025 au 20-06-2025 ; les objectifs restent entiers.');
   assert.equal(TEXTE_MONTANT_DU_NEGATIF, 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.');
-  assert.equal(texteConfirmationArrete('2025-04'), 'Arrêter les commissions de 04-2025 ? Le relevé de chaque commercial sera figé. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire connue plus tard est payée par un complément.');
-  assert.equal(TEXTE_PREMIER_ARRETE, 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre.');
+  assert.equal(texteConfirmationArrete('2025-04'), 'Arrêter les commissions de 04-2025 ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.');
+  assert.equal(TEXTE_PREMIER_ARRETE, 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.');
 });
 
 // --- Montants, au centime (cadrage, § 3, écran, point 7 : « Tous les montants au centime (fmtEuroCentime, jamais fmtEuro) ») ---

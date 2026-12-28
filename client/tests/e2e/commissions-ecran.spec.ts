@@ -35,13 +35,15 @@ const INTITULE = 'Relevé de commissions : état préparatoire à la paie, ne va
 const METHODE = 'Prorata des affaires positives, réponse de Nelson du 28-12-2026 à R-1096-1';
 const TEXTE_PERTE = 'réduit la base du mois, sans part';
 const TEXTE_APRES_FIN_CONTRAT = 'Montant indicatif, non compté : fait générateur postérieur à la date de fin du contrat.';
-const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois : plusieurs affaires ajoutées ensemble peuvent donner davantage (tranche supérieure, prime d’objectif). Une régularisation qui en couvre plusieurs se calcule ensemble.';
+// Textes corrigés par l'avis de l'expert-comptable sur #1110 : R-1110-2 (a) calcul seul et (c) confirmation ; recommandations du
+// § 7.2 (base figée dans la confirmation, V-I2b-4 au premier arrêté).
+const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois. Plusieurs affaires ajoutées ensemble ne donnent pas la somme de leurs montants : davantage par une tranche supérieure ou une prime d’objectif, moins par une affaire en perte ou une tranche à taux plus bas. Une régularisation qui en couvre plusieurs se calcule ensemble.';
 const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
-const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre.';
+const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
 const NOTE_REGULARISATION_NEGATIVE = 'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.';
 const REFUS_PRIME_SOI = 'Votre propre prime de suivi se marque par un autre administrateur.';
 const REFUS_ARRETE_COMMERCIAL_PARTI = 'Commercial parti, sans commission à venir : annulez la régularisation négative ; la société la poursuit hors d\'Iris, dans les limites des retenues et dans le délai de trois ans (C. trav. L. 3245-1).';
-const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire connue plus tard est payée par un complément.`;
+const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
 
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const fr = (iso: string) => iso.split('-').reverse().join('-');
@@ -207,9 +209,10 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
   //    1 500,00 € (marge −500,00 €, perte). Commission = 10 % × (1 234,50 − 500,00) = 73,45 €, toute à A1 (seule base positive,
   //    R-1096-1) ; prime cochée : montant dû 118,95 €. Lectures écartées : perte ignorée (123,45 € puis 168,95 €), prime non
   //    comptée (73,45 €), montant arrondi à l'euro (« 119 € », fmtEuro).
-  //  - K2, contrat terminé le 15e jour du mois : B1, 2 000,00 € signé le 10e jour, compté (200,00 €, montant dû) ; B2, 500,10 €
-  //    signé le 20e jour, après la fin : montant indicatif 250,01 − 200,00 = 50,01 € (lecture écartée : B2 compté, 250,01 € dû ;
-  //    à l'euro, « 50 € ») ; B3, clos le 25e jour en perte (vendu 100,00 €, achat 300,00 €) : 180,00 − 200,00 = −20,00 €, plancher
+  //  - K2, contrat terminé le 15e jour du mois : B1, 2 000,04 € signé le 10e jour, compté (200,004 €, montant dû 200,00 €) ; B2,
+  //    500,03 € signé le 20e jour, après la fin : montant indicatif arrondi(250,007) − arrondi(200,004) = 250,01 − 200,00 =
+  //    50,01 €, lu du serveur (lectures écartées : B2 compté, 250,01 € dû ; à l'euro, « 50 € » ; la différence exacte 50,003,
+  //    affichée 50,00 €) ; B3, clos le 25e jour en perte (vendu 100,00 €, achat 300,00 €) : 180,004 − 200,004 = −20,00 €, plancher
   //    à zéro, « aucun montant » (lecture écartée : « −20,00 € » affiché, ou la perte comptée, 180,00 € dû).
   test('le super administrateur ouvre « Commissions » par le menu, voit le prochain mois à arrêter, marque la prime de suivi, arrête le mois après confirmation et lit le relevé figé (intitulé, montants au centime, dates JJ-MM-AAAA) ; perte et affaires après la fin du contrat libellées', async ({ request, session, connexion }) => {
     test.setTimeout(120_000);
@@ -225,8 +228,8 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
     const A1 = await affaire({ commercial: K, nom: 'Affaire signée', signeLe: j(9), totalHt: '1234.50' });
     const A2 = await affaire({ commercial: K, nom: 'Affaire en perte', cloture: j(14), vendu: '1000.00', achat: '1500.00' });
     await enReplica([['UPDATE "User" SET "dateFinContrat" = $2::date WHERE "id" = $1', [K2.id, j(14)]]]);
-    const B1 = await affaire({ commercial: K2, nom: 'Avant la fin', signeLe: j(9), totalHt: '2000.00' });
-    const B2 = await affaire({ commercial: K2, nom: 'Après la fin', signeLe: j(19), totalHt: '500.10' });
+    const B1 = await affaire({ commercial: K2, nom: 'Avant la fin', signeLe: j(9), totalHt: '2000.04' });
+    const B2 = await affaire({ commercial: K2, nom: 'Après la fin', signeLe: j(19), totalHt: '500.03' });
     const B3 = await affaire({ commercial: K2, nom: 'Perte après la fin', cloture: j(24), vendu: '100.00', achat: '300.00' });
     await verifierProchain(appel, cible);
     const arretesAvant = await nombreArretes();
@@ -240,7 +243,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
 
     // Point 2 : à l'arrivée, le prochain mois à arrêter, MM-AAAA, avec ses bornes JJ-MM-AAAA ; point 3 : mention indicative.
     const bornes = `(du ${fr(cible.premierJour)} au ${fr(cible.dernierJour)})`;
-    await expect(bandeau(page)).toContainText(`Mois ouvert : montants indicatifs : mois de commission ${libelleMois(cible.mois)} ${bornes}`);
+    await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(cible.mois)} ${bornes}`);
     const ouvert = await appel<MoisLu>('get', `/commissions?mois=${cible.mois}`);
     expect(ouvert.statut).toBe('OUVERT');
     await expect(bandeau(page)).toContainText(ouvert.mention!);
@@ -342,7 +345,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
     const suivant = await appel<Prochain>('get', '/commissions/prochain-arrete');
     expect(suivant).toMatchObject({ premierJour: decaler(cible.dernierJour, 1), premier: false });
     await page.getByRole('button', { name: `Prochain mois à arrêter (${libelleMois(suivant.mois)})`, exact: true }).click();
-    await expect(bandeau(page)).toContainText(`Mois ouvert : montants indicatifs : mois de commission ${libelleMois(suivant.mois)} (du ${fr(suivant.premierJour)} au ${fr(suivant.dernierJour)})`);
+    await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(suivant.mois)} (du ${fr(suivant.premierJour)} au ${fr(suivant.dernierJour)})`);
     await expect(page.getByRole('note').filter({ hasText: TEXTE_PREMIER_ARRETE })).toHaveCount(0);
   });
 
@@ -375,7 +378,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await page.locator('#menu-principal').getByRole('group', { name: 'Pilotage' }).getByRole('link', { name: 'Commissions', exact: true }).click();
       await expect(page).toHaveURL(/\/commissions$/);
       // Prochain mois à arrêter, terminé : ni bouton d'arrêt ni annonce de la date d'arrêt, réservés au super administrateur.
-      await expect(bandeau(page)).toContainText(`Mois ouvert : montants indicatifs : mois de commission ${libelleMois(ouvert.mois)} (du ${fr(ouvert.premierJour)} au ${fr(ouvert.dernierJour)})`);
+      await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(ouvert.mois)} (du ${fr(ouvert.premierJour)} au ${fr(ouvert.dernierJour)})`);
       await expect(page.getByRole('button', { name: /^Arrêter le mois/ })).toHaveCount(0);
       await expect(page.getByText(/pourra être arrêté le lendemain/)).toHaveCount(0);
       await expect(page.getByRole('note').filter({ hasText: TEXTE_PREMIER_ARRETE })).toHaveCount(0);
@@ -439,7 +442,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       const arretesAvant = await nombreArretes();
       const page = await connexion('SA');
       await page.goto('/commissions', { waitUntil: 'networkidle' });
-      await expect(bandeau(page)).toContainText(`Mois ouvert : montants indicatifs : mois de commission ${libelleMois(ouvert.mois)}`);
+      await expect(bandeau(page)).toContainText(`Mois ouvert (montants indicatifs) : mois de commission ${libelleMois(ouvert.mois)}`);
       const releve = releveDe(page, K3);
       await expect(releve.locator('summary')).toContainText(`${K3.name} (inactif)`);
       await expect(releve.locator('summary')).toContainText(eurNegatif('212,40'));
@@ -447,6 +450,12 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await expect(releve.getByRole('alert')).toHaveText(TEXTE_MONTANT_DU_NEGATIF);
       await expect(releve.locator('li').filter({ hasText: motif })).toContainText(new RegExp(`[-\u2212]312,40\u00a0€ le ${echapper(dateDuJour())} : ${echapper(motif)}`));
       await expect(releve.getByRole('note').filter({ hasText: NOTE_REGULARISATION_NEGATIVE })).toHaveText(NOTE_REGULARISATION_NEGATIVE);
+      // Totaux du relevé lus tels que le serveur les rend (M12, aucun total calculé à l'écran ; audit des montants de #1110) : montant
+      // calculé 100,00 €, régularisations −312,40 €, montant dû −212,40 € (lecture écartée : un montant dû recomposé à l'écran sans
+      // les régularisations, 100,00 €).
+      await expect(releve.getByText(`Montant calculé (commission et primes)${eur('100,00')}`, { exact: true })).toBeVisible();
+      await expect(releve.getByText(new RegExp(`^Régularisations[-\u2212]312,40\u00a0€$`))).toBeVisible();
+      await expect(releve.getByText(new RegExp(`^Montant dû \\(brut\\)[-\u2212]212,40\u00a0€$`))).toBeVisible();
 
       let confirmation = '';
       page.once('dialog', async (dialogue) => { confirmation = dialogue.message(); await dialogue.accept(); });
@@ -455,7 +464,7 @@ test.describe('Commissions (I-3a) : écran de l’administration', () => {
       await expect(page.locator('p[role="alert"]').filter({ hasText: 'L\'arrêté est refusé' })).toHaveText(refus);
       expect(confirmation).toBe(confirmationArrete(ouvert.mois));
       await expect(messageArrete(page)).toHaveCount(0);
-      await expect(bandeau(page)).toContainText('Mois ouvert : montants indicatifs');
+      await expect(bandeau(page)).toContainText('Mois ouvert (montants indicatifs)');
       await expect(page.getByRole('button', { name: `Arrêter le mois ${libelleMois(ouvert.mois)}`, exact: true })).toBeVisible();
       expect(await nombreArretes()).toBe(arretesAvant);
       expect(await relevesFiges(K3.id)).toEqual([]);

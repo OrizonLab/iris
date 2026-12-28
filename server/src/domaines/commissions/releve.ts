@@ -157,10 +157,12 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
   type ObjectifsJson = Record<string, unknown> & { objectifCaMensuel: string | null; primeObjectifCa: string; objectifMargeMensuel: string | null; primeObjectifMarge: string; primeSuiviAdministratif: string };
   const comptee = (l: LigneFigee) => ({ ...ligneAffaire(l), version: versionLue(l)!, montantIndicatif: nombre(l.part!) });
   // Montant par différence affiché (R-1102-4 b), calculé à la lecture sur le total exact figé sans l'affaire : celui du relevé, ou
-  // le recalcul figé du mois d'origine pour une affaire d'un complément ; le relevé n'est pas réécrit.
-  const sansMontant = (l: LigneFigee, totalSans: Prisma.Decimal) => ({
+  // le recalcul figé du mois d'origine pour une affaire d'un complément, net de ce qui était déjà versé pour ce mois (R-1110-1) ;
+  // le relevé n'est pas réécrit.
+  const sansMontant = (l: LigneFigee, totalSans: Prisma.Decimal, dejaVerse?: Prisma.Decimal) => ({
     ...ligneAffaire(l), motif: l.motifSansMontant as 'SANS_PLAN' | 'APRES_FIN_CONTRAT', montantParDifference: l.montantParDifference === null ? null : nombre(l.montantParDifference),
-    montantParDifferenceAffiche: l.montantParDifference === null ? null : montantParDifferenceAffiche(totalSans, new Prisma.Decimal(l.montantParDifference.toString())).toNumber(),
+    montantParDifferenceAffiche: l.montantParDifference === null ? null
+      : montantParDifferenceAffiche(totalSans, new Prisma.Decimal(l.montantParDifference.toString()), dejaVerse).toNumber(),
   });
   const commerciaux = releves.map((r) => {
     const o = r.objectifs as ObjectifsJson;
@@ -197,7 +199,9 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
           montantRecalcule: nombre(auCentime(new Prisma.Decimal(k.recalculExact.toString()))),
           montantArreteOrigine: nombre(k.montantArreteOrigine), complementsAnterieurs: nombre(k.complementsAnterieurs), montant: nombre(k.montant),
           lignes: siennes.filter((l) => l.part !== null).map(comptee),
-          sansMontant: siennes.filter((l) => l.part === null).map((l) => sansMontant(l, new Prisma.Decimal(k.recalculExact.toString()))),
+          sansMontant: siennes.filter((l) => l.part === null).map((l) => sansMontant(
+            l, new Prisma.Decimal(k.recalculExact.toString()), new Prisma.Decimal(k.montantArreteOrigine.toString()).plus(k.complementsAnterieurs.toString()),
+          )),
         };
       }),
       totalComplements: nombre(r.totalComplements),

@@ -108,7 +108,8 @@ test('tableau de bord de l’administrateur et administration : la commission di
   await expect(admin.getByText('Politique de Rémunération Commerciale')).toHaveCount(0);
   await expect(admin.getByText('Aucune commission ne sera calculée')).toHaveCount(0);
   await admin.getByRole('button', { name: 'Plans commerciaux', exact: true }).click();
-  await expect(admin.getByRole('note').filter({ hasText: MESSAGE })).toBeVisible();
+  // Depuis I-3a, le calcul selon les plans est lu sur la page « Commissions » : l'onglet n'affiche plus le texte transitoire.
+  await expect(admin.getByText(MESSAGE)).toHaveCount(0);
 });
 
 test('tableau de bord du commercial : « Ma commission » dit qu’aucune commission n’est encore calculée', async ({ page, request, session }) => {

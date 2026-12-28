@@ -88,10 +88,13 @@ const Commissions = () => {
     return () => { actuelle = false; };
   }, [mois, chargerMois]);
 
+  // Après une écriture : le mois affiché et le prochain mois à arrêter, qu'une prime de suivi d'un mois ancien peut déplacer
+  // avant le premier arrêté (N2 du contrôle de cohérence de #1110).
   const recharger = useCallback(async () => {
     if (!mois) return;
-    setDonnees(await chargerMois(mois));
-  }, [mois, chargerMois]);
+    const [d] = await Promise.all([chargerMois(mois), chargerProchain()]);
+    setDonnees(d);
+  }, [mois, chargerMois, chargerProchain]);
 
   const arreter = async () => {
     if (!mois || !window.confirm(texteConfirmationArrete(mois))) return;
@@ -103,7 +106,6 @@ const Commissions = () => {
         return;
       }
       setMessage(`Commissions de ${libelleMois(mois)} arrêtées.`);
-      await chargerProchain();
       await recharger();
     } catch {
       setErreur('Arrêté des commissions impossible.');

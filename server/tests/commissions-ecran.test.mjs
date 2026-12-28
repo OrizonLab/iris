@@ -607,6 +607,50 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(sien.commercial, k7, 'commercial : sa ligne, montant affiché compris');
     });
 
+    // Audit des montants de #1110 (cas limite du demi-centime, R-1102-4 b ; arrondi au centime, moitié vers le haut, auCentime) :
+    // K7h, fin du contrat le 10-07-2024, plan à 0,5 %, sans objectif : E7h, devis de 1 633,00 € signé le 08-07, comptée → 8,165 €
+    // exact, montant dû 8,17 €. F7h, devis de 1 000,20 € signé le 22-07, après la fin du contrat : avec F7h, 2 633,20 × 0,5 % =
+    // 13,166 → 13,17. Différence exacte 5,001 ; affichée 13,17 − 8,17 = 5,00. Écarte : l'arrondi au pair (13,17 − 8,16 = 5,01) ; le
+    // calcul en flottants (8,165 × 100 = 816,4999… : 13,17 − 8,16 = 5,01). Kp (plan à 10 %, sans fin du contrat) : Ep, devis de
+    // 3 000,00 € signé le 05-07 (300,00 €), pour le complément en perte de 08-2024 (tests suivants).
+    test('audit des montants, mois ouvert (07-2024) : montant par différence affiché au demi-centime (total sans 8,165 → 8,17 ; affiché 5,00, et non 5,01)', async () => {
+      const fin = new Date('2024-07-10T00:00:00.000Z');
+      s.K7h = await nouveauCommercial('K7h', { dateFinContrat: fin });
+      s.P7h = await planDe(s.K7h, { baremeStandard: PLAT(0.5) });
+      s.E7h = await signee(s.K7h, 'E7h', '2024-07-08', '1633.00');
+      s.F7h = await signee(s.K7h, 'F7h', '2024-07-22', '1000.20');
+      s.Kp = await nouveauCommercial('Kp');
+      s.Pp = await planDe(s.Kp, { baremeStandard: PLAT(10) });
+      s.Ep = await signee(s.Kp, 'Ep', '2024-07-05', '3000');
+      const juillet = await calcul('2024-07');
+      const k7h = s.juilletK7h = de(juillet, s.K7h);
+      assert.deepEqual(k7h.lignes.map((l) => [l.chantierId, l.montantIndicatif]), [[s.E7h.id, 8.165]]);
+      assert.deepEqual([k7h.commission, k7h.montantCalcule, k7h.montantDu], [8.165, 8.17, 8.17]);
+      assert.deepEqual(k7h.sansMontant.map(sansMontant), [[s.F7h.id, 'APRES_FIN_CONTRAT', 1000.2, 5.001, 5]], 'demi-centime : 13,17 − 8,17 = 5,00');
+      assert.deepEqual(de(juillet, s.Kp).montantDu, 300);
+    });
+
+    // R-1110-1 de l'avis de l'expert-comptable sur #1110 (/home/user/travail-expert-1110/avis-1110.md, § 3.2 et § 7.1) : dans un
+    // complément, le montant affiché d'une affaire postérieure à la fin du contrat est l'effet qu'elle aurait sur le complément,
+    // max(0 ; max(0 ; arrondi(R + d) − P) − max(0 ; arrondi(R) − P)), R recalcul exact du mois d'origine sans elle, P montant arrêté
+    // du mois d'origine plus compléments déjà versés pour lui. Jeu posé au mois ouvert 07-2024, avant son arrêté : KE et KF, actifs,
+    // fin du contrat le 25-07-2024, plan à 10 %, sans objectif ni prime ; EE et EF, devis de 5 000,00 € signés le 05-07 : 500,00 €
+    // chacun, montant arrêté de 07-2024 (test suivant). KE reprend les chiffres de KE et TE2 de l'avis (exemple du § 3.2).
+    test('R-1110-1, mois ouvert (07-2024) : KE et KF, contrat terminé le 25-07, 500,00 € chacun avant l’arrêté du mois', async () => {
+      const fin = new Date('2024-07-25T00:00:00.000Z');
+      s.KE = await nouveauCommercial('KE', { dateFinContrat: fin });
+      s.KF = await nouveauCommercial('KF', { dateFinContrat: fin });
+      s.PE = await planDe(s.KE, { baremeStandard: PLAT(10) });
+      s.PF = await planDe(s.KF, { baremeStandard: PLAT(10) });
+      s.EE = await signee(s.KE, 'EE', '2024-07-05', '5000');
+      s.EF = await signee(s.KF, 'EF', '2024-07-05', '5000');
+      const juillet = await calcul('2024-07');
+      for (const [compte, chantier] of [[s.KE, s.EE], [s.KF, s.EF]]) {
+        const c = de(juillet, compte);
+        assert.deepEqual([c.lignes.map((l) => [l.chantierId, l.montantIndicatif]), c.sansMontant, c.montantDu], [[[chantier.id, 500]], [], 500], compte.name);
+      }
+    });
+
     // Cadrage, § 3 : « au mois arrêté » ; « sans réécrire un relevé figé » ; « calculé à la lecture à partir du total exact et du
     // montant par différence exact ». Arrêté de 07-2024 : lecture figée égale à la lecture indicative pour les affaires sans montant
     // (−50 → 0 ; 5,002 → 5,01) ; en base, les colonnes figées gardent le montant par différence exact (−50 ; 5,002) et le total exact
@@ -631,6 +675,17 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(de(apres, s.K7).sansMontant.map(sansMontant), [[s.F7.id, 'APRES_FIN_CONTRAT', 1000.4, 5.002, 5.01]], 'barème changé : relevé figé inchangé');
       assert.deepEqual([de(apres, s.K7).commission, de(apres, s.K7).montantDu], [5.004, 5]);
       assert.deepEqual(await lireMes('2024-07', s.K7.auth).then((m) => m.commercial.sansMontant.map(sansMontant)), [[s.F7.id, 'APRES_FIN_CONTRAT', 1000.4, 5.002, 5.01]], 'commercial : relevé figé');
+    });
+
+    // Audit des montants de #1110 : au relevé figé de 07-2024, le montant affiché de F7h se recalcule à la lecture sur les colonnes
+    // figées (total exact 8,165, différence 5,001) : 5,00, comme au mois ouvert. Écarte : l'arrondi au pair ou en flottants au relevé
+    // figé (5,01).
+    test('audit des montants, mois arrêté (07-2024) : montant par différence affiché au demi-centime égal à la lecture indicative (5,00) ; colonnes exactes 8,165 et 5,001', async () => {
+      const fige = await calcul('2024-07');
+      assert.equal(fige.statut, 'ARRETE');
+      assert.deepEqual(de(fige, s.K7h).sansMontant.map(sansMontant), s.juilletK7h.sansMontant.map(sansMontant));
+      assert.deepEqual(de(fige, s.K7h).sansMontant.map(sansMontant), [[s.F7h.id, 'APRES_FIN_CONTRAT', 1000.2, 5.001, 5]]);
+      assert.deepEqual(await ligneFigee(s.F7h), [{ mois: '2024-07', source: 'MOIS', moisOrigine: null, motif: 'APRES_FIN_CONTRAT', difference: '5.001', totalExact: '8.165', du: '8.17' }]);
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -673,6 +728,51 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await lireMes('2024-08', s.K7c.auth)).commercial, k7c, 'commercial : son complément, montants affichés compris');
     });
 
+    // Audit des montants de #1110 (texte de R-1106-2 a : « mois recalculé X € − montant arrêté Y € − compléments déjà versés Z € =
+    // C € (jamais négatif) ») : Kp, arrêté de 07-2024 à 300,00 € (Ep). Gp, chantier sans devis clos le 20-07 (vendu 1 000,00 €,
+    // achats 1 500,00 €, base −500), affaire tardive en perte de 07-2024, comptée dans le recalcul : S = 3 000 − 500 = 2 500 →
+    // 250,00 € ; montant recalculé 250,00 ; montant arrêté 300,00 ; complément max(0 ; 250,00 − 300,00 − 0) = 0. Écarte : un mois
+    // recalculé reconstruit par montant arrêté + compléments déjà versés + complément (300,00 €), qui afficherait un recalcul faux
+    // dès que le complément est nul par le plancher.
+    test('audit des montants, mois ouvert (08-2024) : complément nul par le plancher (affaire tardive en perte) ; mois recalculé 250,00 €, et non 300,00 €', async () => {
+      s.Gp = await close(s.Kp, 'Gp', '2024-07-20', '1000', '1500');
+      const aout = await calcul('2024-08');
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant];
+      const kp = s.aoutKp = de(aout, s.Kp);
+      assert.deepEqual(kp.complements.map(valeurs), [['2024-07', 'ARRETE', 250, 250, 300, 0, 0]]);
+      assert.deepEqual(kp.complements[0].lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]), [[s.Gp.id, -500, 0]]);
+      assert.deepEqual([kp.totalComplements, kp.montantDu], [0, 0]);
+    });
+
+    // R-1110-1, mois ouvert 08-2024, premier complément de 07-2024 (arrêté : 500,00 € chacun) :
+    //  - KE (exemple du § 3.2 de l'avis) : TE, chantier sans devis clos le 15-07 (avant la fin du contrat), vendu 1 000,00 €, achats
+    //    1 600,00 € : base −600, perte tardive comptée dans le recalcul. R = 10 % × (5 000 − 600) = 440,00 ; P = 500,00 + 0 ;
+    //    complément max(0 ; 440,00 − 500,00) = 0. arrondi(R) < P : cas de R-1110-1, dont l'affaire postérieure arrive en 09-2024.
+    //  - KF, cas arrondi(R) > P : TG, devis de 1 000,04 € signé le 10-07, comptée : R = 10 % × 6 000,04 = 600,004 → 600,00 ;
+    //    P = 500,00 ; complément 100,00 ; part de TG 100,004. TH, devis de 1 000,02 € signé le 28-07, après la fin du contrat : d =
+    //    10 % × 7 000,06 − 600,004 = 100,002 ; affiché max(0 ; 700,01 − 500,00) − max(0 ; 600,00 − 500,00) = 200,01 − 100,00 = 100,01,
+    //    la différence des arrondis, comme avant R-1110-1 quand arrondi(R) ≥ P. Écarte : la différence exacte (100,002, ou 100,00
+    //    arrondie) ; le total sans pris exact (200,01 − 100,004 = 100,006).
+    // L'administrateur, le directeur et le commercial (KF, /mes-commissions) lisent les mêmes valeurs.
+    test('R-1110-1, mois ouvert (08-2024) : perte tardive de KE, recalcul 440,00 € sous le montant arrêté de 500,00 €, complément nul ; KF, recalcul 600,004 → 600,00 au-dessus de 500,00 €, affaire après la fin du contrat affichée 100,01 € (différence exacte 100,002)', async () => {
+      s.TE = await close(s.KE, 'TE', '2024-07-15', '1000', '1600');
+      s.TG = await signee(s.KF, 'TG', '2024-07-10', '1000.04');
+      s.TH = await signee(s.KF, 'TH', '2024-07-28', '1000.02');
+      const aout = s.aoutR1110 = await calcul('2024-08');
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant];
+      const ke = de(aout, s.KE);
+      assert.deepEqual(ke.complements.map(valeurs), [['2024-07', 'ARRETE', 440, 440, 500, 0, 0]]);
+      assert.deepEqual(ke.complements[0].lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]), [[s.TE.id, -600, 0]]);
+      assert.deepEqual([ke.complements[0].sansMontant, ke.totalComplements, ke.montantDu], [[], 0, 0]);
+      const kf = de(aout, s.KF);
+      assert.deepEqual(kf.complements.map(valeurs), [['2024-07', 'ARRETE', 600.004, 600, 500, 0, 100]]);
+      assert.deepEqual(kf.complements[0].lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]), [[s.TG.id, 1000.04, 100.004]]);
+      assert.deepEqual(kf.complements[0].sansMontant.map(sansMontant), [[s.TH.id, 'APRES_FIN_CONTRAT', 1000.02, 100.002, 100.01]], 'arrondi(R) > P : 200,01 − 100,00');
+      assert.deepEqual([kf.totalComplements, kf.montantDu], [100, 100]);
+      for (const qui of ['AD', 'DIR']) assert.deepEqual(await calcul('2024-08', auth(qui)), aout, `${qui} : même lecture`);
+      assert.deepEqual((await lireMes('2024-08', s.KF.auth)).commercial, kf, 'commercial : son complément, montant affiché compris');
+    });
+
     // Cadrage, § 3 : « au mois arrêté et dans un complément », calculé à la lecture « depuis les colonnes figées » (recalcul exact figé
     // du complément, montant par différence figé de l'affaire). Arrêté de 08-2024 : compléments figés égaux à la lecture indicative
     // (montant recalculé 5,00, 300,00, 150,01 ; montant affiché 5,01 et 0) ; en base, le recalcul exact figé garde ses décimales
@@ -696,19 +796,101 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await lireMes('2024-08', s.K7c.auth)).commercial.complements.map(valeurs), de(fige, s.K7c).complements.map(valeurs), 'commercial : relevé figé');
     });
 
+    // Audit des montants de #1110 : au relevé figé de 08-2024, le mois recalculé de Kp se relit sur le recalcul exact figé (250) :
+    // 250,00 €, égal à la lecture indicative. Écarte : la reconstruction depuis les colonnes figées du complément (300,00 €).
+    test('audit des montants, mois arrêté (08-2024) : complément nul par le plancher figé ; mois recalculé 250,00 € égal à la lecture indicative', async () => {
+      const fige = await calcul('2024-08');
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant];
+      assert.deepEqual(de(fige, s.Kp).complements.map(valeurs), s.aoutKp.complements.map(valeurs));
+      assert.deepEqual(de(fige, s.Kp).complements.map(valeurs), [['2024-07', 'ARRETE', 250, 250, 300, 0, 0]]);
+      assert.deepEqual(await complementFige('2024-08', s.Kp), [{ moisOrigine: '2024-07', recalcul: '250', arrete: '300.00', anterieurs: '0.00', montant: '0.00' }]);
+    });
+
+    // R-1110-1, mois arrêté 08-2024 (arrêté par le test précédent du même mois) : compléments de KE et KF figés égaux à la lecture
+    // indicative, montant affiché de TH compris (100,01), recalculé à la lecture sur les colonnes figées : recalcul exact 600,004,
+    // montant arrêté 500,00, compléments antérieurs 0, différence exacte de TH 100,002. Écarte : un montant affiché écrit en base ou
+    // recalculé sur les données du jour.
+    test('R-1110-1, mois arrêté (08-2024) : compléments de KE (0) et de KF (100,00 €) figés égaux à la lecture indicative ; TH affichée 100,01 € sur les colonnes figées (600,004 ; 500,00 ; 0 ; 100,002)', async () => {
+      const fige = await calcul('2024-08');
+      assert.equal(fige.statut, 'ARRETE');
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant, k.sansMontant.map(sansMontant)];
+      for (const compte of [s.KE, s.KF]) {
+        assert.deepEqual(de(fige, compte).complements.map(valeurs), de(s.aoutR1110, compte).complements.map(valeurs), `${compte.name} : figé = indicatif`);
+      }
+      assert.deepEqual(de(fige, s.KF).complements.map(valeurs), [['2024-07', 'ARRETE', 600.004, 600, 500, 0, 100, [[s.TH.id, 'APRES_FIN_CONTRAT', 1000.02, 100.002, 100.01]]]]);
+      assert.deepEqual(await complementFige('2024-08', s.KE), [{ moisOrigine: '2024-07', recalcul: '440', arrete: '500.00', anterieurs: '0.00', montant: '0.00' }]);
+      assert.deepEqual(await complementFige('2024-08', s.KF), [{ moisOrigine: '2024-07', recalcul: '600.004', arrete: '500.00', anterieurs: '0.00', montant: '100.00' }]);
+      assert.deepEqual((await ligneFigee(s.TH)).map((l) => [l.mois, l.source, l.moisOrigine, l.motif, l.difference]), [['2024-08', 'COMPLEMENT', '2024-07', 'APRES_FIN_CONTRAT', '100.002']]);
+    });
+
+    // R-1110-1, mois ouvert 09-2024, second complément de 07-2024, cas arrondi(R) < P :
+    //  - KE (exemple chiffré de l'avis, § 3.2 : « 100,00 € affichés, 40,00 € réellement dus si l'affaire était comptée ») : TE2, devis
+    //    de 1 000,00 € signé le 28-07, après la fin du contrat. R = 440,00 (EE et TE) ; P = 500,00 + 0 ; d = 100. Affiché :
+    //    max(0 ; max(0 ; 540,00 − 500,00) − max(0 ; 440,00 − 500,00)) = 40,00. Écarte : arrondi(R + d) − arrondi(R) sans P (100,00).
+    //  - KF, P avec les compléments déjà versés : TL, chantier sans devis clos le 15-07, vendu 1 000,00 €, achats 2 500,00 € (base
+    //    −1 500, perte tardive comptée) ; R = 10 % × (6 000,04 − 1 500) = 450,004 → 450,00 ; P = 500,00 + 100,00 = 600,00 ; complément
+    //    max(0 ; 450,00 − 600,00) = 0. TF, devis de 2 000,00 € signé le 29-07, après la fin du contrat : d = 200 ; affiché
+    //    max(0 ; 650,00 − 600,00) − max(0 ; 450,00 − 600,00) = 50,00. Écarte : sans P (650,00 − 450,00 = 200,00) ; P réduit au montant
+    //    arrêté, sans les compléments déjà versés (max(0 ; 650,00 − 500,00) − max(0 ; 450,00 − 500,00) = 150,00) ; le second plancher
+    //    omis (50,00 − (450,00 − 600,00) = 200,00).
+    // L'administrateur, le directeur et le commercial (KE, /mes-commissions) lisent les mêmes valeurs.
+    test('R-1110-1, mois ouvert (09-2024) : affaire après la fin du contrat dans un complément dont le recalcul est sous ce qui est déjà versé ; KE affichée 40,00 € et non 100,00 € (exemple de l’avis) ; KF affichée 50,00 €, déjà versé = montant arrêté 500,00 € + complément antérieur 100,00 €', async () => {
+      s.TE2 = await signee(s.KE, 'TE2', '2024-07-28', '1000');
+      s.TL = await close(s.KF, 'TL', '2024-07-15', '1000', '2500');
+      s.TF = await signee(s.KF, 'TF', '2024-07-29', '2000');
+      const sept = s.septR1110 = await calcul('2024-09');
+      assert.deepEqual([sept.statut, sept.premierJour, sept.dernierJour], ['OUVERT', '2024-09-01', '2024-09-30']);
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant];
+      const ke = de(sept, s.KE);
+      assert.deepEqual(ke.complements.map(valeurs), [['2024-07', 'ARRETE', 440, 440, 500, 0, 0]]);
+      assert.deepEqual(ke.complements[0].lignes, []);
+      assert.deepEqual(ke.complements[0].sansMontant.map(sansMontant), [[s.TE2.id, 'APRES_FIN_CONTRAT', 1000, 100, 40]], 'exemple de l’avis : 40,00, et non 100,00');
+      assert.deepEqual([ke.totalComplements, ke.montantDu], [0, 0]);
+      const kf = de(sept, s.KF);
+      assert.deepEqual(kf.complements.map(valeurs), [['2024-07', 'ARRETE', 450.004, 450, 500, 100, 0]]);
+      assert.deepEqual(kf.complements[0].lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]), [[s.TL.id, -1500, 0]]);
+      assert.deepEqual(kf.complements[0].sansMontant.map(sansMontant), [[s.TF.id, 'APRES_FIN_CONTRAT', 2000, 200, 50]], 'déjà versé 600,00 : 50,00, et non 200,00 ni 150,00');
+      assert.deepEqual([kf.totalComplements, kf.montantDu], [0, 0]);
+      for (const qui of ['AD', 'DIR']) assert.deepEqual(await calcul('2024-09', auth(qui)), sept, `${qui} : même lecture`);
+      assert.deepEqual((await lireMes('2024-09', s.KE.auth)).commercial, ke, 'commercial : son complément, montant affiché compris');
+    });
+
+    // R-1110-1, mois arrêté 09-2024 : la lecture figée recalcule le montant affiché sur les colonnes figées du complément (recalcul
+    // exact 440 et 450,004 ; montant arrêté 500,00 ; compléments antérieurs 0 et 100,00) et de l'affaire (différence exacte 100 et
+    // 200) : 40,00 et 50,00, comme au mois ouvert. Écarte : la lecture figée sans P (100,00 ; 200,00) ou avec le seul montant arrêté
+    // (150,00).
+    test('R-1110-1, mois arrêté (09-2024) : montants affichés recalculés sur les colonnes figées, égaux à la lecture indicative (KE 40,00 € ; KF 50,00 €)', async () => {
+      await ok(arreter('2024-09'), 201);
+      const fige = await calcul('2024-09');
+      assert.equal(fige.statut, 'ARRETE');
+      const valeurs = (k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantRecalcule, k.montantArreteOrigine, k.complementsAnterieurs, k.montant, k.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]), k.sansMontant.map(sansMontant)];
+      for (const compte of [s.KE, s.KF]) {
+        assert.deepEqual(de(fige, compte).complements.map(valeurs), de(s.septR1110, compte).complements.map(valeurs), `${compte.name} : figé = indicatif`);
+        assert.equal(de(fige, compte).montantDu, 0);
+      }
+      assert.deepEqual(de(fige, s.KE).complements.map(valeurs), [['2024-07', 'ARRETE', 440, 440, 500, 0, 0, [], [[s.TE2.id, 'APRES_FIN_CONTRAT', 1000, 100, 40]]]]);
+      assert.deepEqual(de(fige, s.KF).complements.map(valeurs), [['2024-07', 'ARRETE', 450.004, 450, 500, 100, 0, [[s.TL.id, -1500, 0]], [[s.TF.id, 'APRES_FIN_CONTRAT', 2000, 200, 50]]]]);
+      assert.deepEqual(await complementFige('2024-09', s.KE), [{ moisOrigine: '2024-07', recalcul: '440', arrete: '500.00', anterieurs: '0.00', montant: '0.00' }]);
+      assert.deepEqual(await complementFige('2024-09', s.KF), [{ moisOrigine: '2024-07', recalcul: '450.004', arrete: '500.00', anterieurs: '100.00', montant: '0.00' }]);
+      for (const [chantier, difference] of [[s.TE2, '100'], [s.TF, '200']]) {
+        assert.deepEqual((await ligneFigee(chantier)).map((l) => [l.mois, l.source, l.moisOrigine, l.motif, l.difference]), [['2024-09', 'COMPLEMENT', '2024-07', 'APRES_FIN_CONTRAT', difference]], chantier.nom);
+      }
+      assert.deepEqual((await lireMes('2024-09', s.KE.auth)).commercial.complements.map(valeurs), de(fige, s.KE).complements.map(valeurs), 'commercial : relevé figé');
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Jusqu'au mois du jour : « terminé » faux avec des arrêtés
     // ------------------------------------------------------------------------------------------------------------------
 
     // Cadrage, § 3 : « avec ses bornes et l'indication "terminé" » ; écran, point 6 : le bouton « Arrêter le mois » ne s'offre que sur
     // le prochain mois à arrêter « quand il est terminé ». Les mois sont arrêtés un par un, tant que la route les dit terminés, depuis
-    // 09-2024 : chaque fois, le mois rendu est celui qui suit le dernier arrêté, et l'arrêté est accepté. Le premier mois non terminé
+    // 10-2024 (09-2024 est arrêté par le test de R-1110-1) : chaque fois, le mois rendu est celui qui suit le dernier arrêté, et l'arrêté est accepté. Le premier mois non terminé
     // est le mois de commission du jour (sans coupure : le mois civil de la société), et son arrêté est refusé (409, « n'est pas
     // terminé », lendemain de son dernier jour en JJ-MM-AAAA), sans écriture. Écarte : un mois annoncé terminé que l'arrêté refuse ;
     // un mois non terminé annoncé avant le mois du jour ; un mois sauté.
     test('avec des arrêtés jusqu’au mois du jour : chaque mois terminé rendu est celui qui suit le dernier arrêté ; le mois du jour est rendu non terminé, et son arrêté est refusé (409) sans écriture', async () => {
       await horsDuPassageDeMinuit();
-      let attendu = '2024-09';
+      let attendu = '2024-10';
       let p = await prochain();
       for (let tour = 0; p.termine; tour += 1) {
         assert.ok(tour < 120, 'au plus 120 mois jusqu’au mois du jour');
