@@ -12,12 +12,12 @@ import { bornesMois, moisDecale, moisDuJour } from './moisCommission';
 //   va du lendemain du dernier jour arrêté au jour de coupure actuel de sa clé (lecture retenue, à corriger par Nelson si
 //   besoin : quand la clé du jour est déjà arrêtée, les jours restants vont à la clé suivante).
 // - Affaire tardive (§ 3) : affaire jamais figée dont le fait générateur, inchangé, tombe au plus tard le dernier jour arrêté ;
-//   elle est listée au premier mois ouvert, sans montant, en attendant le complément d'I-2b-2. « Inchangé » : le fait générateur
-//   figé par l'arrêté qui couvre son jour (le premier arrêté, pour un jour antérieur) est le réglage actuel ; sinon l'affaire
-//   compte au premier mois ouvert, sans complément (règle 2).
+//   elle est payée au premier mois ouvert par le complément de son mois d'origine (I-2b-2b, complements.ts). « Inchangé » :
+//   le fait générateur figé par l'arrêté qui couvre son jour (le premier arrêté, pour un jour antérieur) est le réglage actuel ;
+//   sinon l'affaire compte au premier mois ouvert, sans complément (règle 2).
 // ---------------------------------------------------------------------------
 
-export type ArreteResume = { mois: string; premierJour: string; dernierJour: string; faitGenerateur: FaitGenerateur };
+export type ArreteResume = { mois: string; premierJour: string; dernierJour: string; faitGenerateur: FaitGenerateur; jourCoupure: number | null };
 export type StatutMois = 'ARRETE' | 'REPUTE_ARRETE' | 'OUVERT';
 export const TARDIVE = 'TARDIVE' as const;
 // Verrou des arrêtés : exclusif pour un arrêté, partagé pour une prime de suivi ou une date de fin du contrat, qui lisent le
@@ -28,10 +28,13 @@ export const VERROU_ARRETES = 'commissions-arretes';
 export const METHODE_REPARTITION = 'Prorata des affaires positives, réponse de Nelson du 28-12-2026 à R-1096-1';
 // Intitulé d'un relevé arrêté (règle 9 du corps de #1080).
 export const INTITULE_RELEVE = 'Relevé de commissions : état préparatoire à la paie, ne vaut pas bulletin de paie';
-export const MENTION_REPUTE_ARRETE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont listées au premier mois ouvert.';
+export const MENTION_REPUTE_ARRETE = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé. Les affaires dont le fait générateur y tombe sont payées au premier mois ouvert par un complément.';
 
-export function resumeArrete(a: { mois: string; premierJour: Date; dernierJour: Date; faitGenerateur: string }): ArreteResume {
-  return { mois: a.mois, premierJour: dateSeuleEnJourCivil(a.premierJour), dernierJour: dateSeuleEnJourCivil(a.dernierJour), faitGenerateur: a.faitGenerateur as FaitGenerateur };
+export function resumeArrete(a: { mois: string; premierJour: Date; dernierJour: Date; faitGenerateur: string; jourCoupure: number | null }): ArreteResume {
+  return {
+    mois: a.mois, premierJour: dateSeuleEnJourCivil(a.premierJour), dernierJour: dateSeuleEnJourCivil(a.dernierJour), faitGenerateur: a.faitGenerateur as FaitGenerateur,
+    jourCoupure: a.jourCoupure,
+  };
 }
 
 // Lendemain d'un jour AAAA-MM-JJ.
@@ -72,6 +75,22 @@ export function moisDeLAffaire(jour: string, faitGenerateur: FaitGenerateur, jou
     return couvrant.faitGenerateur === faitGenerateur ? TARDIVE : ouvert;
   }
   return jour <= bornesMois(ouvert, jourCoupure).dernierJour ? ouvert : moisDuJour(jour, jourCoupure);
+}
+
+// Mois d'origine d'une affaire tardive (I-2b-2b) : le mois arrêté dont les bornes figées couvrent son jour ; avant le premier
+// arrêté, le mois réputé arrêté de ce jour selon la coupure figée du premier arrêté, et non la coupure actuelle, qu'un changement
+// ultérieur déplacerait (R-1102-1 de l'avis de l'expert-comptable sur #1102).
+export function moisOrigineTardive(jour: string, arretes: readonly ArreteResume[]): { mois: string; statut: 'ARRETE' | 'REPUTE_ARRETE' } {
+  const couvrant = arretes.find((a) => a.premierJour <= jour && jour <= a.dernierJour);
+  if (couvrant) return { mois: couvrant.mois, statut: 'ARRETE' };
+  const premier = arretes[0];
+  const mois = moisDuJour(jour, premier.jourCoupure);
+  return { mois: mois < premier.mois ? mois : moisDecale(premier.mois, -1), statut: 'REPUTE_ARRETE' };
+}
+
+// Bornes d'un mois réputé arrêté, selon la coupure figée du premier arrêté (R-1102-1).
+export function bornesMoisRepute(cle: string, arretes: readonly ArreteResume[]): { premierJour: string; dernierJour: string } {
+  return bornesMois(cle, arretes[0].jourCoupure);
 }
 
 // Dernier jour arrêté, ou null : une date de fin du contrat ou une prime de suivi n'y touche plus (§ 2.9).

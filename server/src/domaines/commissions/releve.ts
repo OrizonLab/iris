@@ -11,7 +11,8 @@ import { regularisationLue } from './regularisations';
 // 8145394636 ; réserve 3 du lot, R-I2-5, R-I2b-4, R-1100-1, R-1100-2 a). Écriture à l'arrêté (figerMois) et lecture
 // (lireReleveArrete), dans la forme de la lecture indicative (calcul.ts), plus l'arrêté, les poids, le détail de la base et
 // l'intitulé de la règle 9 ; montants bruts, sans la mention des montants indicatifs. Le masquage de la marge pour le
-// commercial (calculRoutes.ts) s'y applique de même.
+// commercial (calculRoutes.ts) s'y applique de même. Depuis I-2b-2b : compléments des affaires tardives figés sur le relevé qui
+// les paie, avec leurs affaires (lignes de source COMPLEMENT et leur mois d'origine) et leur recalcul (complements.ts).
 // ---------------------------------------------------------------------------
 
 type Client = Prisma.TransactionClient | typeof prisma;
@@ -21,7 +22,7 @@ const nombre = (v: Prisma.Decimal | string | number) => Number(v.toString());
 const colonneDate = (jour: string) => new Date(`${jour}T00:00:00.000Z`);
 
 export async function lireArretes(client: Client = prisma): Promise<ArreteResume[]> {
-  const arretes = await client.arreteCommission.findMany({ orderBy: { mois: 'asc' }, select: { mois: true, premierJour: true, dernierJour: true, faitGenerateur: true } });
+  const arretes = await client.arreteCommission.findMany({ orderBy: { mois: 'asc' }, select: { mois: true, premierJour: true, dernierJour: true, faitGenerateur: true, jourCoupure: true } });
   return arretes.map(resumeArrete);
 }
 
@@ -74,7 +75,7 @@ export async function figerMois(
           suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: texte(o.primeSuivi), marquageSuivi: marquages.get(c.compte.id) ?? null,
         } as Prisma.InputJsonValue,
         commissionExacte: decimal(exact.commission), totalExact: decimal(exact.totalExact), montantDu: decimal(c.montantDu),
-        totalRegularisations: decimal(c.totalRegularisations),
+        totalRegularisations: decimal(c.totalRegularisations), totalComplements: decimal(c.totalComplements),
       },
     });
     // Régularisations du mois ouvert (I-2b-2a), annulées comprises : figées sur ce relevé, telles quelles (déclencheur).
@@ -98,6 +99,28 @@ export async function figerMois(
         },
       });
     }
+    // Compléments (I-2b-2b) : le complément de chaque mois d'origine, puis ses affaires tardives, figées avec leur mois d'origine
+    // (elles ne comptent plus ailleurs, règle 2), y compris celles sans montant.
+    for (const k of c.complements) {
+      await tx.complementCommission.create({
+        data: {
+          releveId: releve.id, moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine, recalculExact: decimal(k.recalculExact),
+          montantArreteOrigine: decimal(k.montantArreteOrigine), complementsAnterieurs: decimal(k.complementsAnterieurs), montant: decimal(k.montant),
+        },
+      });
+      const origine = { source: 'COMPLEMENT', moisOrigine: k.moisOrigine };
+      for (const l of k.lignes) {
+        await tx.ligneArreteCommission.create({ data: { ...commun(l.affaire), ...origine, versionId: l.version.id, planNom: nomPlan.get(l.version.planId) ?? '', part: decimal(l.part) } });
+      }
+      for (const s of k.sansMontant) {
+        await tx.ligneArreteCommission.create({
+          data: {
+            ...commun(s.affaire), ...origine, versionId: s.version?.id ?? null, planNom: s.version ? (nomPlan.get(s.version.planId) ?? '') : null,
+            motifSansMontant: s.motif, montantParDifference: s.difference ? decimal(s.difference) : null,
+          },
+        });
+      }
+    }
   }
   return cree;
 }
@@ -114,6 +137,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
       commercial: { select: { actif: true } },
       lignes: { include: { version: { select: { id: true, dateEffet: true, planId: true } } }, orderBy: [{ jourFaitGenerateur: 'asc' }, { chantierNom: 'asc' }] },
       regularisations: { orderBy: [{ creeLe: 'asc' }, { id: 'asc' }] },
+      complements: { orderBy: { moisOrigine: 'asc' } },
     },
     orderBy: { commercialNom: 'asc' },
   });
@@ -130,14 +154,19 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
   const versionLue = (l: LigneFigee) => (l.version ? { id: l.version.id, dateEffet: dateSeuleEnJourCivil(l.version.dateEffet), plan: { id: l.version.planId, nom: l.planNom ?? '' } } : null);
   type VersionJson = { version: unknown; baseStandard: string; baseReduite: string; poidsStandard: string; poidsReduit: string; baremeStandardDuTotal: string; baremeReduitDuTotal: string; part: string; baremeStandard: unknown; baremeReduit: unknown };
   type ObjectifsJson = Record<string, unknown> & { objectifCaMensuel: string | null; primeObjectifCa: string; objectifMargeMensuel: string | null; primeObjectifMarge: string; primeSuiviAdministratif: string };
+  const comptee = (l: LigneFigee) => ({ ...ligneAffaire(l), version: versionLue(l)!, montantIndicatif: nombre(l.part!) });
+  const sansMontant = (l: LigneFigee) => ({
+    ...ligneAffaire(l), motif: l.motifSansMontant as 'SANS_PLAN' | 'APRES_FIN_CONTRAT', montantParDifference: l.montantParDifference === null ? null : nombre(l.montantParDifference),
+  });
   const commerciaux = releves.map((r) => {
     const o = r.objectifs as ObjectifsJson;
+    const duMois = r.lignes.filter((l) => l.source === 'MOIS');
     return {
       commercial: { id: r.commercialId, name: r.commercialNom, actif: r.commercial.actif },
       superAdmin: r.superAdmin,
       dateFinContrat: r.dateFinContrat ? dateSeuleEnJourCivil(r.dateFinContrat) : null,
-      lignes: r.lignes.filter((l) => l.part !== null).map((l) => ({ ...ligneAffaire(l), version: versionLue(l)!, montantIndicatif: nombre(l.part!) })),
-      sansMontant: r.lignes.filter((l) => l.part === null).map((l) => ({ ...ligneAffaire(l), motif: l.motifSansMontant as 'SANS_PLAN' | 'APRES_FIN_CONTRAT', montantParDifference: l.montantParDifference === null ? null : nombre(l.montantParDifference) })),
+      lignes: duMois.filter((l) => l.part !== null).map(comptee),
+      sansMontant: duMois.filter((l) => l.part === null).map(sansMontant),
       tardives: [],
       totaux: {
         baseStandard: nombre(r.baseStandard) as number | null, baseReduite: nombre(r.baseReduite) as number | null, chiffreAffaires: nombre(r.chiffreAffaires),
@@ -156,7 +185,17 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
         primeSuiviAdministratif: nombre(o.primeSuiviAdministratif),
       },
       commission: nombre(r.commissionExacte),
-      montantCalcule: nombre(r.montantDu.minus(r.totalRegularisations)),
+      montantCalcule: nombre(r.montantDu.minus(r.totalRegularisations).minus(r.totalComplements)),
+      complements: r.complements.map((k) => {
+        const siennes = r.lignes.filter((l) => l.source === 'COMPLEMENT' && l.moisOrigine === k.moisOrigine);
+        return {
+          moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine as 'ARRETE' | 'REPUTE_ARRETE', recalculExact: nombre(k.recalculExact),
+          montantArreteOrigine: nombre(k.montantArreteOrigine), complementsAnterieurs: nombre(k.complementsAnterieurs), montant: nombre(k.montant),
+          lignes: siennes.filter((l) => l.part !== null).map(comptee),
+          sansMontant: siennes.filter((l) => l.part === null).map(sansMontant),
+        };
+      }),
+      totalComplements: nombre(r.totalComplements),
       regularisations: r.regularisations.map(regularisationLue),
       totalRegularisations: nombre(r.totalRegularisations),
       montantDu: nombre(r.montantDu),
