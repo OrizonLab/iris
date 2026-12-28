@@ -74,6 +74,11 @@ Rapprocher ne modifie jamais une facture. Le prélèvement SEPA demanderait un `
 | `AttributionPlan` (**implémenté**, `AttributionPlanCommercial`, #1081 ; un plan ou aucun) | plan d'un commercial | commercial, plan, date d'effet. Un changement prend effet à cette date, sans rétroactivité. Un commercial sans attribution n'a pas de commission. |
 | `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement |
 
+**Déjà en place pour le calcul** (implémenté, non validé pour mise en service) :
+- `Devis.commercialId`, commercial du devis, repris au chantier à la conversion (I-1c, [#1087](https://github.com/OrizonLab/iris/pull/1087)) ;
+- `Chantier.premiereClotureLe`, jour de la première clôture, posé par la base et jamais modifié (I-2a-1, [#1089](https://github.com/OrizonLab/iris/pull/1089)) ;
+- `User.dateFinContrat`, fin du contrat d'un commercial, préavis compris (I-2a-1, #1089).
+
 Les données dont les commissions ont besoin existent dans le squelette :
 - le commercial du contrat et de l'affaire ;
 - la date de signature ;
@@ -88,8 +93,8 @@ Une commission « en développé » se calcule sur la somme des échéances pré
 
 - Le calcul d'augmentation proposé par défaut (indice de révision, et lequel, ou pourcentage fixe). **Décidé** : pourcentage paramétrable, sans indice (NK-16, 13-12-2026), « Prix en cours + %, centime proche » (21-12-2026) ; K-4b, implémenté ([#976](https://github.com/OrizonLab/iris/pull/976)).
 - Le périmètre de l'intégration Grenke : simulations seules, ou aussi les dossiers.
-- Le moment où le commercial doit être connu : dès le devis, si le fait générateur est la commande. *27-12-2026 : question posée à Nelson (I-1c, commercial sur le devis), en attente ([historique](HISTORIQUE-DECISIONS.md#question-posée-à-nelson-sur-i-1c-le-27-12-2026-en-attente)).*
-- La date qui compte pour un changement de plan non rétroactif : celle de la commande ou celle du fait générateur. **Répondu le 27-12-2026** : la commande (Q-I-2, « Celui du jour de la commande », plan en vigueur à la signature du devis ; [historique](HISTORIQUE-DECISIONS.md#décisions-du-27-12-2026-sur-le-lot-i-plan-commercial)) ; calcul non implémenté (I-2).
+- Le moment où le commercial doit être connu : dès le devis, si le fait générateur est la commande. **Répondu le 27-12-2026** (I-1c, « Oui, obligatoire pour signer » ; [historique](HISTORIQUE-DECISIONS.md#décisions-du-27-12-2026-au-soir-sur-le-commercial-du-devis-et-le-calcul-des-commissions-i-1c-q-i-13-à-q-i-20)) : commercial du devis, obligatoire pour signer par un réglage activé par défaut, implémenté ([#1087](https://github.com/OrizonLab/iris/pull/1087)).
+- La date qui compte pour un changement de plan non rétroactif : celle de la commande ou celle du fait générateur. **Répondu le 27-12-2026** : la commande (Q-I-2, « Celui du jour de la commande », plan en vigueur à la signature du devis ; [historique](HISTORIQUE-DECISIONS.md#décisions-du-27-12-2026-sur-le-lot-i-plan-commercial)) ; calcul non implémenté (I-2a-2).
 - Le jour de coupure du mois de rattachement : réglage général ou par plan, et rattachement d'un fait générateur survenu le jour même. **Répondu le 27-12-2026** : un seul jour pour la société (Q-I-3) ; jusqu'au jour inclus, le mois (option A de la carte, au [cadrage #1080](https://github.com/OrizonLab/iris/issues/1080)).
 - L'acompte constaté sur le devis (`Devis.acompteMontant`, `acompteRecuLe`), rattaché à aucune facture : comment il entre dans le reste dû, et à quel moment une affaire devient « encaissée » pour la commission.
 - Un seul `echeanceId` par facture empêche de regrouper plusieurs échéances d'un client sur une même facture ; l'articulation avec `Facture.contratMaintenanceId`, qui existe déjà, est à préciser.
