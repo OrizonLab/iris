@@ -33,7 +33,9 @@ export const REFUS_REGULARISATION_MONTANT = 'Montant invalide : un montant non n
 export const REFUS_REGULARISATION_MOTIF = 'Le motif est obligatoire (500 caractères au plus).';
 export const REFUS_REGULARISATION_JOUR = 'La date de la régularisation est attendue au format JJ-MM-AAAA, au plus tard aujourd\'hui.';
 export const REFUS_REGULARISATION_CHANTIER = 'Chantier introuvable.';
-export const REFUS_REGULARISATION_MOIS_ORIGINE = 'Le mois d\'origine est un mois arrêté ou réputé arrêté (« AAAA-MM »).';
+// Sans format écrit (cadrage d'I-3, version 2, I-3b : l'écran affiche les mois en MM-AAAA et contrôle sa propre saisie ; l'API
+// attend la clé AAAA-MM).
+export const REFUS_REGULARISATION_MOIS_ORIGINE = 'Le mois d\'origine doit être un mois arrêté ou réputé arrêté.';
 export const REFUS_REGULARISATION_FIGEE = 'Cette régularisation est figée par l\'arrêté de son mois : elle ne s\'annule plus.';
 export const REFUS_REGULARISATION_DEJA_ANNULEE = 'Cette régularisation est déjà annulée.';
 export const REGULARISATION_INTROUVABLE = 'Régularisation introuvable.';

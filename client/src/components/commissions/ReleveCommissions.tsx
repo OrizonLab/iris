@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
-import { formatCompanyDateTime, jourFrancais } from '../../lib/dateFormatting';
 import { fmtEuroCentime } from '../../lib/formats';
-import {
-  TEXTE_MONTANT_DU_NEGATIF, aRegularisationNegative, libelleMois, texteComplement, texteDateFin, type ReleveCommercial, type StatutMoisCommission,
-} from '../../lib/commissions';
+import { TEXTE_MONTANT_DU_NEGATIF, texteComplement, texteDateFin, type ReleveCommercial, type StatutMoisCommission } from '../../lib/commissions';
 import { AffairesComptees, AffairesSansMontant } from './AffairesCommissions';
+import { type EditionRegularisations, RegularisationsReleve } from './RegularisationsReleve';
 
 // Relevé de commissions d'un commercial pour un mois (lot (i), sous-lot I-3a ; cadrage d'I-3, version 2, #1080) : affaires
 // comptées et sans montant, objectifs et primes, compléments des affaires tardives, régularisations en lecture, montant dû.
@@ -16,6 +14,8 @@ type Props = {
   noteRegularisationNegative?: string;
   // Case de la prime de suivi (B2 du contrôle de cohérence), rendue par la page de l'administration au mois ouvert.
   actionSuivi?: ReactNode;
+  // Saisie et annulation des régularisations (I-3b), pour le super administrateur au mois ouvert.
+  edition?: EditionRegularisations;
 };
 
 const ouiNon = (v: boolean) => (v ? 'oui' : 'non');
@@ -29,7 +29,7 @@ function Total({ libelle, montant, fort }: { libelle: string; montant: number; f
   );
 }
 
-export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi }: Props) {
+export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition }: Props) {
   const o = releve.objectifs;
   const rien = !releve.lignes.length && !releve.sansMontant.length && !releve.complements.length;
   return (
@@ -73,25 +73,7 @@ export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit,
         </>
       )}
 
-      {releve.regularisations.length > 0 && (
-        <>
-          <Titre>Régularisations</Titre>
-          <ul className="space-y-1">
-            {releve.regularisations.map((g) => (
-              <li key={g.id} className={g.annulation ? 'text-gray-400' : 'text-gray-700'}>
-                <span className="whitespace-nowrap font-semibold">{fmtEuroCentime(g.montant)}</span> le {jourFrancais(g.jour)} : {g.motif}
-                {g.moisOrigine && <> (mois d’origine {libelleMois(g.moisOrigine)})</>}
-                {g.chantier && <> ; chantier {g.chantier.nom}</>}
-                <span className="text-xs text-gray-400"> ; saisie par {g.auteur} le {formatCompanyDateTime(g.creeLe, fuseau)}</span>
-                {g.annulation && <div className="text-xs">Annulée par {g.annulation.par} le {formatCompanyDateTime(g.annulation.le, fuseau)} : {g.annulation.motif}</div>}
-              </li>
-            ))}
-          </ul>
-          {noteRegularisationNegative && aRegularisationNegative(releve) && (
-            <p role="note" className="text-xs text-gray-500 mt-2">{noteRegularisationNegative}</p>
-          )}
-        </>
-      )}
+      <RegularisationsReleve releve={releve} fuseau={fuseau} note={noteRegularisationNegative} edition={edition} />
 
       <Titre>Montant dû</Titre>
       <div className="max-w-md">

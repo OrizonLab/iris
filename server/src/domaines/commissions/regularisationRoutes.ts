@@ -24,14 +24,15 @@ import { lireArretes } from './releve';
 // ---------------------------------------------------------------------------
 // Routes des régularisations motivées (lot (i), sous-lot I-2b-2a ; cadrage d'I-2b, version 3, § 3.11 et § 5, et version 4,
 // § 2, #1080, commentaires 8145394636 et 8149529018). En session seulement : aucune clé d'intégration, aucune route /api/v1,
-// aucun écran avant I-3b.
+// écran « Commissions » depuis I-3b (saisie et annulation au relevé du mois ouvert).
 // - GET /api/commissions/regularisations[?commercialId=] : l'administration (super administrateur, administrateur, directeur ;
 //   droit cible remuneration.consulter), toutes les régularisations, figées ou non, avec leur mois et les aides (AIDES_REGULARISATION).
 // - POST /api/commissions/regularisations : le super administrateur (droit cible remuneration.modifier) saisit une régularisation
 //   pour un commercial, jamais pour lui-même (M13) ; elle va au mois ouvert. Une régularisation négative qui rend négatif le
 //   montant dû calculé à ce jour est acceptée, avec une alerte (l'arrêté du mois sera refusé s'il le reste : Q-I-21).
 // - POST /api/commissions/regularisations/:id/annulation : le super administrateur annule, une fois et avec un motif, une
-//   régularisation non figée qui ne le concerne pas.
+//   régularisation non figée qui ne le concerne pas. Depuis I-3b : l'annulation d'une régularisation positive qui rend négatif le
+//   montant dû calculé à ce jour rend la même alerte que la saisie (R-1104-3 c).
 // Journal REMUNERATION, actions REGULARISATION et ANNULATION_REGULARISATION. Verrou partagé des arrêtés : ni la saisie ni
 // l'annulation ne croisent un arrêté.
 // ---------------------------------------------------------------------------
@@ -50,6 +51,21 @@ async function lireCommercial(tx: Prisma.TransactionClient, id: unknown) {
   if (!compte) throw new RefusRegularisation(400, REFUS_REGULARISATION_COMMERCIAL);
   if (!isCommercialLike(compte) && !compte._count.plansCommerciaux && !compte._count.relevesCommission) throw new RefusRegularisation(400, REFUS_REGULARISATION_COMMERCIAL);
   return compte;
+}
+
+// Alerte (choix par défaut, à confirmer) : montant dû du mois ouvert calculé à ce jour, après l'écriture, négatif (Q-I-21 : l'arrêté
+// sera refusé s'il le reste). L'écriture est déjà faite : un échec de ce calcul rend une alerte nulle, jamais une erreur.
+async function alerteMontantNegatif(ouvert: string | null, arretes: Awaited<ReturnType<typeof lireArretes>>, commercialId: string, nom: string): Promise<string | null> {
+  if (!ouvert) return null;
+  try {
+    const mois = await calculerMoisExact(ouvert, arretes, { commercialId });
+    const du = mois.commerciaux.find((c) => c.compte.id === commercialId)?.montantDu;
+    return du && du.isNegative()
+      ? `Le montant dû de ${nom} pour le mois ${libelleMois(ouvert)} est négatif à ce jour (${montantSigne(du)}) : l'arrêté de ce mois sera refusé s'il le reste.`
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function enregistrerRoutesRegularisationsCommissions(app: Express): void {
@@ -113,21 +129,11 @@ export function enregistrerRoutesRegularisationsCommissions(app: Express): void 
         return { cree, ouvert, arretes };
       });
 
-      // Alerte (choix par défaut, à confirmer) : montant dû du mois ouvert calculé à ce jour, régularisation comprise, négatif.
-      // La régularisation est déjà enregistrée : un échec de ce calcul rend une alerte nulle, jamais une erreur (qui ferait
+      // Alerte à la saisie d'une régularisation négative (la régularisation est déjà enregistrée : jamais une erreur, qui ferait
       // ressaisir la régularisation).
-      let alerte: string | null = null;
-      if (montant.isNegative()) {
-        try {
-          const mois = await calculerMoisExact(resultat.ouvert, resultat.arretes, { commercialId: resultat.cree.commercialId });
-          const du = mois.commerciaux.find((c) => c.compte.id === resultat.cree.commercialId)?.montantDu;
-          if (du && du.isNegative()) {
-            alerte = `Le montant dû de ${resultat.cree.commercialNom} pour le mois ${libelleMois(resultat.ouvert)} est négatif à ce jour (${montantSigne(du)}) : l'arrêté de ce mois sera refusé s'il le reste.`;
-          }
-        } catch {
-          alerte = null;
-        }
-      }
+      const alerte = montant.isNegative()
+        ? await alerteMontantNegatif(resultat.ouvert, resultat.arretes, resultat.cree.commercialId, resultat.cree.commercialNom)
+        : null;
       res.status(201).json({ regularisation: { ...regularisationLue(resultat.cree), mois: resultat.ouvert }, alerte, aides: AIDES_REGULARISATION });
     } catch (error) {
       if (error instanceof RefusRegularisation) return res.status(error.statut).json({ error: error.message });
@@ -154,15 +160,21 @@ export function enregistrerRoutesRegularisationsCommissions(app: Express): void 
         if (count !== 1) throw new RefusRegularisation(409, REFUS_REGULARISATION_DEJA_ANNULEE);
         const apres = await tx.regularisationCommission.findUniqueOrThrow({ where: { id: avant.id } });
         const commercial = await tx.user.findUnique({ where: { id: avant.commercialId }, select: { role: true } });
-        const ouvert = moisOuvert(await lireArretes(tx));
+        const arretes = await lireArretes(tx);
+        const ouvert = moisOuvert(arretes);
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'ANNULATION_REGULARISATION', cibleId: avant.commercialId, cibleLibelle: avant.commercialNom,
           detail: `Annulation de la régularisation de ${montantSigne(avant.montant)} du ${jj(dateSeuleEnJourCivil(apres.jour))}${ouvert ? ` (mois ${libelleMois(ouvert)})` : ''}`,
           concerneSuperAdmin: isSuperAdminRole(commercial?.role),
         });
-        return { apres, ouvert };
+        return { apres, ouvert, arretes };
       });
-      res.json({ regularisation: { ...regularisationLue(resultat.apres), mois: resultat.ouvert } });
+      // Alerte aussi à l'annulation d'une régularisation positive qui rend négatif le montant dû du mois ouvert (R-1104-3 (c) de
+      // l'avis de l'expert-comptable sur #1104 ; I-3b, cadrage d'I-3, version 2, #1080).
+      const alerte = resultat.apres.montant.isNegative()
+        ? null
+        : await alerteMontantNegatif(resultat.ouvert, resultat.arretes, resultat.apres.commercialId, resultat.apres.commercialNom);
+      res.json({ regularisation: { ...regularisationLue(resultat.apres), mois: resultat.ouvert }, alerte });
     } catch (error) {
       if (error instanceof RefusRegularisation) return res.status(error.statut).json({ error: error.message });
       res.status(500).json({ error: 'Annulation de la régularisation impossible.' });
