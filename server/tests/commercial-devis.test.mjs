@@ -31,6 +31,10 @@
 //  - réglage (super administrateur seul, journal REMUNERATION, 400) ; lecture par une clé devis:read ; suppression d'un compte
 //    nommé sur un devis refusée.
 // Aucun montant n'est calculé par ce lot : le commercial du devis n'entre dans aucun total.
+// Depuis le périmètre des devis d'un commercial (réponse de Nelson du 28-12-2026, « Non, ses devis et ceux sans commercial » ;
+// #1080, prouvé par perimetre-devis-commercial.test.mjs), un commercial ne modifie, ne révise ni ne convertit plus le devis d'un
+// autre commercial (403, REFUS.perimetre) : les tests de la modification, de la révision et de la conversion par un commercial
+// suivent cette règle.
 //
 // Fichier propre au lot, avec sa base jetable copiée du modèle migré (aides/base-modele.mjs), puis supprimée : les fichiers qui ne
 // portent pas sur I-1c désactivent ce réglage dans leur préparation (aides/commercial-devis.mjs) ; aucun ne l'active sur la base
@@ -51,6 +55,8 @@ const REFUS = {
   cle: 'Une clé d’intégration ne choisit pas le commercial d’un devis : il se choisit en session, par un compte qui écrit les devis.',
   luiMeme: 'Un commercial ne choisit que lui-même comme commercial d’un devis ; l’administration, la direction, le comptable et les assistantes choisissent tout commercial actif.',
   dUnAutre: 'Ce devis porte un autre commercial : seuls l’administration, la direction, le comptable et les assistantes le changent.',
+  // Périmètre des devis d'un commercial (#1080, REFUS_DEVIS_D_UN_AUTRE_COMMERCIAL), contrôlé avant la règle du choix.
+  perimetre: 'Ce devis porte un autre commercial : un commercial ne modifie, ne révise, n’envoie, ne signe, ne change le statut et ne convertit que ses devis et ceux sans commercial.',
   inconnu: 'Commercial introuvable ou désactivé : choisissez un commercial actif.',
   invalide: 'Commercial du devis invalide.',
   signatureSans: 'Choisissez le commercial du devis avant de le faire signer : la société l’exige (réglage des commissions).',
@@ -433,19 +439,24 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Règle du lot (choix par défaut, à confirmer, « le plus restrictif ») : « il ne retire ni ne remplace le commercial qu'un
-    // autre compte a choisi (403) ». Écarte : un commercial qui se met à la place d'un autre, ou le retire ; un refus de tout
-    // envoi du formulaire (l'écran renvoie la valeur inchangée) ; un refus de modifier le reste du devis.
-    test('modification par un commercial d’un devis qui porte le commercial choisi par un autre compte : ni le retirer ni le remplacer (403, sans écriture) ; le renvoyer à l’identique ou omettre la clé est admis, sans entrée au journal ; un autre commercial sur un devis sans commercial : 403', async () => {
+    // autre compte a choisi (403) ». Depuis le périmètre des devis d'un commercial (réponse de Nelson du 28-12-2026, « Non, ses
+    // devis et ceux sans commercial » ; #1080, perimetre-devis-commercial.test.mjs), le devis d'un autre commercial n'est plus
+    // modifiable du tout par un commercial : le renvoi à l'identique et l'omission de la clé, admis jusqu'ici, sont refusés au
+    // message du périmètre, contrôlé avant la règle du choix (REFUS.dUnAutre, gardée en défense, n'est plus atteinte). Écarte : un
+    // commercial qui se met à la place d'un autre, le retire ou modifie le reste de son devis ; un refus de tout envoi du formulaire
+    // sur son propre devis (l'écran renvoie la valeur inchangée).
+    test('modification par un commercial d’un devis qui porte le commercial choisi par un autre compte : refusée en 403 au message du périmètre des devis (#1080), sans écriture, qu’il retire, remplace, renvoie à l’identique ou omette le commercial ; sur son propre devis, le renvoyer à l’identique ou omettre la clé est admis, sans entrée au journal ; nommer un autre commercial sur un devis sans commercial ou sur le sien : 403 (règle d’I-1c)', async () => {
       const d = await devisAvec(comptes.COM2);
-      for (const [quoi, valeur] of [['se mettre à la place', comptes.COM.id], ['retirer (null)', null], ['retirer (vide)', ''], ['un troisième', comptes['AD-COM'].id]]) {
-        await sansEcriture(() => modifier(d.id, { commercialId: valeur }, auth('COM')), 403, REFUS.dUnAutre, `COM, ${quoi}`);
+      for (const [quoi, corps] of [['se mettre à la place', { commercialId: comptes.COM.id }], ['retirer (null)', { commercialId: null }], ['retirer (vide)', { commercialId: '' }],
+        ['un troisième', { commercialId: comptes['AD-COM'].id }], ['à l’identique', { commercialId: comptes.COM2.id }], ['sans la clé', {}]]) {
+        await sansEcriture(() => modifier(d.id, corps, auth('COM')), 403, REFUS.perimetre, `COM, ${quoi}`);
       }
-      await modifie(() => modifier(d.id, { commercialId: comptes.COM2.id }, auth('COM')), 'COM renvoie le commercial à l’identique', d.id, { journalise: false });
-      await modifie(() => modifier(d.id, {}, auth('COM')), 'COM modifie sans la clé', d.id, { journalise: false });
       assert.equal(await commercialEnBase(d.id), comptes.COM2.id, 'commercial inchangé');
+      const sien = await devisAvec(comptes.COM);
+      await modifie(() => modifier(sien.id, { commercialId: comptes.COM.id }, auth('COM')), 'COM renvoie son commercial à l’identique', sien.id, { journalise: false });
+      await modifie(() => modifier(sien.id, {}, auth('COM')), 'COM modifie son devis sans la clé', sien.id, { journalise: false });
       const sans = await devisAvec();
       await sansEcriture(() => modifier(sans.id, { commercialId: comptes.COM2.id }, auth('COM')), 403, REFUS.luiMeme, 'COM choisit un autre sur un devis sans commercial');
-      const sien = await devisAvec(comptes.COM);
       await sansEcriture(() => modifier(sien.id, { commercialId: comptes.COM2.id }, auth('COM')), 403, REFUS.luiMeme, 'COM se remplace par un autre');
     });
 
@@ -505,14 +516,22 @@ if (!TEST_DATABASE_URL) {
     // ------------------------------------------------------------------------------------------------------------------
 
     // Règle du lot : « révision : copie le commercial » (« même désactivé depuis : il se change sur la révision brouillon »,
-    // routes.ts). Écarte : une révision sans commercial, ou qui prendrait le commercial auteur ; une révision qui se signerait avec
+    // routes.ts). Depuis le périmètre des devis d'un commercial (#1080), un commercial ne révise plus le devis d'un autre (403) :
+    // la copie (et non le commercial auteur) se prouve alors sur un devis signé sans commercial, réglage désactivé le temps de sa
+    // signature. Écarte : une révision sans commercial, ou qui prendrait le commercial auteur ; une révision qui se signerait avec
     // un commercial désactivé ; une entrée de journal à la création de la révision.
-    test('révision d’un devis signé : la révision brouillon reprend son commercial, même désactivé depuis ; elle ne se signe pas tant qu’il l’est (409, sans écriture) ; un commercial ne le change pas, l’administration le remplace (entrée au journal de la révision), puis la révision se signe', async () => {
+    test('révision d’un devis signé : la révision brouillon reprend son commercial (aucun pour un devis signé sans commercial, et non le commercial qui révise), même désactivé depuis ; un commercial ne révise pas le devis d’un autre (403, #1080) ; elle ne se signe pas tant qu’il l’est (409, sans écriture) ; un commercial ne le change pas, l’administration le remplace (entrée au journal de la révision), puis la révision se signe', async () => {
       const partant = await nouveauCommercial('COM-REVISION');
       const signe = await devisSigne(partant);
-      const actif = await ok(reviser(signe.id, auth('COM')), 201);
-      assert.deepEqual([actif.version, actif.commercialId, actif.commercial], [2, partant.id, resume(partant)], 'révision par un commercial : même commercial (et non le commercial auteur)');
+      await sansEcriture(() => reviser(signe.id, auth('COM')), 403, REFUS.perimetre, 'un commercial ne révise pas le devis d’un autre');
+      const actif = await ok(reviser(signe.id, partant.auth), 201);
+      assert.deepEqual([actif.version, actif.commercialId, actif.commercial], [2, partant.id, resume(partant)], 'révision par son commercial : même commercial');
       assert.deepEqual(await journal(actif.id), [], 'aucune entrée à la création de la révision');
+      const sansCommercial = await devisAvec();
+      await reglerObligatoire(false);
+      try { await ok(signer(sansCommercial.id), 201); } finally { await reglerObligatoire(true); }
+      const copie = await ok(reviser(sansCommercial.id, auth('COM')), 201);
+      assert.deepEqual([copie.version, copie.commercialId, copie.commercial], [2, null, null], 'révision par un commercial d’un devis signé sans commercial : aucun (et non le commercial auteur)');
 
       const signe2 = await devisSigne(partant);
       await desactiver(partant);
@@ -520,7 +539,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(revision.commercialId, partant.id, 'commercial désactivé copié');
       assert.equal(await commercialEnBase(revision.id), partant.id);
       await sansEcriture(() => signer(revision.id), 409, REFUS.signatureInactif, 'révision au commercial désactivé');
-      await sansEcriture(() => modifier(revision.id, { commercialId: comptes.COM.id }, auth('COM')), 403, REFUS.dUnAutre, 'un commercial ne remplace pas le commercial copié');
+      await sansEcriture(() => modifier(revision.id, { commercialId: comptes.COM.id }, auth('COM')), 403, REFUS.perimetre, 'un commercial ne remplace pas le commercial copié');
       const remplacement = await modifie(() => modifier(revision.id, { commercialId: comptes.COM2.id }, auth('AC')), 'AC remplace le commercial désactivé', revision.id, { journalise: true });
       assert.deepEqual(contenu(remplacement.entree), attendue(revision.id, comptes.AC, partant, comptes.COM2));
       await ok(signer(revision.id), 201);
@@ -564,17 +583,26 @@ if (!TEST_DATABASE_URL) {
     // Règle du lot : « conversion en chantier : commercial du chantier = choix de l'administration ou de l'assistante technique à
     // l'ouverture s'il est envoyé, sinon celui du devis (même désactivé depuis) ». Écarte : un chantier sans commercial (comportement
     // d'avant le lot pour une conversion sans choix) ; le devis qui l'emporterait sur le choix fait à l'ouverture ; un commercial
-    // désactivé écarté à la conversion ; une clé ou un commercial qui convertit et perd le commercial du devis.
-    test('conversion en chantier : le chantier reprend le commercial du devis (même désactivé depuis la signature), sans choix ; le choix de l’administration ou de l’assistante technique à l’ouverture l’emporte ; un commercial ou une clé d’intégration qui convertit sans choix donne celui du devis', async () => {
+    // désactivé écarté à la conversion ; une clé ou un commercial qui convertit et perd le commercial du devis. Depuis le périmètre
+    // des devis d'un commercial (#1080), un commercial ne convertit plus le devis d'un autre (403) : qu'il ne donne pas son nom au
+    // chantier se prouve sur un devis signé sans commercial (réglage désactivé le temps de sa signature).
+    test('conversion en chantier : le chantier reprend le commercial du devis (même désactivé depuis la signature), sans choix ; le choix de l’administration ou de l’assistante technique à l’ouverture l’emporte ; un commercial qui convertit son devis, ou une clé d’intégration sans choix, donne celui du devis ; un commercial qui convertit un devis signé sans commercial n’y met pas le sien ; il ne convertit pas le devis d’un autre (403, #1080)', async () => {
       const chantierDe = async (devisId) => {
         const [conversion] = await prisma.devisConversion.findMany({ where: { devisId, cibleType: 'CHANTIER' } });
         return prisma.chantier.findUniqueOrThrow({ where: { id: conversion.cibleId } });
       };
-      for (const [quoi, enTete, porte] of [['AD', auth('AD'), '/api'], ['COM', auth('COM'), '/api'], ['clé devis:write', cles.ecriture, '/api/v1']]) {
+      for (const [quoi, enTete, porte] of [['AD', auth('AD'), '/api'], ['COM2, son devis', auth('COM2'), '/api'], ['clé devis:write', cles.ecriture, '/api/v1']]) {
         const signe = await devisSigne(comptes.COM2);
         await ok(convertir(signe.id, {}, enTete, porte), 201);
         assert.equal((await chantierDe(signe.id)).commercialId, comptes.COM2.id, `${quoi} sans choix : commercial du devis`);
       }
+      const dUnAutre = await devisSigne(comptes.COM2);
+      await sansEcriture(() => convertir(dUnAutre.id, {}, auth('COM')), 403, REFUS.perimetre, 'un commercial ne convertit pas le devis d’un autre');
+      const sansCommercial = await devisAvec();
+      await reglerObligatoire(false);
+      try { await ok(signer(sansCommercial.id), 201); } finally { await reglerObligatoire(true); }
+      await ok(convertir(sansCommercial.id, {}, auth('COM')), 201);
+      assert.equal((await chantierDe(sansCommercial.id)).commercialId, null, 'devis signé sans commercial converti par un commercial : aucun (et non lui)');
       for (const [quoi, cle] of [['AD', 'AD'], ['AT', 'AT'], ['SA', 'SA']]) {
         const signe = await devisSigne(comptes.COM2);
         await ok(convertir(signe.id, { commercialId: comptes['AD-COM'].id }, auth(cle)), 201);
