@@ -475,8 +475,10 @@ if (!TEST_DATABASE_URL) {
       // /api/commissions/arretes (sous-lot I-2b-1, #1080 : liste des arrêtés par l'administration, arrêté d'un mois par le super
       // administrateur seul, session seulement, aucune route /api/v1), plus GET et POST /api/commissions/regularisations et POST
       // /api/commissions/regularisations/:id/annulation (sous-lot I-2b-2a, #1080 : liste des régularisations par l'administration,
-      // saisie et annulation par le super administrateur seul, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 289, 'routes de session de la table de D1a-1');
+      // saisie et annulation par le super administrateur seul, session seulement, aucune route /api/v1), plus GET
+      // /api/commissions/prochain-arrete (sous-lot I-3a, #1080 : prochain mois à arrêter, lu par l'administration pour l'écran des
+      // commissions, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 290, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

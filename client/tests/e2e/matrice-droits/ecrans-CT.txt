@@ -29,6 +29,7 @@ CT | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessible
 CT | route /clients | — | défaut | menu « Référentiels › Clients » ; accessible
 CT | route /clients/:id | client | défaut | hors menu ; accessible
 CT | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+CT | route /commissions | — | défaut | hors menu ; redirigée vers /
 CT | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 CT | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 CT | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

@@ -31,6 +31,7 @@ AT | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessible
 AT | route /clients | — | défaut | menu « Référentiels › Clients » ; accessible
 AT | route /clients/:id | client | défaut | hors menu ; accessible
 AT | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+AT | route /commissions | — | défaut | hors menu ; redirigée vers /
 AT | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 AT | route /contrats-maintenance | — | défaut | menu « Interventions › Contrats de maintenance » ; accessible
 AT | route /contrats-recurrents | — | défaut | menu « Interventions › Contrats récurrents » ; accessible

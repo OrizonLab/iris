@@ -478,7 +478,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(k1.tardives, [{ chantierId: s.Trep.id, chantier: s.Trep.nom, commercialId: s.K1.id, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2024-08-25', moisOrigine: '2024-08' }]);
       assert.deepEqual([k1.lignes, k1.totaux.baseStandard, k1.totaux.chiffreAffaires, k1.montantCalcule], [[], 0, 0, 0], 'l’affaire tardive reste hors des totaux du mois');
       assert.deepEqual(k1.complements, [{
-        moisOrigine: '2024-08', statutOrigine: 'REPUTE_ARRETE', recalculExact: 150, montantArreteOrigine: 0, complementsAnterieurs: 0, montant: 150,
+        moisOrigine: '2024-08', statutOrigine: 'REPUTE_ARRETE', recalculExact: 150, montantRecalcule: 150, montantArreteOrigine: 0, complementsAnterieurs: 0, montant: 150,
         lignes: [ligneCA(s.Trep, '2024-08-25', 3000, s.P1.lues[0], 150)], sansMontant: [],
       }]);
       assert.deepEqual([k1.totalComplements, k1.montantDu], [150, 150]);

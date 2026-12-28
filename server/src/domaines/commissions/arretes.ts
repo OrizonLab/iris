@@ -101,3 +101,11 @@ export function dernierJourArrete(arretes: readonly ArreteResume[]): string | nu
 export function dernierMoisArrete(arretes: readonly ArreteResume[]): string | null {
   return dernier(arretes)?.mois ?? null;
 }
+
+// Mois de transition (R-1102-4 (d) de l'avis de l'expert-comptable sur #1102 ; Q-I-19, « Mois ajusté, objectifs entiers ») :
+// bornes, ouvertes ou figées, qui diffèrent de celles de la clé selon le jour de coupure du mois (actuel, ou figé par son
+// arrêté) ; c'est le premier mois ouvert après un changement du jour de coupure, puis son relevé figé.
+export function moisDeTransition(cle: string, bornes: { premierJour: string; dernierJour: string }, jourCoupure: number | null): boolean {
+  const normales = bornesMois(cle, jourCoupure);
+  return normales.premierJour !== bornes.premierJour || normales.dernierJour !== bornes.dernierJour;
+}

@@ -5,7 +5,7 @@ import { getCurrentUser } from '../roles';
 import { PlansCommerciauxListe } from './PlansCommerciauxListe';
 import { PlansCommerciauxAttributions } from './PlansCommerciauxAttributions';
 import {
-  LIBELLES_FAIT_GENERATEUR, TEXTE_SANS_CALCUL, alertesFaitGenerateur, type AttributionPlan, type PlanCommercial, type ReglagesCommissions,
+  LIBELLES_FAIT_GENERATEUR, alertesFaitGenerateur, type AttributionPlan, type PlanCommercial, type ReglagesCommissions,
 } from '../lib/plansCommerciaux';
 
 // Onglet « Plans commerciaux » d'Administration (lot (i), sous-lot I-1b ; cadrage sur #1080, version 2). Ouvert à
@@ -98,7 +98,7 @@ export function PlansCommerciaux({ isSuper }: { isSuper: boolean }) {
   if (!donnees) return <p className="text-sm text-gray-400">Chargement…</p>;
   return (
     <div>
-      <p role="note" className="text-sm text-muted mb-4">{TEXTE_SANS_CALCUL}</p>
+      {/* Calcul des commissions disponible depuis I-3a (page « Commissions ») : le texte transitoire d'I-1b n'est plus affiché ici. */}
       {erreur && <p role="alert" className="text-sm text-red-600 mb-3">{erreur}</p>}
       <Reglages reglages={donnees.reglages} isSuper={isSuper} recharger={recharger} />
       <PlansCommerciauxListe plans={donnees.plans} jour={donnees.jour} isSuper={isSuper} libelleBaremeReduit={libelleBaremeReduit} recharger={recharger} />

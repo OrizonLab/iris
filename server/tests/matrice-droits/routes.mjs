@@ -535,6 +535,11 @@ export const ROUTES_SESSION = {
   // sont éprouvés par commissions-arrete.test.mjs.
   'GET /api/commissions/arretes': L(),
   'POST /api/commissions/arretes': A(),
+  // Prochain mois à arrêter (lot (i), sous-lot I-3a ; cadrage d'I-3, version 2, § 3, #1080, commentaire 8157037985 ; B1 du contrôle
+  // de cohérence) : session seulement, aucune route /api/v1 ; lecture de l'administration (requireAdmin ; droit cible
+  // remuneration.consulter), sans paramètre. Le mois rendu (avec et sans arrêté, mois ancien, mois du jour), ses bornes, « terminé »
+  // et « premier » sont éprouvés par commissions-ecran.test.mjs.
+  'GET /api/commissions/prochain-arrete': L(),
   // Régularisations motivées des commissions (lot (i), sous-lot I-2b-2a ; cadrage d'I-2b, version 3, § 3.11 et § 5, et version 4,
   // choix 1 à 6, #1080, commentaires 8145394636 et 8149529018) : session seulement, aucune route /api/v1. La liste est une lecture
   // de l'administration (requireAdmin ; remuneration.consulter). La saisie est réservée au super administrateur (requireSuperAdmin ;

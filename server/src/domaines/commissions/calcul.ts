@@ -4,11 +4,11 @@ import { FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
 import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { enVigueur, jourDe } from '../plansCommerciaux/metier';
-import { auCentime, commissionExacte, tranchesExactes } from './bareme';
+import { auCentime, commissionExacte, montantParDifferenceAffiche, tranchesExactes } from './bareme';
 import { type AffaireDuMois, type AffaireTardive, type FaitGenerateur, affairesDuMois } from './affaires';
-import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisOuvert, statutMois } from './arretes';
+import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisDeTransition, moisOuvert, statutMois } from './arretes';
 import { type ComplementExact, complementsDuMois, origineDesTardives } from './complements';
-import { regularisationLue, regularisationsOuvertes, totalRegularisations } from './regularisations';
+import { AIDE_REGULARISATION_NEGATIVE, regularisationLue, regularisationsOuvertes, totalRegularisations } from './regularisations';
 
 // ---------------------------------------------------------------------------
 // Calcul des commissions d'un mois, en lecture (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, versions 1 et 2). Réponses
@@ -239,7 +239,12 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
     return { mois: cle, statut: 'REPUTE_ARRETE' as const, indicatif: false, mention: MENTION_REPUTE_ARRETE, avertissements: [] as string[], commerciaux: [] };
   }
   const mois = await calculerMoisExact(cle, arretes, options);
-  const entete = { mois: cle, premierJour: mois.premierJour, dernierJour: mois.dernierJour, reglages: mois.reglages, statut: 'OUVERT' as const, indicatif: true, mention: MENTION_INDICATIVE };
+  const entete = {
+    mois: cle, premierJour: mois.premierJour, dernierJour: mois.dernierJour, reglages: mois.reglages, statut: 'OUVERT' as const, indicatif: true, mention: MENTION_INDICATIVE,
+    transition: moisDeTransition(cle, mois, mois.reglages.jourCoupure),
+    // Note du relevé dès qu'une régularisation négative y figure (R-1104-3 (a) de l'avis sur #1104 ; texte de R-I2b-1).
+    noteRegularisationNegative: AIDE_REGULARISATION_NEGATIVE,
+  };
   if (!mois.faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
   const plans = await prisma.planCommercial.findMany({ select: { id: true, nom: true } });
   const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
@@ -249,13 +254,19 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       jourPlan: a.jourPlan, nature: a.nature, base: masquable(a.base), avoirsPartielsHt: nombre(a.avoirsPartielsHt), chiffreAffaires: nombre(a.chiffreAffaires),
       bareme: a.baremeReduit ? 'REDUIT' as const : 'STANDARD' as const, detailBase: a.detail as typeof a.detail | null,
     });
+    // Montant par différence exact et montant affiché (R-1102-4 b), sur le total sans l'affaire : celui du mois, ou le recalcul du
+    // mois d'origine pour une affaire d'un complément, net de ce qui est déjà versé pour ce mois (R-1110-1).
+    const ligneSansMontant = (s: { affaire: AffaireDuMois; motif: SansMontant['motif']; difference: Prisma.Decimal | null }, totalSans: Prisma.Decimal, dejaVerse?: Prisma.Decimal) => ({
+      ...ligneAffaire(s.affaire), motif: s.motif, montantParDifference: s.difference ? nombre(s.difference) : null,
+      montantParDifferenceAffiche: s.difference ? nombre(montantParDifferenceAffiche(totalSans, s.difference, dejaVerse)) : null,
+    });
     const o = exact.objectifs;
     return {
       commercial: { id: compte.id, name: compte.name, actif: compte.actif },
       superAdmin: compte.role === 'SUPERADMIN',
       dateFinContrat: finContrat,
       lignes: exact.lignes.map((l) => ({ ...ligneAffaire(l.affaire), version: versionLue(l.version, nomPlan), montantIndicatif: nombre(l.part) })),
-      sansMontant: sansMontant.map((s) => ({ ...ligneAffaire(s.affaire), motif: s.motif, montantParDifference: s.difference ? nombre(s.difference) : null })),
+      sansMontant: sansMontant.map((s) => ligneSansMontant(s, exact.totalExact)),
       tardives,
       totaux: { baseStandard: masquable(exact.S), baseReduite: masquable(exact.R), chiffreAffaires: nombre(exact.chiffreAffaires), poidsStandard: masquable(exact.Pstandard), poidsReduit: masquable(exact.Preduit) },
       versions: exact.parVersion.map((v) => ({
@@ -272,10 +283,11 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       commission: nombre(exact.commission),
       montantCalcule: nombre(exact.montantDu),
       complements: complements.map((k) => ({
-        moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine, recalculExact: nombre(k.recalculExact),
+        // Montant du mois d'origine recalculé, au centime, lu tel quel par l'écran (texte de R-1106-2 (a) ; R-1102-4 c).
+        moisOrigine: k.moisOrigine, statutOrigine: k.statutOrigine, recalculExact: nombre(k.recalculExact), montantRecalcule: nombre(auCentime(k.recalculExact)),
         montantArreteOrigine: nombre(k.montantArreteOrigine), complementsAnterieurs: nombre(k.complementsAnterieurs), montant: nombre(k.montant),
         lignes: k.lignes.map((l) => ({ ...ligneAffaire(l.affaire), version: versionLue(l.version, nomPlan), montantIndicatif: nombre(l.part) })),
-        sansMontant: k.sansMontant.map((s) => ({ ...ligneAffaire(s.affaire), motif: s.motif, montantParDifference: s.difference ? nombre(s.difference) : null })),
+        sansMontant: k.sansMontant.map((s) => ligneSansMontant(s, k.recalculExact, k.montantArreteOrigine.plus(k.complementsAnterieurs))),
       })),
       totalComplements: nombre(totalComplements),
       regularisations: regularisations.map(regularisationLue),

@@ -29,6 +29,7 @@ RESP | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessib
 RESP | route /clients | — | défaut | hors menu ; redirigée vers /
 RESP | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 RESP | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+RESP | route /commissions | — | défaut | hors menu ; redirigée vers /
 RESP | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 RESP | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 RESP | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

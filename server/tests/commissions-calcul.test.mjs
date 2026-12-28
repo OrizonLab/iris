@@ -71,6 +71,9 @@ const REFUS = {
 };
 const AVERTISSEMENT = 'Le fait générateur des commissions n’est pas réglé (Administration > Plans commerciaux) : aucune commission n’est calculée.';
 const MENTION = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
+// Sous-lot I-3a (cadrage d'I-3, version 2, #1080, § 3) : note du relevé dès qu'une régularisation négative y figure (R-1104-3 a de
+// l'avis de l'expert-comptable sur #1104 ; texte de R-I2b-1, regularisations.ts, AIDE_REGULARISATION_NEGATIVE), rendue avec chaque lecture.
+const NOTE_REGULARISATION_NEGATIVE = 'Régularisation négative : à réserver à la correction d\'une erreur ou à l\'application d\'une clause du contrat de travail ; jamais une sanction (C. trav. L. 1331-2). Iris ne vérifie pas les limites des retenues sur salaire, que la paie applique.';
 // Barèmes des versions (tranches enregistrées comme celles d'I-1a : plafond en euros, null pour la dernière ; taux en %).
 const PROGRESSIF = [{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }];
 const PLAT = (taux) => [{ plafond: null, taux }];
@@ -1173,9 +1176,9 @@ if (!TEST_DATABASE_URL) {
       await regler(null, null);
       const lecture = await calcul('2026-05');
       // Statut du mois (I-2b-1) : sans aucun arrêté, tout mois est ouvert.
-      assert.deepEqual(lecture, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commerciaux: [] });
+      assert.deepEqual(lecture, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, transition: false, noteRegularisationNegative: NOTE_REGULARISATION_NEGATIVE, avertissements: [AVERTISSEMENT], commerciaux: [] });
       const sienne = await ok(lireMesCommissions('2026-05', k.auth));
-      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, avertissements: [AVERTISSEMENT], commercial: null });
+      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, transition: false, noteRegularisationNegative: NOTE_REGULARISATION_NEGATIVE, avertissements: [AVERTISSEMENT], commercial: null });
       await regler(null, 15);
       const coupe = await calcul('2026-05');
       assert.deepEqual([coupe.premierJour, coupe.dernierJour, coupe.avertissements, coupe.commerciaux], ['2026-04-16', '2026-05-15', [AVERTISSEMENT], []]);
@@ -1576,7 +1579,7 @@ if (!TEST_DATABASE_URL) {
       const sienne = await poserAffaire({ commercial: moi, signeLe: '2026-09-03T09:00:00.000Z', totalHt: 1000 });
       await poserAffaire({ commercial: autre, signeLe: '2026-09-04T09:00:00.000Z', totalHt: 7000 });
       const lecture = await ok(lireMesCommissions('2026-09', moi.auth));
-      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'premierJour', 'reglages', 'statut']);
+      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
       assert.equal(lecture.statut, 'OUVERT', 'sans arrêté, le mois est ouvert (I-2b-1)');
       assert.equal(lecture.commercial.commercial.id, moi.id);
       assert.deepEqual(lecture.commercial.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif, l.version.plan.id]), [[sienne.id, 1000, 100, planMoi.id]]);

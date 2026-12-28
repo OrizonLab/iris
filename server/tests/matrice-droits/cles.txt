@@ -1052,6 +1052,7 @@ CLE-TOUS-SCOPES | GET /api/commerciaux | — | défaut | 401 « Session expirée
 CLE-TOUS-SCOPES | GET /api/commissions | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commissions/mes-commissions | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/commissions/prochain-arrete | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »

@@ -14,6 +14,7 @@ import AuthCallbackMsal from './pages/AuthCallbackMsal';
 import ResultatCommercial from './pages/ResultatCommercial';
 import Performances from './pages/Performances';
 import MesCommerciaux from './pages/MesCommerciaux';
+import Commissions from './pages/Commissions';
 import Planning from './pages/Planning';
 import PlanningPublic from './pages/PlanningPublic';
 import Astreintes from './pages/Astreintes';
@@ -298,6 +299,13 @@ function App() {
         <Route path="/commerciaux" element={
           <PrivateRoute requiredRoles={ROLES_ADMIN}>
             <MesCommerciaux />
+          </PrivateRoute>
+        } />
+
+        {/* Commissions (lot (i), I-3a) : l'administration, comme GET /api/commissions (règle 10 du cadrage du lot). */}
+        <Route path="/commissions" element={
+          <PrivateRoute requiredRoles={ROLES_ADMIN}>
+            <Commissions />
           </PrivateRoute>
         } />
 

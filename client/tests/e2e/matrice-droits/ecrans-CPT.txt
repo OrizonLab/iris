@@ -29,6 +29,7 @@ CPT | route /chantiers/:id | chantier-en-cours | défaut | hors menu ; accessibl
 CPT | route /clients | — | défaut | hors menu ; redirigée vers /
 CPT | route /clients/:id | client | défaut | hors menu ; redirigée vers /
 CPT | route /commerciaux | — | défaut | hors menu ; redirigée vers /
+CPT | route /commissions | — | défaut | hors menu ; redirigée vers /
 CPT | route /comptabilite | — | défaut | hors menu ; redirigée vers /
 CPT | route /contrats-maintenance | — | défaut | hors menu ; redirigée vers /
 CPT | route /contrats-recurrents | — | défaut | hors menu ; redirigée vers /

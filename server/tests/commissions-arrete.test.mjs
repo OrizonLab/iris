@@ -528,7 +528,7 @@ if (!TEST_DATABASE_URL) {
       s.journalAvril = (await nouvellesEntrees(avant)).filter((e) => e.type === 'REMUNERATION');
       const fige = await calcul('2025-04');
       s.figeAvril = fige;
-      assert.deepEqual(Object.keys(fige).sort(), ['arrete', 'avertissements', 'commerciaux', 'dernierJour', 'indicatif', 'intitule', 'mois', 'premierJour', 'reglages', 'statut']);
+      assert.deepEqual(Object.keys(fige).sort(), ['arrete', 'avertissements', 'commerciaux', 'dernierJour', 'indicatif', 'intitule', 'mois', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
       assert.deepEqual(
         { mois: fige.mois, premierJour: fige.premierJour, dernierJour: fige.dernierJour, reglages: fige.reglages, statut: fige.statut, indicatif: fige.indicatif, intitule: fige.intitule, avertissements: fige.avertissements },
         { mois: '2025-04', premierJour: '2025-04-01', dernierJour: '2025-04-30', reglages: { faitGenerateur: 'COMMANDE', jourCoupure: null }, statut: 'ARRETE', indicatif: false, intitule: INTITULE, avertissements: [] },
@@ -678,7 +678,7 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => lireCalcul('2025-04', auth('COM')), 403, REFUS.administration, 'commercial sur la lecture de l’administration');
       await sansEcriture(() => lireMes('2025-04', auth('AD')), 403, REFUS.pasCommercial, 'administrateur non commercial sur /mes-commissions');
       const sien = await ok(lireMes('2025-04', s.K1.auth));
-      assert.deepEqual(Object.keys(sien).sort(), ['arrete', 'avertissements', 'commercial', 'dernierJour', 'indicatif', 'intitule', 'mois', 'premierJour', 'reglages', 'statut']);
+      assert.deepEqual(Object.keys(sien).sort(), ['arrete', 'avertissements', 'commercial', 'dernierJour', 'indicatif', 'intitule', 'mois', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
       assert.deepEqual([sien.statut, sien.indicatif, sien.intitule, sien.arrete.methode], ['ARRETE', false, INTITULE, METHODE]);
       // Coût de main-d'œuvre réservé à l'administration (#134) : le relevé de l'administration, pour lui seul, sans ce coût ni le
       // total des dépenses qui l'inclut.
