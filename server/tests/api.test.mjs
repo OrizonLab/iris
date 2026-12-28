@@ -16204,8 +16204,14 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([detache.action, detache.avant, detache.apres, detache.detail], ['RATTACHEMENT', { responsableHierarchique: chef.name }, { responsableHierarchique: null }, 'Responsable hiérarchique supprimé.']);
       assert.deepEqual((await entreesDe(s2.id)).map((e) => e.action), ['RATTACHEMENT', 'RATTACHEMENT']);
       assert.deepEqual(await entreesDe(s2.id, adminAuth), []);
-      // Prime d'un super administrateur aussi commercial : fermée.
-      assert.equal((await request(app).put(`/api/commerciaux/${s2.id}/prime-mensuelle`).set(adminAuth).send({ periode: '2026-08', suiviAdministratif: true })).status, 200);
+      // Prime d'un super administrateur aussi commercial : fermée. Depuis le sous-lot I-2a-2 (B5 du cadrage d'I-2a, version 2,
+      // #1080 ; choix par défaut, à confirmer), l'administrateur ne la marque plus (403, sans ligne ni entrée) : un autre super
+      // administrateur la marque, et l'entrée reste fermée à l'administrateur.
+      const refusAdmin = await request(app).put(`/api/commerciaux/${s2.id}/prime-mensuelle`).set(adminAuth).send({ periode: '2026-08', suiviAdministratif: true });
+      assert.deepEqual([refusAdmin.status, refusAdmin.body.error], [403, 'La prime de suivi d’un super administrateur se marque par un autre super administrateur.']);
+      assert.equal(await prisma.primeMensuelleCommercial.count({ where: { commercialId: s2.id } }), 0, 'aucune ligne écrite par le refus');
+      assert.deepEqual((await entreesDe(s2.id)).map((e) => e.type).filter((t) => t === 'PRIME_COMMERCIAL'), [], 'aucune entrée écrite par le refus');
+      assert.equal((await request(app).put(`/api/commerciaux/${s2.id}/prime-mensuelle`).set(superAuth).send({ periode: '2026-08', suiviAdministratif: true })).status, 200);
       assert.equal((await entreesDe(s2.id)).at(-1).type, 'PRIME_COMMERCIAL');
       assert.deepEqual(await entreesDe(s2.id, adminAuth), []);
       // Suppression d'un super administrateur par un super administrateur : fermée.

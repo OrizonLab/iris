@@ -1049,6 +1049,8 @@ CLE-TOUS-SCOPES | GET /api/clients/:id | inexistant | défaut | 401 « Session e
 CLE-TOUS-SCOPES | GET /api/clients/:id/chantiers | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/commissions | — | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | GET /api/commissions/mes-commissions | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/exercices | — | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | GET /api/company/exercices/archive-catalogue.csv | — | défaut | 401 « Session expirée ou invalide »

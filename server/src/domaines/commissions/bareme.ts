@@ -1,0 +1,46 @@
+import { Prisma } from '@prisma/client';
+
+// ---------------------------------------------------------------------------
+// Barème progressif en décimal exact (lot (i), sous-lot I-2a-2). Chaque tranche de la base du mois est commissionnée à son
+// propre taux, comme un barème d'impôt progressif. Calcul en décimal exact sur les plafonds et taux enregistrés (point 3 de
+// l'avis de l'expert-comptable du 27-12-2026, #1080 commentaire 8121940476), et non sur des nombres binaires : le barème de
+// commissions/metier.ts (commissionBaremeProgressif, flottants) n'est pas réutilisé (M11 du cadrage d'I-2a, version 2).
+// Une base nulle ou négative ne donne rien (barème nul pour S ≤ 0 ou R ≤ 0, choix par défaut, à confirmer).
+// ---------------------------------------------------------------------------
+
+export type TrancheExacte = { plafond: Prisma.Decimal | null; taux: Prisma.Decimal };
+
+// Tranches lues du JSON d'une version (plafond null : sans plafond), validées à l'enregistrement (validerBareme). Un élément
+// illisible est écarté, comme parseBareme.
+export function tranchesExactes(json: unknown): TrancheExacte[] {
+  if (!Array.isArray(json)) return [];
+  const tranches: TrancheExacte[] = [];
+  for (const t of json) {
+    if (!t || typeof t !== 'object') continue;
+    const { plafond, taux } = t as { plafond?: unknown; taux?: unknown };
+    if (typeof taux !== 'number' || !Number.isFinite(taux) || taux < 0) continue;
+    if (plafond !== null && plafond !== undefined && (typeof plafond !== 'number' || !Number.isFinite(plafond))) continue;
+    tranches.push({ plafond: plafond === null || plafond === undefined ? null : new Prisma.Decimal(String(plafond)), taux: new Prisma.Decimal(String(taux)) });
+  }
+  return tranches;
+}
+
+// Commission exacte (non arrondie) d'une base selon des tranches.
+export function commissionExacte(base: Prisma.Decimal, tranches: readonly TrancheExacte[]): Prisma.Decimal {
+  let commission = new Prisma.Decimal(0);
+  if (base.lte(0)) return commission;
+  let plancher = new Prisma.Decimal(0);
+  for (const { plafond, taux } of tranches) {
+    if (base.lte(plancher)) break;
+    const haut = plafond === null ? base : Prisma.Decimal.min(base, plafond);
+    if (haut.gt(plancher)) commission = commission.plus(haut.minus(plancher).times(taux).dividedBy(100));
+    if (plafond === null) break;
+    plancher = plafond;
+  }
+  return commission;
+}
+
+// Arrondi au centime, moitié vers le haut (convention de commun/montants.ts) : appliqué au seul total du mois (B1 du cadrage).
+export function auCentime(montant: Prisma.Decimal): Prisma.Decimal {
+  return montant.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+}
