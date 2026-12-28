@@ -37,8 +37,18 @@ export const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant :
 // Règle 14 du cadrage (avis de l'expert-comptable), étendue aux versions datées (choix par défaut, à confirmer).
 export const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 export const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-// Avis de l'expert-comptable (§ 5.3) : une date d'effet au premier jour d'une période évite deux plans dans un même mois.
-export const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure) évite deux versions dans un même mois.';
+// Réserve A de l'avis de l'expert-comptable du 27-12-2026 sur I-1a et I-1b (texte de l'avis, repris tel quel ; sous-lot I-2a-1) :
+// depuis Q-I-20 (objectifs du premier jour du mois), une date au premier jour d'un mois de commission évite de changer les
+// objectifs et les primes d'un mois commencé.
+export const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
+
+// Lendemain d'un jour AAAA-MM-JJ : date d'effet proposée, et la plus proche admise (réponse de Nelson du 27-12-2026 à Q-I-15,
+// « Non, au plus tôt le lendemain »).
+export function lendemain(jour: string): string {
+  const date = new Date(`${jour}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
 
 // Alertes de la règle 2 au changement du fait générateur ; aucune au premier réglage. La base ne change de nature qu'en
 // passant à la commande ou en la quittant (Q-I-5 : CA HT à la commande, marge sinon).

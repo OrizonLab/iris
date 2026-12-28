@@ -175,15 +175,16 @@ PATCH /api/chantiers/:id requireAuth#a7a161b93d66 > blockCommercial#761028700e7a
 DELETE /api/chantiers/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c4bcd35fe13f
 PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulement#2fab96740f32 > refuserAssistanteTechniqueStatut#ba5a861bf52f > <anonymous>#4c774a678acb
 PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
-GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e3d05b933906
+GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98e9e7bf7a4e
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
 DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#02765ef2c449
-PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#35c741de5c13
+PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#17229457e732
 PATCH /api/users/:id/responsable-hierarchique requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
-PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#db2a729c4d6a
+PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d3d0367318d9
 PUT /api/users/:id/permissions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#aa7a7f3e5c06
 PATCH /api/users/:id/acces-finance requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#dad51a8aa964
-PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d8a201433f03
+PATCH /api/users/:id/fin-contrat requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#3eeeed6c2da3
+PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#b12972e5ed02
 GET /api/commerciaux requireAuth#a7a161b93d66 > <anonymous>#f81bc61b6c55
 GET /api/conducteurs requireAuth#a7a161b93d66 > <anonymous>#e7d2350e8e82
 GET /api/intervenants requireAuth#a7a161b93d66 > <anonymous>#cce3361ae960
@@ -339,11 +340,11 @@ GET /api/stats/types-chantiers requireAuth#a7a161b93d66 > requireTravauxRead#7ee
 GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
 GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a05acaf58ee8
 GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#a89ee9a667bd
-POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#968c1e8489fb
+POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#14320b56a36f
 PATCH /api/plans-commerciaux/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#075ae98fac7d
-POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#a99d0f1d5c6c
+POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#91d72ad837eb
 DELETE /api/plans-commerciaux/:id/versions/:versionId requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#449d3e92c4cf
-POST /api/plans-commerciaux/attributions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#2ac839b4d8c4
+POST /api/plans-commerciaux/attributions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#7b2498f18e45
 DELETE /api/plans-commerciaux/attributions/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#b14cb798e09c
 PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#085c7ae5303e
 POST /api/chantiers/:id/analyze requireAuth#a7a161b93d66 > <anonymous>#0c1d287413d9

@@ -18,6 +18,7 @@ import { CalendrierHorairesSociete } from '../components/CalendrierHorairesSocie
 import type { MainOeuvreResumee } from '../lib/mainOeuvre';
 import { fmtEuro, fmtHeures } from '../lib/formats';
 import { libelleStatutChantier } from '../lib/statutsChantier';
+import { corpsAvecFinContrat, modifierFinContrat } from '../lib/finContrat';
 
 // Onglets ouverts hors droits de l'administration, par capacité et non par type de compte :
 // - les référentiels du Journal des Achats, que le conducteur de travaux, le responsable et
@@ -342,10 +343,13 @@ const Admin = () => {
   // renvoie la raison, affichée telle quelle. La liste est rechargée dans tous les cas : un refus
   // vient souvent d'un compte modifié depuis son chargement.
   const handleRoleChange = async (userId: string, newRole: string) => {
+    // Sortie des commerciaux : date de fin du contrat demandée (I-2a-1) ; saisie annulée, rien n'est envoyé.
+    const corps = corpsAvecFinContrat(users.find((u) => u.id === userId), { role: newRole }, { role: newRole });
+    if (!corps) return fetchData();
     try {
       const res = await apiFetch(`/users/${userId}/role`, {
         method: 'PATCH',
-        body: JSON.stringify({ role: newRole })
+        body: JSON.stringify(corps)
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -380,10 +384,12 @@ const Admin = () => {
   // Un refus (compte qui n'est plus administrateur, ou devenu super administrateur) est affiché, et
   // la liste rechargée comme pour le type de compte.
   const handleToggleEstCommercial = async (userId: string, current: boolean) => {
+    const corps = corpsAvecFinContrat(users.find((u) => u.id === userId), { estCommercial: !current }, { estCommercial: !current });
+    if (!corps) return fetchData();
     try {
       const res = await apiFetch(`/users/${userId}/est-commercial`, {
         method: 'PATCH',
-        body: JSON.stringify({ estCommercial: !current })
+        body: JSON.stringify(corps)
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -444,10 +450,12 @@ const Admin = () => {
       "Il ne pourra plus se connecter et n'apparaîtra plus dans les listes d'attribution.\n" +
       "Ses chantiers et son historique sont conservés. Vous pourrez le réactiver à tout moment."
     )) return;
+    const corps = corpsAvecFinContrat(users.find((u) => u.id === userId), { actif: !current }, { actif: !current });
+    if (!corps) return fetchData();
     try {
       const res = await apiFetch(`/users/${userId}/actif`, {
         method: 'PATCH',
-        body: JSON.stringify({ actif: !current }),
+        body: JSON.stringify(corps),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -749,6 +757,7 @@ const Admin = () => {
           handleTogglePermission={handleTogglePermission}
           enregistrerPermissions={enregistrerPermissions}
           handleToggleActif={handleToggleActif}
+          handleFinContrat={async (compte) => { await modifierFinContrat(apiFetch, compte); fetchData(); }}
           handleAddUser={handleAddUser}
           handleDeleteUser={handleDeleteUser}
         />
