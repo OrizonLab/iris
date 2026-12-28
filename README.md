@@ -48,9 +48,11 @@ livrée portait les règles de rémunération d'une autre société.
 Les anciennes règles générales (`ParametresRemuneration`) ne sont plus appliquées, et ne se
 modifient plus à l'écran, hors le libellé du barème réduit : sans plan commercial attribué,
 un commercial ne touche aucune commission ni prime (décision du 17-10-2026, #159). Depuis le
-sous-lot I-2a-2 (#1096), les commissions se calculent selon les plans, en lecture seulement
-(`GET /api/commissions`), sans écran : ce sont des montants indicatifs, ni arrêtés ni versés
-en paie, jusqu'à l'arrêté du mois (I-2b) et aux écrans (I-3).
+sous-lot I-2a-2 (#1096), les commissions se calculent selon les plans (`GET /api/commissions`) :
+montants indicatifs tant que le mois n'est pas arrêté. Depuis le sous-lot I-2b (#1102, #1104,
+#1106), le super administrateur arrête un mois, ce qui fige un relevé, avec ses régularisations
+et les compléments des affaires tardives, côté serveur ; les écrans restent à venir (I-3).
+Iris ne verse rien en paie : le relevé est un état préparatoire.
 
 De même, aucun email d'administration n'est codé en dur : `SUPERADMIN_EMAILS` est
 obligatoire au premier démarrage d'une instance neuve, faute de quoi aucun compte
