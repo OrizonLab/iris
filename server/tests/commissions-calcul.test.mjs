@@ -13,6 +13,16 @@
 //  - Q-I-14 A : chaque barème s'applique au total du mois, puis chaque version prend sa part au prorata de ses affaires
 //    (exemple de l'avis de l'expert-comptable : 900,00 € et non 750,00 €) ;
 //  - Q-I-16 A : fin du contrat, préavis compris ; Q-I-20 A : objectifs et primes de la version du premier jour du mois.
+// Réponses de Nelson du 28-12-2026, appliquées par le correctif du moteur (commit de code 7e0269bf ; consigne de Claude Code du
+// 28-12-2026 au rédacteur des tests) :
+//  - R-1096-1 (avis de l'expert-comptable sur #1096), « Prorata des affaires positives » : « Chaque plan prend sa part au prorata
+//    de ses seules affaires positives ; résultat inchangé quand les deux barèmes sont identiques. » Chaque barème s'applique au
+//    total du mois (S ou R, affaires en perte comprises) ; part d'une affaire positive = barème_v(total) × base ÷ P, P = somme des
+//    bases positives du même barème ; une affaire en perte n'a aucune part ; total exact divisé une seule fois par P ;
+//  - Q-I-23, « Oui, comme ceux du chantier » : les avoirs partiels émis sur les factures de l'intervention issue du même devis
+//    sont déduits de la base, en HT ; ni ceux d'une suite, ni un avoir d'annulation, ni un brouillon. L'intervention du devis ne
+//    compte que rattachée au chantier du devis, comme pour la marge et le paiement complet (consigne de Claude Code du 28-12-2026,
+//    choix par défaut, à confirmer).
 // Choix du cadrage d'I-2a, version 2 (choix par défaut de Claude Code, à confirmer) : B1 (montant dû arrondi une fois sur le
 // total exact, parts non arrondies), B2, B3, M13 (factures du paiement complet : chantier, intervention du même devis, suites ;
 // règlement compté de sa date jusqu'à sa contre-passation), B4 (chantier clos : première clôture, à défaut Terminé daté de sa
@@ -809,18 +819,21 @@ if (!TEST_DATABASE_URL) {
       assert.equal(d.montantDu, 966.67);
     });
 
-    // Cadrage v1 § 3.8 : « une part peut être négative ; S ≤ 0 ou R ≤ 0 : barème nul ». Marges 12 000,00 € et − 2 000,00 € : S = 10 000,
-    // barème 500,00 € ; parts 500 × 12/10 = 600,00 € et 500 × (− 2)/10 = − 100,00 €. Écarte : barème par affaire en ignorant la perte
-    // (12 000 → 660,00 €) ; la perte retirée de S (660,00 €). Second commercial : − 2 000 + 500 = − 1 500 ≤ 0 → 0 ; écarte un barème
-    // appliqué à la seule affaire bénéficiaire (25,00 €).
-    test('base négative : une affaire en perte réduit la base du mois et prend une part négative (600,00 € et − 100,00 €, soit 500,00 €) ; une base totale négative ne donne aucune commission', async () => {
+    // Réponse de Nelson du 28-12-2026 à R-1096-1 (« Prorata des affaires positives » : « Chaque plan prend sa part au prorata de ses
+    // seules affaires positives ») et cadrage v1 § 3.8 (« S ≤ 0 ou R ≤ 0 : barème nul »). Marges 12 000,00 € et − 2 000,00 € : S = 10 000
+    // (la perte réduit la base du mois), barème 500,00 € ; P = 12 000 (bases positives) ; parts 500 × 12 000 / 12 000 = 500,00 € et
+    // 0,00 € pour la perte. Écarte : la règle d'avant R-1096-1, part négative de la perte (600,00 € et − 100,00 €, même total) ; un
+    // barème par affaire en ignorant la perte, ou la perte retirée de S (12 000 → 660,00 €). Second commercial : − 2 000 + 500 =
+    // − 1 500 ≤ 0 → 0 ; écarte un barème appliqué à la seule affaire bénéficiaire (25,00 €).
+    test('base négative (R-1096-1) : une affaire en perte réduit la base du mois mais ne prend aucune part (500,00 € et 0,00 €, soit 500,00 €, et non 600,00 € et − 100,00 €) ; une base totale négative ne donne aucune commission', async () => {
       await regler('FIN_TRAVAUX', null);
       const k = await nouveauCommercial('Perte');
-      await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF }]]);
+      const plan = await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF }]]);
       const gain = await poserAffaire({ commercial: k, vendu: 12000, statut: 'TERMINE', premiereCloture: '2026-04-10' });
       const perte = await poserAffaire({ commercial: k, vendu: 1000, achats: 3000, statut: 'TERMINE', premiereCloture: '2026-04-12' });
       const avril = await pour('2026-04', k);
-      assert.deepEqual(avril.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]).sort(), [[gain.id, 12000, 600], [perte.id, -2000, -100]].sort());
+      assert.deepEqual(avril.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif]).sort(), [[gain.id, 12000, 500], [perte.id, -2000, 0]].sort());
+      assert.deepEqual(avril.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]), [[plan.versions[0], 10000, 500, 500]]);
       assert.deepEqual([avril.totaux.baseStandard, avril.commission, avril.montantDu], [10000, 500, 500]);
       const n = await nouveauCommercial('Perte totale');
       await planDe(n, [['2026-01-01', { baremeStandard: PROGRESSIF }]]);
@@ -829,6 +842,144 @@ if (!TEST_DATABASE_URL) {
       const negatif = await pour('2026-04', n);
       assert.deepEqual(negatif.lignes.map((l) => l.montantIndicatif), [0, 0]);
       assert.deepEqual([negatif.totaux.baseStandard, negatif.commission, negatif.montantDu], [-1500, 0, 0]);
+    });
+
+    // Réponse de Nelson du 28-12-2026 à R-1096-1 (« Prorata des affaires positives ») ; exemple A5 de l'avis de l'expert-comptable
+    // sur #1096. Version 1 : 5 % jusqu'à 10 000,00 € puis 8 % ; version 2 (effet le 10-05) : 2 %. Affaire en perte de − 6 000,00 €
+    // (version 1, créée le 05-05) et affaire de 10 000,00 € (version 2, créée le 15-05), closes en mai : S = 4 000. Barème de la
+    // version 1 sur S : 200,00 € ; de la version 2 : 80,00 €. P = 10 000 : part de l'affaire positive 80 × 10 000 / 10 000 = 80,00 € ;
+    // part de la perte 0,00 € ; commission 80,00 €. Écarte : la règle d'avant R-1096-1, parts sur S et part négative de la perte
+    // (200 × (− 6 000) / 4 000 + 80 × 10 000 / 4 000 = − 300 + 200 = − 100,00 €, dû négatif) ; les parts divisées par S sans la perte
+    // (80 × 10 000 / 4 000 = 200,00 €) ; chaque version sur ses seules affaires (0 + 2 % × 10 000 = 200,00 €) ; les barèmes appliqués
+    // aux seules bases positives (P = 10 000 : 200,00 €). Il ne sépare pas les bases nettes de version ramenées à zéro (version 1 à 0,
+    // version 2 à 10 000 : 80,00 € aussi) : le test suivant les sépare.
+    test('changement de version et affaire en perte (R-1096-1, exemple A5 de l’expert-comptable) : barèmes différents, perte de 6 000,00 € sous la version 1 et affaire de 10 000,00 € sous la version 2 : 80,00 €, et non − 100,00 €', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Exemple A5');
+      const plan = await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF }], ['2026-05-10', { baremeStandard: PLAT(2) }]]);
+      const perte = await poserAffaire({ commercial: k, vendu: 1000, achats: 7000, statut: 'TERMINE', premiereCloture: '2026-05-20', creeLe: '2026-05-05T09:00:00.000Z' });
+      const gain = await poserAffaire({ commercial: k, vendu: 10000, statut: 'TERMINE', premiereCloture: '2026-05-21', creeLe: '2026-05-15T09:00:00.000Z' });
+      const mai = await pour('2026-05', k);
+      assert.deepEqual(mai.lignes.map((l) => [l.chantierId, l.version.id, l.base, l.montantIndicatif]).sort(), [[perte.id, plan.versions[0], -6000, 0], [gain.id, plan.versions[1], 10000, 80]].sort());
+      assert.deepEqual(mai.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]).sort(), [[plan.versions[0], -6000, 200, 0], [plan.versions[1], 10000, 80, 80]].sort());
+      assert.deepEqual([mai.totaux.baseStandard, mai.commission, mai.montantDu], [4000, 80, 80]);
+    });
+
+    // R-1096-1 : « au prorata de ses seules affaires positives », et non des bases nettes de version ramenées à zéro. Version 1
+    // (5 % jusqu'à 10 000,00 € puis 8 %) : affaire de 6 000,00 € et perte de − 2 000,00 € ; version 2 (effet le 10-06, 2 %) : affaire
+    // de 4 000,00 €. S = 8 000 ; barèmes du total : 400,00 € (version 1) et 160,00 € (version 2) ; P = 6 000 + 4 000 = 10 000. Parts :
+    // 400 × 6 000 / 10 000 = 240,00 €, 0,00 € pour la perte, 160 × 4 000 / 10 000 = 64,00 € ; commission (400 × 6 000 + 160 × 4 000)
+    // / 10 000 = 304,00 €. Écarte : les bases nettes de version (4 000 et 4 000, poids 8 000 : 200 + 80 = 280,00 €, part de la version 1
+    // 200,00 €) ; la règle d'avant R-1096-1, parts sur S et part négative (300 − 100 + 80 = 280,00 €) ; les parts divisées par S sans la
+    // perte (300 + 80 = 380,00 €) ; la part négative gardée, divisée par P (240 − 80 + 64 = 224,00 €) ; les barèmes appliqués à P
+    // (500 × 0,6 + 200 × 0,4 = 380,00 €) ; chaque version sur ses seules affaires positives (300 + 80 = 380,00 €).
+    test('affaires positives et non bases nettes de version (R-1096-1) : une version mêle une affaire de 6 000,00 € et une perte de 2 000,00 €, l’autre une affaire de 4 000,00 €, barèmes différents : 304,00 € (240,00 € + 0,00 € + 64,00 €), et non 280,00 €', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Affaires positives');
+      const plan = await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF }], ['2026-06-10', { baremeStandard: PLAT(2) }]]);
+      const gain1 = await poserAffaire({ commercial: k, vendu: 6000, statut: 'TERMINE', premiereCloture: '2026-06-20', creeLe: '2026-06-03T09:00:00.000Z' });
+      const perte = await poserAffaire({ commercial: k, vendu: 1000, achats: 3000, statut: 'TERMINE', premiereCloture: '2026-06-21', creeLe: '2026-06-04T09:00:00.000Z' });
+      const gain2 = await poserAffaire({ commercial: k, vendu: 4000, statut: 'TERMINE', premiereCloture: '2026-06-22', creeLe: '2026-06-15T09:00:00.000Z' });
+      const juin = await pour('2026-06', k);
+      assert.deepEqual(juin.lignes.map((l) => [l.chantierId, l.version.id, l.base, l.montantIndicatif]).sort(),
+        [[gain1.id, plan.versions[0], 6000, 240], [perte.id, plan.versions[0], -2000, 0], [gain2.id, plan.versions[1], 4000, 64]].sort());
+      assert.deepEqual(juin.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]).sort(), [[plan.versions[0], 4000, 400, 240], [plan.versions[1], 4000, 160, 64]].sort());
+      assert.deepEqual([juin.totaux.baseStandard, juin.commission, juin.montantDu], [8000, 304, 304]);
+    });
+
+    // R-1096-1 : « résultat inchangé quand les deux barèmes sont identiques ». Deux versions au même barème (5 % jusqu'à 10 000,00 €
+    // puis 8 %, la seconde à effet le 10-07) : affaire de 12 000,00 € (version 1), perte de − 3 000,00 € et affaire de 6 000,00 €
+    // (version 2). S = 15 000 ; barème du total : 500 + 400 = 900,00 € pour chaque version ; P = 18 000. Parts : 900 × 12 / 18 =
+    // 600,00 €, 0,00 € pour la perte, 900 × 6 / 18 = 300,00 € ; leur somme vaut le barème de S (900,00 €), comme pour un second
+    // commercial au plan d'une seule version et aux mêmes affaires. Écarte : la règle d'avant R-1096-1, parts sur S (720,00 €,
+    // − 180,00 €, 360,00 € ; parts de version 720,00 € et 180,00 €, même total) ; les bases nettes de version (12 000 et 3 000 : 720,00 €
+    // et 180,00 €) ; les parts divisées par S sans la perte (720 + 360 = 1 080,00 €, plus que le barème du mois) ; les barèmes appliqués
+    // à P (500 + 640 = 1 140,00 €) ; chaque version sur ses seules affaires (660 + 150 = 810,00 €).
+    test('deux barèmes identiques et une affaire en perte (R-1096-1) : même résultat qu’un plan d’une seule version, 900,00 € (600,00 € + 0,00 € + 300,00 €) ; la somme des parts vaut le barème du total du mois', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const affaires = async (k) => [
+        await poserAffaire({ commercial: k, vendu: 12000, statut: 'TERMINE', premiereCloture: '2026-07-20', creeLe: '2026-07-03T09:00:00.000Z' }),
+        await poserAffaire({ commercial: k, vendu: 1000, achats: 4000, statut: 'TERMINE', premiereCloture: '2026-07-21', creeLe: '2026-07-12T09:00:00.000Z' }),
+        await poserAffaire({ commercial: k, vendu: 6000, statut: 'TERMINE', premiereCloture: '2026-07-22', creeLe: '2026-07-15T09:00:00.000Z' }),
+      ];
+      const deux = await nouveauCommercial('Barèmes identiques et perte');
+      const p = await planDe(deux, [['2026-01-01', { baremeStandard: PROGRESSIF }], ['2026-07-10', { baremeStandard: PROGRESSIF }]]);
+      const [a, perte, b] = await affaires(deux);
+      const une = await nouveauCommercial('Une version et perte');
+      const q = await planDe(une, [['2026-01-01', { baremeStandard: PROGRESSIF }]]);
+      const [c, perteC, d] = await affaires(une);
+      const lecture = await calcul('2026-07');
+      const x = duCommercial(lecture, deux);
+      assert.deepEqual(x.lignes.map((l) => [l.chantierId, l.version.id, l.base, l.montantIndicatif]).sort(),
+        [[a.id, p.versions[0], 12000, 600], [perte.id, p.versions[1], -3000, 0], [b.id, p.versions[1], 6000, 300]].sort());
+      assert.deepEqual(x.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]).sort(), [[p.versions[0], 12000, 900, 600], [p.versions[1], 3000, 900, 300]].sort());
+      assert.deepEqual([x.totaux.baseStandard, x.commission, x.montantDu], [15000, 900, 900]);
+      const y = duCommercial(lecture, une);
+      assert.deepEqual(y.lignes.map((l) => [l.chantierId, l.version.id, l.montantIndicatif]).sort(), [[c.id, q.versions[0], 600], [perteC.id, q.versions[0], 0], [d.id, q.versions[0], 300]].sort());
+      assert.deepEqual(y.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]), [[q.versions[0], 15000, 900, 900]]);
+      assert.deepEqual([y.commission, y.montantDu], [x.commission, x.montantDu]);
+    });
+
+    // R-1096-1 et cadrage v1 § 3.8 (« S ≤ 0 ou R ≤ 0 : barème nul ») : un total du mois négatif ou nul ne donne ni commission ni part,
+    // même à une affaire positive. Premier commercial, deux versions de barèmes différents (5 % jusqu'à 10 000,00 € puis 8 % ; 2 % à
+    // effet le 10-08) : affaire de 2 000,00 € (version 1), perte de − 5 000,00 € et affaire de 1 000,00 € (version 2) : S = − 2 000
+    // → 0,00 €. Second commercial : 3 000,00 € et − 3 000,00 € : S = 0 → 0,00 €. Écarte : les barèmes appliqués aux seules affaires
+    // positives (P = 3 000 : 150 × 2 / 3 + 60 × 1 / 3 = 120,00 € ; second commercial 150,00 €) ; chaque version sur ses seules
+    // affaires positives (100 + 20 = 120,00 €).
+    test('base totale négative ou nulle (R-1096-1) : aucune commission et aucune part, même pour les affaires positives de chaque version (S = − 2 000,00 € puis S = 0,00 €)', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Total négatif deux versions');
+      const plan = await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF }], ['2026-08-10', { baremeStandard: PLAT(2) }]]);
+      await poserAffaire({ commercial: k, vendu: 2000, statut: 'TERMINE', premiereCloture: '2026-08-20', creeLe: '2026-08-03T09:00:00.000Z' });
+      await poserAffaire({ commercial: k, vendu: 1000, achats: 6000, statut: 'TERMINE', premiereCloture: '2026-08-21', creeLe: '2026-08-12T09:00:00.000Z' });
+      await poserAffaire({ commercial: k, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-08-22', creeLe: '2026-08-15T09:00:00.000Z' });
+      const n = await nouveauCommercial('Total nul');
+      await planDe(n, [['2026-01-01', { baremeStandard: PROGRESSIF }]]);
+      await poserAffaire({ commercial: n, vendu: 3000, statut: 'TERMINE', premiereCloture: '2026-08-20' });
+      await poserAffaire({ commercial: n, vendu: 1000, achats: 4000, statut: 'TERMINE', premiereCloture: '2026-08-21' });
+      const lecture = await calcul('2026-08');
+      const negatif = duCommercial(lecture, k);
+      assert.deepEqual(negatif.lignes.map((l) => [l.base, l.montantIndicatif]).sort(), [[2000, 0], [-5000, 0], [1000, 0]].sort());
+      assert.deepEqual(negatif.versions.map((v) => [v.version.id, v.baseStandard, v.baremeStandardDuTotal, v.part]).sort(), [[plan.versions[0], 2000, 0, 0], [plan.versions[1], -4000, 0, 0]].sort());
+      assert.deepEqual([negatif.totaux.baseStandard, negatif.commission, negatif.montantDu], [-2000, 0, 0]);
+      const nul = duCommercial(lecture, n);
+      assert.deepEqual(nul.lignes.map((l) => [l.base, l.montantIndicatif]).sort(), [[3000, 0], [-3000, 0]].sort());
+      assert.deepEqual([nul.totaux.baseStandard, nul.commission, nul.montantDu], [0, 0, 0]);
+    });
+
+    // R-1096-1 : « P est la somme des bases positives du même barème (standard ou réduit) » ; chaque barème s'applique à son
+    // total (cadrage v1 § 3.8). Une version : standard 5 % jusqu'à 10 000,00 € puis 8 %, réduit 1 % jusqu'à 2 000,00 € puis 3 %.
+    // Standard : 8 000,00 € et perte de − 2 000,00 € (S = 6 000 → 300,00 €, P standard = 8 000) ; réduit : 5 000,00 € et perte de
+    // − 1 000,00 € (R = 4 000 → 20 + 60 = 80,00 €, P réduit = 5 000). Parts 300,00 €, 0,00 €, 80,00 €, 0,00 € ; commission 380,00 €.
+    // Écarte : un poids commun aux deux barèmes (P = 13 000 : 300 × 8 / 13 + 80 × 5 / 13 = 215,38 €) ; les parts divisées par S et R
+    // sans les pertes (400 + 100 = 500,00 €) ; les barèmes appliqués aux bases positives (8 000 → 400,00 € et 5 000 → 110,00 €, soit
+    // 510,00 €). Second commercial : standard 4 000,00 € (200,00 €) ; réduit 1 000,00 € et perte de − 1 500,00 € : R = − 500 ≤ 0,
+    // barème réduit nul et aucune part, même pour l'affaire réduite positive ; commission 200,00 €. Écarte : le barème réduit
+    // appliqué à la seule affaire positive (10,00 €, soit 210,00 €) ; un barème unique sur S + R (3 500 → 175,00 €).
+    test('barème réduit et pertes (R-1096-1) : le poids de chaque barème est la somme de ses seules bases positives (300,00 € + 80,00 €, soit 380,00 €) ; une base réduite négative ne donne aucune part réduite, la part standard reste entière (200,00 €)', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const reduitProgressif = [{ plafond: 2000, taux: 1 }, { plafond: null, taux: 3 }];
+      const k = await nouveauCommercial('Réduit et pertes');
+      const plan = await planDe(k, [['2026-01-01', { baremeStandard: PROGRESSIF, baremeReduit: reduitProgressif }]]);
+      const s1 = await poserAffaire({ commercial: k, vendu: 8000, statut: 'TERMINE', premiereCloture: '2026-09-14' });
+      const s2 = await poserAffaire({ commercial: k, vendu: 1000, achats: 3000, statut: 'TERMINE', premiereCloture: '2026-09-15' });
+      const r1 = await poserAffaire({ commercial: k, vendu: 5000, statut: 'TERMINE', premiereCloture: '2026-09-16', baremeReduit: true });
+      const r2 = await poserAffaire({ commercial: k, vendu: 1000, achats: 2000, statut: 'TERMINE', premiereCloture: '2026-09-17', baremeReduit: true });
+      const n = await nouveauCommercial('Réduit négatif');
+      await planDe(n, [['2026-01-01', { baremeStandard: PROGRESSIF, baremeReduit: reduitProgressif }]]);
+      const t1 = await poserAffaire({ commercial: n, vendu: 4000, statut: 'TERMINE', premiereCloture: '2026-09-14' });
+      const t2 = await poserAffaire({ commercial: n, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-09-15', baremeReduit: true });
+      const t3 = await poserAffaire({ commercial: n, vendu: 500, achats: 2000, statut: 'TERMINE', premiereCloture: '2026-09-16', baremeReduit: true });
+      const lecture = await calcul('2026-09');
+      const x = duCommercial(lecture, k);
+      assert.deepEqual(x.lignes.map((l) => [l.chantierId, l.bareme, l.base, l.montantIndicatif]).sort(),
+        [[s1.id, 'STANDARD', 8000, 300], [s2.id, 'STANDARD', -2000, 0], [r1.id, 'REDUIT', 5000, 80], [r2.id, 'REDUIT', -1000, 0]].sort());
+      assert.deepEqual(x.versions.map((v) => [v.version.id, v.baseStandard, v.baseReduite, v.baremeStandardDuTotal, v.baremeReduitDuTotal, v.part]), [[plan.versions[0], 6000, 4000, 300, 80, 380]]);
+      assert.deepEqual([x.totaux.baseStandard, x.totaux.baseReduite, x.commission, x.montantDu], [6000, 4000, 380, 380]);
+      const y = duCommercial(lecture, n);
+      assert.deepEqual(y.lignes.map((l) => [l.chantierId, l.bareme, l.base, l.montantIndicatif]).sort(),
+        [[t1.id, 'STANDARD', 4000, 200], [t2.id, 'REDUIT', 1000, 0], [t3.id, 'REDUIT', -1500, 0]].sort());
+      assert.deepEqual([y.totaux.baseStandard, y.totaux.baseReduite, y.commission, y.montantDu], [4000, -500, 200, 200]);
     });
 
     // Cadrage v1 § 3.8 : « base standard totale S et base réduite totale R (Chantier.baremeReduit) ; chaque version applique son
@@ -1076,23 +1227,116 @@ if (!TEST_DATABASE_URL) {
       assert.equal(mars.montantDu, 900);
     });
 
-    // Choix 4 de la PR et lecture retenue de Q-I-18 (« seuls les avoirs partiels des factures du chantier réduisent la base ») :
-    // avoirs partiels de 200,00 € (facture du chantier), 500,00 € (facture de l'intervention issue du même devis) et 300,00 €
-    // (facture d'une suite) : base 10 000 − 200 = 9 800 → 980,00 €. Écarte : les avoirs de toutes les factures lues par le paiement
-    // complet (9 000 → 900,00 €).
-    test('audit : avoirs partiels des factures de l’intervention du devis et d’une suite non déduits (choix 4), seuls ceux du chantier le sont (980,00 €)', async () => {
+    // Réponse de Nelson du 28-12-2026 à Q-I-23 (« Oui, comme ceux du chantier »), qui remplace le choix 4 de #1096 : les avoirs
+    // partiels émis sur les factures de l'intervention issue du même devis sont déduits de la base, en HT, comme ceux des factures du
+    // chantier ; ni ceux d'une suite ou d'une autre intervention de l'affaire, ni un avoir d'annulation, ni un brouillon (Q-I-18).
+    // Devis signé de 10 000,00 € HT. Déduits : avoirs partiels émis de 200,00 € HT (facture du chantier) et de 500,00 € HT (facture de
+    // l'intervention du devis). Non déduits : avoir partiel de 400,00 € HT (suite), de 80,00 € HT (autre intervention), en brouillon
+    // de 30,00 € HT (intervention du devis), avoir d'annulation de 1 600,00 € HT (facture de l'intervention du devis annulée). Aucune
+    // autre combinaison de ces avoirs ne fait 700. Base 10 000 − 700 = 9 300 → 930,00 € ; CA net 9 300. Écarte : le choix 4 d'avant
+    // Q-I-23, chantier seul (9 800 → 980,00 €) ; les suites déduites aussi (8 900 → 890,00 €) ; toutes les interventions de l'affaire
+    // (8 820 → 882,00 €) ; le brouillon déduit (9 270 → 927,00 €) ; l'avoir d'annulation déduit (7 700 → 770,00 €) ; le TTC (240 + 600 =
+    // 840 : 9 160 → 916,00 €).
+    test('base nette (Q-I-23) : les avoirs partiels émis sur les factures de l’intervention issue du même devis sont déduits, comme ceux du chantier, à la commande (930,00 €, et non 980,00 €) ; ni ceux d’une suite ou d’une autre intervention, ni l’avoir d’annulation, ni le brouillon', async () => {
       await regler('COMMANDE', null);
-      const k = await nouveauCommercial('Avoirs hors chantier');
+      const k = await nouveauCommercial('Avoirs de l’intervention du devis');
       await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
       const a = await poserAffaire({ commercial: k, signeLe: '2026-05-04T09:00:00.000Z', totalHt: 10000 });
       const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
       const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      const autre = await poserIntervention({ chantierId: a.id });
       await poserAvoir(await poserFacture({ chantierId: a.id, jour: '2026-05-10', ht: 7000, ttc: 8400 }), { jour: '2026-05-12', ht: 200, ttc: 240 });
-      await poserAvoir(await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 3000, ttc: 3600 }), { jour: '2026-05-13', ht: 500, ttc: 600 });
-      await poserAvoir(await poserFacture({ interventionId: suite.id, jour: '2026-05-11', ht: 1000, ttc: 1200 }), { jour: '2026-05-14', ht: 300, ttc: 360 });
+      const factureDevis = await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 3000, ttc: 3600 });
+      await poserAvoir(factureDevis, { jour: '2026-05-13', ht: 500, ttc: 600 });
+      await poserAvoir(factureDevis, { jour: '2026-05-15', ht: 30, ttc: 36, statut: 'BROUILLON' });
+      const factureDevisAnnulee = await poserFacture({ interventionId: duDevis.id, jour: '2026-05-11', ht: 1600, ttc: 1920, statut: 'ANNULEE' });
+      await poserAvoir(factureDevisAnnulee, { jour: '2026-05-16', ht: 1600, ttc: 1920, annulation: true });
+      await poserAvoir(await poserFacture({ interventionId: suite.id, jour: '2026-05-11', ht: 1000, ttc: 1200 }), { jour: '2026-05-14', ht: 400, ttc: 480 });
+      await poserAvoir(await poserFacture({ interventionId: autre.id, jour: '2026-05-11', ht: 800, ttc: 960 }), { jour: '2026-05-14', ht: 80, ttc: 96 });
       const mai = await pour('2026-05', k);
-      assert.deepEqual(mai.lignes.map((l) => [l.base, l.avoirsPartielsHt]), [[9800, 200]]);
-      assert.equal(mai.montantDu, 980);
+      assert.deepEqual(mai.lignes.map((l) => [l.chantierId, l.nature, l.base, l.avoirsPartielsHt, l.chiffreAffaires, l.montantIndicatif]), [[a.id, 'CA', 9300, 700, 9300, 930]]);
+      assert.deepEqual(mai.totaux, { baseStandard: 9300, baseReduite: 0, chiffreAffaires: 9300 });
+      assert.equal(mai.montantDu, 930);
+    });
+
+    // Q-I-23 et consigne de Claude Code du 28-12-2026 (choix par défaut, à confirmer), alignée sur la marge (avecCoutsSuites) et le
+    // paiement complet (M13) : l'avoir partiel d'une facture de l'intervention issue du devis n'est déduit que si cette intervention
+    // est rattachée au chantier du devis (Intervention.chantierId = ce chantier). Un commercial, quatre affaires signées en novembre,
+    // barème à 10 %. A1 (devis de 10 000,00 €) : intervention de son devis sans chantier, avoir partiel de 500,00 € HT non déduit,
+    // base 10 000 → 1 000,00 €. A2 (devis de 8 000,00 €) : intervention de son devis rattachée au chantier B (devis de 4 000,00 €,
+    // compté le même mois), avoir partiel de 300,00 € HT déduit ni de A2 (8 000 → 800,00 €) ni de B (4 000 → 400,00 €). A3 (devis de
+    // 6 000,00 €) : intervention de son devis rattachée à A3, avoir partiel de 150,00 € HT déduit, 5 850 → 585,00 €. Total 27 850 →
+    // 2 785,00 €. Écarte : le rattachement ignoré (code de 7e0269bf : A1 9 500 → 950,00 € et A2 7 700 → 770,00 €, total 2 705,00 €) ;
+    // l'avoir rattaché au chantier de l'intervention et non à celui du devis (B 3 700 → 370,00 €) ; l'intervention du devis rattachée
+    // ignorée (A3 6 000 → 600,00 €).
+    test('base nette (Q-I-23, rattachement) : l’avoir partiel d’une facture de l’intervention issue du devis n’est déduit que si elle est rattachée au chantier du devis (585,00 €) ; sans chantier ou rattachée à un autre chantier, il n’est déduit d’aucune affaire (1 000,00 €, 800,00 € et 400,00 €)', async () => {
+      await regler('COMMANDE', null);
+      const k = await nouveauCommercial('Rattachement de l’intervention du devis');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a1 = await poserAffaire({ commercial: k, signeLe: '2026-11-03T09:00:00.000Z', totalHt: 10000 });
+      const a2 = await poserAffaire({ commercial: k, signeLe: '2026-11-04T09:00:00.000Z', totalHt: 8000 });
+      const b = await poserAffaire({ commercial: k, signeLe: '2026-11-05T09:00:00.000Z', totalHt: 4000 });
+      const a3 = await poserAffaire({ commercial: k, signeLe: '2026-11-06T09:00:00.000Z', totalHt: 6000 });
+      const sansChantier = await poserIntervention({ chantierId: null, devis: a1.devis });
+      const autreChantier = await poserIntervention({ chantierId: b.id, devis: a2.devis });
+      const rattachee = await poserIntervention({ chantierId: a3.id, devis: a3.devis });
+      await poserAvoir(await poserFacture({ interventionId: sansChantier.id, jour: '2026-11-10', ht: 3000, ttc: 3600 }), { jour: '2026-11-12', ht: 500, ttc: 600 });
+      await poserAvoir(await poserFacture({ interventionId: autreChantier.id, jour: '2026-11-10', ht: 2000, ttc: 2400 }), { jour: '2026-11-12', ht: 300, ttc: 360 });
+      await poserAvoir(await poserFacture({ interventionId: rattachee.id, jour: '2026-11-10', ht: 1000, ttc: 1200 }), { jour: '2026-11-12', ht: 150, ttc: 180 });
+      const novembre = await pour('2026-11', k);
+      assert.deepEqual(novembre.lignes.map((l) => [l.chantierId, l.base, l.avoirsPartielsHt, l.montantIndicatif]).sort(),
+        [[a1.id, 10000, 0, 1000], [a2.id, 8000, 0, 800], [b.id, 4000, 0, 400], [a3.id, 5850, 150, 585]].sort());
+      assert.deepEqual([novembre.totaux.baseStandard, novembre.totaux.chiffreAffaires, novembre.montantDu], [27850, 27850, 2785]);
+    });
+
+    // Q-I-23 en fin des travaux (base = marge, Q-I-5) : vendu 8 000,00 €, achats 2 000,00 €, marge 6 000,00 €. Déduits : avoirs partiels
+    // de 300,00 € HT (facture du chantier) et de 600,00 € HT (facture de l'intervention du devis) ; non déduits : avoir partiel de
+    // 250,00 € HT (suite) et avoir d'annulation de 1 000,00 € HT (facture de l'intervention du devis annulée). Base 6 000 − 900 = 5 100
+    // → 510,00 € ; CA net 8 000 − 900 = 7 100, sous l'objectif de CA de 7 500,00 € (M10) : pas de prime. Écarte : le choix 4 d'avant
+    // Q-I-23 (base 5 700 → 570,00 €, CA 7 700 qui atteint l'objectif : 570 + 100 = 670,00 €) ; la suite déduite aussi (4 850 → 485,00 €) ;
+    // l'avoir d'annulation déduit (4 100 → 410,00 €).
+    test('base nette (Q-I-23) en fin des travaux : l’avoir partiel de la facture de l’intervention issue du devis est déduit de la marge et du CA net (510,00 €, et non 670,00 €) ; ni celui d’une suite ni l’avoir d’annulation', async () => {
+      await regler('FIN_TRAVAUX', null);
+      const k = await nouveauCommercial('Avoirs du devis en fin des travaux');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10), objectifCaMensuel: 7500, primeObjectifCa: 100 }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-05-04T09:00:00.000Z', totalHt: 8000, vendu: 8000, achats: 2000, statut: 'TERMINE', premiereCloture: '2026-06-10' });
+      const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
+      const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      await poserAvoir(await poserFacture({ chantierId: a.id, jour: '2026-06-01', ht: 5000, ttc: 6000 }), { jour: '2026-06-03', ht: 300, ttc: 360 });
+      await poserAvoir(await poserFacture({ interventionId: duDevis.id, jour: '2026-06-02', ht: 3000, ttc: 3600 }), { jour: '2026-06-04', ht: 600, ttc: 720 });
+      await poserAvoir(await poserFacture({ interventionId: suite.id, jour: '2026-06-02', ht: 1000, ttc: 1200 }), { jour: '2026-06-05', ht: 250, ttc: 300 });
+      const annulee = await poserFacture({ interventionId: duDevis.id, jour: '2026-06-02', ht: 1000, ttc: 1200, statut: 'ANNULEE' });
+      await poserAvoir(annulee, { jour: '2026-06-06', ht: 1000, ttc: 1200, annulation: true });
+      const juin = await pour('2026-06', k);
+      assert.deepEqual(juin.lignes.map((l) => [l.chantierId, l.faitGenerateur, l.nature, l.base, l.avoirsPartielsHt, l.chiffreAffaires, l.montantIndicatif]), [[a.id, 'FIN_TRAVAUX', 'MARGE', 5100, 900, 7100, 510]]);
+      assert.deepEqual([juin.totaux.baseStandard, juin.totaux.chiffreAffaires, juin.objectifs.caAtteint, juin.objectifs.primeObjectifCa, juin.montantDu], [5100, 7100, false, 0, 510]);
+    });
+
+    // Q-I-23 au paiement complet : l'avoir partiel de la facture de l'intervention du devis, qui réduit son reste dû (M13), réduit aussi
+    // la base. Vendu 1 000,00 €, clos le 02-06. Facture du chantier 1 000,00 € HT (1 200,00 € TTC), avoir partiel 20,00 € HT (24,00 € TTC),
+    // réglée 1 176,00 € le 05-06 ; facture de l'intervention du devis 500,00 € HT (600,00 € TTC), avoir partiel 100,00 € HT (120,00 € TTC),
+    // réglée 480,00 € le 08-06 ; facture d'une suite 250,00 € HT (300,00 € TTC), avoir partiel 50,00 € HT (60,00 € TTC), réglée 240,00 € le
+    // 12-06 : complet le 12-06. Base 1 000 − 20 − 100 = 880 → 88,00 €. Écarte : le choix 4 d'avant Q-I-23 (980 → 98,00 €) ; la suite déduite
+    // aussi (830 → 83,00 €) ; le TTC (1 000 − 144 = 856 → 85,60 €).
+    test('base nette (Q-I-23) au paiement complet : l’avoir partiel de la facture de l’intervention issue du devis est déduit de la base (88,00 €, et non 98,00 €) ; celui de la suite, dont la facture compte pour le paiement, ne l’est pas', async () => {
+      await regler('PAIEMENT_COMPLET', null);
+      const k = await nouveauCommercial('Avoirs du devis au paiement complet');
+      await planDe(k, [['2026-01-01', { baremeStandard: PLAT(10) }]]);
+      const a = await poserAffaire({ commercial: k, signeLe: '2026-05-04T09:00:00.000Z', totalHt: 1000, vendu: 1000, statut: 'TERMINE', premiereCloture: '2026-06-02' });
+      const duDevis = await poserIntervention({ chantierId: a.id, devis: a.devis });
+      const suite = await poserIntervention({ chantierId: a.id, initialeId: duDevis.id });
+      const factureChantier = await poserFacture({ chantierId: a.id, jour: '2026-06-01', ht: 1000, ttc: 1200 });
+      await poserAvoir(factureChantier, { jour: '2026-06-03', ht: 20, ttc: 24 });
+      await poserReglement(factureChantier, { jour: '2026-06-05', montant: 1176 });
+      const factureDevis = await poserFacture({ interventionId: duDevis.id, jour: '2026-06-03', ht: 500, ttc: 600 });
+      await poserAvoir(factureDevis, { jour: '2026-06-04', ht: 100, ttc: 120 });
+      await poserReglement(factureDevis, { jour: '2026-06-08', montant: 480 });
+      const factureSuite = await poserFacture({ interventionId: suite.id, jour: '2026-06-04', ht: 250, ttc: 300 });
+      await poserAvoir(factureSuite, { jour: '2026-06-05', ht: 50, ttc: 60 });
+      await poserReglement(factureSuite, { jour: '2026-06-12', montant: 240 });
+      const juin = await pour('2026-06', k);
+      assert.deepEqual(juin.lignes.map((l) => [l.chantierId, l.faitGenerateur, l.jourFaitGenerateur, l.base, l.avoirsPartielsHt, l.chiffreAffaires, l.montantIndicatif]), [[a.id, 'PAIEMENT_COMPLET', '2026-06-12', 880, 120, 880, 88]]);
+      assert.equal(juin.montantDu, 88);
     });
 
     // Paiement complet lu sur l'historique daté (cadrage v1 § 3.4 : « lu sur l'historique (émissions, avoirs, règlements et
