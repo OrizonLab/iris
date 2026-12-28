@@ -245,11 +245,15 @@ export function enregistrerRoutesEquipes(app: Express): void {
   });
 }
 
+export const REFUS_PRIME_SOI = 'Votre propre prime de suivi se marque par un autre administrateur.';
+export const REFUS_PRIME_SUPER_ADMIN = 'La prime de suivi d’un super administrateur se marque par un autre super administrateur.';
+
 export function enregistrerRoutesPrimeMensuelle(app: Express): void {
   // Suivi administratif (qualité et rigueur) d'un commercial, validé à la main par un
-  // administrateur, mois par mois (periode "YYYY-MM"), et journalisé. Sans plan commercial,
-  // il n'ouvre aucune prime (décision du 17-10-2026) et n'a plus de saisie à l'écran : la
-  // route reste, sans montant (choix par défaut, à confirmer).
+  // administrateur, mois par mois (periode "YYYY-MM", clé du mois de commission, M9 du cadrage
+  // d'I-2a), et journalisé. Il ouvre la prime de suivi de la version du plan en vigueur le
+  // premier jour du mois (calcul des commissions, sous-lot I-2a-2) ; pas de saisie à l'écran
+  // avant I-3 (choix par défaut, à confirmer).
   app.put('/api/commerciaux/:id/prime-mensuelle', requireAuth, requireAdmin, async (req, res) => {
     try {
       // Corps absent (Express 5 laisse alors `req.body` à `undefined`) : lu comme vide, d'où le 400 de la période (#587).
@@ -266,6 +270,12 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
       if (!commercial || !isCommercialLike(commercial)) {
         return res.status(404).json({ error: 'Commercial introuvable.' });
       }
+      // Prime de suivi (B5 du cadrage d'I-2a, version 2, #1080 ; choix par défaut, à confirmer, le plus restrictif) : elle entre
+      // dans le calcul des commissions (sous-lot I-2a-2), donc on ne marque pas la sienne, et l'administrateur ou le directeur
+      // ne marque pas celle d'un super administrateur, comme pour les plans (refus « à soi-même », choix 8 de #1081).
+      const auteur = (req as AuthRequest).user!;
+      if (commercial.id === auteur.id) return res.status(403).json({ error: REFUS_PRIME_SOI });
+      if (isSuperAdminRole(commercial.role) && !isSuperAdminRole(auteur.role)) return res.status(403).json({ error: REFUS_PRIME_SUPER_ADMIN });
       const prime = await transactionVerifiee(async (tx) => {
         // Verrou sur le couple commercial + période, que la ligne existe déjà ou non : deux
         // enregistrements simultanés ne journalisent pas deux fois le même changement.

@@ -1,0 +1,130 @@
+import { Prisma } from '@prisma/client';
+import { prisma } from '../../db';
+import { AFFAIRE_NON_ANNULEE } from '../../droits/perimetres';
+import { decimalToNumber } from '../../commun/montants';
+import { dateSeuleEnJourCivil, jourCivilEntreprise } from '../../commun/dates';
+import type { Parametres } from '../parametres/metier';
+import { computeChantierMetrics } from '../chantiers/suivi';
+import { avecCoutsSuites } from '../chantiers/coutsSuites';
+import { moisDuJour } from './moisCommission';
+import { joursPaiementComplet } from './paiementComplet';
+
+// ---------------------------------------------------------------------------
+// Affaires d'un mois de commission (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, version 1 § 3 et version 2).
+// - Affaire : chantier non annulé qui a un commercial (règle 5 adoptée et M6 : une affaire annulée est exclue). Un devis converti
+//   en intervention ou en contrat seul ne donne aucune commission. La commission suit le commercial du chantier (règle 6).
+// - Fait générateur (réglage de la société, décision A5 du 16-10-2026) :
+//   - commande : jour de la signature du devis converti en chantier (DevisSignature.signeLe, dans le fuseau actuel de la
+//     société) ; base = total HT de ce devis ; chantier sans devis signé : fin des travaux, sur la marge (règle 4) ;
+//   - fin des travaux : première clôture (Chantier.premiereClotureLe), à défaut, pour un chantier Terminé sans première clôture
+//     (clos avant le lot), sa date de fin (B4) ; un chantier en cours sans première clôture n'est jamais compté ; réouverture et
+//     date corrigée sans effet (règle 3) ; base = marge commerciale réelle ;
+//   - paiement complet : ./paiementComplet.ts ; base = marge commerciale réelle.
+// - Marge commerciale réelle : vendu moins dépenses, coûts des suites et de l'intervention du devis compris (avecCoutsSuites),
+//   calculée sans la condition margeCommercialeActive (règle 13, M7).
+// - Base nette (réponses de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon », et à Q-I-18, avoirs partiels
+//   seulement) : moins le HT des avoirs partiels émis sur les factures du chantier ; un avoir d'annulation n'est pas déduit.
+//   Les avoirs émis à la date du calcul sont tous déduits (montants indicatifs, recalculés à chaque lecture ; choix par défaut).
+// - Chiffre d'affaires de l'affaire, pour l'objectif de CA (M10) : base commande, total HT du devis ; base marge, vendu ; net
+//   des mêmes avoirs partiels.
+// - Jour du plan (réponses à Q-I-2 et Q-I-17) : jour de la signature du devis ; chantier sans devis signé : jour de sa création.
+// ---------------------------------------------------------------------------
+
+export type FaitGenerateur = 'COMMANDE' | 'FIN_TRAVAUX' | 'PAIEMENT_COMPLET';
+
+export type AffaireDuMois = {
+  chantierId: string;
+  chantier: string;
+  devis: { id: string; numero: string; version: number } | null;
+  commercialId: string;
+  baremeReduit: boolean;
+  faitGenerateur: FaitGenerateur;
+  jourFaitGenerateur: string;
+  jourPlan: string;
+  nature: 'CA' | 'MARGE';
+  base: Prisma.Decimal;
+  chiffreAffaires: Prisma.Decimal;
+  avoirsPartielsHt: Prisma.Decimal;
+};
+
+// Jour d'une date métier : une date-seule (minuit UTC) est lue telle quelle, un instant dans le fuseau de la société.
+function jourMetier(date: Date, fuseau: string): string {
+  return date.toISOString().endsWith('T00:00:00.000Z') ? dateSeuleEnJourCivil(date) : jourCivilEntreprise(date, fuseau);
+}
+
+// Jour de clôture retenu par le calcul (B4), ou null pour un chantier non clos.
+export function jourClotureCalcul(c: { premiereClotureLe: Date | null; statut: string; dateFin: Date | null }, fuseau: string): string | null {
+  if (c.premiereClotureLe) return dateSeuleEnJourCivil(c.premiereClotureLe);
+  if (c.statut === 'TERMINE' && c.dateFin) return jourMetier(c.dateFin, fuseau);
+  return null;
+}
+
+export async function affairesDuMois(options: {
+  cle: string; jourCoupure: number | null; faitGenerateur: FaitGenerateur; fuseau: string; parametres: Parametres; commercialId?: string;
+}): Promise<AffaireDuMois[]> {
+  const { cle, jourCoupure, faitGenerateur, fuseau, parametres } = options;
+  const chantiers = await prisma.chantier.findMany({
+    where: { ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null } },
+    select: { id: true, nom: true, commercialId: true, baremeReduit: true, statut: true, dateFin: true, premiereClotureLe: true, createdAt: true, budgetGlobalVendu: true },
+  });
+  if (!chantiers.length) return [];
+  const conversions = await prisma.devisConversion.findMany({
+    where: { cibleType: 'CHANTIER', cibleId: { in: chantiers.map((c) => c.id) } },
+    select: { cibleId: true, devis: { select: { id: true, numero: true, version: true, totalHt: true, signature: { select: { signeLe: true } } } } },
+  });
+  const devisDuChantier = new Map(conversions.filter((c) => c.devis.signature).map((c) => [c.cibleId, c.devis]));
+
+  // Jour du fait générateur de chaque chantier.
+  const clos = new Map<string, string>();
+  for (const c of chantiers) { const jour = jourClotureCalcul(c, fuseau); if (jour) clos.set(c.id, jour); }
+  const paiements = faitGenerateur === 'PAIEMENT_COMPLET' ? await joursPaiementComplet(clos, fuseau) : new Map<string, string>();
+  const retenus: Array<{ c: typeof chantiers[number]; fait: FaitGenerateur; jour: string }> = [];
+  for (const c of chantiers) {
+    const devis = devisDuChantier.get(c.id);
+    let fait: FaitGenerateur = faitGenerateur;
+    let jour: string | null | undefined;
+    if (faitGenerateur === 'COMMANDE' && devis?.signature) jour = jourCivilEntreprise(devis.signature.signeLe, fuseau);
+    else if (faitGenerateur === 'PAIEMENT_COMPLET') jour = paiements.get(c.id);
+    else { fait = 'FIN_TRAVAUX'; jour = clos.get(c.id); }
+    if (jour && moisDuJour(jour, jourCoupure) === cle) retenus.push({ c, fait, jour });
+  }
+  if (!retenus.length) return [];
+
+  const ids = retenus.map((r) => r.c.id);
+  const avoirs = await prisma.facture.findMany({
+    where: { type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' }, factureOrigine: { chantierId: { in: ids } } },
+    select: { totalHt: true, factureOrigine: { select: { chantierId: true } } },
+  });
+  const avoirsParChantier = new Map<string, Prisma.Decimal>();
+  for (const a of avoirs) {
+    const id = a.factureOrigine!.chantierId!;
+    avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
+  }
+  const aMarge = retenus.filter((r) => !(r.fait === 'COMMANDE')).map((r) => r.c.id);
+  const marges = new Map<string, Prisma.Decimal>();
+  if (aMarge.length) {
+    const complets = await avecCoutsSuites(decimalToNumber(await prisma.chantier.findMany({
+      where: { id: { in: aMarge } },
+      include: { achats: { where: { archivedAt: null } }, pointages: { where: { archivedAt: null } } },
+    })) as Array<{ id: string }>);
+    for (const c of complets) {
+      const m = computeChantierMetrics(c, { ...parametres, margeCommercialeActive: true }, true);
+      marges.set(c.id, new Prisma.Decimal(String(m.margeCommerciale ?? 0)));
+    }
+  }
+
+  return retenus.map(({ c, fait, jour }) => {
+    const devis = devisDuChantier.get(c.id) ?? null;
+    const avoirsPartielsHt = avoirsParChantier.get(c.id) ?? new Prisma.Decimal(0);
+    const nature = fait === 'COMMANDE' ? 'CA' as const : 'MARGE' as const;
+    const vendu = nature === 'CA' ? new Prisma.Decimal(devis!.totalHt) : new Prisma.Decimal(c.budgetGlobalVendu);
+    const brute = nature === 'CA' ? vendu : (marges.get(c.id) ?? new Prisma.Decimal(0));
+    return {
+      chantierId: c.id, chantier: c.nom, commercialId: c.commercialId!, baremeReduit: c.baremeReduit,
+      devis: devis ? { id: devis.id, numero: devis.numero, version: devis.version } : null,
+      faitGenerateur: fait, jourFaitGenerateur: jour,
+      jourPlan: devis?.signature ? jourCivilEntreprise(devis.signature.signeLe, fuseau) : jourCivilEntreprise(c.createdAt, fuseau),
+      nature, base: brute.minus(avoirsPartielsHt), chiffreAffaires: vendu.minus(avoirsPartielsHt), avoirsPartielsHt,
+    };
+  });
+}
