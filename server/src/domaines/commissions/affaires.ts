@@ -5,7 +5,7 @@ import { decimalToNumber } from '../../commun/montants';
 import { dateSeuleEnJourCivil, jourCivilEntreprise } from '../../commun/dates';
 import type { Parametres } from '../parametres/metier';
 import { computeChantierMetrics } from '../chantiers/suivi';
-import { avecCoutsSuites } from '../chantiers/coutsSuites';
+import { avecCoutsSuites, interventionsDuDevisDesChantiers } from '../chantiers/coutsSuites';
 import { moisDuJour } from './moisCommission';
 import { joursPaiementComplet } from './paiementComplet';
 
@@ -23,7 +23,10 @@ import { joursPaiementComplet } from './paiementComplet';
 // - Marge commerciale réelle : vendu moins dépenses, coûts des suites et de l'intervention du devis compris (avecCoutsSuites),
 //   calculée sans la condition margeCommercialeActive (règle 13, M7).
 // - Base nette (réponses de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon », et à Q-I-18, avoirs partiels
-//   seulement) : moins le HT des avoirs partiels émis sur les factures du chantier ; un avoir d'annulation n'est pas déduit.
+//   seulement) : moins le HT des avoirs partiels émis sur les factures du chantier et sur celles de l'intervention issue du même
+//   devis, dont le prix est dans la base (réponse de Nelson du 28-12-2026 à Q-I-23, « Oui, comme ceux du chantier ») ; ni ceux
+//   d'une suite, dont le prix n'y est pas, ni un avoir d'annulation. Comme pour la marge (avecCoutsSuites), l'intervention du
+//   devis ne compte que rattachée au chantier de son devis (choix par défaut, à confirmer).
 //   Les avoirs émis à la date du calcul sont tous déduits (montants indicatifs, recalculés à chaque lecture ; choix par défaut).
 // - Chiffre d'affaires de l'affaire, pour l'objectif de CA (M10) : base commande, total HT du devis ; base marge, vendu ; net
 //   des mêmes avoirs partiels.
@@ -91,13 +94,20 @@ export async function affairesDuMois(options: {
   if (!retenus.length) return [];
 
   const ids = retenus.map((r) => r.c.id);
+  const interventionsDevis = await interventionsDuDevisDesChantiers(prisma, ids);
   const avoirs = await prisma.facture.findMany({
-    where: { type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' }, factureOrigine: { chantierId: { in: ids } } },
-    select: { totalHt: true, factureOrigine: { select: { chantierId: true } } },
+    where: {
+      type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' },
+      factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] }, intervention: { chantierId: { in: ids } } }] },
+    },
+    select: { totalHt: true, factureOrigine: { select: { chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } } },
   });
   const avoirsParChantier = new Map<string, Prisma.Decimal>();
   for (const a of avoirs) {
-    const id = a.factureOrigine!.chantierId!;
+    const origine = a.factureOrigine!;
+    const duDevis = origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined;
+    const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (duDevis && origine.intervention?.chantierId === duDevis ? duDevis : undefined);
+    if (!id) continue;
     avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
   }
   const aMarge = retenus.filter((r) => !(r.fait === 'COMMANDE')).map((r) => r.c.id);

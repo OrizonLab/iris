@@ -20,8 +20,11 @@ import { bornesMois } from './moisCommission';
 // - Départ (M5) : une affaire dont le fait générateur suit la date de fin du contrat est listée sans montant, hors des totaux et
 //   des objectifs ; un mois dont le premier jour suit cette date n'a ni objectif ni prime (suivi compris).
 // - Barème : par commercial, base standard totale S et base réduite totale R (Chantier.baremeReduit) des affaires comptées ;
-//   chaque version présente applique son barème standard à S et son barème réduit à R, et en prend la part de ses affaires
-//   (S_v / S, R_v / R ; une part peut être négative ; S ≤ 0 ou R ≤ 0 : barème nul ; aucun arrondi intermédiaire).
+//   chaque version présente applique son barème standard à S et son barème réduit à R, affaires en perte comprises, et en prend
+//   la part de ses affaires positives (réponse de Nelson du 28-12-2026 à R-1096-1, « Prorata des affaires positives » ; lecture
+//   retenue, à corriger par Nelson si besoin, #1080) : P_v / P, où P est la somme des bases positives du barème et P_v celle
+//   des affaires positives de la version ; une affaire en perte n'a aucune part ; S ≤ 0 ou R ≤ 0 : barème nul ; aucun arrondi
+//   intermédiaire.
 // - Objectifs et primes : version en vigueur pour le commercial le premier jour du mois de commission ; objectif de CA sur la
 //   somme des CA nets ; objectif de marge sur S + R, sans effet quand le fait générateur est la commande ; prime de suivi si le
 //   mois est marqué (PrimeMensuelleCommercial, même clé). Un objectif nul n'est jamais atteint d'office (comportement actuel).
@@ -116,21 +119,26 @@ export async function calculerCommissions(cle: string, options: { commercialId?:
       if (baremes.has(version.id)) continue;
       baremes.set(version.id, { standard: commissionExacte(S, tranchesExactes(version.baremeStandard)), reduit: commissionExacte(R, tranchesExactes(version.baremeReduit)) });
     }
+    // Poids de la répartition (R-1096-1) : somme des bases positives de chaque barème ; P ≥ S > 0 dès que S > 0.
+    const positives = (reduit: boolean) => comptees.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0)).reduce((s, c) => s.plus(c.affaire.base), zero());
+    const Pstandard = positives(false), Preduit = positives(true);
     const lignes = comptees.map(({ affaire, version }) => {
       const total = affaire.baremeReduit ? R : S;
+      const poids = affaire.baremeReduit ? Preduit : Pstandard;
       const bareme = baremes.get(version.id)!;
-      const part = total.gt(0) ? (affaire.baremeReduit ? bareme.reduit : bareme.standard).times(affaire.base).dividedBy(total) : zero();
+      const part = total.gt(0) && affaire.base.gt(0) ? (affaire.baremeReduit ? bareme.reduit : bareme.standard).times(affaire.base).dividedBy(poids) : zero();
       return { affaire, version, part };
     });
-    // Total exact du barème (Q-I-14, B1) : pour chaque barème, la somme des barème_v(total) × base de chaque affaire, divisée une
-    // seule fois par le total, en précision étendue, et non la somme des parts indicatives (voir Exact).
-    const totalBareme = (reduit: boolean, total: Prisma.Decimal): Prisma.Decimal => {
+    // Total exact du barème (Q-I-14, B1, R-1096-1) : pour chaque barème, la somme des barème_v(total) × base de chaque affaire
+    // positive, divisée une seule fois par la somme des bases positives, en précision étendue, et non la somme des parts
+    // indicatives (voir Exact).
+    const totalBareme = (reduit: boolean, total: Prisma.Decimal, poids: Prisma.Decimal): Prisma.Decimal => {
       if (!total.gt(0)) return new Exact(0);
-      return comptees.filter((c) => c.affaire.baremeReduit === reduit)
+      return comptees.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0))
         .reduce((s, c) => { const b = baremes.get(c.version.id)!; return s.plus(new Exact(reduit ? b.reduit : b.standard).times(c.affaire.base)); }, new Exact(0))
-        .dividedBy(total);
+        .dividedBy(poids);
     };
-    const commission = totalBareme(false, S).plus(totalBareme(true, R));
+    const commission = totalBareme(false, S, Pstandard).plus(totalBareme(true, R, Preduit));
     const parVersion = [...new Map(comptees.map((c) => [c.version.id, c.version])).values()].map((v) => {
       const sv = comptees.filter((c) => c.version.id === v.id && !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
       const rv = comptees.filter((c) => c.version.id === v.id && c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
