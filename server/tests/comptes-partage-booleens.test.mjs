@@ -462,7 +462,8 @@ if (!TEST_DATABASE_URL) {
         const compte = await nouvelleCible('CONDUCTEUR_TRAVAUX');
         let avant = await idsJournal();
         let reponse = await ok(patch(`/api/users/${compte.id}/actif`, compteDemandeur.auth).send({ actif: false }));
-        assert.deepEqual(reponse, { id: compte.id, name: compte.name, email: compte.email, role: 'CONDUCTEUR_TRAVAUX', estCommercial: false, accesFinance: false, permissions: [], actif: false }, `${qui} : réponse`);
+        // Sous-lot I-2a-1 (#1080, cadrage d'I-2a) : la réponse rend aussi la date de fin du contrat (null hors d'un commercial).
+        assert.deepEqual(reponse, { id: compte.id, name: compte.name, email: compte.email, role: 'CONDUCTEUR_TRAVAUX', estCommercial: false, accesFinance: false, permissions: [], actif: false, dateFinContrat: null }, `${qui} : réponse`);
         assert.equal((await compteEnBase(compte.id)).actif, false, `${qui} : compte désactivé en base`);
         assert.deepEqual(await entreesDepuis(avant), [entreeCompte('DESACTIVATION', compte, compteDemandeur, { actif: true }, { actif: false })], `${qui} : journal de la désactivation`);
         avant = await idsJournal();
@@ -621,7 +622,8 @@ if (!TEST_DATABASE_URL) {
         const compte = await nouvelleCible('ADMIN');
         let avant = await idsJournal();
         const reponse = await ok(patch(`/api/users/${compte.id}/est-commercial`, compteDemandeur.auth).send({ estCommercial: true }));
-        assert.deepEqual(reponse, { id: compte.id, name: compte.name, email: compte.email, role: 'ADMIN', estCommercial: true, accesFinance: false, permissions: [], actif: true }, `${qui} : réponse`);
+        // Sous-lot I-2a-1 : la réponse rend aussi la date de fin du contrat (null : le compte entre parmi les commerciaux).
+        assert.deepEqual(reponse, { id: compte.id, name: compte.name, email: compte.email, role: 'ADMIN', estCommercial: true, accesFinance: false, permissions: [], actif: true, dateFinContrat: null }, `${qui} : réponse`);
         assert.equal((await compteEnBase(compte.id)).estCommercial, true);
         assert.deepEqual(await entreesDepuis(avant), [entreeCompte('AUSSI_COMMERCIAL', compte, compteDemandeur, { estCommercial: false }, { estCommercial: true })], `${qui} : journal de la marque`);
         avant = await idsJournal();

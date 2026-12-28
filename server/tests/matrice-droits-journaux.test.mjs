@@ -570,6 +570,9 @@ if (!TEST_DATABASE_URL) {
         ajouter(compte, 'PATCH /api/users/:id/est-commercial', cible, 'défaut, corps estCommercial=non', () => ({ estCommercial: false }), { source: 'sans entrée' });
         ajouter(compte, 'PATCH /api/users/:id/est-commercial', cible, 'défaut, corps vide', corpsVide, { source: 'refus du drapeau' });
       }
+      // Date de fin du contrat (sous-lot I-2a-1, #1080, Q-I-16) : super administrateur seul ; entrée DROITS FIN_CONTRAT. Couple de
+      // 5a (seul le super administrateur l'y écrit) : la date, sur le technicien actif (compte hors des commerciaux).
+      ajouter(SA, 'PATCH /api/users/:id/fin-contrat', 'compte-technicien', 'défaut, corps dateFinContrat=date', () => ({ dateFinContrat: '31-01-2028' }));
 
       // Clés d'intégration (réservées au SA) : l'entrée du journal et l'historique des clés.
       ajouter(SA, 'POST /api/admin/api-keys', SANS_CIBLE, 'défaut, corps nom et scope', () => ({ nom: 'TEST Clé créée par la matrice des journaux', scopes: ['clients:read'] }));
@@ -834,8 +837,9 @@ if (!TEST_DATABASE_URL) {
       // d'une version à venir, attribution et suppression d'une attribution à venir, au journal des paramètres et des droits (domaine
       // REGLAGES, type REMUNERATION), au nom du super administrateur, seul à les écrire. Corps de 5a et 5b. Les réglages des
       // commissions (route (c), jamais jouée en 5a ni en 5b) : fait générateur et jour de coupure posés, alors vides. Les montants
-      // des versions, en base et dans l'entrée, sont prouvés par plans-commerciaux.test.mjs.
-      ajouter(SA, 'POST /api/plans-commerciaux', SANS_CIBLE, 'défaut, corps nom et première version du jour', () => ({ nom: 'TEST Plan commercial créé par la matrice des journaux', version: { dateEffet: jourSociete(0), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }));
+      // des versions, en base et dans l'entrée, sont prouvés par plans-commerciaux.test.mjs. Première version du lendemain depuis le
+      // sous-lot I-2a-1 (réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain »).
+      ajouter(SA, 'POST /api/plans-commerciaux', SANS_CIBLE, 'défaut, corps nom et première version du lendemain', () => ({ nom: 'TEST Plan commercial créé par la matrice des journaux', version: { dateEffet: jourSociete(1), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] } }));
       ajouter(SA, 'PATCH /api/plans-commerciaux/:id', 'plan-commercial', 'défaut, corps nom', () => ({ nom: 'TEST Plan commercial renommé par la matrice des journaux' }));
       ajouter(SA, 'POST /api/plans-commerciaux/:id/versions', 'plan-commercial', 'défaut, corps version à venir', () => ({ dateEffet: jourSociete(10), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [] }));
       ajouter(SA, 'DELETE /api/plans-commerciaux/:id/versions/:versionId', 'version-plan-a-venir', 'défaut', corpsVide);

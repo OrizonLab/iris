@@ -3,10 +3,10 @@ import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
 import { jourFrancais } from '../lib/dateFormatting';
 import { toDateFrancaise } from '../lib/formats';
-import { AIDE_DATE_EFFET, MENTION_ATTRIBUTION, enVigueur, type AttributionPlan, type PlanCommercial } from '../lib/plansCommerciaux';
+import { AIDE_DATE_EFFET, MENTION_ATTRIBUTION, enVigueur, lendemain, type AttributionPlan, type PlanCommercial } from '../lib/plansCommerciaux';
 
 // Attributions datées des plans aux commerciaux (lot (i), I-1b ; API d'I-1a, #1081) : plan en vigueur et changements à venir
-// de chaque commercial ; attribution d'un plan, ou « Sans plan », à partir d'une date (le jour même ou plus tard), et
+// de chaque commercial ; attribution d'un plan, ou « Sans plan », à partir d'une date (au plus tôt le lendemain, Q-I-15), et
 // suppression d'une attribution à venir, par le super administrateur seul. Le serveur refuse ce qui touche à sa propre
 // rémunération (choix 8 de #1081) : l'écran ne le propose pas et affiche tout refus tel quel.
 const libellePlan = (a: AttributionPlan | null) => (a?.plan ? a.plan.nom : 'Sans plan');
@@ -24,7 +24,7 @@ export function PlansCommerciauxAttributions({ attributions, commerciaux, plans,
 }) {
   const [commercialId, setCommercialId] = useState('');
   const [planId, setPlanId] = useState('');
-  const [dateEffet, setDateEffet] = useState(toDateFrancaise(jour));
+  const [dateEffet, setDateEffet] = useState(toDateFrancaise(lendemain(jour)));
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
 

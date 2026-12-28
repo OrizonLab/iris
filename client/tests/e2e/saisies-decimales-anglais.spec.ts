@@ -557,7 +557,8 @@ type PlansLus = { jour: string; plans: { id: string; nom: string; versions: Vers
 // 6 ; version 2, M6), l'éditeur des barèmes, objectifs et primes généraux est retiré de Marges & Commissions : barèmes (éditeur
 // EditeurBareme) et objectifs se saisissent dans le formulaire d'une version de plan commercial (FormulaireVersionPlan), où ce
 // critère se vérifie désormais, à l'identique. Plan de départ posé par l'API (tranche 1 000 € à 10 %, puis 20 % sans plafond ;
-// objectif 500 €), copié à l'écran : la copie part de sa version en vigueur (M3). Lectures écartées : champ number en anglais
+// objectif 500 €), copié à l'écran : la copie part de sa version de référence (M3), ici la première à venir, au lendemain (sous-lot
+// I-2a-1 : réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain »). Lectures écartées : champ number en anglais
 // (« 1250,50 » lu 125050 ; « 1500,50 » lu 150050, « dès 150 050 € » ; « 12,5 » lu 125, bloqué par max="100") ; l'écran qui
 // convertirait par `Number` (« 1500,50 » envoyé null, enregistré « sans plafond », et « 12,5 » envoyé null, enregistré 0 % : C2 du
 // contrôle) ; l'étiquette calculée par `Number` (« dès NaN € ») ; l'arrondi au pair ou la troncature (« dès 1 500 € »). Après
@@ -567,11 +568,13 @@ test('Rémunération (formulaire d’un plan commercial), Chromium en anglais : 
   test.slow();
   const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
   const { jour } = await lire<PlansLus>(request, session.token, '/plans-commerciaux');
+  const [annee, mois, quantieme] = jour.split('-').map(Number);
+  const lendemain = new Date(Date.UTC(annee, mois - 1, quantieme + 1)).toISOString().slice(0, 10);
   const depart = `TEST Plan saisies ${suffixe}`;
   await envoyer(request, session.token, 'post', '/plans-commerciaux', {
     nom: depart,
     version: {
-      dateEffet: jour.split('-').reverse().join('-'), baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }],
+      dateEffet: lendemain.split('-').reverse().join('-'), baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }],
       objectifCaMensuel: 500, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
     },
   });

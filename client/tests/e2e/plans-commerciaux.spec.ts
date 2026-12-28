@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { createRequire } from 'node:module';
 import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { test, expect, horsDuPassageDeMinuit } from './fixtures';
 
@@ -15,24 +16,31 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // jour de coupure, réglages de la société, sont relus au départ et rétablis à la fin de chaque test. Les dates d'effet partent du
 // jour de la société relu par l'API (champ `jour`) ; les parcours ne chevauchent pas minuit (horsDuPassageDeMinuit). Notation :
 // J0 le jour de la société, Jn le jour J0 + n.
+//
+// Sous-lot I-2a-1 (cadrage d'I-2a sur #1080, commentaires 8133709552 et 8133946390) : réponse de Nelson du 27-12-2026 à Q-I-15,
+// « Non, au plus tôt le lendemain ». Une version, une attribution ou un retrait prend effet au plus tôt à J1 : les formulaires
+// proposent J1, le jour même est refusé (textes nouveaux) et l'aide de la date d'effet reprend la réserve A de l'avis de
+// l'expert-comptable du 27-12-2026. Un plan ou une attribution « en vigueur aujourd'hui » figure un élément enregistré avant le
+// lot, qui reste (règle 4 de la méthode) : créé à J1 par l'API, puis ramené à J0 en SQL direct, en mode réplica limité à la
+// transaction (SET LOCAL : aucun réglage global de la base partagée), comme les tests du serveur.
 
 // Textes de l'écran (client/src/lib/plansCommerciaux.ts, PlansCommerciaux.tsx) et du serveur (server/src/domaines/
 // plansCommerciaux/metier.ts), recopiés : un changement de texte se voit ici.
 const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.';
 const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure) évite deux versions dans un même mois.';
+const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
 const ALERTE_GENERALE = 'Ce changement vaut à partir du premier mois ouvert ; une affaire n’est comptée qu’une fois.';
 const ALERTE_NATURE = 'La base des commissions change de nature (CA HT à la commande, marge sinon) : revoyez les plans.';
 const LECTURE_SEULE = 'Seul un super administrateur modifie les plans et leurs réglages.';
 const PROPRE_PLAN = 'Votre propre plan s’attribue ou se change par un autre super administrateur.';
 const REFUS_JOUR_COUPURE = 'Le jour de coupure est un jour du mois de 1 à 28, ou vide.';
-const REFUS_VERSION_PASSEE = 'Une version ne prend pas effet à une date passée : un plan ne change pas rétroactivement.';
+const REFUS_VERSION_PASSEE = 'Une version prend effet au plus tôt demain : un plan ne change ni rétroactivement ni le jour même.';
 const REFUS_VERSION_MEME_JOUR = 'Ce plan a déjà une version qui prend effet ce jour-là.';
 const REFUS_VERSION_SOI = 'Ce plan vous est attribué, aujourd’hui ou à une date à venir : un autre super administrateur doit en changer les versions.';
 const REFUS_PLAN_ATTRIBUE = 'Ce plan est attribué à un commercial, aujourd’hui ou à une date à venir : attribuez-lui un autre plan avant de le désactiver.';
 const REFUS_PLAN_DESACTIVE = 'Ce plan est désactivé : réactivez-le d’abord.';
-const REFUS_ATTRIBUTION_PASSEE = 'Une attribution ne prend pas effet à une date passée : un changement de plan n’est pas rétroactif.';
+const REFUS_ATTRIBUTION_PASSEE = 'Une attribution prend effet au plus tôt demain : un changement de plan n’est ni rétroactif ni du jour même.';
 const REFUS_ATTRIBUTION_MEME_JOUR = 'Ce commercial a déjà une attribution qui prend effet ce jour-là.';
 // Boutons d'action de l'onglet, tous réservés au super administrateur (cadrage v1, point 1).
 const BOUTONS_ACTION = ['Nouveau plan', 'Nouvelle version', 'Copier', 'Renommer', 'Désactiver', 'Réactiver', 'Supprimer cette version', 'Supprimer', 'Attribuer', 'Enregistrer les réglages'];
@@ -62,6 +70,34 @@ function clientApi(request: APIRequestContext, token: string) {
     return (reponse.status() === 204 ? null : await reponse.json()) as T;
   };
 }
+
+// Éléments du jour enregistrés avant le sous-lot I-2a-1 (voir l'en-tête) : SQL direct sur la base des parcours, pilote PostgreSQL
+// du serveur (même procédé que astreintes.spec.ts), mode réplica limité à la transaction.
+type ClientPg = { connect(): Promise<void>; query(texte: string, valeurs?: unknown[]): Promise<{ rowCount: number | null }>; end(): Promise<void> };
+const { Client } = createRequire(new URL('../../../server/package.json', import.meta.url))('pg') as { Client: new (config: { connectionString: string }) => ClientPg };
+async function enReplica(texte: string, valeurs: unknown[]) {
+  expect(process.env.E2E_DATABASE_URL, 'E2E_DATABASE_URL vise la base des parcours').toBeTruthy();
+  const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
+  await pg.connect();
+  try {
+    await pg.query('BEGIN');
+    await pg.query('SET LOCAL session_replication_role = replica');
+    const { rowCount } = await pg.query(texte, valeurs);
+    expect(rowCount, texte).toBe(1);
+    await pg.query('COMMIT');
+  } catch (erreur) {
+    await pg.query('ROLLBACK').catch(() => undefined);
+    throw erreur;
+  } finally {
+    await pg.end();
+  }
+}
+// Première version (seule à la création) d'un plan ramenée au jour même ; attribution du jour d'un plan, au nom de l'auteur du plan.
+const versionAuJour = (versionId: string, j0: string) => enReplica('UPDATE "VersionPlanCommercial" SET "dateEffet" = $2::date WHERE "id" = $1', [versionId, j0]);
+const attributionDuJour = (commercialId: string, planId: string, j0: string) => enReplica(
+  'INSERT INTO "AttributionPlanCommercial" ("id", "commercialId", "planId", "dateEffet", "createdById") SELECT gen_random_uuid(), $1, $2, $3::date, "createdById" FROM "PlanCommercial" WHERE "id" = $2',
+  [commercialId, planId, j0],
+);
 
 const contenu = (standard: Tranche[], reduit: Tranche[], montants: [number, number, number, number, number]): Contenu => ({
   baremeStandard: standard, baremeReduit: reduit, objectifCaMensuel: montants[0], primeObjectifCa: montants[1], objectifMargeMensuel: montants[2],
@@ -162,15 +198,15 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await fait.selectOption({ label: 'Fin des travaux' });
     await expect(alertes).toHaveCount(0);
 
-    // 2. Création d'un plan avec sa première version, en vigueur à J0 (cadrage v1, point 3 ; barèmes saisis avec EditeurBareme).
-    // Formulaire sans mention de la règle 14 (elle accompagne la nouvelle version et l'attribution), avec l'aide de la date (M8) ;
-    // date du jour préremplie en JJ-MM-AAAA. Montants saisis à la virgule.
+    // 2. Création d'un plan avec sa première version (cadrage v1, point 3 ; barèmes saisis avec EditeurBareme). Formulaire sans
+    // mention de la règle 14 (elle accompagne la nouvelle version et l'attribution), avec l'aide de la date (M8, réserve A au
+    // sous-lot I-2a-1) ; lendemain J1 prérempli en JJ-MM-AAAA (Q-I-15). Montants saisis à la virgule.
     const atlantique = `TEST Plan Atlantique ${s}`;
     await page.getByRole('button', { name: 'Nouveau plan', exact: true }).click();
     let formulaire = page.getByRole('form', { name: 'Nouveau plan' });
     await expect(formulaire.getByRole('note')).toHaveCount(0);
     await expect(formulaire.getByText(AIDE_DATE_EFFET, { exact: true })).toBeVisible();
-    await expect(formulaire.getByLabel('En vigueur à partir du (JJ-MM-AAAA)')).toHaveValue(fr(j0));
+    await expect(formulaire.getByLabel('En vigueur à partir du (JJ-MM-AAAA)')).toHaveValue(fr(decaler(j0, 1)));
     await formulaire.getByLabel('Nom du plan', { exact: true }).fill(atlantique);
     const standard = bareme(formulaire, 'Barème standard');
     await standard.getByRole('button', { name: 'Ajouter une tranche' }).click();
@@ -186,14 +222,22 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     }
     envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux' && r.method() === 'POST');
     await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    expect((await envoi).postDataJSON()).toMatchObject({ nom: atlantique, version: { dateEffet: fr(j0), baremeStandard: [{ plafond: '10000', taux: '5' }, { plafond: null, taux: '8' }], baremeReduit: [{ plafond: null, taux: '3,5' }], objectifCaMensuel: '12345,50', primeObjectifMarge: '150,75' } });
+    expect((await envoi).postDataJSON()).toMatchObject({ nom: atlantique, version: { dateEffet: fr(decaler(j0, 1)), baremeStandard: [{ plafond: '10000', taux: '5' }, { plafond: null, taux: '8' }], baremeReduit: [{ plafond: null, taux: '3,5' }], objectifCaMensuel: '12345,50', primeObjectifMarge: '150,75' } });
     let section = sectionPlan(page, atlantique);
     await expect(section).toBeVisible();
     await expect(page.getByRole('form', { name: 'Nouveau plan' })).toHaveCount(0);
     let plans = (await secours<Etat>('get', '/plans-commerciaux')).plans;
     const planAtlantique = plans.find((p) => p.nom === atlantique)!;
     expect(planAtlantique.versions.map(({ dateEffet, baremeStandard, baremeReduit, objectifCaMensuel, primeObjectifCa, objectifMargeMensuel, primeObjectifMarge, primeSuiviAdministratif }) => ({ dateEffet, baremeStandard, baremeReduit, objectifCaMensuel, primeObjectifCa, objectifMargeMensuel, primeObjectifMarge, primeSuiviAdministratif })))
-      .toEqual([{ dateEffet: j0, ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]) }]);
+      .toEqual([{ dateEffet: decaler(j0, 1), ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]) }]);
+    // Première version à J1 : à venir, et non supprimable (première version du plan).
+    await expect(ligneVersion(section, decaler(j0, 1)).getByText('À venir', { exact: true })).toBeVisible();
+    await expect(ligneVersion(section, decaler(j0, 1)).getByRole('button', { name: 'Supprimer cette version' })).toHaveCount(0);
+    // Le plan figure ensuite un plan enregistré avant le sous-lot I-2a-1, en vigueur depuis J0 (voir l'en-tête) : sa version est
+    // ramenée à J0, l'onglet relu.
+    await versionAuJour(planAtlantique.versions[0].id, j0);
+    await ouvrirOnglet(page);
+    section = sectionPlan(page, atlantique);
     // Contenu lisible (point 3) : état, date d'effet en JJ-MM-AAAA, barèmes en tranches, objectifs et primes au centime au format
     // français. 12 345,50 € écarte « 12 346 € » (euro près), « 12345.5 » (brut) et « 12 345,5 € ». Le barème standard reprend
     // l'exemple du cadrage (point 8) mot pour mot : lecture écartée « au-delà de 10 000,00 € : 8 % » (vérification souple, pour que
@@ -222,14 +266,19 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(standardVersion.getByLabel('Taux de la tranche 2')).toHaveValue('8');
     await expect(formulaire.getByLabel('Objectif de CA mensuel (€)', { exact: true })).toHaveValue('12345,5');
     const dateVersion = formulaire.getByLabel('En vigueur à partir du (JJ-MM-AAAA)');
-    // Date passée : refusée par le serveur, message affiché dans le formulaire, rien n'est écrit.
+    // Lendemain prérempli (Q-I-15).
+    await expect(dateVersion).toHaveValue(fr(decaler(j0, 1)));
+    // Date passée, puis le jour même (Q-I-15) : refusées par le serveur, message affiché dans le formulaire, rien n'est écrit.
     await dateVersion.fill(fr(decaler(j0, -1)));
     await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(formulaire.getByRole('alert')).toHaveText(exactement(REFUS_VERSION_PASSEE));
-    // Même jour qu'une version existante (J0) : refusé, message affiché, rien n'est écrit.
+    // Le jour même : même message, la réponse du serveur à ce second envoi est lue (400, ce message).
     await dateVersion.fill(fr(j0));
+    const refusJour = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/plans-commerciaux/${planAtlantique.id}/versions` && r.request().method() === 'POST');
     await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await expect(formulaire.getByRole('alert')).toHaveText(exactement(REFUS_VERSION_MEME_JOUR));
+    const reponseJour = await refusJour;
+    expect([reponseJour.status(), await reponseJour.json(), reponseJour.request().postDataJSON().dateEffet]).toEqual([400, { error: REFUS_VERSION_PASSEE }, fr(j0)]);
+    await expect(formulaire.getByRole('alert')).toHaveText(exactement(REFUS_VERSION_PASSEE));
     expect((await secours<Etat>('get', '/plans-commerciaux')).plans.find((p) => p.id === planAtlantique.id)!.versions, 'refus : rien d’écrit').toHaveLength(1);
     await dateVersion.fill(fr(decaler(j0, 35)));
     await standardVersion.getByLabel('Taux de la tranche 2').fill('9');
@@ -244,6 +293,15 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(ligne.getByText('À venir', { exact: true })).toBeVisible();
     await expect(valeur(ligne, 'Objectif de CA mensuel')).toHaveText(exactement(`15${F}000,00 €`));
     await expect(ligne.getByRole('button', { name: 'Supprimer cette version' })).toBeVisible();
+    // Même jour qu'une version existante (J35) : refusé, message affiché, rien n'est écrit.
+    await section.getByRole('button', { name: 'Nouvelle version', exact: true }).click();
+    formulaire = page.getByRole('form', { name: `Nouvelle version du plan « ${atlantique} »` });
+    await formulaire.getByLabel('En vigueur à partir du (JJ-MM-AAAA)').fill(fr(decaler(j0, 35)));
+    await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(formulaire.getByRole('alert')).toHaveText(exactement(REFUS_VERSION_MEME_JOUR));
+    expect((await secours<Etat>('get', '/plans-commerciaux')).plans.find((p) => p.id === planAtlantique.id)!.versions, 'refus : rien d’écrit').toHaveLength(2);
+    await formulaire.getByRole('button', { name: 'Annuler', exact: true }).click();
+    await expect(formulaire).toHaveCount(0);
 
     // 4. Copie (v1, point 3 ; v2, M3) : nouveau nom, contenu de la version en vigueur prérempli (J0 : 8 %, 12 345,5 €), et non de
     // la version à venir (J35 : 9 %, 15 000 €) ; aucune route nouvelle : le plan copié est créé par POST /api/plans-commerciaux.
@@ -262,7 +320,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     page.on('request', suivre);
     envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux' && r.method() === 'POST');
     await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    expect((await envoi).postDataJSON()).toEqual({ nom: copie, version: { dateEffet: fr(j0), ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]) } });
+    expect((await envoi).postDataJSON()).toEqual({ nom: copie, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]) } });
     await expect(sectionPlan(page, copie)).toBeVisible();
     page.off('request', suivre);
     expect(requetes, 'copie : une seule écriture, la création d’un plan').toEqual(['POST /api/plans-commerciaux']);
@@ -322,7 +380,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(choixCommercial.locator('option', { hasText: moi.name }), 'son propre compte n’est pas proposé').toHaveCount(0);
     await expect(ligneCommercial(page, inactif.name).locator('td').nth(0)).toHaveText(`${inactif.name} (désactivé)`);
     await expect(choixCommercial.locator('option', { hasText: inactif.name }), 'un commercial désactivé n’est pas proposé').toHaveCount(0);
-    await expect(attribuer.getByLabel('À partir du (JJ-MM-AAAA)')).toHaveValue(fr(j0));
+    await expect(attribuer.getByLabel('À partir du (JJ-MM-AAAA)')).toHaveValue(fr(decaler(j0, 1)));
     // Le serveur refuse une nouvelle version du plan qui lui est attribué ; le refus est affiché tel quel, rien n'est écrit.
     await sectionPlan(page, copie).getByRole('button', { name: 'Nouvelle version', exact: true }).click();
     formulaire = page.getByRole('form', { name: `Nouvelle version du plan « ${copie} »` });
@@ -335,34 +393,41 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(carte(page, 'Plans').getByRole('alert')).toHaveText(exactement(REFUS_PLAN_ATTRIBUE));
     await expect(sectionPlan(page, copie).getByText('Actif', { exact: true })).toBeVisible();
 
-    // Atlantique attribué au commercial à partir de J0, puis « Sans plan » à partir de J60.
+    // Atlantique attribué au commercial à partir du lendemain J1 proposé (Q-I-15), puis « Sans plan » à partir de J60.
     const choixPlan = attribuer.getByLabel('Plan', { exact: true });
     const dateAttribution = attribuer.getByLabel('À partir du (JJ-MM-AAAA)');
     await choixCommercial.selectOption({ label: commercial.name });
     await choixPlan.selectOption({ label: atlantique });
     envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux/attributions' && r.method() === 'POST');
     await attribuer.getByRole('button', { name: 'Attribuer', exact: true }).click();
-    expect((await envoi).postDataJSON()).toEqual({ commercialId: commercial.id, planId: planAtlantique.id, dateEffet: fr(j0) });
+    expect((await envoi).postDataJSON()).toEqual({ commercialId: commercial.id, planId: planAtlantique.id, dateEffet: fr(decaler(j0, 1)) });
     const saLigne = ligneCommercial(page, commercial.name);
-    await expect(saLigne.locator('td').nth(1)).toHaveText(`${atlantique} depuis le ${fr(j0)}`);
-    await expect(saLigne.locator('td').nth(2)).toHaveText('Aucun');
+    await expect(saLigne.locator('td').nth(1)).toHaveText('Sans plan');
+    await expect(saLigne.locator('td').nth(2)).toHaveText(`${atlantique} à partir du ${fr(decaler(j0, 1))}Supprimer`);
     await choixCommercial.selectOption({ label: commercial.name });
     await choixPlan.selectOption({ label: 'Sans plan' });
     await dateAttribution.fill(fr(decaler(j0, 60)));
     await attribuer.getByRole('button', { name: 'Attribuer', exact: true }).click();
-    await expect(saLigne.locator('td').nth(2)).toHaveText(`Sans plan à partir du ${fr(decaler(j0, 60))}Supprimer`);
+    await expect(saLigne.locator('td').nth(2).locator('li')).toHaveText([`${atlantique} à partir du ${fr(decaler(j0, 1))}Supprimer`, `Sans plan à partir du ${fr(decaler(j0, 60))}Supprimer`]);
     const avantRefus = (await secours<Etat>('get', '/plans-commerciaux')).attributions.filter((a) => a.commercial.id === commercial.id);
-    expect(avantRefus.map((a) => [a.dateEffet, a.plan?.nom ?? null])).toEqual([[j0, atlantique], [decaler(j0, 60), null]]);
-    // Refus du serveur affichés tels quels (point 4), rien n'est écrit : même jour, date passée, plan désactivé entre-temps.
+    expect(avantRefus.map((a) => [a.dateEffet, a.plan?.nom ?? null])).toEqual([[decaler(j0, 1), atlantique], [decaler(j0, 60), null]]);
+    // Refus du serveur affichés tels quels (point 4), rien n'est écrit : même jour, le jour même (Q-I-15), date passée, plan
+    // désactivé entre-temps.
     const alerteAttribution = carteAttributions(page).getByRole('alert');
     await choixCommercial.selectOption({ label: commercial.name });
     await choixPlan.selectOption({ label: copie });
     await dateAttribution.fill(fr(decaler(j0, 60)));
     await attribuer.getByRole('button', { name: 'Attribuer', exact: true }).click();
     await expect(alerteAttribution).toHaveText(exactement(REFUS_ATTRIBUTION_MEME_JOUR));
-    await dateAttribution.fill(fr(decaler(j0, -1)));
-    await attribuer.getByRole('button', { name: 'Attribuer', exact: true }).click();
-    await expect(alerteAttribution).toHaveText(exactement(REFUS_ATTRIBUTION_PASSEE));
+    // Le jour même, puis la veille : même message ; la réponse du serveur à chaque envoi est lue (400, ce message).
+    for (const jour of [j0, decaler(j0, -1)]) {
+      await dateAttribution.fill(fr(jour));
+      const refus = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/plans-commerciaux/attributions' && r.request().method() === 'POST');
+      await attribuer.getByRole('button', { name: 'Attribuer', exact: true }).click();
+      const reponse = await refus;
+      expect([reponse.status(), await reponse.json(), reponse.request().postDataJSON().dateEffet], jour).toEqual([400, { error: REFUS_ATTRIBUTION_PASSEE }, fr(jour)]);
+      await expect(alerteAttribution).toHaveText(exactement(REFUS_ATTRIBUTION_PASSEE));
+    }
     await choixPlan.selectOption({ label: futurRenomme });
     await dateAttribution.fill(fr(decaler(j0, 15)));
     await secours('patch', `/plans-commerciaux/${futur.id}`, { actif: false });
@@ -372,11 +437,11 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     // Suppression de l'attribution à venir (J60), après confirmation datée.
     fenetres.length = 0;
     const retrait = page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/api/plans-commerciaux/attributions/') && r.request().method() === 'DELETE');
-    await saLigne.getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await saLigne.locator('li').filter({ hasText: 'Sans plan à partir du' }).getByRole('button', { name: 'Supprimer', exact: true }).click();
     expect((await retrait).status()).toBe(204);
     expect(fenetres).toEqual([`Supprimer l’attribution du ${fr(decaler(j0, 60))} ?`]);
-    await expect(saLigne.locator('td').nth(2)).toHaveText('Aucun');
-    expect((await secours<Etat>('get', '/plans-commerciaux')).attributions.filter((a) => a.commercial.id === commercial.id).map((a) => a.dateEffet)).toEqual([j0]);
+    await expect(saLigne.locator('td').nth(2)).toHaveText(`${atlantique} à partir du ${fr(decaler(j0, 1))}Supprimer`);
+    expect((await secours<Etat>('get', '/plans-commerciaux')).attributions.filter((a) => a.commercial.id === commercial.id).map((a) => a.dateEffet)).toEqual([decaler(j0, 1)]);
 
     // 8. Journal (point 8 ; v2, M10) : la création du plan se lit en français, montants au centime et date en JJ-MM-AAAA.
     await page.getByRole('button', { name: 'Journal', exact: true }).click();
@@ -385,7 +450,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const apres = entree.locator('td').nth(6);
     await expect(apres.locator('li').filter({ hasText: 'Objectif de CA mensuel :' })).toHaveText(exactement(`Objectif de CA mensuel : 12${F}345,50 €`));
     await expect(apres.locator('li').filter({ hasText: 'Prime d’objectif de marge :' })).toHaveText(exactement('Prime d’objectif de marge : 150,75 €'));
-    await expect(apres.locator('li').filter({ hasText: 'Date d’effet :' })).toHaveText(exactement(`Date d’effet : ${fr(j0)}`));
+    // Entrée écrite à la création, première version à J1 (avant qu'elle soit ramenée à J0 en SQL direct).
+    await expect(apres.locator('li').filter({ hasText: 'Date d’effet :' })).toHaveText(exactement(`Date d’effet : ${fr(decaler(j0, 1))}`));
     await expect(apres.locator('li').filter({ hasText: 'Barème réduit :' })).toHaveText(exactement('Barème réduit : sans plafond : 3,5 %'));
     expect.soft(await apres.locator('li').filter({ hasText: 'Barème standard :' }).textContent(), 'barème du journal lu comme l’exemple du cadrage (point 8)').toBe(`Barème standard : jusqu’à 10${F}000,00 € : 5 % ; au-delà : 8 %`);
   });
@@ -403,12 +469,14 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const j0 = etat.jour;
     await secours('put', '/plans-commerciaux/reglages', { faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 15 });
     const nom = `TEST Plan Lecture ${s}`;
-    const plan = await secours<Plan>('post', '/plans-commerciaux', { nom, version: { dateEffet: fr(j0), ...contenu([{ plafond: 5000, taux: 4 }, { plafond: 15000, taux: 6.5 }], [{ plafond: null, taux: 2 }], [20000, 300.5, 6000, 0, 45]) } });
+    // Plan et attribution en vigueur depuis J0 : enregistrés avant le sous-lot I-2a-1 (voir l'en-tête).
+    const plan = await secours<Plan>('post', '/plans-commerciaux', { nom, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: 5000, taux: 4 }, { plafond: 15000, taux: 6.5 }], [{ plafond: null, taux: 2 }], [20000, 300.5, 6000, 0, 45]) } });
+    await versionAuJour(plan.versions[0].id, j0);
     await secours('post', `/plans-commerciaux/${plan.id}/versions`, { dateEffet: fr(decaler(j0, 30)), ...contenu([{ plafond: null, taux: 7 }], [{ plafond: null, taux: 2 }], [25000, 300.5, 6000, 0, 45]) });
     const admin = await secours<Compte>('post', '/users', { email: `test.plans.ad.${s}@iris.test`, name: `TEST Administrateur commercial ${s}`, role: 'ADMIN', estCommercial: true });
     const directeur = await secours<Compte>('post', '/users', { email: `test.plans.dir.${s}@iris.test`, name: `TEST Directeur ${s}`, role: 'DIRECTEUR' });
     const commercial = await secours<Compte>('post', '/users', { email: `test.plans.lecture.${s}@iris.test`, name: `TEST Commercial lecture ${s}`, role: 'COMMERCIAL' });
-    await secours('post', '/plans-commerciaux/attributions', { commercialId: commercial.id, planId: plan.id, dateEffet: fr(j0) });
+    await attributionDuJour(commercial.id, plan.id, j0);
     await secours('post', '/plans-commerciaux/attributions', { commercialId: commercial.id, planId: null, dateEffet: fr(decaler(j0, 45)) });
     await secours('post', '/plans-commerciaux/attributions', { commercialId: admin.id, planId: plan.id, dateEffet: fr(decaler(j0, 5)) });
 
@@ -474,14 +542,17 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const nord = `TEST Plan Nord ${s}`;
     const sud = `TEST Plan Sud ${s}`;
     const reduit = [{ plafond: null, taux: 1.5 }];
-    const planNord = await secours<Plan>('post', '/plans-commerciaux', { nom: nord, version: { dateEffet: fr(j0), ...contenu([{ plafond: 8000, taux: 4.25 }, { plafond: 16000, taux: 6 }], reduit, [18500.5, 400, 7000, 120, 60]) } });
+    // Plans Nord et Sud et attribution de Nord en vigueur depuis J0 : enregistrés avant le sous-lot I-2a-1 (voir l'en-tête).
+    const planNord = await secours<Plan>('post', '/plans-commerciaux', { nom: nord, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: 8000, taux: 4.25 }, { plafond: 16000, taux: 6 }], reduit, [18500.5, 400, 7000, 120, 60]) } });
+    await versionAuJour(planNord.versions[0].id, j0);
     await secours('post', `/plans-commerciaux/${planNord.id}/versions`, { dateEffet: fr(decaler(j0, 10)), ...contenu([{ plafond: null, taux: 5.75 }], reduit, [21000, 400, 7000, 120, 60]) });
     await secours('post', `/plans-commerciaux/${planNord.id}/versions`, { dateEffet: fr(decaler(j0, 40)), ...contenu([{ plafond: null, taux: 11 }], reduit, [11111, 11, 11, 11, 11]) });
-    const planSud = await secours<Plan>('post', '/plans-commerciaux', { nom: sud, version: { dateEffet: fr(j0), ...contenu([{ plafond: null, taux: 22 }], reduit, [22222, 22, 22, 22, 22]) } });
+    const planSud = await secours<Plan>('post', '/plans-commerciaux', { nom: sud, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: null, taux: 22 }], reduit, [22222, 22, 22, 22, 22]) } });
+    await versionAuJour(planSud.versions[0].id, j0);
     await secours('post', `/plans-commerciaux/${planSud.id}/versions`, { dateEffet: fr(decaler(j0, 50)), ...contenu([{ plafond: 30000, taux: 3 }], reduit, [32000.75, 500, 9000, 0, 75.5]) });
     await secours('post', `/plans-commerciaux/${planSud.id}/versions`, { dateEffet: fr(decaler(j0, 80)), ...contenu([{ plafond: null, taux: 33 }], reduit, [33333, 33, 33, 33, 33]) });
     const commercial = await secours<Compte>('post', '/users', { email: `test.plans.mon.${s}@iris.test`, name: `TEST Commercial Mon plan ${s}`, role: 'COMMERCIAL' });
-    await secours('post', '/plans-commerciaux/attributions', { commercialId: commercial.id, planId: planNord.id, dateEffet: fr(j0) });
+    await attributionDuJour(commercial.id, planNord.id, j0);
     await secours('post', '/plans-commerciaux/attributions', { commercialId: commercial.id, planId: planSud.id, dateEffet: fr(decaler(j0, 30)) });
     await secours('post', '/plans-commerciaux/attributions', { commercialId: commercial.id, planId: null, dateEffet: fr(decaler(j0, 70)) });
     const sansPlan = await secours<Compte>('post', '/users', { email: `test.plans.sans.${s}@iris.test`, name: `TEST Commercial sans plan ${s}`, role: 'COMMERCIAL' });
@@ -545,7 +616,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await secours('put', '/parametres/remuneration', regles);
       const j0 = (await secours<Etat>('get', '/plans-commerciaux')).jour;
       const nomPlan = `TEST Plan libellé ${s}`;
-      await secours('post', '/plans-commerciaux', { nom: nomPlan, version: { dateEffet: fr(j0), ...contenu([{ plafond: null, taux: 4 }], [{ plafond: null, taux: 2 }], [0, 0, 0, 0, 0]) } });
+      // Première version au lendemain (Q-I-15, sous-lot I-2a-1).
+      await secours('post', '/plans-commerciaux', { nom: nomPlan, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: null, taux: 4 }], [{ plafond: null, taux: 2 }], [0, 0, 0, 0, 0]) } });
       const page = await connexion('SA');
       await page.goto('/admin', { waitUntil: 'networkidle' });
       await page.getByRole('button', { name: 'Marges & Commissions', exact: true }).click();
@@ -567,7 +639,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       expect(await secours<Regles>('get', '/parametres/remuneration'), 'seul le libellé change').toMatchObject({ ...regles, libelleBaremeReduit: nouveau });
       // Le libellé nomme le barème réduit d'une version dans la liste des plans.
       await ouvrirOnglet(page);
-      await expect(valeur(ligneVersion(sectionPlan(page, nomPlan), j0), nouveau)).toHaveText(exactement('sans plafond : 2 %'));
+      await expect(valeur(ligneVersion(sectionPlan(page, nomPlan), decaler(j0, 1)), nouveau)).toHaveText(exactement('sans plafond : 2 %'));
 
       // Administrateur : le libellé se lit, champ désactivé, sans bouton ni écriture.
       const admin = await secours<Compte>('post', '/users', { email: `test.plans.libelle.${s}@iris.test`, name: `TEST Administrateur libellé ${s}`, role: 'ADMIN' });

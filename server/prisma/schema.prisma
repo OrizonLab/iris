@@ -47,6 +47,10 @@ model User {
   // rattaché), MAIS tout son historique est conservé — les chantiers qu'il a suivis lui
   // restent rattachés, contrairement à une révocation qui les détache. Réversible.
   actif         Boolean @default(true)
+  // Date de fin du contrat d'un commercial, préavis compris (lot (i), I-2a-1 ; réponse de Nelson du 27-12-2026 à Q-I-16) : un
+  // fait générateur au plus tard ce jour-là ouvre une commission. Saisie à la désactivation ou à la sortie des commerciaux,
+  // modifiée ensuite par le seul super administrateur, effacée quand le compte redevient actif et commercial (finContrat.ts).
+  dateFinContrat DateTime? @db.Date
   // Identifiants Microsoft immuables du titulaire (#264, décision de Nelson du 16-11-2026) : `oid`
   // (l'utilisateur dans l'annuaire) et `tid` (le locataire) du jeton d'ID, enregistrés à sa première
   // connexion Microsoft réussie. La connexion est ensuite autorisée sur ce couple, et non plus sur
@@ -125,6 +129,10 @@ model Chantier {
   adresse     String?
   dateDebut   DateTime
   dateFin     DateTime?
+  // Jour de la première clôture (lot (i), I-2a-1 ; règle 3 du cadrage #1080) : posé par la base au premier passage à « Terminé »
+  // (jour de la société à l'heure de la clôture), jamais modifié ni effacé, même à la réouverture (déclencheur
+  // Chantier_premiere_cloture, migration 20261228090000). Vide pour un chantier clos avant le lot. Lu par le calcul des commissions.
+  premiereClotureLe DateTime? @db.Date
   statut      String    @default("EN_COURS")
   types       String[]  @default([]) // Vidéo, Alarme, Contrôle d'accès, Interphonie, Câblage réseau... (plusieurs possibles)
 
@@ -2205,7 +2213,7 @@ model PlanCommercial {
 }
 
 // Version d'un plan, en vigueur de sa date d'effet (jour civil de la société) jusqu'à la version suivante. Non rétroactive
-// (A5) : elle prend effet le jour même ou plus tard ; elle ne se modifie jamais ; elle ne se supprime qu'avant sa date, et
+// (A5) : elle prend effet au plus tôt le lendemain (Q-I-15, migration 20261228090000) ; elle ne se modifie jamais ; elle ne se supprime qu'avant sa date, et
 // jamais la première du plan (déclencheur garder_version_plan_commercial). Barèmes : tranches { plafond, taux }, plafond null
 // pour la dernière tranche (cf. parametres/metier.ts, validerBareme et serialiseBareme).
 model VersionPlanCommercial {

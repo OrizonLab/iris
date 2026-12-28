@@ -3,9 +3,9 @@ import { EditeurBareme } from './EditeurBareme';
 import { MOTIF_PRIX_DEVIS, TITRE_PRIX_DEVIS } from '../lib/catalogueDevis';
 import { affichageSaisie } from '../lib/saisiesDecimales';
 import { toDateFrancaise } from '../lib/formats';
-import { AIDE_DATE_EFFET, CHAMPS_MONTANTS_VERSION, type ChampMontantVersion, type Tranche, type VersionPlan } from '../lib/plansCommerciaux';
+import { AIDE_DATE_EFFET, CHAMPS_MONTANTS_VERSION, lendemain, type ChampMontantVersion, type Tranche, type VersionPlan } from '../lib/plansCommerciaux';
 
-// Saisie d'une version de plan commercial (lot (i), I-1b) : date d'effet (le jour même ou plus tard, contrôlée par le
+// Saisie d'une version de plan commercial (lot (i), I-1b) : date d'effet (au plus tôt le lendemain, Q-I-15, contrôlée par le
 // serveur), barèmes standard et réduit, objectifs et primes mensuels. Sert à la création d'un plan (avec son nom), à sa
 // copie et à une nouvelle version ; la saisie part de la version de référence quand il y en a une (cadrage I-1b, M3).
 export type CorpsVersion = {
@@ -24,7 +24,7 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
   annuler: () => void;
 }) {
   const [nom, setNom] = useState(nomInitial);
-  const [dateEffet, setDateEffet] = useState(toDateFrancaise(jour));
+  const [dateEffet, setDateEffet] = useState(toDateFrancaise(lendemain(jour)));
   const [baremeStandard, setBaremeStandard] = useState<Tranche[]>(reference?.baremeStandard.map((t) => ({ ...t })) ?? []);
   const [baremeReduit, setBaremeReduit] = useState<Tranche[]>(reference?.baremeReduit.map((t) => ({ ...t })) ?? []);
   const [montants, setMontants] = useState<Record<ChampMontantVersion, string | number>>(() => Object.fromEntries(

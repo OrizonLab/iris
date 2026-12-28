@@ -7,6 +7,7 @@ import {
   ROLE_RESPONSABLE, ROLE_DIRECTEUR, ROLE_SYSTEME, isSuperAdminRole, peutEtreAussiCommercial,
 } from '../../droits/roles';
 import { RefusPlanCommercial, annulerAttributionsSiPlusCommercial } from '../plansCommerciaux/metier';
+import { RefusFinContrat, appliquerFinContrat, jourFinContrat, lireFinContratCorps, modifierFinContrat, pourJournal } from './finContrat';
 import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits/permissions';
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
@@ -96,9 +97,12 @@ export async function delierFicheSiPlusTechnicien(tx: any, req: AuthRequest | nu
   }
 }
 
+// Compte relu et rendu par les routes d'écriture des droits ; la date de fin du contrat (I-2a-1) en fait partie.
+const SELECTION_COMPTE = { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true, dateFinContrat: true } as const;
+
 export async function lireCompteVerrouille(tx: any, id: string) {
   await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${id} FOR UPDATE`;
-  return tx.user.findUnique({ where: { id }, select: { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true } });
+  return tx.user.findUnique({ where: { id }, select: SELECTION_COMPTE });
 }
 
 // Journalise un changement de droits d'un compte, s'il change quelque chose.
@@ -161,7 +165,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       const users = await prisma.user.findMany({
         where: { role: { notIn: isSuper ? [ROLE_SYSTEME] : [ROLE_SUPERADMIN, ROLE_SYSTEME] } },
         select: {
-          id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true,
+          id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true, dateFinContrat: true,
           responsableHierarchique: { select: { id: true, name: true, role: true } },
         },
         orderBy: { createdAt: 'asc' },
@@ -169,6 +173,8 @@ export function enregistrerRoutesComptes(app: Express): void {
       res.json(users.map((u) => ({
         id: u.id, name: u.name, email: u.email, role: u.role, estCommercial: u.estCommercial,
         accesFinance: u.accesFinance, actif: u.actif,
+        // Date de fin du contrat d'un commercial (I-2a-1), AAAA-MM-JJ ou null : lue par l'administration avec le compte.
+        dateFinContrat: jourFinContrat(u.dateFinContrat),
         permissions: permissionsEffectives(u),
         permissionsIndividuelles: u.permissions,
         // Sans son rôle ; et un super administrateur, qui n'existe pas pour un simple
@@ -377,6 +383,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       if (!ALLOWED_ROLES.includes(role)) {
         return res.status(400).json({ error: 'Rôle invalide' });
       }
+      const finContrat = lireFinContratCorps(req.body);
       const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
       if (!target) {
         return res.status(404).json({ error: 'Utilisateur introuvable.' });
@@ -399,7 +406,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, avant.role);
         if (!isSuperAdminRole(role) && (await estDernierSuperAdminActif(tx, avant))) throw erreurDernierSuperAdmin();
-        const apres = await tx.user.update({
+        const change = await tx.user.update({
         where: { id: target.id },
         // "estCommercial" n'a de sens que pour un ADMIN/SUPERADMIN : on le retire si le
         // compte quitte ces rôles, pour ne pas laisser un état orphelin qui réapparaîtrait
@@ -409,16 +416,17 @@ export function enregistrerRoutesComptes(app: Express): void {
         // enregistré mais sans effet (cf. DROITS_INTERDITS_TECHNICIEN, peutVoirFinance), comme ses
         // droits individuels : il retrouve son effet si le compte reprend un autre type.
         data: peutEtreAussiCommercial(role) ? { role } : { role, estCommercial: false },
-        select: { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true }
+        select: SELECTION_COMPTE,
         });
-        await journaliserDroitsCompte(tx, req, 'TYPE_COMPTE', avant, apres, ['role', 'estCommercial']);
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
+        await journaliserDroitsCompte(tx, req, 'TYPE_COMPTE', pourJournal(avant), pourJournal(apres), ['role', 'estCommercial', 'dateFinContrat']);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte a quitté les commerciaux (changement de type)', isSuperAdminRole(avant.role));
         await delierFicheSiPlusTechnicien(tx, req as AuthRequest, avant, apres.role, fiches);
         return apres;
       }, ISOLATION_RETRAIT);
-      res.json(user);
+      res.json(pourJournal(user));
     } catch (error) {
-      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
+      if (error instanceof RefusPlanCommercial || error instanceof RefusFinContrat) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(409).json({ error: 'Impossible de retirer le rôle du dernier compte super administrateur.' });
       if ((error as { code?: string })?.code === 'FICHE_RELIEE') return res.status(409).json({ error: 'Ce compte vient d’être relié à une fiche intervenant : réessayez.' });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
@@ -508,6 +516,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       const lu = booleenStrict(req.body, 'estCommercial', { obligatoire: true });
       if (!lu.ok) return res.status(400).json({ error: lu.erreur });
       const estCommercial = lu.valeur === true;
+      const finContrat = lireFinContratCorps(req.body);
       const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
       if (!target) {
         return res.status(404).json({ error: 'Utilisateur introuvable.' });
@@ -525,18 +534,19 @@ export function enregistrerRoutesComptes(app: Express): void {
         // Même relecture pour le type : un compte qui a quitté l'administration entre-temps ne
         // reçoit pas un « aussi commercial » orphelin (le changement de type le retire).
         if (!peutEtreAussiCommercial(avant.role)) throw Object.assign(new Error('Seul un compte Administrateur peut être marqué "aussi commercial".'), { code: 'TYPE_CHANGE' });
-        const apres = await tx.user.update({
+        const change = await tx.user.update({
           where: { id: target.id },
           data: { estCommercial },
-          select: { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true },
+          select: SELECTION_COMPTE,
         });
-        await journaliserDroitsCompte(tx, req, 'AUSSI_COMMERCIAL', avant, apres, ['estCommercial']);
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
+        await journaliserDroitsCompte(tx, req, 'AUSSI_COMMERCIAL', pourJournal(avant), pourJournal(apres), ['estCommercial', 'dateFinContrat']);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'le compte n’est plus « aussi commercial »');
         return apres;
       }, ISOLATION_RETRAIT);
-      res.json(user);
+      res.json(pourJournal(user));
     } catch (error) {
-      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
+      if (error instanceof RefusPlanCommercial || error instanceof RefusFinContrat) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'TYPE_CHANGE') return res.status(400).json({ error: (error as Error).message });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: 'Impossible de modifier la case Commercial.' });
@@ -614,6 +624,29 @@ export function enregistrerRoutesComptes(app: Express): void {
   // rattaché). Elle NE DÉTACHE RIEN : les chantiers qu'il a suivis ou vendus lui restent
   // rattachés et son historique d'heures est intact — c'est toute la différence avec la
   // suppression du compte. L'opération est réversible d'un clic.
+  // Date de fin du contrat d'un commercial (lot (i), I-2a-1 ; Q-I-16) : modifiée par le seul super administrateur, pour un compte
+  // désactivé ou sorti des commerciaux, jamais la sienne (finContrat.ts) ; journalisée avec le compte.
+  app.patch('/api/users/:id/fin-contrat', requireAuth, requireSuperAdmin, async (req, res) => {
+    try {
+      const saisie = lireFinContratCorps(req.body);
+      if (saisie === undefined) return res.status(400).json({ error: 'La date de fin du contrat (dateFinContrat) est attendue, ou vide pour la retirer.' });
+      const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
+      if (!target) return res.status(404).json({ error: 'Utilisateur introuvable.' });
+      const user = await transactionVerifiee(async (tx) => {
+        const avant = await lireCompteVerrouille(tx, target.id);
+        if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
+        const apres = await modifierFinContrat(tx, req as AuthRequest, avant, saisie, SELECTION_COMPTE);
+        await journaliserDroitsCompte(tx, req, 'FIN_CONTRAT', pourJournal(avant), pourJournal(apres), ['dateFinContrat']);
+        return apres;
+      }, ISOLATION_RETRAIT);
+      res.json(pourJournal(user));
+    } catch (error) {
+      if (error instanceof RefusFinContrat) return res.status(error.statut).json({ error: error.message });
+      if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
+      res.status(500).json({ error: 'Impossible de modifier la date de fin du contrat.' });
+    }
+  });
+
   app.patch('/api/users/:id/actif', requireAuth, requireAdmin, async (req, res) => {
     try {
       // Drapeau obligatoire, en booléen strict (#587), avant toute lecture en base (choix par défaut, à confirmer) :
@@ -621,6 +654,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       const lu = booleenStrict(req.body, 'actif', { obligatoire: true });
       if (!lu.ok) return res.status(400).json({ error: lu.erreur });
       const actif = lu.valeur === true;
+      const finContrat = lireFinContratCorps(req.body);
       const authUser = (req as AuthRequest).user!;
       const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
       if (!target) {
@@ -640,18 +674,19 @@ export function enregistrerRoutesComptes(app: Express): void {
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, avant.role);
         if (!actif && (await estDernierSuperAdminActif(tx, avant))) throw erreurDernierSuperAdmin();
-        const apres = await tx.user.update({
+        const change = await tx.user.update({
           where: { id: target.id },
           data: { actif },
-          select: { id: true, name: true, email: true, role: true, estCommercial: true, accesFinance: true, permissions: true, actif: true },
+          select: SELECTION_COMPTE,
         });
-        await journaliserDroitsCompte(tx, req, actif ? 'ACTIVATION' : 'DESACTIVATION', avant, apres, ['actif']);
+        const apres = await appliquerFinContrat(tx, req as AuthRequest, avant, change, finContrat, SELECTION_COMPTE);
+        await journaliserDroitsCompte(tx, req, actif ? 'ACTIVATION' : 'DESACTIVATION', pourJournal(avant), pourJournal(apres), ['actif', 'dateFinContrat']);
         await annulerAttributionsSiPlusCommercial(tx, req as AuthRequest, apres, 'compte désactivé');
         return apres;
       }, ISOLATION_RETRAIT);
-      res.json(user);
+      res.json(pourJournal(user));
     } catch (error) {
-      if (error instanceof RefusPlanCommercial) return res.status(error.statut).json({ error: error.message });
+      if (error instanceof RefusPlanCommercial || error instanceof RefusFinContrat) return res.status(error.statut).json({ error: error.message });
       if ((error as { code?: string })?.code === 'DERNIER_SUPERADMIN') return res.status(400).json({ error: "Ce compte est le dernier super administrateur : il ne peut pas être désactivé." });
       if ((error as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Utilisateur introuvable.' });
       res.status(500).json({ error: "Impossible de modifier l'activation du compte." });

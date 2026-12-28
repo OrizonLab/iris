@@ -234,17 +234,22 @@ test('Administration > Utilisateurs : un refus du type de compte ou de la case C
 
   // Cochée puis décochée : acceptées, sans alerte, et relues par l'API. Décocher rend l'état
   // d'origine : un administrateur laissé « aussi commercial » serait proposé aux autres parcours.
+  // Sous-lot I-2a-1 (réponse de Nelson du 27-12-2026 à Q-I-16 ; cadrage d'I-2a v2, #1080 commentaire
+  // 8133946390) : décocher fait quitter les commerciaux, et la date de fin du contrat est demandée ;
+  // acceptée vide, elle n'est pas envoyée (le compte n'a jamais eu de plan : le serveur ne l'exige pas).
   const suivi = noterAlertes(admin);
   for (const coche of [true, false]) {
     const accepte = changementDe(admin, commercial, 'est-commercial');
     await caseCommercialDe(commercial).click();
-    expect((await accepte).status()).toBe(200);
+    const reponse = await accepte;
+    expect(reponse.status()).toBe(200);
+    expect(reponse.request().postDataJSON()).toEqual({ estCommercial: coche });
     if (coche) await expect(caseCommercialDe(commercial)).toBeChecked();
     else await expect(caseCommercialDe(commercial)).not.toBeChecked();
     expect((await lire(commercial.id))?.estCommercial).toBe(coche);
   }
   suivi.arreter();
-  expect(suivi.alertes).toEqual([]);
+  expect(suivi.alertes).toEqual([`Date de fin du contrat de ${commercial.name}, préavis compris (JJ-MM-AAAA).\n\nUn fait générateur au plus tard ce jour-là ouvre une commission ; laissez vide si ce compte n’a jamais eu de plan commercial.`]);
 
   // Serveur injoignable : signalé, puis la liste est rechargée ; la case reste celle de la base.
   await admin.route(`**/api/users/${commercial.id}/est-commercial`, (route) => (route.request().method() === 'PATCH' ? route.abort('failed') : route.continue()));

@@ -21,7 +21,8 @@ export type FaitGenerateurCommission = (typeof FAITS_GENERATEURS_COMMISSION)[num
 export const REFUS_NOM_PLAN = 'Le nom du plan est obligatoire (80 caractères au plus).';
 export const REFUS_NOM_PLAN_PRIS = 'Un plan porte déjà ce nom.';
 export const REFUS_DATE_EFFET = 'La date d’effet est attendue au format JJ-MM-AAAA.';
-export const REFUS_VERSION_PASSEE = 'Une version ne prend pas effet à une date passée : un plan ne change pas rétroactivement.';
+// Au plus tôt le lendemain (réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain » ; sous-lot I-2a-1).
+export const REFUS_VERSION_PASSEE = 'Une version prend effet au plus tôt demain : un plan ne change ni rétroactivement ni le jour même.';
 export const REFUS_VERSION_MEME_JOUR = 'Ce plan a déjà une version qui prend effet ce jour-là.';
 export const REFUS_VERSION_SUPPRESSION = 'Une version déjà en vigueur ou passée ne se supprime pas : créez une nouvelle version à partir d’une date à venir.';
 export const REFUS_PREMIERE_VERSION = 'La première version d’un plan ne se supprime pas.';
@@ -35,7 +36,7 @@ export const REFUS_ATTRIBUTION_SOI = 'Un plan ne s’attribue pas à soi-même :
 export const REFUS_ATTRIBUTION_SOI_ANNULATION = 'Une attribution qui vous concerne ne s’annule pas par vous-même : un autre super administrateur doit le faire.';
 export const REFUS_VERSION_SOI = 'Ce plan vous est attribué, aujourd’hui ou à une date à venir : un autre super administrateur doit en changer les versions.';
 export const REFUS_QUITTER_COMMERCIAUX_SOI = 'Vous avez une attribution de plan commercial à venir : un super administrateur autre que vous doit l’annuler avant que vous quittiez les commerciaux.';
-export const REFUS_ATTRIBUTION_PASSEE = 'Une attribution ne prend pas effet à une date passée : un changement de plan n’est pas rétroactif.';
+export const REFUS_ATTRIBUTION_PASSEE = 'Une attribution prend effet au plus tôt demain : un changement de plan n’est ni rétroactif ni du jour même.';
 export const REFUS_ATTRIBUTION_AVANT_VERSION = 'Ce plan n’a encore aucune version en vigueur à cette date.';
 export const REFUS_ATTRIBUTION_MEME_JOUR = 'Ce commercial a déjà une attribution qui prend effet ce jour-là.';
 export const REFUS_ATTRIBUTION_INCHANGEE = 'Ce commercial a déjà ce plan à cette date.';
@@ -122,7 +123,7 @@ export function versionLisible(v: VersionLue) {
   };
 }
 
-// Jour civil de la société (AAAA-MM-JJ), qui borne les dates d'effet : le jour même ou plus tard.
+// Jour civil de la société (AAAA-MM-JJ), qui borne les dates d'effet : au plus tôt le lendemain (Q-I-15, sous-lot I-2a-1).
 export async function jourSociete(): Promise<string> {
   return jourCivilEntreprise(new Date(), (await getCompanySettings()).fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT);
 }

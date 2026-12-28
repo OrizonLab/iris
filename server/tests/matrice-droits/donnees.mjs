@@ -791,26 +791,41 @@ export async function construireJeuDeDonnees({ prisma, api, comptes, donnees }) 
 
   // Lot (i), sous-lot I-1a : plan commercial posé en base (voir la famille plan-commercial), sans entrée au journal
   // d'administration. Dates d'effet comptées en jours du calendrier depuis le jour du jeu, au fuseau de la société (colonnes DATE,
-  // lues par Prisma à minuit UTC) ; les déclencheurs de la base les admettent (le jour même ou plus tard).
+  // lues par Prisma à minuit UTC).
+  // Sous-lot I-2a-1 (réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain » ; cadrage d'I-2a sur #1080) : les
+  // déclencheurs refusent désormais une date d'effet du jour. La version et l'attribution du jour du jeu figurent des éléments
+  // enregistrés avant le lot, qui restent (règle 4 de la méthode) : elles sont écrites déclencheurs de garde éteints, dans la seule
+  // transaction qui les pose (ALTER TABLE … DISABLE TRIGGER puis ENABLE TRIGGER avant la validation : une autre connexion ne voit
+  // jamais la garde éteinte). Le rôle propriétaire des tables le peut sans autre droit, alors que session_replication_role
+  // exigerait le super-utilisateur, que les fichiers de la matrice des données ne demandent pas. Les éléments à venir passent par
+  // les gardes, allumées.
   const jourDuJeu = (jours) => {
     const [jour, mois, annee] = jourSociete(jours, SOCIETE.fuseauHoraire, instantDuJeu).split('-');
     return new Date(`${annee}-${mois}-${jour}T00:00:00.000Z`);
   };
   const planCommercial = await prisma.planCommercial.create({ data: { nom: 'TEST Plan commercial matrice', createdById: comptes.SA.id }, select: { id: true } });
-  const versionPlan = (jours) => prisma.versionPlanCommercial.create({
+  const versionPlan = (client, jours) => client.versionPlanCommercial.create({
     data: { planId: planCommercial.id, dateEffet: jourDuJeu(jours), baremeStandard: [{ plafond: null, taux: 5 }], baremeReduit: [], objectifCaMensuel: 1000, createdById: comptes.SA.id },
     select: { id: true },
   });
-  const versionDuJour = await versionPlan(0);
-  const versionAVenir = await versionPlan(5);
-  const attributionPlan = (planId, jours) => prisma.attributionPlanCommercial.create({
+  const attributionPlan = (client, planId, jours) => client.attributionPlanCommercial.create({
     data: { commercialId: comptes['AD-COM'].id, planId, dateEffet: jourDuJeu(jours), createdById: comptes.SA.id }, select: { id: true },
   });
+  const [versionDuJour, attributionDuJour] = await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('ALTER TABLE "VersionPlanCommercial" DISABLE TRIGGER "VersionPlanCommercial_garde"');
+    await tx.$executeRawUnsafe('ALTER TABLE "AttributionPlanCommercial" DISABLE TRIGGER "AttributionPlanCommercial_garde"');
+    const version = await versionPlan(tx, 0);
+    const attribution = await attributionPlan(tx, planCommercial.id, 0);
+    await tx.$executeRawUnsafe('ALTER TABLE "VersionPlanCommercial" ENABLE TRIGGER "VersionPlanCommercial_garde"');
+    await tx.$executeRawUnsafe('ALTER TABLE "AttributionPlanCommercial" ENABLE TRIGGER "AttributionPlanCommercial_garde"');
+    return [version, attribution];
+  });
+  const versionAVenir = await versionPlan(prisma, 5);
   fixer('plan-commercial', 'plan-commercial', { id: planCommercial.id });
   fixer('version-plan-commercial', 'version-plan-du-jour', { id: planCommercial.id, versionId: versionDuJour.id });
   fixer('version-plan-commercial', 'version-plan-a-venir', { id: planCommercial.id, versionId: versionAVenir.id });
-  fixer('attribution-plan-commercial', 'attribution-plan-du-jour', { id: (await attributionPlan(planCommercial.id, 0)).id });
-  fixer('attribution-plan-commercial', 'attribution-plan-a-venir', { id: (await attributionPlan(null, 3)).id });
+  fixer('attribution-plan-commercial', 'attribution-plan-du-jour', { id: attributionDuJour.id });
+  fixer('attribution-plan-commercial', 'attribution-plan-a-venir', { id: (await attributionPlan(prisma, null, 3)).id });
 
   // Clé d'intégration active.
   const cle = await api(SA, 'POST', '/api/admin/api-keys', { nom: 'TEST Clé matrice', scopes: ['clients:read'] }, 201);

@@ -70,7 +70,7 @@ Rapprocher ne modifie jamais une facture. Le prélèvement SEPA demanderait un `
 | Entité | Rôle | Champs principaux |
 |---|---|---|
 | paramètre général | fait générateur | commande, fin des travaux ou réception du paiement complet (A5 ; lecture retenue, à confirmer : remplace le réglage par plan du 14-10-2026) |
-| `PlanCommercial` | un plan et son barème | nom, barème propre, versions datées. **Implémenté** (#1081 : `PlanCommercial` et `VersionPlanCommercial`, barèmes standard et réduit, objectifs et primes ; date d'effet le jour même ou plus tard) |
+| `PlanCommercial` | un plan et son barème | nom, barème propre, versions datées. **Implémenté** (#1081 : `PlanCommercial` et `VersionPlanCommercial`, barèmes standard et réduit, objectifs et primes ; date d'effet au plus tôt le lendemain depuis I-2a-1, réponse de Nelson du 27-12-2026 à Q-I-15) |
 | `AttributionPlan` (**implémenté**, `AttributionPlanCommercial`, #1081 ; un plan ou aucun) | plan d'un commercial | commercial, plan, date d'effet. Un changement prend effet à cette date, sans rétroactivité. Un commercial sans attribution n'a pas de commission. |
 | `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement |
 

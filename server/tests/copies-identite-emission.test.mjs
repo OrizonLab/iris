@@ -78,7 +78,13 @@ const COLONNES_COULEURS_INTERFACE = ['couleurInterfaceFoncee', 'couleurInterface
 // valeur par défaut à la ligne des réglages de rémunération posée par la migration 20260904210000, écartées de l'empreinte
 // d'après la migration et vérifiées NULL sur cette ligne.
 const COLONNES_REGLAGES_COMMISSIONS = ['commissionFaitGenerateur', 'commissionJourCoupure'];
+// Colonnes du sous-lot I-2a-1 (20261228090000_dates_calcul_commissions : date de première clôture d'un chantier et date de fin du
+// contrat d'un commercial ; cadrage d'I-2a sur #1080, commentaires 8133709552 et 8133946390 ; règle 4, aucune reprise) : ajoutées
+// nullables sans valeur par défaut, écartées de l'empreinte d'après la migration (la ligne du compte système, posée par une
+// migration, en change de texte) et vérifiées NULL sur les lignes d'avant.
+const COLONNES_DATES_COMMISSIONS = { Chantier: ['premiereClotureLe'], User: ['dateFinContrat'] };
 const COLONNES_POSTERIEURES = {
+  ...COLONNES_DATES_COMMISSIONS,
   CompanySettings: ['controleFactureElectronique', 'regimeTva', ...COLONNES_COULEURS_INTERFACE],
   ParametresRemuneration: COLONNES_REGLAGES_COMMISSIONS,
   FactureLigne: ['unite', 'casTvaZeroId', 'uniteCode', 'tvaCategorie', 'tvaMotifCode', 'tvaMotifTexte', 'tvaMention'],
@@ -453,6 +459,8 @@ if (!TEST_DATABASE_URL) {
           couleursSociete: (await db.query(`SELECT ${COLONNES_COULEURS_INTERFACE.map((c) => `"${c}"`).join(', ')} FROM "CompanySettings"`)).rows,
           reglagesCommissions: (await db.query(`SELECT ${COLONNES_REGLAGES_COMMISSIONS.map((c) => `"${c}"`).join(', ')} FROM "ParametresRemuneration"`)).rows,
           commercialObligatoireDevis: (await db.query(`SELECT "commercialObligatoireDevis" AS v FROM "ParametresRemuneration"`)).rows.map((r) => r.v),
+          datesCommissionsNonNulles: (await db.query(`SELECT count(*)::int AS n FROM "User" WHERE "dateFinContrat" IS NOT NULL`)).rows[0].n
+            + (await db.query(`SELECT count(*)::int AS n FROM "Chantier" WHERE "premiereClotureLe" IS NOT NULL`)).rows[0].n,
         };
       } finally {
         await db.end().catch(() => {});
@@ -577,6 +585,11 @@ if (!TEST_DATABASE_URL) {
       // de ce fichier ne le désactive pour ses signatures.
       assert.deepEqual(etatApresMigration.commercialObligatoireDevis, [true], 'réglage « commercial obligatoire pour signer un devis » activé sur la ligne d’avant (I-1c)');
       assert.deepEqual((await colonnes('ParametresRemuneration')).commercialObligatoireDevis, ['boolean', 'NO', 'true'], 'ParametresRemuneration.commercialObligatoireDevis');
+      // Dates du calcul des commissions (sous-lot I-2a-1) : aucune date de fin du contrat ni de première clôture posée sur les
+      // lignes d'avant (aucune reprise, règle 4) ; colonnes en date seule, facultatives, sans valeur par défaut.
+      assert.equal(etatApresMigration.datesCommissionsNonNulles, 0, 'aucune date de fin du contrat ni de première clôture posée sur les lignes d’avant (I-2a-1)');
+      assert.deepEqual((await colonnes('User')).dateFinContrat, ['date', 'YES', null], 'User.dateFinContrat');
+      assert.deepEqual((await colonnes('Chantier')).premiereClotureLe, ['date', 'YES', null], 'Chantier.premiereClotureLe');
       // Contraintes du lot, sous leur nom.
       const contraintes = (await prisma.$queryRaw`SELECT conname FROM pg_constraint WHERE conname IN ('IdentiteEmetteur_codePays_check', 'Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_obligatoires_check') ORDER BY conname`).map((c) => c.conname);
       assert.deepEqual(contraintes, ['Facture_clientSiteCodePays_check', 'Facture_copies_emission_check', 'Facture_option_debits_check', 'IdentiteEmetteur_codePays_check', 'IdentiteEmetteur_obligatoires_check']);

@@ -3,6 +3,7 @@ import { isAdminRole, isSuperAdminRole, peutEtreAussiCommercial, ROLE_ADMIN, ROL
 import type { CurrentUser } from '../lib/droits';
 import { DROITS_DEVIS, droitsApresBasculeDevis, etatDroitDevis } from '../lib/droitDevis';
 import { ChoixResponsable, type CompteResume } from './ChoixResponsable';
+import { type CompteFinContrat, libelleFinContrat, peutModifierFinContrat } from '../lib/finContrat';
 
 const MESSAGE_COMPTE_SUPERADMIN = "Seul un super administrateur peut gérer un compte super administrateur.";
 
@@ -12,7 +13,7 @@ const DROIT_TRAVAUX_ARCHIVAGE = 'chantiers:archive';
 // est porté par accesFinance).
 const DROITS_INTERDITS_TECHNICIEN = ['devis:read', 'devis:write', DROIT_TRAVAUX_CORRECTION, DROIT_TRAVAUX_ARCHIVAGE];
 
-export function AdminUtilisateurs({ user, isSuper, estDirecteur, users, newUserRole, setNewUserRole, peutGererCompte, comptesParId, derniereListeOuverte, responsablesProposables, handleRoleChange, handleResponsableHierarchique, handleToggleEstCommercial, handleToggleAccesFinance, handleTogglePermission, enregistrerPermissions, handleToggleActif, handleAddUser, handleDeleteUser }: {
+export function AdminUtilisateurs({ user, isSuper, estDirecteur, users, newUserRole, setNewUserRole, peutGererCompte, comptesParId, derniereListeOuverte, responsablesProposables, handleRoleChange, handleResponsableHierarchique, handleToggleEstCommercial, handleToggleAccesFinance, handleTogglePermission, enregistrerPermissions, handleToggleActif, handleFinContrat, handleAddUser, handleDeleteUser }: {
   user: CurrentUser | null;
   isSuper: boolean;
   estDirecteur: boolean;
@@ -30,6 +31,7 @@ export function AdminUtilisateurs({ user, isSuper, estDirecteur, users, newUserR
   handleTogglePermission: (userId: string, permissions: string[], permission: string | string[]) => void;
   enregistrerPermissions: (userId: string, suivantes: string[]) => void;
   handleToggleActif: (userId: string, userName: string, current: boolean) => void;
+  handleFinContrat: (compte: CompteFinContrat) => void;
   handleAddUser: (e: React.FormEvent) => void;
   handleDeleteUser: (userId: string, userName: string) => void;
 }) {
@@ -245,6 +247,13 @@ export function AdminUtilisateurs({ user, isSuper, estDirecteur, users, newUserR
                           {u.actif === false ? 'Désactivé' : 'Oui'}
                         </span>
                       </label>
+                      {/* Date de fin du contrat d'un commercial (I-2a-1) : lue par l'administration, modifiée par le seul super administrateur. */}
+                      {libelleFinContrat(u.dateFinContrat) && <p className="text-xs text-gray-600 mt-1" data-testid="fin-contrat">{libelleFinContrat(u.dateFinContrat)}</p>}
+                      {peutModifierFinContrat(u, user?.id, isSuper) && (
+                        <button type="button" className="text-xs text-blue-700 mt-1" onClick={() => handleFinContrat(u)}>
+                          Modifier la fin du contrat
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-4 text-right whitespace-nowrap">
                       <button

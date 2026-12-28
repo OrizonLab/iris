@@ -55,10 +55,10 @@ function repondreErreur(res: Response, error: unknown, generique: string) {
   if (message.includes('AttributionPlanCommercial_commercialId_dateEffet_key') || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && message.includes('AttributionPlanCommercial'))) {
     return res.status(409).json({ error: REFUS_ATTRIBUTION_MEME_JOUR });
   }
-  if (message.includes('Une version de plan commercial ne prend pas effet à une date passée')) return res.status(400).json({ error: REFUS_VERSION_PASSEE });
+  if (message.includes('Une version de plan commercial prend effet au plus tôt le lendemain')) return res.status(400).json({ error: REFUS_VERSION_PASSEE });
   if (message.includes('Une version de plan commercial déjà en vigueur')) return res.status(409).json({ error: REFUS_VERSION_SUPPRESSION });
   if (message.includes('La première version d\'un plan commercial')) return res.status(409).json({ error: REFUS_PREMIERE_VERSION });
-  if (message.includes('Une attribution de plan commercial ne prend pas effet à une date passée')) return res.status(400).json({ error: REFUS_ATTRIBUTION_PASSEE });
+  if (message.includes('Une attribution de plan commercial prend effet au plus tôt le lendemain')) return res.status(400).json({ error: REFUS_ATTRIBUTION_PASSEE });
   if (message.includes('Une attribution de plan commercial suit une version')) return res.status(400).json({ error: REFUS_ATTRIBUTION_AVANT_VERSION });
   if (message.includes('Une attribution de plan commercial déjà en vigueur')) return res.status(409).json({ error: REFUS_ATTRIBUTION_SUPPRESSION });
   return res.status(500).json({ error: generique });
@@ -169,7 +169,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const dateEffet = lireDateEffet(versionCorps.dateEffet);
       const contenu = lireContenuVersion(versionCorps);
       const jour = await jourSociete();
-      if (dateEffet < jour) throw new RefusPlanCommercial(400, REFUS_VERSION_PASSEE);
+      if (dateEffet <= jour) throw new RefusPlanCommercial(400, REFUS_VERSION_PASSEE);
       await assurerReglagesRemuneration();
       const authUser = (req as AuthRequest).user!;
       const plan = await transactionVerifiee(async (tx) => {
@@ -226,14 +226,14 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
     }
   });
 
-  // Nouvelle version d'un plan actif, en vigueur à partir d'une date (le jour même ou plus tard).
+  // Nouvelle version d'un plan actif, en vigueur à partir d'une date (au plus tôt le lendemain, Q-I-15).
   app.post('/api/plans-commerciaux/:id/versions', ...ecriture, async (req, res) => {
     try {
       const corps = (req.body ?? {}) as Record<string, unknown>;
       const dateEffet = lireDateEffet(corps.dateEffet);
       const contenu = lireContenuVersion(corps);
       const jour = await jourSociete();
-      if (dateEffet < jour) throw new RefusPlanCommercial(400, REFUS_VERSION_PASSEE);
+      if (dateEffet <= jour) throw new RefusPlanCommercial(400, REFUS_VERSION_PASSEE);
       await assurerReglagesRemuneration();
       await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'ParametresRemuneration');
@@ -283,7 +283,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
     }
   });
 
-  // Attribution d'un plan à un commercial à partir d'une date (le jour même ou plus tard) ; planId vide : retrait du plan à
+  // Attribution d'un plan à un commercial à partir d'une date (au plus tôt le lendemain, Q-I-15) ; planId vide : retrait du plan à
   // partir de cette date. Refusée à soi-même, à un compte qui n'est pas un commercial actif, pour un plan désactivé.
   app.post('/api/plans-commerciaux/attributions', ...ecriture, async (req, res) => {
     try {
@@ -293,7 +293,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const planId = corps.planId === null || corps.planId === undefined || corps.planId === '' ? null : String(corps.planId);
       const dateEffet = lireDateEffet(corps.dateEffet);
       const jour = await jourSociete();
-      if (dateEffet < jour) throw new RefusPlanCommercial(400, REFUS_ATTRIBUTION_PASSEE);
+      if (dateEffet <= jour) throw new RefusPlanCommercial(400, REFUS_ATTRIBUTION_PASSEE);
       if (commercialId && commercialId === authUser.id) throw new RefusPlanCommercial(403, REFUS_ATTRIBUTION_SOI);
       await assurerReglagesRemuneration();
       const cree = await transactionVerifiee(async (tx) => {
