@@ -21,7 +21,7 @@ Ce que montre l'inventaire :
 
   Ajouter un niveau demande du code à tous ces endroits.
 - **Des permissions sans effet.** `finances:read`, `clients:write`, `catalogue:*`, `equipements:*` et `company:read` s'accordent à une personne sans rien lui ouvrir. La case « Finance » non plus.
-- **Des périmètres qui varient selon l'action et le type de compte**, à l'intérieur d'un même domaine. Le titulaire d'un chantier a cinq définitions (liste, fiche, modification, saisies, clôture). Devis et clients n'ont aucun périmètre.
+- **Des périmètres qui varient selon l'action et le type de compte**, à l'intérieur d'un même domaine. Le titulaire d'un chantier a cinq définitions (liste, fiche, modification, saisies, clôture). Les clients n'ont aucun périmètre ; les devis n'en ont un que pour le commercial, en écriture, depuis le 28-12-2026 (note 19).
 - **Des écarts entre la documentation et le code.** Directeur commercial, assistante commerciale et comptable ne font pas ce que décrit `MODELE-DROITS-COMPTES.md`. Ils écrivent par ailleurs dans le planning et les référentiels (#179, corrigé par #282).
 - **L'écran raisonne autrement que le serveur.** Il teste souvent des types de compte là où le serveur teste une permission ou un périmètre. Il est donc parfois plus restrictif que l'API (annexe, B5).
 
@@ -152,7 +152,7 @@ Chaque permission accordée porte un périmètre parmi quatre, comme le demande 
 - **chantiers** : titulaire (`responsableId`), commercial (`commercialId`) ;
 - **interventions** : intervenant affecté (par sa fiche), créateur, titulaire du chantier lié ;
 - **planning** : intervenant affecté à l'événement (`PlanningEvent.intervenants`, par sa fiche), intervention affectée projetée, chantier dont il est titulaire. Pour le technicien, les relations retenues sont l'intervenant affecté à l'événement (#275) et le chantier dont il est titulaire (décision de Nelson du 21-10-2026, #279), sans l'intervention affectée projetée, qui reste soumise au périmètre SAV (note 11) ;
-- **devis** : aucune relation n'existait à la proposition (le devis n'avait ni commercial ni auteur). Depuis le sous-lot I-1c du lot (i) ([#1080](https://github.com/OrizonLab/iris/issues/1080), réponses de Nelson du 27-12-2026), le devis porte son commercial (`commercialId`), décrit par [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md) ; aucun périmètre de lecture des devis ne s'appuie encore sur lui, et le devis n'a toujours pas d'auteur.
+- **devis** : aucune relation n'existait à la proposition (le devis n'avait ni commercial ni auteur). Depuis le sous-lot I-1c du lot (i) ([#1080](https://github.com/OrizonLab/iris/issues/1080), réponses de Nelson du 27-12-2026), le devis porte son commercial (`commercialId`), décrit par [`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md) ; aucun périmètre de lecture des devis ne s'appuie encore sur lui ; depuis le 28-12-2026, il borne les écritures du commercial (note 19, relation « commercial », plus les devis sans commercial). Le devis n'a toujours pas d'auteur.
 
 « Son équipe » et « sa branche » appliquent les mêmes relations aux collaborateurs concernés.
 
@@ -209,7 +209,8 @@ Légende des cases :
 | `clients.consulter` | T | T | T | — | T | T⁹ | T⁹ | T⁹ | T⁹ | T |
 | `clients.desactives` | T | T | T | — | T | T | T | T | T | — ¹⁰ |
 | `clients.gerer`, `parc.*`, `catalogue.*`, `prixAchat.*` | T | T | T | — | — | — | — | — | — | — |
-| `devis.consulter`, `devis.modifier`, `devis.signer`, `devis.convertir` | T | T | T | — | — | T | T | T | T | — |
+| `devis.consulter` | T | T | T | — | — | T | T | T | T | — |
+| `devis.modifier`, `devis.signer`, `devis.convertir` | T | T | T | — | — | D co ¹⁹ | T | T | T | — |
 | `devis.ouvrirChantier`, `devis.acompte`, `devis.annuler` | T | T | T | — | — | — | — | — | — | — |
 | `chantiers.consulter` | T | T | T ¹ | B ¹ | D ti ¹ | D co ¹ | D ti ¹ | D ti ¹ | D ti ¹ | D ti |
 | `chantiers.modifier`, `chantiers.reattribuer` | T | T | T | D ti | D ti | — | D ti ² | D ti ² | D ti ² | — |
@@ -298,6 +299,7 @@ Ces règles sont celles du code d'aujourd'hui (annexe, A3 à A8). Plusieurs ne t
 17. **Accès financier** : aujourd'hui la case « Finance » (`accesFinance`), que seul le super administrateur coche ; elle n'ouvre rien en session (`peutVoirFinance` n'est employée par aucune route). Elle devient un ajout individuel de `finances.suivi`, sans effet lui aussi (décision 2). Le super administrateur a toutes les permissions.
 
 18. **Gardes qui refusent par liste, et requête sans porteur** (lot AE, #682, #672 ; choix par défaut, à confirmer ; règle à reproduire en D2) : une requête sans porteur (ni session ni clé) n'obtient **rien**. Les gardes qui refusent par liste de types (`blockCommercial`, `blockCommercialEtAssimiles`, `blockTechnicien`, `blockCommercialSeulement`, `refuserAssistanteTechniqueStatut`, `refuserTechnicien`) répondent 401 « Authentification requise », comme `requireAuth` ; `voitMontantsChantier` répond faux (aucun montant) et `clientsActifsSeulement` vrai (clients actifs seulement). Une clé garde son accès à ces deux fonctions ; ces six gardes la refusent (aucune route ouverte aux clés ne les porte). **Dissymétrie à reproduire telle quelle** : les gardes par liste répondent 401, les gardes positives (`requireAdmin`, `requireGestion*`, `requirePermission`…) répondent 403 sans compte ; la refonte ne doit pas faire franchir une règle à une requête sans porteur. Inatteignable aujourd'hui (les routes de session commencent par `requireAuth`, `/api/v1` n'a aucune garde de rôle). Compte sans type de compte : [#683](https://github.com/OrizonLab/iris/issues/683), pour la refonte.
+19. **Devis du commercial** (réponse de Nelson du 28-12-2026, « Non, ses devis et ceux sans commercial », [#1080](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8135156750)) : le commercial lit tous les devis (`devis.consulter` T), mais ne les modifie, ne les révise, ne les signe, ne les convertit, ne les envoie et n'en change le statut que s'il en est le commercial (« D co ») ou s'ils n'ont pas de commercial, cas que la légende ne connaît pas ; l'envoi et le statut, la duplication ouverte, l'administrateur « aussi commercial » et la clé d'intégration non limités sont des choix par défaut, à confirmer ([`MODELE-DROITS-COMPTES.md`](MODELE-DROITS-COMPTES.md), puce « Commercial du devis »). Règle à reproduire en D1 : le rôle prédéfini Commercial garde ce périmètre.
 
 Correspondance des **clés d'intégration** (portée toujours « toute l'entreprise ») :
 
@@ -342,7 +344,7 @@ Ce sont des propositions. Chaque modèle reste modifiable après son application
 | **Conducteur de travaux** | ses chantiers, ses saisies, les interventions qu'il crée ou qui le concernent ; planning |
 | **Technicien** | comme en petite équipe |
 
-Trois de ces rôles décrivaient, à la proposition, un comportement qui n'existait pas : l'équipe du directeur commercial, les devis rattachés à un commercial, le choix traçable par l'assistante. Depuis le sous-lot I-1c du lot (i), le devis porte son commercial, que l'assistante choisit, tracé au journal du devis ; l'équipe du directeur commercial et un périmètre des devis fondé sur leur commercial n'existent pas encore : ces rôles ne s'appliqueront qu'avec le lot qui les rend possibles.
+Trois de ces rôles décrivaient, à la proposition, un comportement qui n'existait pas : l'équipe du directeur commercial, les devis rattachés à un commercial, le choix traçable par l'assistante. Depuis le sous-lot I-1c du lot (i), le devis porte son commercial, que l'assistante choisit, tracé au journal du devis ; l'équipe du directeur commercial n'existe pas encore ; un périmètre des devis fondé sur leur commercial existe pour le commercial depuis le 28-12-2026, en écriture seulement (note 19). Ces rôles ne s'appliqueront qu'avec le lot qui les rend possibles.
 
 ### 5.3 « Iris actuel »
 
