@@ -44,8 +44,9 @@ export type DetailBase = {
   marge: number | null;
 };
 
-// Affaire tardive (arretes.ts) : listée au premier mois ouvert, sans montant, avec le jour de son fait générateur.
-export type AffaireTardive = { chantierId: string; chantier: string; commercialId: string; faitGenerateur: FaitGenerateur; jourFaitGenerateur: string };
+// Affaire tardive (arretes.ts) : listée au premier mois ouvert avec le jour de son fait générateur et son mois d'origine ; son
+// complément (complements.ts, I-2b-2b) se calcule sur le détail de sa base (AffaireTardiveDetaillee).
+export type AffaireTardive = { chantierId: string; chantier: string; commercialId: string; faitGenerateur: FaitGenerateur; jourFaitGenerateur: string; moisOrigine: string };
 
 export type AffaireDuMois = {
   chantierId: string;
@@ -75,19 +76,15 @@ export function jourClotureCalcul(c: { premiereClotureLe: Date | null; statut: s
   return null;
 }
 
-// Affaires d'un mois : celles dont le fait générateur tombe dans le mois `cle` selon `moisDe` (arretes.ts : mois d'une affaire
-// d'après les arrêtés), jamais celles déjà figées par un arrêté (règle 2) ; avec `listerTardives`, les affaires tardives.
-export async function affairesDuMois(options: {
-  cle: string; moisDe: (jour: string) => string; faitGenerateur: FaitGenerateur; fuseau: string; parametres: Parametres; commercialId?: string;
-  listerTardives?: boolean;
-}): Promise<{ affaires: AffaireDuMois[]; tardives: AffaireTardive[] }> {
-  const { cle, moisDe, faitGenerateur, fuseau, parametres } = options;
-  const tardives: AffaireTardive[] = [];
+export type AffaireTardiveDetaillee = AffaireDuMois & { moisOrigine: string };
+
+// Jour du fait générateur de chaque affaire jamais figée (règle 2) : chantiers non annulés qui ont un commercial.
+export async function joursDesAffaires(options: { faitGenerateur: FaitGenerateur; fuseau: string; commercialId?: string }) {
+  const { faitGenerateur, fuseau } = options;
   const chantiers = await prisma.chantier.findMany({
     where: { ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null }, ligneArreteCommission: { is: null } },
     select: { id: true, nom: true, commercialId: true, baremeReduit: true, statut: true, dateFin: true, premiereClotureLe: true, createdAt: true, budgetGlobalVendu: true },
   });
-  if (!chantiers.length) return { affaires: [], tardives };
   const conversions = await prisma.devisConversion.findMany({
     where: { cibleType: 'CHANTIER', cibleId: { in: chantiers.map((c) => c.id) } },
     select: { cibleId: true, devis: { select: { id: true, numero: true, version: true, totalHt: true, signature: { select: { signeLe: true } } } } },
@@ -98,7 +95,7 @@ export async function affairesDuMois(options: {
   const clos = new Map<string, string>();
   for (const c of chantiers) { const jour = jourClotureCalcul(c, fuseau); if (jour) clos.set(c.id, jour); }
   const paiements = faitGenerateur === 'PAIEMENT_COMPLET' ? await joursPaiementComplet(clos, fuseau) : new Map<string, string>();
-  const retenus: Array<{ c: typeof chantiers[number]; fait: FaitGenerateur; jour: string }> = [];
+  const jours: Array<{ c: typeof chantiers[number]; fait: FaitGenerateur; jour: string }> = [];
   for (const c of chantiers) {
     const devis = devisDuChantier.get(c.id);
     let fait: FaitGenerateur = faitGenerateur;
@@ -106,12 +103,32 @@ export async function affairesDuMois(options: {
     if (faitGenerateur === 'COMMANDE' && devis?.signature) jour = jourCivilEntreprise(devis.signature.signeLe, fuseau);
     else if (faitGenerateur === 'PAIEMENT_COMPLET') jour = paiements.get(c.id);
     else { fait = 'FIN_TRAVAUX'; jour = clos.get(c.id); }
-    if (!jour) continue;
-    const mois = moisDe(jour);
-    if (mois === cle) retenus.push({ c, fait, jour });
-    else if (options.listerTardives && mois === 'TARDIVE') tardives.push({ chantierId: c.id, chantier: c.nom, commercialId: c.commercialId!, faitGenerateur: fait, jourFaitGenerateur: jour });
+    if (jour) jours.push({ c, fait, jour });
   }
-  if (!retenus.length) return { affaires: [], tardives };
+  return { devisDuChantier, jours };
+}
+
+// Affaires d'un mois : celles dont le fait générateur tombe dans le mois `cle` selon `moisDe` (arretes.ts : mois d'une affaire
+// d'après les arrêtés), jamais celles déjà figées par un arrêté (règle 2). Avec `origineTardive` (premier mois ouvert), les
+// affaires tardives aussi, détaillées comme celles du mois, avec leur mois d'origine (I-2b-2b).
+export async function affairesDuMois(options: {
+  cle: string; moisDe: (jour: string) => string; faitGenerateur: FaitGenerateur; fuseau: string; parametres: Parametres; commercialId?: string;
+  origineTardive?: (jour: string) => string;
+}): Promise<{ affaires: AffaireDuMois[]; tardives: AffaireTardive[]; affairesTardives: AffaireTardiveDetaillee[] }> {
+  const { cle, moisDe, faitGenerateur, fuseau, parametres } = options;
+  const tardives: AffaireTardive[] = [];
+  const { devisDuChantier, jours } = await joursDesAffaires({ faitGenerateur, fuseau, commercialId: options.commercialId });
+  const retenus: Array<typeof jours[number] & { origine: string | null }> = [];
+  for (const j of jours) {
+    const mois = moisDe(j.jour);
+    if (mois === cle) retenus.push({ ...j, origine: null });
+    else if (options.origineTardive && mois === 'TARDIVE') {
+      const origine = options.origineTardive(j.jour);
+      retenus.push({ ...j, origine });
+      tardives.push({ chantierId: j.c.id, chantier: j.c.nom, commercialId: j.c.commercialId!, faitGenerateur: j.fait, jourFaitGenerateur: j.jour, moisOrigine: origine });
+    }
+  }
+  if (!retenus.length) return { affaires: [], tardives, affairesTardives: [] };
 
   const ids = retenus.map((r) => r.c.id);
   const interventionsDevis = await interventionsDuDevisDesChantiers(prisma, ids);
@@ -156,7 +173,7 @@ export async function affairesDuMois(options: {
     }
   }
 
-  const affaires = retenus.map(({ c, fait, jour }) => {
+  const detaillees = retenus.map(({ c, fait, jour, origine }) => {
     const devis = devisDuChantier.get(c.id) ?? null;
     const avoirsPartielsHt = avoirsParChantier.get(c.id) ?? new Prisma.Decimal(0);
     const nature = fait === 'COMMANDE' ? 'CA' as const : 'MARGE' as const;
@@ -172,7 +189,10 @@ export async function affairesDuMois(options: {
         vendu: vendu.toNumber(), avoirs: detailAvoirs.get(c.id) ?? [],
         depenses: nature === 'MARGE' ? (depenses.get(c.id) ?? null) : null, marge: nature === 'MARGE' ? brute.toNumber() : null,
       },
+      origine,
     };
   });
-  return { affaires, tardives };
+  const affaires: AffaireDuMois[] = detaillees.filter((a) => a.origine === null).map(({ origine: _o, ...a }) => a);
+  const affairesTardives: AffaireTardiveDetaillee[] = detaillees.filter((a) => a.origine !== null).map(({ origine, ...a }) => ({ ...a, moisOrigine: origine! }));
+  return { affaires, tardives, affairesTardives };
 }

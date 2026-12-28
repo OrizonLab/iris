@@ -341,7 +341,7 @@ GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
 GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1e18c09d98b6
 GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#5593d804d5c7
 GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
-POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#dfc9e6bb744f
+POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e6a0d239e19d
 GET /api/commissions/regularisations requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#922587ff7174
 POST /api/commissions/regularisations requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#7d15aa68c435
 POST /api/commissions/regularisations/:id/annulation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#cdf56f4579d9

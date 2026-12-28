@@ -2300,8 +2300,10 @@ model ReleveCommission {
   totalExact       Decimal                 @db.Decimal(65, 30)
   montantDu        Decimal                 @db.Decimal(12, 2)
   totalRegularisations Decimal             @default(0) @db.Decimal(12, 2)
+  totalComplements Decimal                 @default(0) @db.Decimal(12, 2)
   lignes           LigneArreteCommission[]
   regularisations  RegularisationCommission[]
+  complements      ComplementCommission[]
 
   @@unique([arreteId, commercialId])
   @@index([commercialId])
@@ -2337,6 +2339,8 @@ model RegularisationCommission {
 }
 
 // Ligne d'affaire figée : comptée (part exacte, version) ou listée sans montant (motif). Un chantier n'est figé qu'une fois.
+// Source (I-2b-2b) : MOIS, affaire du mois du relevé ; COMPLEMENT, affaire tardive payée par le complément de son mois d'origine
+// (moisOrigine, obligatoire pour elle seule).
 model LigneArreteCommission {
   id                   String                 @id @default(uuid())
   releveId             String
@@ -2359,8 +2363,28 @@ model LigneArreteCommission {
   part                 Decimal?               @db.Decimal(65, 30)
   motifSansMontant     String?
   montantParDifference Decimal?               @db.Decimal(65, 30)
+  source               String                 @default("MOIS")
+  moisOrigine          String?
 
   @@index([releveId])
+  @@index([moisOrigine])
+}
+
+// Complément cumulatif d'un mois d'origine (I-2b-2b), figé sur le relevé de l'arrêté qui le paie ; ses affaires tardives sont
+// les lignes de ce relevé de source COMPLEMENT et de même mois d'origine.
+model ComplementCommission {
+  id                    String           @id @default(uuid())
+  releveId              String
+  releve                ReleveCommission @relation(fields: [releveId], references: [id], onDelete: Restrict)
+  moisOrigine           String
+  statutOrigine         String
+  recalculExact         Decimal          @db.Decimal(65, 30)
+  montantArreteOrigine  Decimal          @db.Decimal(12, 2)
+  complementsAnterieurs Decimal          @db.Decimal(12, 2)
+  montant               Decimal          @db.Decimal(12, 2)
+
+  @@unique([releveId, moisOrigine])
+  @@index([moisOrigine])
 }
 
 // Partage public en lecture seule du planning d'intervention (singleton) — lien de type

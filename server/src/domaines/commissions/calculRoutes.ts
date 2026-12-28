@@ -25,11 +25,14 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 //   le calcul ; le masquage ne la protège pas.
 // - Mois arrêté (I-2b-1, releve.ts) : les deux routes lisent le relevé figé, dans la même forme, avec le même masquage (poids
 //   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
+// - Compléments des affaires tardives (I-2b-2b, complements.ts) : au premier mois ouvert, calculés ; au mois arrêté, figés ; les
+//   lignes de leurs affaires suivent le même masquage que celles du mois.
 // ---------------------------------------------------------------------------
 
 type LigneMasquable = { nature: string; base: number | null; detailBase: unknown };
 type Masquable = {
   lignes: LigneMasquable[]; sansMontant: LigneMasquable[];
+  complements: Array<{ lignes: LigneMasquable[]; sansMontant: LigneMasquable[] }>;
   totaux: { baseStandard: number | null; baseReduite: number | null; poidsStandard: number | null; poidsReduit: number | null };
   versions: Array<{ baseStandard: number | null; baseReduite: number | null; poidsStandard: number | null; poidsReduit: number | null }>;
 };
@@ -51,6 +54,7 @@ function sansMargeMasquee<C extends Masquable>(c: C): C {
     ...c,
     lignes: c.lignes.map(masquer),
     sansMontant: c.sansMontant.map(masquer),
+    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(masquer), sansMontant: k.sansMontant.map(masquer) })),
     totaux: aMarge ? sansBases(c.totaux) : c.totaux,
     versions: aMarge ? c.versions.map(sansBases) : c.versions,
   };
@@ -64,7 +68,10 @@ function sansCoutMainOeuvre<C extends Masquable>(c: C): C {
     const detail = l.detailBase as { depenses?: Record<string, unknown> | null } | null;
     return detail?.depenses ? { ...l, detailBase: { ...detail, depenses: { ...detail.depenses, mainOeuvreReelle: null, totalDepenses: null } } } : l;
   };
-  return { ...c, lignes: c.lignes.map(retirer), sansMontant: c.sansMontant.map(retirer) };
+  return {
+    ...c, lignes: c.lignes.map(retirer), sansMontant: c.sansMontant.map(retirer),
+    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(retirer), sansMontant: k.sansMontant.map(retirer) })),
+  };
 }
 
 export function enregistrerRoutesCalculCommissions(app: Express): void {

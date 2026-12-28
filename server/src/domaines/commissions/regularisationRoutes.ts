@@ -26,7 +26,7 @@ import { lireArretes } from './releve';
 // § 2, #1080, commentaires 8145394636 et 8149529018). En session seulement : aucune clé d'intégration, aucune route /api/v1,
 // aucun écran avant I-3.
 // - GET /api/commissions/regularisations[?commercialId=] : l'administration (super administrateur, administrateur, directeur ;
-//   droit cible remuneration.consulter), toutes les régularisations, figées ou non, avec leur mois et les deux aides.
+//   droit cible remuneration.consulter), toutes les régularisations, figées ou non, avec leur mois et les aides (AIDES_REGULARISATION).
 // - POST /api/commissions/regularisations : le super administrateur (droit cible remuneration.modifier) saisit une régularisation
 //   pour un commercial, jamais pour lui-même (M13) ; elle va au mois ouvert. Une régularisation négative qui rend négatif le
 //   montant dû calculé à ce jour est acceptée, avec une alerte (l'arrêté du mois sera refusé s'il le reste : Q-I-21).
