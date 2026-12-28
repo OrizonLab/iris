@@ -89,6 +89,9 @@ export const TEXTE_TARDIVE = 'Part indicative dans le mois d’origine recalcul�
 export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire postérieure à la fin du contrat est calculé seul, comme si elle était la seule ajoutée au mois. Plusieurs affaires ajoutées ensemble ne donnent pas la somme de leurs montants : davantage par une tranche supérieure ou une prime d’objectif, moins par une affaire en perte ou une tranche à taux plus bas. Une régularisation qui en couvre plusieurs se calcule ensemble.';
 export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué ni au jour du plan (signature du devis, à défaut création du chantier), ni au jour du fait générateur : aucune commission.';
 export const TEXTE_MES_COMMISSIONS = 'Votre relevé par mois de commission, selon votre plan commercial : indicatif tant que le mois n’est pas arrêté, figé ensuite.';
+// Résultat commercial, jusqu'à I-3c-2 : les totaux de la page suivent encore l'ancien calcul (C1 du contrôle de cohérence de #1116).
+export const TEXTE_ANCIEN_CALCUL = 'Ces totaux suivent l’ancien calcul : seuls les chantiers Terminés et Encaissés y comptent (voir la colonne « Statut » ci-dessous). Vos commissions selon votre plan commercial sont dans « Mes commissions », plus haut.';
+export const TEXTE_TUILE_ANCIEN_CALCUL = 'Selon votre plan : voir « Mes commissions »';
 export const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
 export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
 export const texteDateFin = (jour: string): string => `Date de fin appliquée aux commissions : ${jourFrancais(jour)}.`;

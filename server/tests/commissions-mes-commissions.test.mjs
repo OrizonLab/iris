@@ -13,8 +13,8 @@
 //    sans session ou par clé, aucune route /api/v1) ;
 //  - marge commerciale masquée par la société (margeCommercialeActive décochée ; M7 du cadrage d'I-2a, réponse de Nelson du
 //    27-12-2026 à Q-I-9, « Oui, comme aujourd'hui ») : une ligne de nature MARGE, base et détail à null, porte `enPerte` (true si
-//    sa base est négative, false sinon, base nulle comprise), dans les lignes du mois, les affaires sans montant et les
-//    compléments, au mois ouvert comme au relevé figé ; une ligne CA n'a pas ce champ ; la marge visible ne le rend jamais, ni la
+//    sa base est négative, false sinon, base nulle comprise), dans les lignes comptées du mois et des compléments (aucun sur les
+//    affaires sans montant, audit des droits de #1116), au mois ouvert comme au relevé figé ; une ligne CA n'a pas ce champ ; la marge visible ne le rend jamais, ni la
 //    route de l'administration ; les montants ne changent pas (N-3 de l'avis de l'expert-comptable sur #1110 ; N7 de #1111 :
 //    écrire la perte « sans part » au lieu d'une part de 0,00 €) ;
 //  - un autre commercial ne lit pas ces lignes.
@@ -484,8 +484,9 @@ if (!TEST_DATABASE_URL) {
     // (A2 −37,035 €) ; une base nulle lue comme une perte (Z0 enPerte true, lecture « ≤ 0 ») ; une perte non signalée (enPerte
     // false ou absent, l'écran afficherait une part de 0,00 €) ; l'indicateur posé sur une ligne CA ; la base de marge rendue.
     // KS, sans plan : S1, clos le 13-05, vendu 500,00 €, achat 812,40 € (−312,40 €) ; S2, clos le 15-05, vendu 900,00 €, achat
-    // 456,78 € (443,22 €) : affaires listées sans montant (SANS_PLAN), base masquée, indicateur selon le signe.
-    test('marge masquée, mois ouvert (05-2025) : ligne de marge en perte enPerte true, base et détail null, sans part ; lignes de marge positive et nulle enPerte false ; ligne de CA sans enPerte, base lue ; sans montant (sans plan) : perte true, positive false ; montant dû 148,14 € ; sans écriture', async () => {
+    // 456,78 € (443,22 €) : affaires listées sans montant (SANS_PLAN), base masquée, sans indicateur (audit des droits de #1116 :
+    // ni part ni montant par différence, l'indicateur y serait la seule donnée de marge rendue ; l'écran ne le lit pas).
+    test('marge masquée, mois ouvert (05-2025) : ligne de marge en perte enPerte true, base et détail null, sans part ; lignes de marge positive et nulle enPerte false ; ligne de CA sans enPerte, base lue ; sans montant (sans plan) : base masquée, sans indicateur ; montant dû 148,14 € ; sans écriture', async () => {
       s.A1 = await signee(comptes.K, 'A1 CA', '2025-05-06T09:00:00.000Z', '1234.50');
       s.A2 = await close(comptes.K, 'A2 perte', '2025-05-12', '1000.00', '1370.35');
       s.A3 = await close(comptes.K, 'A3 positive', '2025-05-14', '2000.00', '1382.75');
@@ -506,7 +507,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([k.commission, k.montantCalcule, k.montantDu], [148.14, 148.14, 148.14]);
         const ks = (await lireMes('2025-05', auth('KS'))).commercial;
         assert.deepEqual(ks.lignes, []);
-        assert.deepEqual(ks.sansMontant.map((l) => [...vueMasquee(l), l.motif]).sort(), [[s.S1.id, 'MARGE', null, null, true, 'SANS_PLAN'], [s.S2.id, 'MARGE', null, null, false, 'SANS_PLAN']].sort());
+        assert.deepEqual(ks.sansMontant.map((l) => [...vueMasquee(l), l.motif]).sort(), [[s.S1.id, 'MARGE', null, null, 'absent', 'SANS_PLAN'], [s.S2.id, 'MARGE', null, null, 'absent', 'SANS_PLAN']].sort());
         assert.equal(ks.montantDu, 0);
         s.masqueMai = { k, ks };
       } finally {
@@ -548,7 +549,7 @@ if (!TEST_DATABASE_URL) {
     // → true ; A3 et Z0 → false ; S1 → true ; S2 → false), la ligne CA n'en a pas ; marge visible : aucun. moisDuJour est rendu au
     // mois arrêté et au mois réputé arrêté (04-2025). Écarte : l'indicateur calculé au seul mois ouvert (le relevé figé afficherait
     // une part de 0,00 € pour la perte) ; un montant figé changé par le masquage ; moisDuJour omis hors du mois ouvert.
-    test('relevé figé (05-2025 arrêté) : marge masquée, enPerte selon la base figée (perte true, positive et nulle false, sans montant compris), aucun sur la ligne de CA ni en marge visible ; montant dû figé 148,14 € ; moisDuJour rendu au mois arrêté et au mois réputé arrêté (04-2025)', async () => {
+    test('relevé figé (05-2025 arrêté) : marge masquée, enPerte selon la base figée (perte true, positive et nulle false ; aucun sur les affaires sans montant), aucun sur la ligne de CA ni en marge visible ; montant dû figé 148,14 € ; moisDuJour rendu au mois arrêté et au mois réputé arrêté (04-2025)', async () => {
       await ok(appeler('post', '/commissions/arretes', { mois: '2025-05' }), 201);
       const figes = (await sql.query(`SELECT r."commercialId" AS id, r."montantDu"::text AS du FROM "ReleveCommission" r JOIN "ArreteCommission" a ON a."id" = r."arreteId" WHERE a."mois" = '2025-05' ORDER BY r."commercialId"`)).rows;
       assert.deepEqual(Object.fromEntries(figes.map((r) => [r.id, r.du])), { [comptes.K.id]: '148.14', [comptes.K2.id]: '100.00', [comptes.KS.id]: '0.00' }, 'relevés figés : K 148,14 €, K2 10 % × 1 000,00 = 100,00 €, KS 0');
@@ -565,7 +566,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([s.A1, s.A2, s.A3, s.Z0].map((a) => lignes[a.id].montantIndicatif), [98.76, 0, 49.38, 0]);
         assert.equal(lu.commercial.montantDu, 148.14);
         const ks = (await lireMes('2025-05', auth('KS'))).commercial;
-        assert.deepEqual(ks.sansMontant.map((l) => vueMasquee(l)).sort(), [[s.S1.id, 'MARGE', null, null, true], [s.S2.id, 'MARGE', null, null, false]].sort());
+        assert.deepEqual(ks.sansMontant.map((l) => vueMasquee(l)).sort(), [[s.S1.id, 'MARGE', null, null, 'absent'], [s.S2.id, 'MARGE', null, null, 'absent']].sort());
       } finally {
         await margeActive(true);
       }
@@ -587,7 +588,7 @@ if (!TEST_DATABASE_URL) {
     // complément à base et détail null, T1 et T3 enPerte true, T2 et T4 false ; T5, ligne CA, sans indicateur, base lue ; marge
     // visible et administration : aucun indicateur. Écarte : l'indicateur limité aux lignes du mois (l'écran écrirait une part de
     // 0,00 € pour T1 au lieu de « réduit la base du mois d'origine, sans part »).
-    test('compléments (06-2025, premier mois ouvert) : marge masquée, lignes de marge du complément enPerte (perte true, positive false), ligne de CA sans indicateur, sans montant du complément (perte true, positive false) ; marge visible et administration : aucun indicateur ; complément de 96,68 €, identique masqué ou non', async () => {
+    test('compléments (06-2025, premier mois ouvert) : marge masquée, lignes de marge du complément enPerte (perte true, positive false), ligne de CA sans indicateur, sans montant du complément sans indicateur ; marge visible et administration : aucun indicateur ; complément de 96,68 €, identique masqué ou non', async () => {
       s.T1 = await close(comptes.K, 'T1 perte tardive', '2025-05-20', '300.00', '450.50');
       s.T2 = await close(comptes.K, 'T2 positive tardive', '2025-05-21', '1000.00', '382.75');
       s.T5 = await signee(comptes.K, 'T5 CA tardive', '2025-05-23T09:00:00.000Z', '500.00');
@@ -608,7 +609,7 @@ if (!TEST_DATABASE_URL) {
         ksMasque = (await lireMes('2025-06', auth('KS'))).commercial;
         assert.equal(ksMasque.complements.length, 1);
         assert.deepEqual(ksMasque.complements[0].lignes, []);
-        assert.deepEqual(ksMasque.complements[0].sansMontant.map((l) => [...vueMasquee(l), l.motif]).sort(), [[s.T3.id, 'MARGE', null, null, true, 'SANS_PLAN'], [s.T4.id, 'MARGE', null, null, false, 'SANS_PLAN']].sort());
+        assert.deepEqual(ksMasque.complements[0].sansMontant.map((l) => [...vueMasquee(l), l.motif]).sort(), [[s.T3.id, 'MARGE', null, null, 'absent', 'SANS_PLAN'], [s.T4.id, 'MARGE', null, null, 'absent', 'SANS_PLAN']].sort());
       } finally {
         await margeActive(true);
       }

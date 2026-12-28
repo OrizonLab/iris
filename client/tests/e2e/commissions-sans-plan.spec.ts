@@ -4,6 +4,9 @@ import { test, expect } from './fixtures';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const MESSAGE = 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.';
+// Résultat commercial depuis I-3c-1 (C1 du contrôle de cohérence de #1116) : la page montre « Mes commissions » ; l'avis ci-dessus
+// y est remplacé par cette note, jusqu'au rebranchement des statistiques (I-3c-2).
+const TEXTE_ANCIEN_CALCUL = 'Ces totaux suivent l’ancien calcul : seuls les chantiers Terminés et Encaissés y comptent (voir la colonne « Statut » ci-dessous). Vos commissions selon votre plan commercial sont dans « Mes commissions », plus haut.';
 
 // Décision de Nelson du 17-10-2026 : sans plan commercial, un commercial ne touche aucune
 // commission ni prime. Les écrans le disent, et n'affichent ni barème, ni primes, ni commission
@@ -52,15 +55,16 @@ function ouvrirCommeCommercial(page: Page, commercial: { id: string; name: strin
   }, [jetonPour(commercial.id), JSON.stringify({ ...commercial, role: 'COMMERCIAL', permissions: [] })]);
 }
 
-test('« Résultat commercial » : le commercial voit qu’aucune commission n’est encore calculée, sans barème, primes ni commission par chantier, et sans « aucun plan commercial attribué »', async ({ page, request, session }) => {
+test('« Résultat commercial » : le commercial voit que les totaux suivent l’ancien calcul et que ses commissions sont dans « Mes commissions », sans barème, primes ni commission par chantier, et sans « aucun plan commercial attribué »', async ({ page, request, session }) => {
   const commercial = await creerCommercial(request, session.token);
   const chantier = chantierCompte(commercial.id);
   await injecterChantier(page, commercial.id, chantier);
   await ouvrirCommeCommercial(page, commercial);
   await page.goto('/resultat-commercial', { waitUntil: 'networkidle' });
-  await expect(page.getByRole('note').filter({ hasText: MESSAGE })).toBeVisible();
+  await expect(page.getByRole('note').filter({ hasText: TEXTE_ANCIEN_CALCUL })).toHaveText(TEXTE_ANCIEN_CALCUL);
+  await expect(page.getByText(MESSAGE)).toHaveCount(0);
   await expect(page.getByText(/aucun plan commercial attribué/i)).toHaveCount(0);
-  await expect(page.getByText(/^Jusqu.au calcul selon les plans commerciaux, seuls les chantiers Terminés et Encaissés comptent dans ces totaux/)).toBeVisible();
+  await expect(page.getByText('Selon votre plan : voir « Mes commissions »', { exact: true })).toBeVisible();
   for (const absent of ['Barème standard', '16 / 20 / 25', 'Primes sur objectifs mensuels', 'Suivi administratif validé']) {
     await expect(page.getByText(absent)).toHaveCount(0);
   }

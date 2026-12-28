@@ -24,9 +24,10 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCom
 //   société (margeCommercialeActive décochée) : le montant reste lu, mais aucune base de nature marge ne lui est rendue, ni les
 //   totaux qui en dépendent, comme sa marge aujourd'hui (M7). Limite (choix 8 de #1096, à confirmer) : les montants rendus par
 //   affaire et par version, rapportés à une ligne de CA du même barème ou au barème de « mon plan », redonnent cette base par
-//   le calcul ; le masquage ne la protège pas. Une ligne de nature marge masquée garde l'indicateur `enPerte` (base négative),
-//   pour que l'écran écrive la perte « sans part » au lieu d'une part de 0,00 € (N-3 de l'avis de l'expert-comptable sur #1110,
-//   N7 de #1111) : seul le signe de la base est rendu, que la part nulle laissait déjà deviner.
+//   le calcul ; le masquage ne la protège pas. Une ligne comptée de nature marge masquée (mois et compléments) garde l'indicateur
+//   `enPerte` (base négative), pour que l'écran écrive la perte « sans part » au lieu d'une part de 0,00 € (N-3 de l'avis de
+//   l'expert-comptable sur #1110, N7 de #1111) : seul le signe de la base est rendu ; la part nulle le laisse deviner quand la
+//   commission du mois est positive, pas quand elle est nulle. Une affaire sans montant ne le reçoit pas.
 // - Écran « Mes commissions » de Résultat commercial depuis I-3c-1 : sans `mois`, la route lit le mois de commission du jour
 //   (fuseau et jour de coupure de la société) ; la réponse porte toujours `moisDuJour`, borne de la navigation de l'écran. Mois
 //   de transition (coupure changée après le dernier arrêté, Q-I-19) : un jour que la nouvelle coupure placerait dans un mois déjà
@@ -56,15 +57,19 @@ async function lireCommissions(mois: string, options: { commercialId?: string } 
 // Retire, pour le commercial, la base de nature marge et les totaux et bases par version qui en dépendent (M7) ; les montants
 // restent rendus et redonnent cette base par le calcul (limite ci-dessus).
 function sansMargeMasquee<C extends Masquable>(c: C): C {
-  const masquer = <T extends LigneMasquable>(l: T): T =>
-    (l.nature === 'MARGE' ? { ...l, base: null, detailBase: null, enPerte: l.base !== null && Number(l.base) < 0 } : l);
+  const masquer = <T extends LigneMasquable>(l: T): T => (l.nature === 'MARGE' ? { ...l, base: null, detailBase: null } : l);
+  // Indicateur de perte sur les seules lignes comptées (mois et compléments), où l'écran écrit la perte « sans part » : une affaire
+  // sans montant n'a pas de part et l'écran ne lit pas l'indicateur pour elle ; le signe de sa base y serait la seule donnée de
+  // marge rendue.
+  const masquerComptee = <T extends LigneMasquable>(l: T): T =>
+    (l.nature === 'MARGE' ? { ...masquer(l), enPerte: l.base !== null && Number(l.base) < 0 } : l);
   const aMarge = c.lignes.some((l) => l.nature === 'MARGE') || c.sansMontant.some((l) => l.nature === 'MARGE');
   const sansBases = <T extends Masquable['versions'][number]>(v: T): T => ({ ...v, baseStandard: null, baseReduite: null, poidsStandard: null, poidsReduit: null });
   return {
     ...c,
-    lignes: c.lignes.map(masquer),
+    lignes: c.lignes.map(masquerComptee),
     sansMontant: c.sansMontant.map(masquer),
-    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(masquer), sansMontant: k.sansMontant.map(masquer) })),
+    complements: c.complements.map((k) => ({ ...k, lignes: k.lignes.map(masquerComptee), sansMontant: k.sansMontant.map(masquer) })),
     totaux: aMarge ? sansBases(c.totaux) : c.totaux,
     versions: aMarge ? c.versions.map(sansBases) : c.versions,
   };

@@ -587,8 +587,10 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(valeur(aVenir.nth(3), 'Objectif de CA mensuel')).toHaveText(exactement(`32${F}000,75 €`));
     await expect(valeur(aVenir.nth(3), 'Prime de suivi administratif')).toHaveText(exactement('75,50 €'));
     for (const cache of [fr(decaler(j0, 40)), fr(decaler(j0, 80)), 'sans plafond : 11 %', 'sans plafond : 33 %', 'sans plafond : 22 %']) await expect(monPlan.getByText(cache), cache).toHaveCount(0);
-    // Texte transitoire de la page : le texte commun, jamais « aucun plan commercial attribué ».
-    await expect(page.getByRole('note').filter({ hasText: TEXTE_SANS_CALCUL })).toBeVisible();
+    // Texte transitoire de la page : depuis I-3c-1, la note de l'ancien calcul (C1 du contrôle de cohérence de #1116) et plus le texte
+    // commun ; jamais « aucun plan commercial attribué ».
+    await expect(page.getByRole('note').filter({ hasText: 'Vos commissions selon votre plan commercial sont dans « Mes commissions », plus haut.' })).toBeVisible();
+    await expect(page.getByText(TEXTE_SANS_CALCUL)).toHaveCount(0);
     await expect(page.getByText(/aucun plan commercial attribué/i)).toHaveCount(0);
 
     // Commercial sans attribution : aucun plan aujourd'hui, aucun changement à venir.
