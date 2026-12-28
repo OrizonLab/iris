@@ -678,7 +678,7 @@ if (!TEST_DATABASE_URL) {
       await sansEcriture(() => lireCalcul('2025-04', auth('COM')), 403, REFUS.administration, 'commercial sur la lecture de l’administration');
       await sansEcriture(() => lireMes('2025-04', auth('AD')), 403, REFUS.pasCommercial, 'administrateur non commercial sur /mes-commissions');
       const sien = await ok(lireMes('2025-04', s.K1.auth));
-      assert.deepEqual(Object.keys(sien).sort(), ['arrete', 'avertissements', 'commercial', 'dernierJour', 'indicatif', 'intitule', 'mois', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
+      assert.deepEqual(Object.keys(sien).sort(), ['arrete', 'avertissements', 'commercial', 'dernierJour', 'indicatif', 'intitule', 'mois', 'moisDuJour', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
       assert.deepEqual([sien.statut, sien.indicatif, sien.intitule, sien.arrete.methode], ['ARRETE', false, INTITULE, METHODE]);
       // Coût de main-d'œuvre réservé à l'administration (#134) : le relevé de l'administration, pour lui seul, sans ce coût ni le
       // total des dépenses qui l'inclut.
@@ -736,9 +736,11 @@ if (!TEST_DATABASE_URL) {
     // § 2.2 : « Mois antérieurs au premier arrêté : réputés arrêtés vides » (choix par défaut, à confirmer, le plus restrictif).
     // Écarte : un mois antérieur recalculé en indicatif (ses affaires y compteraient encore) ; un relevé inventé.
     test('mois antérieur au premier arrêté : lu « réputé arrêté », sans relevé ni commercial, avec sa mention, par l’administration comme par le commercial', async () => {
+      // Sous-lot I-3c-1 : la lecture du commercial porte moisDuJour (réglages du test précédent : sans jour de coupure, mois civil).
+      await horsDuPassageDeMinuit();
       for (const mois of ['2025-03', '2024-11']) {
         assert.deepEqual(await calcul(mois), { mois, statut: 'REPUTE_ARRETE', indicatif: false, mention: MENTION_REPUTE, avertissements: [], commerciaux: [] }, mois);
-        assert.deepEqual(await ok(lireMes(mois, s.K1.auth)), { mois, statut: 'REPUTE_ARRETE', indicatif: false, mention: MENTION_REPUTE, avertissements: [], commercial: null }, `${mois} : commercial`);
+        assert.deepEqual(await ok(lireMes(mois, s.K1.auth)), { mois, statut: 'REPUTE_ARRETE', indicatif: false, mention: MENTION_REPUTE, avertissements: [], moisDuJour: jourIso(0).slice(0, 7), commercial: null }, `${mois} : commercial`);
       }
     });
 

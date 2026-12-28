@@ -1,11 +1,15 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { AffairesComptees } from '../src/components/commissions/AffairesCommissions.tsx';
+import { BandeauMois } from '../src/components/commissions/BandeauMois.tsx';
 import {
-  LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
+  LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MES_COMMISSIONS, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
   TEXTE_MOIS_ORIGINE_INVALIDE, TEXTE_PREMIER_ARRETE, TEXTE_PRESCRIPTION, TEXTE_RETENUE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative,
   bornesLisibles, chantiersDuReleve, cleDuMoisSaisi, dernierMoisNavigable, estEnPerte, libelleBareme, libelleMois, moisDecale,
   montantParDifferenceLisible, texteComplement, texteConfirmationArrete, texteDateFin, texteTransition, triParFaitGenerateur,
-  type Complement, type LigneAffaire, type LigneComptee, type LigneSansMontant, type ProchainArrete, type RegularisationLue, type ReleveCommercial,
+  type Complement, type EnteteMois, type LigneAffaire, type LigneComptee, type LigneSansMontant, type ProchainArrete, type RegularisationLue, type ReleveCommercial,
 } from '../src/lib/commissions.ts';
 
 // Lot (i), sous-lot I-3a (écran des commissions de l'administration) : cadrage d'I-3, version 2, #1080, commentaire 8157037985,
@@ -238,4 +242,97 @@ test('textes de la saisie des régularisations, mot pour mot : retenue, prescrip
   assert.equal(TEXTE_RETENUE, 'Saisissez au plus ce que la paie peut retenir ce mois ; le reste se saisit les mois suivants.');
   assert.equal(TEXTE_PRESCRIPTION, 'L’action en paiement ou en répétition du salaire se prescrit par trois ans à compter du jour où celui qui l’exerce a connu ou aurait dû connaître les faits lui permettant de l’exercer (C. trav. L. 3245-1).');
   assert.equal(TEXTE_MOIS_ORIGINE_INVALIDE, 'Mois d’origine attendu au format MM-AAAA.');
+});
+
+// --- « Mes commissions » du commercial (sous-lot I-3c-1 ; cadrage d'I-3, version 2, #1080, commentaire 8157037985, § 2, I-3c :
+// « "Mes commissions" dans Résultat commercial […] (même composant de relevé, masquage du serveur) » ; consigne de Claude Code du
+// 28-12-2026 au rédacteur des tests, commit de code da87a367) ---
+
+// N-3 de l'avis de l'expert-comptable sur #1110 et N7 de #1111 : marge masquée au commercial, la base d'une ligne de nature marge
+// n'est pas rendue (null) ; le serveur rend l'indicateur `enPerte` pour que l'écran écrive la perte « sans part ». Consigne :
+// « estEnPerte lit enPerte d'abord, puis le signe de la base ». Écarte : la base seule (une perte masquée lue « non en perte » :
+// l'écran écrirait une part de 0,00 €) ; « indicateur ou signe » (base −500 et indicateur faux donnerait vrai) ; « indicateur et
+// signe » (base masquée et indicateur vrai donnerait faux) ; un indicateur faux ignoré au profit du signe. Le cas d'une base
+// négative lue avec un indicateur faux n'est pas rendu par le serveur (l'indicateur n'accompagne qu'une base masquée) : il ne sert
+// qu'à prouver que l'indicateur prime.
+test('affaire en perte, marge masquée au commercial : l’indicateur du serveur décide quand la base est masquée, et prime sur le signe ; sans indicateur, le signe de la base', () => {
+  const marge = (base: number | null, enPerte?: boolean): LigneAffaire => ({ ...ligne('2025-05-12', 'A2', base), nature: 'MARGE', ...(enPerte === undefined ? {} : { enPerte }) });
+  assert.equal(estEnPerte(marge(null, true)), true, 'base masquée, perte rendue par le serveur');
+  assert.equal(estEnPerte(marge(null, false)), false, 'base masquée, marge positive ou nulle');
+  assert.equal(estEnPerte(marge(-500, false)), false, 'l’indicateur prime sur le signe');
+  assert.equal(estEnPerte(marge(3600, true)), true, 'l’indicateur prime sur le signe');
+  assert.equal(estEnPerte(marge(-370.35)), true, 'sans indicateur (marge visible, administration) : le signe');
+  assert.equal(estEnPerte(marge(0)), false);
+  assert.equal(estEnPerte(marge(null)), false, 'sans indicateur ni base : pas une perte');
+});
+
+// Texte d'en-tête de la carte « Mes commissions », rédigé par Claude Code (consigne : « TEXTE_MES_COMMISSIONS mot pour mot »),
+// apostrophe typographique de l'écran. Écarte : tout changement du texte sans passer par le rédacteur des tests.
+test('texte de la carte « Mes commissions », mot pour mot', () => {
+  assert.equal(TEXTE_MES_COMMISSIONS, 'Votre relevé par mois de commission, selon votre plan commercial : indicatif tant que le mois n’est pas arrêté, figé ensuite.');
+});
+
+// Rendu statique des composants du relevé (react-dom/server), sous TZ=Pacific/Gambier. tsx compile le JSX en mode classique
+// (React.createElement) : React est exposé en global pour ce seul rendu, comme journalChantier.test.ts.
+(globalThis as { React?: typeof React }).React = React;
+const texte = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, '\'').replace(/&amp;/g, '&');
+const rangees = (html: string) => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].slice(1).map((m) => [...m[1].matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((c) => texte(c[1])));
+
+// Relevé lu par le commercial, marge masquée (lecture que rend le serveur : bases de marge à null, indicateur) : mêmes affaires que
+// les tests du serveur (commissions-mes-commissions.test.mjs, 05-2025) : A1, CA de 1 234,50 €, part 98,76 € ; A2, marge en perte
+// (indicateur vrai), part 0 ; A3, marge positive, part 49,38 € ; Z0, marge nulle, part 0. Cellule « Base » : « non communiquée »
+// pour une base masquée ; cellule « Part indicative » : « réduit la base du mois, sans part » pour la perte (R-1102-4 a de l'avis
+// sur #1102), « réduit la base du mois d'origine, sans part » dans un complément (R-1106-2 e de l'avis sur #1106). Écarte : une
+// part de « 0,00 € » écrite pour la perte masquée (comportement d'avant le lot, estEnPerte sur la seule base) ; la perte écrite
+// pour la marge nulle ou positive ; « non communiquée » pour la base d'une ligne de CA ; une base masquée écrite « 0,00 € ».
+test('relevé du commercial, marge masquée : base de marge « non communiquée », perte « réduit la base du mois, sans part » (et « du mois d’origine » dans un complément), parts des autres lignes au centime', () => {
+  const version = { id: 'v', dateEffet: '2024-01-01', plan: { id: 'p', nom: 'TEST Plan' } };
+  const comptee = (chantier: string, nature: 'CA' | 'MARGE', base: number | null, montantIndicatif: number, enPerte?: boolean): LigneComptee => ({
+    ...ligne('2025-05-12', chantier, base), nature, chiffreAffaires: 1000, version, montantIndicatif, ...(enPerte === undefined ? {} : { enPerte }),
+  });
+  const lignes = [comptee('A1', 'CA', 1234.5, 98.76), comptee('A2', 'MARGE', null, 0, true), comptee('A3', 'MARGE', null, 49.38, false), comptee('Z0', 'MARGE', null, 0, false)];
+  const rendu = (complement: boolean) => rangees(renderToStaticMarkup(React.createElement(AffairesComptees, { lignes, complement, libelleBaremeReduit: '' })));
+  const mois = rendu(false);
+  assert.deepEqual(mois.map((c) => [c[1].slice(0, 2), c[4], c[5]]), [
+    ['A1', `1${F}234,50${N}€Chiffre d’affaires · Barème standard`, `98,76${N}€`],
+    ['A2', 'non communiquéeMarge · Barème standard', TEXTE_PERTE],
+    ['A3', 'non communiquéeMarge · Barème standard', `49,38${N}€`],
+    ['Z0', 'non communiquéeMarge · Barème standard', `0,00${N}€`],
+  ]);
+  const complement = rendu(true);
+  assert.deepEqual(complement.map((c) => [c[1].slice(0, 2), c[5]]), [
+    ['A1', `98,76${N}€${TEXTE_TARDIVE}`], ['A2', TEXTE_PERTE_COMPLEMENT], ['A3', `49,38${N}€${TEXTE_TARDIVE}`], ['Z0', `0,00${N}€${TEXTE_TARDIVE}`],
+  ]);
+});
+
+// Bandeau d'état d'un mois (BandeauMois, extrait de la page « Commissions » de l'administration par I-3c-1, « mêmes textes » ;
+// cadrage d'I-3, § 3, écran, point 3 : « mention indicative au mois ouvert ; au mois arrêté, intitulé de la règle 9 et données de
+// l'arrêté (bornes, fait générateur, coupure, méthode, auteur, instant en JJ-MM-AAAA dans le fuseau de la société) ; mention d'un
+// mois réputé arrêté ; avertissements du serveur »). Instant de l'arrêté 2025-06-02T08:15:30Z, lu au fuseau de la société
+// (Europe/Paris, UTC+2) : « 02-06-2025 10:15:30 », et non l'heure du poste (Gambier, UTC−9 : « 01-06-2025 23:15:30 ») ni l'UTC.
+// Écarte : la mention écrite au mois arrêté ; l'intitulé ou l'auteur absents ; un mois affiché AAAA-MM ; des bornes en AAAA-MM-JJ.
+test('bandeau du mois, commun à « Commissions » et à « Mes commissions » : mois ouvert (mention), arrêté (intitulé, auteur, instant au fuseau de la société, méthode), réputé arrêté (mention), transition et avertissements, réglages', () => {
+  // Lignes du bandeau : les div enfants du cadre, chacune ramenée à son texte.
+  const rendu = (donnees: EnteteMois, fuseau = 'Europe/Paris') => [...renderToStaticMarkup(React.createElement(BandeauMois, { donnees, fuseau })).replace(/^<div[^>]*>/, '').replace(/<\/div>$/, '')
+    .matchAll(/<div[^>]*>(.*?)<\/div>/g)].map((m) => texte(m[1]));
+  const reglages = { faitGenerateur: 'COMMANDE', jourCoupure: null };
+  const mention = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
+  assert.deepEqual(rendu({ mois: '2026-12', statut: 'OUVERT', indicatif: true, mention, premierJour: '2026-12-01', dernierJour: '2026-12-31', reglages, avertissements: [] }), [
+    'Mois ouvert (montants indicatifs) : mois de commission 12-2026 (du 01-12-2026 au 31-12-2026)', mention, 'Fait générateur : Commande ; jour de coupure : aucun (mois civil).',
+  ]);
+  const intitule = 'Relevé de commissions : état préparatoire à la paie, ne vaut pas bulletin de paie';
+  assert.deepEqual(rendu({
+    mois: '2025-05', statut: 'ARRETE', indicatif: false, mention, intitule, premierJour: '2025-05-01', dernierJour: '2025-05-31', reglages: { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20 },
+    arrete: { id: 'a', methode: 'Prorata des affaires positives', auteur: 'TEST Auteur', creeLe: '2025-06-02T08:15:30.000Z' }, avertissements: ['TEST avertissement'],
+  }), [
+    'Mois arrêté : mois de commission 05-2025 (du 01-05-2025 au 31-05-2025)', intitule,
+    'Arrêté par TEST Auteur le 02-06-2025 10:15:30 ; méthode de répartition : Prorata des affaires positives.',
+    'Fait générateur : Fin des travaux ; jour de coupure : 20.', 'TEST avertissement',
+  ]);
+  const mentionRepute = 'Mois antérieur au premier arrêté des commissions : réputé arrêté, sans relevé.';
+  assert.deepEqual(rendu({ mois: '2025-04', statut: 'REPUTE_ARRETE', indicatif: false, mention: mentionRepute, avertissements: [] }), ['Mois réputé arrêté : mois de commission 04-2025', mentionRepute]);
+  assert.deepEqual(rendu({ mois: '2025-06', statut: 'OUVERT', indicatif: true, mention, premierJour: '2025-06-01', dernierJour: '2025-06-20', transition: true, reglages: { faitGenerateur: null, jourCoupure: 20 }, avertissements: [] }), [
+    'Mois ouvert (montants indicatifs) : mois de commission 06-2025 (du 01-06-2025 au 20-06-2025)', mention, 'Fait générateur : non réglé ; jour de coupure : 20.',
+    'Mois de transition, après un changement du jour de coupure : du 01-06-2025 au 20-06-2025 ; les objectifs restent entiers.',
+  ]);
 });

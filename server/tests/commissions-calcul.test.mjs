@@ -500,11 +500,13 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage v1 § 3.1 et consigne : clé AAAA-MM validée, sinon 400 REFUS_MOIS_COMMISSION. Bornes d'année du code (2000 à 2999,
     // moisCommission.ts). Écarte : une clé lue par Date (« 2026-1 », « 2026-01-01 » acceptées), un mois 00 ou 13, une clé en tableau.
-    test('clé du mois invalide : 400 au message exact, pour l’administration (GET /api/commissions) comme pour le commercial (mes-commissions), sans écriture', async () => {
+    test('clé du mois invalide : 400 au message exact, pour l’administration (GET /api/commissions, mois absent compris) comme pour le commercial (mes-commissions, mois présent), sans écriture', async () => {
       const invalides = ['', '2026-13', '2026-00', '2026-1', '26-01', '2026-01-01', '01-2026', '2026/01', '1999-12', '3000-01', 'AAAA-MM', ' 2026-01', '2026-01 '];
       const routes = [['SA', '/commissions'], ['AD', '/commissions'], ['DIR', '/commissions'], ['COM', '/commissions/mes-commissions'], ['AD-COM', '/commissions/mes-commissions']];
       for (const [qui, chemin] of routes) {
-        await sansEcriture(() => appeler('get', chemin, undefined, auth(qui)), 400, REFUS.mois, `${qui} ${chemin} sans mois`);
+        // Sous-lot I-3c-1 : sans mois, mes-commissions lit le mois de commission du jour (commissions-mes-commissions.test.mjs) ; la
+        // lecture de l'administration exige toujours un mois.
+        if (chemin === '/commissions') await sansEcriture(() => appeler('get', chemin, undefined, auth(qui)), 400, REFUS.mois, `${qui} ${chemin} sans mois`);
         await sansEcriture(() => appeler('get', `${chemin}?mois=2026-01&mois=2026-02`, undefined, auth(qui)), 400, REFUS.mois, `${qui} ${chemin}, mois en double`);
         for (const mois of invalides) {
           const res = await appeler('get', `${chemin}?mois=${encodeURIComponent(mois)}`, undefined, auth(qui));
@@ -1177,8 +1179,10 @@ if (!TEST_DATABASE_URL) {
       const lecture = await calcul('2026-05');
       // Statut du mois (I-2b-1) : sans aucun arrêté, tout mois est ouvert.
       assert.deepEqual(lecture, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, transition: false, noteRegularisationNegative: NOTE_REGULARISATION_NEGATIVE, avertissements: [AVERTISSEMENT], commerciaux: [] });
+      await horsDuPassageDeMinuit();
       const sienne = await ok(lireMesCommissions('2026-05', k.auth));
-      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, transition: false, noteRegularisationNegative: NOTE_REGULARISATION_NEGATIVE, avertissements: [AVERTISSEMENT], commercial: null });
+      // Sous-lot I-3c-1 : moisDuJour, mois de commission du jour (sans jour de coupure, le mois civil de la société).
+      assert.deepEqual(sienne, { mois: '2026-05', premierJour: '2026-05-01', dernierJour: '2026-05-31', reglages: { faitGenerateur: null, jourCoupure: null }, statut: 'OUVERT', indicatif: true, mention: MENTION, transition: false, noteRegularisationNegative: NOTE_REGULARISATION_NEGATIVE, avertissements: [AVERTISSEMENT], moisDuJour: jourIso(0).slice(0, 7), commercial: null });
       await regler(null, 15);
       const coupe = await calcul('2026-05');
       assert.deepEqual([coupe.premierJour, coupe.dernierJour, coupe.avertissements, coupe.commerciaux], ['2026-04-16', '2026-05-15', [AVERTISSEMENT], []]);
@@ -1579,7 +1583,7 @@ if (!TEST_DATABASE_URL) {
       const sienne = await poserAffaire({ commercial: moi, signeLe: '2026-09-03T09:00:00.000Z', totalHt: 1000 });
       await poserAffaire({ commercial: autre, signeLe: '2026-09-04T09:00:00.000Z', totalHt: 7000 });
       const lecture = await ok(lireMesCommissions('2026-09', moi.auth));
-      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
+      assert.deepEqual(Object.keys(lecture).sort(), ['avertissements', 'commercial', 'dernierJour', 'indicatif', 'mention', 'mois', 'moisDuJour', 'noteRegularisationNegative', 'premierJour', 'reglages', 'statut', 'transition']);
       assert.equal(lecture.statut, 'OUVERT', 'sans arrêté, le mois est ouvert (I-2b-1)');
       assert.equal(lecture.commercial.commercial.id, moi.id);
       assert.deepEqual(lecture.commercial.lignes.map((l) => [l.chantierId, l.base, l.montantIndicatif, l.version.plan.id]), [[sienne.id, 1000, 100, planMoi.id]]);
