@@ -75,13 +75,17 @@ const jourDans = (fuseau, instant = new Date()) => {
   const v = (type) => parties.find((p) => p.type === type).value;
   return `${v('year')}-${v('month')}-${v('day')}`;
 };
-// Un test qui lit le jour de la société ne chevauche pas minuit, dans aucun des fuseaux qu'il emploie.
+// Un test qui lit le jour de la société ne chevauche pas minuit, dans aucun des fuseaux qu'il emploie. Il ne commence pas non plus
+// dans la première minute et demie du jour : une pièce signée « il y a une minute » (Date.now() − 60 s) serait de la veille
+// (audit des montants de #1116, passage de vérification : échecs constatés juste après minuit).
 const horsDuPassageDeMinuit = async (fuseaux = [FUSEAU_PAR_DEFAUT]) => {
   for (const fuseau of fuseaux) {
     const parties = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date());
     const v = (type) => Number(parties.find((p) => p.type === type).value);
-    const reste = 86_400_000 - ((v('hour') * 60 + v('minute')) * 60 + v('second')) * 1000;
-    if (reste < 180_000) await pause(reste + 2_000);
+    const ecoule = ((v('hour') * 60 + v('minute')) * 60 + v('second')) * 1000;
+    const reste = 86_400_000 - ecoule;
+    if (reste < 180_000) await pause(reste + 92_000);
+    else if (ecoule < 90_000) await pause(92_000 - ecoule);
   }
 };
 // Une ligne de nature marge masquée, ramenée à ce que le commercial lit : [affaire, nature, base, détail, indicateur].
