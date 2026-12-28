@@ -20,6 +20,7 @@ import {
 } from './metier';
 import { chantierPourInterventionDuDevis, rattacherInterventionDuDevis } from './rattachement';
 import { devisErreur } from './erreurs';
+import { exigerDevisDuCommercial } from './commercial';
 import { CHAMPS_SIGNES_ABONNEMENT, REFUS_CHAMPS_SIGNES_ABONNEMENT, creerAbonnementDuDevis } from './conversionAbonnement';
 
 // Conversion d'un devis (POST /api/devis/:id/convertir et /api/v1/devis/:id/convertir), sortie de ./routes.ts sans
@@ -150,6 +151,8 @@ export const convertirDevis: express.RequestHandler = async (req, res) => { try 
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
     const devis = await tx.devis.findUnique({ where: { id: paramId(req) }, include: { client: true, conversions: { orderBy: { rang: 'asc' } }, signature: true, lignes: true, abonnement: abonnementDevisInclude } });
     if (!devis) throw new DevisIntrouvableError();
+    // Périmètre des devis d'un commercial (./commercial.ts), avant tout refus lu sous le verrou.
+    exigerDevisDuCommercial(req, devis);
     if (devis.statut === 'ANNULE') throw new DevisSaisieError(`Ce devis est annulé : il ne peut plus ${libelles.ouvrir}.`);
     const versionPlusRecente = await tx.devis.findFirst({ where: { dossierId: devis.dossierId, version: { gt: devis.version }, statut: { not: 'ANNULE' } }, select: { id: true } });
     if (versionPlusRecente) throw new DevisConflitError('Seule la dernière version non annulée du dossier peut être convertie.');

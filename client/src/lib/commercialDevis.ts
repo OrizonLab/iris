@@ -35,3 +35,7 @@ export function optionsCommercialDevis(
 export const AIDE_COMMERCIAL_DEVIS = 'Le commercial de l’affaire est repris au chantier à la conversion. Un commercial ne choisit que lui-même.';
 export const MENTION_COMMERCIAL_VERROUILLE = 'Choisi par un autre compte : seuls l’administration, la direction, le comptable et les assistantes le changent.';
 export const LIBELLE_SANS_COMMERCIAL = 'Aucun commercial';
+// Périmètre des devis d'un commercial (réponse de Nelson du 28-12-2026, « Non, ses devis et ceux sans commercial » ; #1080) :
+// sur le devis d'un autre commercial (commercialVerrouille), l'écran ne propose au compte commercial que PDF, Dupliquer et
+// Historique des statuts, avec cette mention (choix par défaut, à confirmer). Le serveur refuse les autres actions (403).
+export const MENTION_DEVIS_AUTRE_COMMERCIAL = 'Devis d’un autre commercial : lecture seule.';

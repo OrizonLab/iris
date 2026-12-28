@@ -38,7 +38,7 @@ import { envoiDevis } from './envois';
 import { REFUS_CLE_STATUT_DEVIS, estCleIntegration, journaliserStatutDevis, lireJournalDevis } from './journal';
 import { convertirDevis, limiteConversions } from './conversion';
 import { devisErreur } from './erreurs';
-import { commercialDuplicata, exigerCommercialSignature, journaliserCommercialDevis, lireCommercialDevis } from './commercial';
+import { commercialDuplicata, exigerCommercialSignature, exigerDevisDuCommercial, journaliserCommercialDevis, lireCommercialDevis } from './commercial';
 
 // La quantité de la ligne au temps passé suit le minimum et le pas que le devis fige (./tempsPasse.ts).
 function exigerLigneAuPas(payload: ReturnType<typeof devisPayload>, reglages: ReglagesTempsPasseDevis) {
@@ -112,6 +112,7 @@ const modifierDevis: express.RequestHandler = async (req, res) => { try {
   const devis = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
     const precedent = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { signature: true, conversions: true, lignes: true, abonnement: abonnementDevisInclude } });
+    exigerDevisDuCommercial(req, precedent);
     if (precedent.signature) throw new DevisConflitError('Ce devis est signé : créez une nouvelle révision brouillon pour le modifier.');
     if (precedent.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être modifié.');
     if (!['BROUILLON', 'ENVOYE'].includes(precedent.statut)) throw new DevisConflitError('Seuls les devis brouillon ou envoyés, non signés, peuvent être modifiés.');
@@ -150,6 +151,7 @@ const creerRevision: express.RequestHandler = async (req, res) => { try {
   const devis = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
     const precedent = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: devisInclude });
+    exigerDevisDuCommercial(req, precedent);
     if (!precedent.signature) throw new DevisConflitError('Seul un devis signé peut ouvrir une nouvelle révision.');
     if (precedent.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être révisé.');
     const versionPlusRecente = await tx.devis.findFirst({ where: { dossierId: precedent.dossierId, version: { gt: precedent.version } }, select: { id: true } });
@@ -182,6 +184,7 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
   const signature = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) throw new DevisIntrouvableError();
     const devis = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { lignes: { orderBy: { ordre: 'asc' } }, signature: true, conversions: true, abonnement: abonnementDevisInclude } });
+    exigerDevisDuCommercial(req, devis);
     if (devis.signature) throw new DevisConflitError('Ce devis est déjà signé.');
     if (devis.conversions.length) throw new DevisConflitError('Ce devis est déjà converti : il ne peut plus être signé.');
     if (devis.statut === 'ANNULE' || devis.statut === 'REFUSE') throw new DevisConflitError('Ce devis ne peut plus être signé dans son état actuel.');
@@ -208,8 +211,8 @@ const signerDevis: express.RequestHandler = async (req, res) => { try {
     const { fuseauHoraire } = await tx.companySettings.findUniqueOrThrow({ where: { id: 'singleton' }, select: { fuseauHoraire: true } });
     // Une date de début passée ne se signe pas (avis de l'expert-comptable sur #1040, V-1040-1) : des périodes antérieures à
     // l'accord du client deviendraient facturables dès la conversion. Comparée au jour civil de la société, dans ce fuseau.
-    // Option recommandée de la question posée à Nelson le 25-12-2026, appliquée en attendant sa réponse (choix par défaut, à
-    // confirmer). Un refus annule la transaction, copies des identités comprises.
+    // Réponse de Nelson du 25-12-2026 (17:48:33 UTC) à V-1040-1 : « Oui, refusée à la signature ». Un refus annule la
+    // transaction, copies des identités comprises.
     const debutAbonnement = devis.abonnement?.dateDebutPrevue?.toISOString().slice(0, 10);
     if (debutAbonnement && debutAbonnement < aujourdHuiEntreprise(fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)) {
       throw new DevisSaisieError(`La date de début de l’abonnement, le ${debutAbonnement.split('-').reverse().join('-')}, est passée : modifiez-la avant de faire signer le devis.`);
@@ -292,6 +295,7 @@ const changerStatutDevis: express.RequestHandler = async (req, res) => { try {
   const maj = await transactionVerifiee(async tx => {
     if (!await verrouillerDevis(tx, paramId(req))) return null;
     const devis = await tx.devis.findUniqueOrThrow({ where: { id: paramId(req) }, include: { conversions: true } });
+    exigerDevisDuCommercial(req, devis);
     const fige = refusStatutFige(devis);
     if (fige) throw new DevisSaisieError(fige);
     if (!TRANSITIONS_DEVIS[devis.statut]?.includes(statut)) throw new DevisSaisieError(`Transition ${devis.statut} → ${statut} interdite.`);

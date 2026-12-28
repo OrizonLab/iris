@@ -12,11 +12,14 @@ const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 // commercial, verrou pour un commercial, entrée du journal), sans activer le réglage ». La préparation commune (fixtures.ts)
 // désactive le réglage « commercial obligatoire pour signer un devis » ; ce parcours ne signe rien et ne l'active jamais : ses
 // refus sont prouvés par server/tests/commercial-devis.test.mjs, sur sa propre base. Le parcours ne dépend d'aucune donnée d'un
-// autre fichier : ses commerciaux, son client et ses devis sont créés ici.
+// autre fichier : ses commerciaux, son client et ses devis sont créés ici. Depuis le périmètre des devis d'un commercial (réponse
+// de Nelson du 28-12-2026, « Non, ses devis et ceux sans commercial » ; #1080), le devis d'un autre commercial ne s'ouvre plus en
+// modification pour un commercial (perimetre-devis-commercial.spec.ts) : l'étape 5 le constate.
 
 // Textes de l'écran (client/src/lib/commercialDevis.ts), recopiés : un texte changé doit faire échouer le parcours.
 const AIDE = 'Le commercial de l’affaire est repris au chantier à la conversion. Un commercial ne choisit que lui-même.';
-const MENTION_VERROU = 'Choisi par un autre compte : seuls l’administration, la direction, le comptable et les assistantes le changent.';
+// Périmètre des devis d'un commercial (#1080, cadrage, point 6) : mention affichée à la place des actions refusées.
+const MENTION_LECTURE_SEULE = 'Devis d’un autre commercial : lecture seule.';
 const SANS_COMMERCIAL = 'Aucun commercial';
 const CASE_REGLAGE = 'Commercial obligatoire pour signer un devis';
 const AIDE_REGLAGE = 'Un devis sans commercial ne se signe pas, dès qu’un commercial actif existe.';
@@ -56,7 +59,7 @@ async function enregistrer(page: Page, bouton: 'Créer le brouillon' | 'Enregist
 const ligneDevis = (page: Page, devis: { numero: string; version: number }) => page.getByRole('listitem').filter({ hasText: `${devis.numero} — ` }).filter({ hasText: `v${devis.version} · ` });
 const champCommercial = (page: Page): Locator => page.locator('#commercialId-devis');
 
-test('commercial du devis : l’administration choisit tout commercial actif (jamais un désactivé), la liste l’affiche, son changement s’écrit à l’historique « Commercial : A → B » (JJ-MM-AAAA HH:MM, auteur) ; un commercial n’est proposé que lui-même, d’office, et voit en lecture seule celui qu’un autre compte a choisi, sans l’effacer en enregistrant', async ({ request, session, creerClient, allerSurPageAdmin, connexion }) => {
+test('commercial du devis : l’administration choisit tout commercial actif (jamais un désactivé), la liste l’affiche, son changement s’écrit à l’historique « Commercial : A → B » (JJ-MM-AAAA HH:MM, auteur) ; un commercial n’est proposé que lui-même, d’office, et voit en lecture seule le devis d’un autre commercial (sans « Modifier », avec la mention du périmètre des devis, #1080)', async ({ request, session, creerClient, allerSurPageAdmin, connexion }) => {
   test.slow();
   const s = `${Date.now()}`;
   const creer = (cle: string, nom: string) => appel<Compte>(request, session.token, 'post', '/users', { email: `e2e.commercial.devis.${cle}.${s}@iris.test`, name: `${nom} ${s}`, role: 'COMMERCIAL' });
@@ -121,24 +124,17 @@ test('commercial du devis : l’administration choisit tout commercial actif (ja
   await expect(champA, 'proposée d’office').toHaveValue(commercialA.id);
   await expect(champA.locator('option')).toHaveText([SANS_COMMERCIAL, commercialA.name]);
 
-  // 5. Le devis du commercial B : en lecture seule pour elle, avec la mention ; enregistrer une autre modification ne l'efface
-  // pas (le commercial lu est renvoyé tel quel) et n'écrit rien au journal.
+  // 5. Le devis du commercial B : en lecture seule pour elle. Depuis le périmètre des devis d'un commercial (réponse de Nelson du
+  // 28-12-2026, « Non, ses devis et ceux sans commercial » ; #1080, perimetre-devis-commercial.spec.ts), « Modifier » ne s'affiche
+  // plus sur le devis d'un autre commercial : la mention du lot le dit à la place, et le commercial du devis reste affiché. Rien
+  // n'est écrit au journal.
   const ligneVue = ligneDevis(vue, devis);
   await expect(ligneVue.getByTestId('commercial-devis')).toHaveText(`Commercial : ${commercialB.name}`);
-  await ligneVue.getByRole('button', { name: 'Modifier' }).click();
-  await expect(vue.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeVisible();
-  const verrou = vue.getByTestId('commercial-devis-verrouille');
-  await expect(verrou).toContainText(`Commercial : ${commercialB.name}`);
-  await expect(verrou.getByText(MENTION_VERROU, { exact: true })).toBeVisible();
-  await expect(champA, 'aucun sélecteur sur le devis d’un autre commercial').toHaveCount(0);
-  await vue.getByRole('textbox', { name: 'Objet' }).fill(`E2E Commercial du devis modifié ${s}`);
-  const parElle = await enregistrer(vue, 'Enregistrer le brouillon', 200);
-  expect(parElle.envoye.commercialId).toBe(commercialB.id);
-  expect(parElle.recu.commercial).toEqual({ id: commercialB.id, name: commercialB.name });
-  await expect(ligneVue.getByTestId('commercial-devis')).toHaveText(`Commercial : ${commercialB.name}`);
-  expect(await journal(devis.id), 'aucune nouvelle entrée : le commercial n’a pas changé').toHaveLength(1);
+  await expect(ligneVue.getByText(MENTION_LECTURE_SEULE, { exact: true })).toBeVisible();
+  await expect(ligneVue.getByRole('button', { name: 'Modifier' }), 'aucune modification du devis d’un autre commercial').toHaveCount(0);
+  expect(await journal(devis.id), 'aucune nouvelle entrée').toHaveLength(1);
 
-  // 6. Après l'enregistrement, le formulaire neuf la repropose d'office ; son devis porte son nom.
+  // 6. Le formulaire neuf la propose toujours d'office ; son devis porte son nom.
   await expect(champA).toHaveValue(commercialA.id);
   await remplirDevis(vue, client, `E2E Devis de la commerciale ${s}`);
   const sien = await enregistrer(vue, 'Créer le brouillon', 201);

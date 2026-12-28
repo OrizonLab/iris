@@ -24,6 +24,8 @@ export const REFUS_CLE_COMMERCIAL_DEVIS = 'Une clé d’intégration ne choisit 
 export const REFUS_COMMERCIAL_LUI_MEME = 'Un commercial ne choisit que lui-même comme commercial d’un devis ; l’administration, la direction, le comptable et les assistantes choisissent tout commercial actif.';
 export const REFUS_COMMERCIAL_D_UN_AUTRE = 'Ce devis porte un autre commercial : seuls l’administration, la direction, le comptable et les assistantes le changent.';
 export const REFUS_COMMERCIAL_INCONNU = 'Commercial introuvable ou désactivé : choisissez un commercial actif.';
+// Périmètre des devis d'un commercial (réponse de Nelson du 28-12-2026, « Non, ses devis et ceux sans commercial » ; #1080).
+export const REFUS_DEVIS_D_UN_AUTRE_COMMERCIAL = 'Ce devis porte un autre commercial : un commercial ne modifie, ne révise, n’envoie, ne signe, ne change le statut et ne convertit que ses devis et ceux sans commercial.';
 export const REFUS_SIGNATURE_SANS_COMMERCIAL = 'Choisissez le commercial du devis avant de le faire signer : la société l’exige (réglage des commissions).';
 export const REFUS_SIGNATURE_COMMERCIAL_INACTIF = 'Le commercial de ce devis est désactivé ou n’est plus commercial : choisissez un commercial actif avant de le faire signer.';
 
@@ -31,6 +33,21 @@ export const REFUS_SIGNATURE_COMMERCIAL_INACTIF = 'Le commercial de ce devis est
 // l'administration.
 function limiteALuiMeme(req: express.Request): boolean {
   return (req as AuthRequest).user?.role === 'COMMERCIAL';
+}
+
+// Périmètre des devis d'un commercial (réponse de Nelson du 28-12-2026 à « Un commercial peut-il modifier ou signer le devis
+// d’un collègue ? » : « Non, ses devis et ceux sans commercial » ; lecture retenue et cadrage sur #1080). Un compte de type
+// commercial lit tous les devis, mais ne modifie, ne révise, ne signe et ne convertit que ceux dont il est le commercial et ceux
+// sans commercial ; l'envoi et le changement de statut suivent la même règle (choix par défaut, à confirmer : le plus
+// restrictif). Les autres comptes qui écrivent les devis gardent tout le périmètre (lecture retenue), une clé d'intégration
+// aussi (état actuel, choix par défaut, à confirmer). Appelé sous le verrou du devis, sur son commercial relu dans la
+// transaction, juste après le 404 et avant tout refus lu sous le verrou (400 ou 409). La duplication n'est pas limitée : elle ne
+// modifie pas le devis copié, et le duplicata nomme son auteur (commercialDuplicata ; choix par défaut, à confirmer).
+export function devisDUnAutreCommercial(req: express.Request, devis: { commercialId: string | null }): boolean {
+  return limiteALuiMeme(req) && devis.commercialId !== null && devis.commercialId !== (req as AuthRequest).user?.id;
+}
+export function exigerDevisDuCommercial(req: express.Request, devis: { commercialId: string | null }): void {
+  if (devisDUnAutreCommercial(req, devis)) throw new DevisDroitError(REFUS_DEVIS_D_UN_AUTRE_COMMERCIAL);
 }
 
 // Commercial lu dans le corps d'une création ou d'une modification. Clé absente : le devis garde le sien (création :
@@ -50,6 +67,7 @@ export async function lireCommercialDevis(
   const demande = typeof brut === 'string' && brut.trim() ? brut.trim() : null;
   if (demande === actuel) return actuel;
   if (limiteALuiMeme(req)) {
+    // Inatteignable depuis le périmètre des devis (exigerDevisDuCommercial, appelé avant) ; gardé en défense.
     if (actuel !== null && actuel !== auteurId) throw new DevisDroitError(REFUS_COMMERCIAL_D_UN_AUTRE);
     if (demande !== null && demande !== auteurId) throw new DevisDroitError(REFUS_COMMERCIAL_LUI_MEME);
   }
