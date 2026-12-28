@@ -11,6 +11,12 @@ import { nombreDecimalNonNegatif, booleenStrict } from '../../commun/validation'
 import { journaliserAdministration, changementsJournal } from '../../commun/journal-administration';
 import { refuseSuperAdminTarget, libelleCompteJournal, lireCompteVerrouille, ISOLATION_RETRAIT, verrouillerRetraitsComptes } from './comptes';
 import { INCLUSION_RATTACHEMENT, avecMainOeuvre, journaliserRattachementSupprime, rattacherMainOeuvre } from './rattachement-main-oeuvre';
+import { VERROU_ARRETES, dernierMoisArrete } from '../commissions/arretes';
+import { lireMoisCommission } from '../commissions/moisCommission';
+import { lireArretes } from '../commissions/releve';
+
+export const REFUS_PRIME_MOIS_ARRETE = 'Ce mois de commission est arrêté, ou réputé arrêté : sa prime de suivi ne se modifie plus.';
+class RefusPrimeMoisArrete extends Error {}
 
 // Taux horaire chargé d'une fiche intervenant (colonne Decimal(10,2)) : huit chiffres avant la virgule, deux
 // après, virgule ou point, zéro admis comme aujourd'hui (#443). null pour toute autre saisie.
@@ -257,8 +263,9 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
   app.put('/api/commerciaux/:id/prime-mensuelle', requireAuth, requireAdmin, async (req, res) => {
     try {
       // Corps absent (Express 5 laisse alors `req.body` à `undefined`) : lu comme vide, d'où le 400 de la période (#587).
-      const periode = String(req.body?.periode || '');
-      if (!/^\d{4}-\d{2}$/.test(periode)) {
+      // Période contrôlée comme la clé du calcul des commissions (N8 de #1097 ; cadrage d'I-2b, version 3, § 2.9).
+      const periode = lireMoisCommission(String(req.body?.periode || '')) ?? '';
+      if (!periode) {
         return res.status(400).json({ error: 'Période invalide (attendu "YYYY-MM").' });
       }
       // Drapeau obligatoire, en booléen strict (#587, volet montants ; choix par défaut, à confirmer) : une clé absente ne
@@ -280,6 +287,11 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
         // Verrou sur le couple commercial + période, que la ligne existe déjà ou non : deux
         // enregistrements simultanés ne journalisent pas deux fois le même changement.
         await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`prime-mensuelle:${commercial.id}:${periode}`}))::text AS verrou`;
+        // Mois arrêté, ou antérieur au premier arrêté (réputé arrêté) : prime figée au relevé (règle 9 ; cadrage d'I-2b, § 2.9),
+        // sous le verrou partagé des arrêtés.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${VERROU_ARRETES}))::text AS verrou`;
+        const dernierArrete = dernierMoisArrete(await lireArretes(tx));
+        if (dernierArrete && periode <= dernierArrete) throw new RefusPrimeMoisArrete();
         const avant = await tx.primeMensuelleCommercial.findUnique({ where: { commercialId_periode: { commercialId: commercial.id, periode } } });
         const apres = await tx.primeMensuelleCommercial.upsert({
           where: { commercialId_periode: { commercialId: commercial.id, periode } },
@@ -298,6 +310,7 @@ export function enregistrerRoutesPrimeMensuelle(app: Express): void {
       });
       res.json(prime);
     } catch (error) {
+      if (error instanceof RefusPrimeMoisArrete) return res.status(409).json({ error: REFUS_PRIME_MOIS_ARRETE });
       res.status(500).json({ error: 'Modification de la prime mensuelle impossible.' });
     }
   });

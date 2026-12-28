@@ -638,6 +638,7 @@ AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | clés [
 AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléments [] | CLIENT DESACTIVATION client-desactive
 AD | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
+AD | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
 AD | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurInterfaceAccent, couleurInterfaceFoncee, couleurInterfacePrincipale, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 AD | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 AD | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
@@ -1238,7 +1239,7 @@ AD | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rappo
 AD | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 AD | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 AD | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-AD | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation
+AD | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation, typesRemuneration
 AD | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 AD | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 AD | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, cgv?, codePays?, codePostal?, couleurPrimaire?, description?, email?, escompte?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, indemniteForfaitaire?, logoDocuments?, mainOeuvre?, mentions?, nom?, penalites?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, publieeLe?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, version?, ville?
@@ -1868,6 +1869,7 @@ AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | cl�
 AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléments [] | CLIENT DESACTIVATION client-desactive
 AD-COM | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD-COM | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
+AD-COM | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
 AD-COM | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurInterfaceAccent, couleurInterfaceFoncee, couleurInterfacePrincipale, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 AD-COM | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 AD-COM | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
@@ -2468,7 +2470,7 @@ AD-COM | GET /api/interventions/journee | — | défaut | éléments .aFaire[].r
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 AD-COM | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-AD-COM | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation
+AD-COM | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation, typesRemuneration
 AD-COM | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 AD-COM | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 AD-COM | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, cgv?, codePays?, codePostal?, couleurPrimaire?, description?, email?, escompte?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, indemniteForfaitaire?, logoDocuments?, mainOeuvre?, mentions?, nom?, penalites?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, publieeLe?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, version?, ville?
@@ -5298,6 +5300,7 @@ DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | clés 
 DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléments [] | CLIENT DESACTIVATION client-desactive
 DIR | GET /api/commerciaux | — | défaut | clés [] | id, name
 DIR | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
+DIR | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
 DIR | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurInterfaceAccent, couleurInterfaceFoncee, couleurInterfacePrincipale, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 DIR | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 DIR | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
@@ -5898,7 +5901,7 @@ DIR | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rapp
 DIR | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 DIR | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 DIR | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-DIR | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation
+DIR | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation, typesRemuneration
 DIR | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 DIR | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 DIR | GET /api/journal-administration | — | défaut | clés .entrees[].apres | actif?, adresse?, categorie?, cgv?, codePays?, codePostal?, couleurPrimaire?, description?, email?, escompte?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, indemniteForfaitaire?, logoDocuments?, mainOeuvre?, mentions?, nom?, penalites?, piedFacture?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, publieeLe?, raisonSociale?, reference?, responsableHierarchique?, siret?, tauxTva?, telephone?, unite?, version?, ville?
@@ -6847,6 +6850,7 @@ SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | clés [
 SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléments [] | CLIENT DESACTIVATION client-desactive
 SA | GET /api/commerciaux | — | défaut | clés [] | id, name
 SA | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
+SA | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
 SA | GET /api/company | — | défaut | clés . | adresse, adresseReceptionFactures, adresseReceptionStatuts, bic, categorieEntreprise, codePays, codePostal, controleFactureElectronique, couleurInterfaceAccent, couleurInterfaceFoncee, couleurInterfacePrincipale, couleurPrimaire, couleurSecondaire, createdAt, dateObligation, email, fuseauHoraire, iban, id, logoDocumentId, logoUrl, moyenPaiementAttendu, nomCommercial, optionDebits, piedFacture, prefixeAvoir, prefixeFacture, raisonSociale, regimeTva, siren, siret, siteWeb, telephone, tvaIntra, updatedAt, ville
 SA | GET /api/company/exercices | — | défaut | clés . | exerciceEnCours, exercices, renseigne
 SA | GET /api/company/exercices | — | défaut | éléments .exercices[] | (aucun)
@@ -7447,7 +7451,7 @@ SA | GET /api/interventions/journee | — | défaut | éléments .aFaire[].rappo
 SA | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[] | intervention-chantier-ct-heures, intervention-issue-devis
 SA | GET /api/interventions/journee | — | défaut | éléments .resteesOuvertes[].affectations[] | intervenant fiche-tech ×2
 SA | GET /api/interventions/journee | — | défaut | éléments .terminees[] | (aucun)
-SA | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation
+SA | GET /api/journal-administration | — | défaut | clés . | auteurs, conservationComptesRendusSupplementAns, conservationJours, conservationReferentielsAns, conservationSansLienComptableAns, entrees, page, parPage, total, typesReferentielsFacturation, typesRemuneration
 SA | GET /api/journal-administration | — | défaut | clés .auteurs[] | id, nom
 SA | GET /api/journal-administration | — | défaut | clés .entrees[] | action, apres, auteurId, auteurNom, avant, cibleId, cibleLibelle, createdAt, detail, domaine, id, type
 SA | GET /api/journal-administration | — | défaut | clés .entrees[].apres | accesFinance?, actif?, adresse?, categorie?, cgv?, clientId?, codePays?, codePostal?, couleurPrimaire?, description?, email?, escompte?, estCommercial?, expireLe?, ficheIntervenant?, fuseauHoraire?, heuresParJour?, indemniteForfaitaire?, logoDocuments?, mainOeuvre?, mentions?, motif?, nom?, penalites?, permissions?, piedFacture?, prefixe?, prixDemiJourneeHorsContratHt?, prixDemiJourneeSousContratHt?, prixHeureSousContratHt?, prixJourHorsContratHt?, prixJourSousContratHt?, prixVenteHt?, publieeLe?, raisonSociale?, reference?, responsableHierarchique?, role?, scopes?, siret?, tauxTva?, telephone?, unite?, version?, ville?

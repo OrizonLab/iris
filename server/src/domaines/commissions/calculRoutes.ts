@@ -1,11 +1,14 @@
 import type { Express } from 'express';
 import { prisma } from '../../db';
 import { isCommercialLike } from '../../droits/roles';
+import { voitCoutMainOeuvre } from '../../droits/visibilite';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin } from '../../http/gardes';
 import { getParametres } from '../parametres/metier';
 import { REFUS_PAS_COMMERCIAL } from '../plansCommerciaux/metier';
 import { calculerCommissions } from './calcul';
+import { statutMois } from './arretes';
+import { lireArretes, lireReleveArrete } from './releve';
 import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 
 // ---------------------------------------------------------------------------
@@ -20,23 +23,48 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission } from './moisCommission';
 //   totaux qui en dépendent, comme sa marge aujourd'hui (M7). Limite (choix 8 de #1096, à confirmer) : les montants rendus par
 //   affaire et par version, rapportés à une ligne de CA du même barème ou au barème de « mon plan », redonnent cette base par
 //   le calcul ; le masquage ne la protège pas.
+// - Mois arrêté (I-2b-1, releve.ts) : les deux routes lisent le relevé figé, dans la même forme, avec le même masquage (poids
+//   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
 // ---------------------------------------------------------------------------
 
-type Calcul = Awaited<ReturnType<typeof calculerCommissions>>;
-type LigneCommercial = Calcul['commerciaux'][number];
+type LigneMasquable = { nature: string; base: number | null; detailBase: unknown };
+type Masquable = {
+  lignes: LigneMasquable[]; sansMontant: LigneMasquable[];
+  totaux: { baseStandard: number | null; baseReduite: number | null; poidsStandard: number | null; poidsReduit: number | null };
+  versions: Array<{ baseStandard: number | null; baseReduite: number | null; poidsStandard: number | null; poidsReduit: number | null }>;
+};
+
+// Lecture d'un mois : relevé figé s'il est arrêté, calcul indicatif sinon.
+async function lireCommissions(mois: string, options: { commercialId?: string } = {}) {
+  const arretes = await lireArretes();
+  if (statutMois(mois, arretes) === 'ARRETE') return (await lireReleveArrete(mois, options))!;
+  return calculerCommissions(mois, arretes, options);
+}
 
 // Retire, pour le commercial, la base de nature marge et les totaux et bases par version qui en dépendent (M7) ; les montants
 // restent rendus et redonnent cette base par le calcul (limite ci-dessus).
-function sansMargeMasquee(c: LigneCommercial): LigneCommercial {
-  const masquer = <T extends { nature: string; base: number | null }>(l: T): T => (l.nature === 'MARGE' ? { ...l, base: null } : l);
+function sansMargeMasquee<C extends Masquable>(c: C): C {
+  const masquer = <T extends LigneMasquable>(l: T): T => (l.nature === 'MARGE' ? { ...l, base: null, detailBase: null } : l);
   const aMarge = c.lignes.some((l) => l.nature === 'MARGE') || c.sansMontant.some((l) => l.nature === 'MARGE');
+  const sansBases = <T extends Masquable['versions'][number]>(v: T): T => ({ ...v, baseStandard: null, baseReduite: null, poidsStandard: null, poidsReduit: null });
   return {
     ...c,
     lignes: c.lignes.map(masquer),
     sansMontant: c.sansMontant.map(masquer),
-    totaux: aMarge ? { ...c.totaux, baseStandard: null, baseReduite: null } : c.totaux,
-    versions: aMarge ? c.versions.map((v) => ({ ...v, baseStandard: null, baseReduite: null })) : c.versions,
+    totaux: aMarge ? sansBases(c.totaux) : c.totaux,
+    versions: aMarge ? c.versions.map(sansBases) : c.versions,
   };
+}
+
+// Coût de main-d'œuvre et total des dépenses qui l'inclut, dans le détail de la base : réservés à l'administration, comme sur la
+// fiche des chantiers (MODELE-DROITS-COMPTES, « Taux horaire et coût de main-d'œuvre », #134 ; chantierSansCoutMainOeuvre). Le
+// commercial garde le matériel, les heures et la marge (Q-I-9) ; la déduction par différence reste la limite documentée.
+function sansCoutMainOeuvre<C extends Masquable>(c: C): C {
+  const retirer = <T extends LigneMasquable>(l: T): T => {
+    const detail = l.detailBase as { depenses?: Record<string, unknown> | null } | null;
+    return detail?.depenses ? { ...l, detailBase: { ...detail, depenses: { ...detail.depenses, mainOeuvreReelle: null, totalDepenses: null } } } : l;
+  };
+  return { ...c, lignes: c.lignes.map(retirer), sansMontant: c.sansMontant.map(retirer) };
 }
 
 export function enregistrerRoutesCalculCommissions(app: Express): void {
@@ -44,7 +72,7 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
     const mois = lireMoisCommission(req.query.mois);
     if (!mois) return res.status(400).json({ error: REFUS_MOIS_COMMISSION });
     try {
-      res.json(await calculerCommissions(mois));
+      res.json(await lireCommissions(mois));
     } catch {
       res.status(500).json({ error: 'Calcul des commissions impossible.' });
     }
@@ -57,10 +85,11 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
       if (!compte || !isCommercialLike(compte)) return res.status(403).json({ error: REFUS_PAS_COMMERCIAL });
       const mois = lireMoisCommission(req.query.mois);
       if (!mois) return res.status(400).json({ error: REFUS_MOIS_COMMISSION });
-      const [calcul, parametres] = await Promise.all([calculerCommissions(mois, { commercialId: authUser.id }), getParametres()]);
-      const siennes = calcul.commerciaux.filter((c) => c.commercial.id === authUser.id);
+      const [calcul, parametres] = await Promise.all([lireCommissions(mois, { commercialId: authUser.id }), getParametres()]);
+      const siennes = (calcul.commerciaux as Array<Masquable & { commercial: { id: string } }>).filter((c) => c.commercial.id === authUser.id);
       const { commerciaux: _tous, ...entete } = calcul;
-      const ligne = siennes[0] ?? null;
+      const lue = siennes[0] ?? null;
+      const ligne = lue && !voitCoutMainOeuvre(req) ? sansCoutMainOeuvre(lue) : lue;
       res.json({ ...entete, commercial: ligne && !parametres.margeCommercialeActive ? sansMargeMasquee(ligne) : ligne });
     } catch {
       res.status(500).json({ error: 'Calcul de vos commissions impossible.' });

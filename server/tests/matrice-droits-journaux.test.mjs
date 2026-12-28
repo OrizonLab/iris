@@ -846,6 +846,13 @@ if (!TEST_DATABASE_URL) {
       ajouter(SA, 'POST /api/plans-commerciaux/attributions', SANS_CIBLE, 'défaut, corps plan du jeu à AD-COM, à venir', () => ({ commercialId: C['AD-COM'].id, planId: id('plan-commercial', 'plan-commercial'), dateEffet: jourSociete(7) }));
       ajouter(SA, 'DELETE /api/plans-commerciaux/attributions/:id', 'attribution-plan-a-venir', 'défaut', corpsVide);
       ajouter(SA, 'PUT /api/plans-commerciaux/reglages', SANS_CIBLE, 'défaut, corps fait générateur et jour de coupure', () => ({ faitGenerateur: 'COMMANDE', jourCoupure: 20 }), { source: 'nouvelle' });
+      // Arrêté des commissions (sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.1, § 4 et § 5, #1080, commentaire 8145394636) :
+      // le super administrateur arrête un mois, entrée REMUNERATION (action ARRETE, domaine REGLAGES) ; corps de 5b (premier arrêté,
+      // mois ancien sans affaire), après le même préalable que 5b, qui règle le fait générateur (vide à l'installation), sans
+      // ligne. Le détail de l'entrée (bornes, relevés, montant dû total) est prouvé par commissions-arrete.test.mjs.
+      ajouter(SA, 'POST /api/commissions/arretes', SANS_CIBLE, 'défaut, corps premier arrêté, mois ancien sans affaire', () => ({ mois: '2020-01' }), {
+        prealables: [prealable(SA, 'PUT', '/api/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null })],
+      });
 
       // Devis : conversions (le chantier n'écrit aucune entrée, écart connu ; l'intervention déjà issue du devis est
       // rattachée au chantier, avec son entrée), envoi.

@@ -76,6 +76,15 @@ import { dureeEnAns, LIBELLE_CONSERVATION_JOURNAL_JOURS, LIBELLES_TYPES_JOURNAL,
 // option recommandée appliquée (« Fin du contrat plus 5 ans », même durée que l'information avant reconduction), choix par
 // défaut, à confirmer. Aucune purge n'est encore écrite : « Pas encore appliquée ». Textes exacts : ceux du commit du code
 // (a3123f58).
+// Sous-lot I-2b-1 (arrêté des commissions ; cadrage d'I-2b, version 3, § 4, #1080, commentaire 8145394636 ; QN-C6 A du 18-12-2026
+// et réserve R-C6, « reclassement au plus tard au cadrage du lot (i) ») : dix-neuf lignes ; les entrées de la rémunération
+// commerciale et de la prime mensuelle d'un commercial quittent la ligne des autres entrées du journal des paramètres et des droits
+// (liste, nature et source : leur classement n'est plus « à confirmer ») pour une ligne à elles, seizième, après celle des
+// référentiels de facturation : règle des dix ans lue de l'API, depuis la date de l'entrée, appliquée. La liste de ces types vient
+// de l'API (typesRemuneration de GET /api/journal-administration, copie de TYPES_JOURNAL_REMUNERATION du serveur). Textes exacts :
+// ceux du commit du code (8f655a9b), sauf la source de la nouvelle ligne, attendue sans la parenthèse « (point 11 de l’avis de
+// l’expert-comptable du 18-12-2026, réserve R-C6) » que les gardes existantes interdisent (code de réserve, circuit) : correctif
+// proposé à Claude Code, à confirmer.
 
 // --- Sources du serveur : valeurs que rend GET /api/journal-administration à l'installation ---
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -96,6 +105,8 @@ const nombreDuServeur = (motif: RegExp, ou: string, texte: string): number => {
 };
 const TYPES_SERVEUR = listeDuServeur('TYPES_JOURNAL_ADMINISTRATION');
 const PROTEGES_SERVEUR = listeDuServeur('TYPES_JOURNAL_REFERENTIELS_FACTURATION');
+// Sous-lot I-2b-1 : types de la rémunération des commerciaux, gardés dix ans (rendus par l'API dans typesRemuneration).
+const REMUNERATION_SERVEUR = listeDuServeur('TYPES_JOURNAL_REMUNERATION');
 // Lot QN-964-1 : type des entrées d'un gel, gardées comme les données sans lien comptable (constante du serveur, « Interfaces fixées »).
 const TYPE_GEL_SERVEUR = (() => {
   const trouve = /export const TYPE_JOURNAL_TRACE_GEL = '([A-Z_]+)'/.exec(JOURNAL_SERVEUR);
@@ -108,6 +119,7 @@ const INSTALLATION: ValeursConservation = {
   conservationReferentielsAns: nombreDuServeur(/export const CONSERVATION_REFERENTIELS_ANS = (\d+);/, 'journal-administration.ts', JOURNAL_SERVEUR),
   conservationComptesRendusSupplementAns: nombreDuServeur(/conservationComptesRendusSupplementAns\s+Int\s+@default\((\d+)\)/, 'schema.prisma', SCHEMA),
   typesReferentielsFacturation: PROTEGES_SERVEUR,
+  typesRemuneration: REMUNERATION_SERVEUR,
 };
 const valeurs = (autres: Partial<ValeursConservation>): ValeursConservation => ({ ...INSTALLATION, ...autres });
 
@@ -119,22 +131,25 @@ const valeurs = (autres: Partial<ValeursConservation>): ValeursConservation => (
 // qui deviennent huitièmes (chaque ligne suivante descend d'un rang).
 // Lot K-3b-3 : ligne des confirmations de la résiliation notées, huitième, entre les informations avant reconduction et les envois
 // des comptes rendus, qui deviennent neuvièmes (chaque ligne suivante descend d'un rang).
+// Sous-lot I-2b-1 : ligne de la rémunération des commerciaux, seizième, entre les référentiels de facturation et les autres entrées
+// du journal des paramètres et des droits, qui deviennent dix-septièmes (chaque ligne suivante descend d'un rang).
 const RANG = {
   compteRenduSigne: 0, compteRenduNonSigne: 1, journalFactures: 2, envoisPieces: 3, transmissions: 4, passagesFacturation: 5,
   informationsReconduction: 6, confirmationsResiliation: 7, envoisComptesRendus: 8, chantiersComptables: 9, identiteFiscale: 10,
-  interventions: 11, sansLienComptable: 12, autreEntreeChantiers: 13, referentiels: 14, autresTypes: 15, signatureDevis: 16, gel: 17,
+  interventions: 11, sansLienComptable: 12, autreEntreeChantiers: 13, referentiels: 14, remuneration: 15, autresTypes: 16, signatureDevis: 17, gel: 18,
 } as const;
 
 // Témoin : les valeurs lues dans les sources du serveur sont celles du cadrage (« 90 jours et 5 ans à l'installation », dix
 // ans, quatre types protégés). Si elles changent, les attendus ci-dessous, écrits pour elles, sont à revoir.
-test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, aucune durée supplémentaire des comptes rendus et les quatre types qui tracent un référentiel de facturation', () => {
+test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, aucune durée supplémentaire des comptes rendus, les quatre types qui tracent un référentiel de facturation et les deux types de la rémunération des commerciaux (I-2b-1)', () => {
   assert.deepEqual(INSTALLATION, {
     conservationJours: 90, conservationSansLienComptableAns: 5, conservationReferentielsAns: 10, conservationComptesRendusSupplementAns: 0,
     typesReferentielsFacturation: ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'],
+    typesRemuneration: ['REMUNERATION', 'PRIME_COMMERCIAL'],
   });
 });
 
-// Référence complète des dix-huit lignes (dix-sept avant le lot K-3b-3, seize avant le lot K-3b-2, quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
+// Référence complète des dix-neuf lignes (dix-huit avant le sous-lot I-2b-1, dix-sept avant le lot K-3b-3, seize avant le lot K-3b-2, quinze avant le lot K-2d, quatorze avant le lot K-2c) à l'installation (B3 : les textes exacts sont ceux du commit du code, relus par
 // l'expert-comptable sur la SHA de la PR, choix C3 ; textes corrigés après sa relecture du 19-12-2026 sur la PR 958 : réserve
 // RT-958-1 et corrections des lignes 1, 4, 7, 8, 10, 11 et 12, nature légale « Règle légale, non réglable » ; lot C-a : lignes 1,
 // 5 et 8 appliquées, rattachements de RB-1 écrits, ligne 2 du compte rendu non signé, durée supplémentaire). Un changement de
@@ -148,6 +163,9 @@ test('témoin : à l’installation, l’API rend 90 jours, cinq ans, dix ans, a
 // Lot QN-964-1 : lignes 9 (entrées d'un gel ajoutées, source complétée), 12 (gel retiré de la liste et de la source) et 14 (nature).
 // Lectures écartées : le gel laissé parmi les autres entrées (90 jours) ; le gel nommé deux fois ; la durée, le départ ou la nature
 // de la ligne 9 changés ; le sigle « RGPD » dans la source de la ligne 9 (option (a) du 21-12-2026 : en toutes lettres).
+// Sous-lot I-2b-1 : ligne 16 de la rémunération des commerciaux ; ligne 17 des autres entrées sans elles. Lectures écartées : la
+// rémunération commerciale et la prime mensuelle laissées parmi les autres entrées (90 jours) ou nommées deux fois ; leur
+// classement encore annoncé « à confirmer » ; une durée réglable ; une source qui cite une réserve ou l'expert-comptable.
 const RATTACHEMENTS = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
 const REFERENCE_INSTALLATION: LigneConservation[] = [
   {
@@ -305,14 +323,28 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
+    // Sous-lot I-2b-1 (cadrage d'I-2b v3, § 4 : « Journal REMUNERATION et PRIME_COMMERCIAL : dix ans, règle (d), plancher gardé
+    // dans le code » ; R-C6, point 11 de l'avis de l'expert-comptable du 18-12-2026, cité par le commentaire du code et non à
+    // l'écran). Textes du commit du code, source sans la parenthèse « (point 11 de l’avis de l’expert-comptable du 18-12-2026,
+    // réserve R-C6) » (gardes des codes de réserve et du circuit, plus bas ; correctif proposé, à confirmer).
+    donnee: 'Journal des paramètres et des droits : rémunération commerciale et prime mensuelle d’un commercial',
+    duree: 'Dix ans (règle des dix ans)',
+    depart: 'Date de l’entrée',
+    nature: 'Commissions préparées pour la paie depuis Iris (arrêté des commissions) ; plancher non réglable',
+    source: 'Commissions versées depuis Iris : BOI-BIC-DECLA-30-10-20-40 § 230',
+    application: 'Appliquée : supprimées chaque jour une fois la durée échue',
+  },
+  {
     // Lot K-6a : le type FINANCEUR (référentiel des financeurs d'une location financée), non protégé, rejoint les autres entrées,
     // en dernier (ordre des types du serveur). Lot K-6b (N-4 de #1051) : son nom devient « financeurs des locations financées ».
     // Lot J-2a (cadrage #1065) : le type ASTREINTE, non protégé, le suit (« astreintes », dernier type du serveur).
-    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, fiche intervenant, financeurs des locations financées et astreintes)',
+    // Sous-lot I-2b-1 : la rémunération commerciale et la prime mensuelle en sortent (ligne 16) ; la nature et la source ne gardent
+    // « à confirmer » que pour la fiche intervenant.
+    donnee: 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, clés d’intégration, partage public du planning, fiche intervenant, financeurs des locations financées et astreintes)',
     duree: '90 jours (réglage de 1 à 90 jours ; 90 à l’installation)',
     depart: 'Date de l’entrée',
-    nature: 'Réglage de la société (valeur actuelle : 90 jours) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer',
-    source: 'Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
+    nature: 'Réglage de la société (valeur actuelle : 90 jours) ; classement de la fiche intervenant encore à confirmer',
+    source: 'Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant : dix ans si la société valorise ses travaux en cours avec les coûts d’Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer',
     application: 'Appliquée : supprimées chaque jour une fois la durée échue',
   },
   {
@@ -335,9 +367,9 @@ const REFERENCE_INSTALLATION: LigneConservation[] = [
   },
 ];
 
-test('à l’installation, le tableau a dix-huit lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3)', () => {
+test('à l’installation, le tableau a dix-neuf lignes, dans l’ordre du tableau de docs/CONSERVATION-DONNEES.md, avec 90 jours, cinq ans, dix ans et aucune durée supplémentaire lus de l’API (référence complète, B3, I-2b-1)', () => {
   const lignes = lignesConservation(INSTALLATION);
-  assert.equal(lignes.length, 18);
+  assert.equal(lignes.length, 19);
   lignes.forEach((ligne, rang) => assert.deepEqual(ligne, REFERENCE_INSTALLATION[rang], `ligne ${rang + 1}`));
 });
 
@@ -382,7 +414,9 @@ test('l’état de chaque ligne suit la colonne « Aujourd’hui dans Iris » de
 // Lot K-3b-3 : les confirmations de la résiliation notées ne sont pas encore appliquées non plus (durée : option recommandée
 // appliquée, choix par défaut, à confirmer ; aucune purge n'est encore écrite). Lectures écartées : « Appliquée » ; « Jamais
 // supprimées ».
-test('seules la signature d’un devis, les informations avant reconduction notées (K-3b-2) et les confirmations de la résiliation notées (K-3b-3) ne sont pas encore appliquées ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les treize autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique et les transmissions notées hors d’Iris (lots C-a, C-b, K-2c et K-2d, B3)', () => {
+// Sous-lot I-2b-1 : la ligne de la rémunération des commerciaux est appliquée (la purge lit TYPES_JOURNAL_DIX_ANS) : quatorze
+// lignes appliquées. Lecture écartée : « Pas encore appliquée » ou « Jamais supprimées » (la purge à dix ans existe déjà).
+test('seules la signature d’un devis, les informations avant reconduction notées (K-3b-2) et les confirmations de la résiliation notées (K-3b-3) ne sont pas encore appliquées ; seule la ligne de prudence n’est jamais supprimée ; le gel a son état propre ; les quatorze autres sont appliquées, dont les comptes rendus signé et non signé, leurs envois, les entrées liées à une intervention, les passages de la facturation automatique, les transmissions notées hors d’Iris et la rémunération des commerciaux (lots C-a, C-b, K-2c, K-2d et I-2b-1, B3)', () => {
   assert.equal(APPLICATION_APPLIQUEE, 'Appliquée : supprimées chaque jour une fois la durée échue');
   assert.equal(APPLICATION_A_VENIR, 'Pas encore appliquée : conservées sans limite pour l’instant');
   assert.equal(APPLICATION_JAMAIS, 'Jamais supprimées');
@@ -392,8 +426,8 @@ test('seules la signature d’un devis, les informations avant reconduction not�
   assert.deepEqual(rangs(APPLICATION_A_VENIR), [RANG.informationsReconduction, RANG.confirmationsResiliation, RANG.signatureDevis]);
   assert.deepEqual(rangs(APPLICATION_JAMAIS), [RANG.autreEntreeChantiers]);
   assert.deepEqual(rangs(APPLICATION_GEL), [RANG.gel]);
-  assert.equal(rangs(APPLICATION_APPLIQUEE).length, 13);
-  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.envoisComptesRendus, RANG.interventions, RANG.passagesFacturation, RANG.transmissions]) assert.equal(lignes[rang].application, APPLICATION_APPLIQUEE, lignes[rang].donnee);
+  assert.equal(rangs(APPLICATION_APPLIQUEE).length, 14);
+  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.envoisComptesRendus, RANG.interventions, RANG.passagesFacturation, RANG.transmissions, RANG.remuneration]) assert.equal(lignes[rang].application, APPLICATION_APPLIQUEE, lignes[rang].donnee);
 });
 
 // Critère observable : « les durées légales (dix ans, règle (d)) comme non modifiables » ; B3, natures exactes, corrigées par la
@@ -465,9 +499,11 @@ test('les durées affichées sont celles que rend l’API : 37 jours, trois ans 
   // Lot C-b : la durée du compte rendu non signé suit aussi la règle de l'API.
   // Lot K-2c : les passages de la facturation automatique suivent la même règle, lue de l'API (et non « Dix ans » écrit en dur).
   // Lot K-2d : les transmissions notées hors d'Iris aussi.
-  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.journalFactures, RANG.envoisPieces, RANG.transmissions, RANG.passagesFacturation, RANG.chantiersComptables, RANG.identiteFiscale, RANG.interventions, RANG.referentiels, RANG.signatureDevis]) {
+  // Sous-lot I-2b-1 : la rémunération des commerciaux aussi (règle des dix ans lue de l'API, et non « Dix ans » écrit en dur).
+  for (const rang of [RANG.compteRenduSigne, RANG.compteRenduNonSigne, RANG.journalFactures, RANG.envoisPieces, RANG.transmissions, RANG.passagesFacturation, RANG.chantiersComptables, RANG.identiteFiscale, RANG.interventions, RANG.referentiels, RANG.remuneration, RANG.signatureDevis]) {
     assert.ok(lignes[rang].duree.startsWith(sept), `${lignes[rang].donnee} : ${lignes[rang].duree}`);
   }
+  assert.equal(lignes[RANG.remuneration].duree, sept);
   // Lot K-2c (garde N3) : la source des passages de la facturation automatique écrit la durée lue de l'API, et la nature, qui ne
   // la cite pas, ne change pas (R-986-1). Lectures écartées : « dix ans, comme le journal des factures » écrit en dur ; une nature
   // qui reprend la durée (« Dix ans, comme les factures »).
@@ -481,11 +517,13 @@ test('les durées affichées sont celles que rend l’API : 37 jours, trois ans 
   assert.equal(lignes[RANG.sansLienComptable].duree, 'Trois ans (réglage de un à cinq ans ; cinq ans à l’installation), comptés depuis le 31-12 de l’année de l’entrée');
   assert.equal(lignes[RANG.sansLienComptable].nature, 'Réglage de la société (valeur actuelle : trois ans)');
   assert.equal(lignes[RANG.autresTypes].duree, '37 jours (réglage de 1 à 90 jours ; 90 à l’installation)');
-  assert.equal(lignes[RANG.autresTypes].nature, 'Réglage de la société (valeur actuelle : 37 jours) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer');
-  // Source des autres entrées (relecture de l'expert-comptable, ligne 11) : la durée légale possible de la fiche intervenant, de
-  // la rémunération commerciale et de la prime mensuelle vient elle aussi de l'API (N3). Lecture écartée : « dix ans » écrit en dur.
+  // Sous-lot I-2b-1 : la rémunération commerciale et la prime mensuelle ne sont plus « à confirmer » (ligne à elles).
+  assert.equal(lignes[RANG.autresTypes].nature, 'Réglage de la société (valeur actuelle : 37 jours) ; classement de la fiche intervenant encore à confirmer');
+  // Source des autres entrées (relecture de l'expert-comptable, ligne 11) : la durée légale possible de la fiche intervenant vient
+  // elle aussi de l'API (N3). Lecture écartée : « dix ans » écrit en dur. Sous-lot I-2b-1 : la rémunération commerciale et la prime
+  // mensuelle en sortent.
   assert.ok(
-    lignes[RANG.autresTypes].source.endsWith('Fiche intervenant, rémunération commerciale et prime mensuelle : sept ans si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer'),
+    lignes[RANG.autresTypes].source.endsWith('Fiche intervenant : sept ans si la société valorise ses travaux en cours avec les coûts d’Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer'),
     lignes[RANG.autresTypes].source,
   );
   assert.equal(
@@ -621,7 +659,7 @@ test('les types protégés sont nommés dans l’ordre que rend l’API, les aut
   assert.equal(deuxTypes[RANG.referentiels].donnee, 'Journal des paramètres et des droits : conservation du journal et identité et exercice comptable de la société');
   assert.equal(
     deuxTypes[RANG.autresTypes].donnee,
-    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, mains d’œuvre, fiche intervenant, financeurs des locations financées et astreintes)',
+    'Journal des paramètres et des droits : autres entrées (droits d’un compte, paramètres, modules, clés d’intégration, partage public du planning, mains d’œuvre, fiche intervenant, financeurs des locations financées et astreintes)',
   );
   assert.ok(!deuxTypes[RANG.autresTypes].donnee.includes('gel'), 'gel hors des autres entrées');
   const unType = lignesConservation(valeurs({ typesReferentielsFacturation: ['MAIN_OEUVRE'] }));
@@ -630,17 +668,43 @@ test('les types protégés sont nommés dans l’ordre que rend l’API, les aut
   assert.ok(!unType[RANG.autresTypes].donnee.includes('mains d’œuvre'), 'type protégé retiré des autres entrées');
 });
 
+// Sous-lot I-2b-1 (cadrage d'I-2b v3, § 4) : la liste des types de la rémunération des commerciaux vient de l'API
+// (typesRemuneration), comme celle des référentiels ; ces types sortent des autres entrées. Valeurs : un seul type reçu (la prime
+// mensuelle), puis une liste vide. Lectures écartées : une liste écrite en dur (la ligne ne changerait pas avec la réponse) ; un
+// type reçu laissé aussi parmi les autres entrées ; un type non reçu retiré des autres entrées (il ne serait nommé nulle part) ;
+// une ligne de la rémunération vide quand l'API n'en rend aucun type.
+test('la ligne de la rémunération des commerciaux nomme les types que rend l’API (typesRemuneration), retirés des autres entrées ; sans type reçu, elle n’est pas affichée et ces types restent parmi les autres entrées (I-2b-1)', () => {
+  const prime = lignesConservation(valeurs({ typesRemuneration: ['PRIME_COMMERCIAL'] }));
+  assert.equal(prime.length, 19);
+  assert.equal(prime[RANG.remuneration].donnee, 'Journal des paramètres et des droits : prime mensuelle d’un commercial');
+  assert.ok(prime[RANG.autresTypes].donnee.includes('rémunération commerciale'), 'type non reçu : parmi les autres entrées');
+  assert.ok(!prime[RANG.autresTypes].donnee.includes('prime mensuelle'), 'type reçu : retiré des autres entrées');
+  const aucun = lignesConservation(valeurs({ typesRemuneration: [] }));
+  assert.equal(aucun.length, 18, 'aucune ligne de la rémunération sans type reçu');
+  assert.ok(aucun.every((l) => !l.donnee.startsWith('Journal des paramètres et des droits : rémunération commerciale')));
+  assert.equal(aucun[RANG.remuneration].donnee, 'Journal des paramètres et des droits : autres entrées (droits d’un compte, modules, rémunération commerciale, prime mensuelle d’un commercial, clés d’intégration, partage public du planning, fiche intervenant, financeurs des locations financées et astreintes)');
+});
+
 // Tous les types du journal (liste du serveur, TYPES_JOURNAL_ADMINISTRATION) sont nommés une fois, à l'installation : dans l'une
 // des deux lignes du journal des paramètres et des droits, sauf le gel en cas de litige (TYPE_JOURNAL_TRACE_GEL du serveur), nommé
 // depuis le lot QN-964-1 dans la ligne des données sans lien comptable (trois lignes nomment donc les types de ce journal).
 // Lectures écartées : un type ajouté au serveur sans libellé à l'écran, que l'écran omettrait de la ligne des autres entrées (la
 // liste des autres types est tirée de LIBELLES_TYPES_JOURNAL) ; le gel nommé à la fois parmi les autres entrées et les données sans
 // lien comptable, ou nulle part.
-test('à l’installation, chaque type du journal des paramètres et des droits du serveur est nommé, en français, une fois : dans l’une des deux lignes de ce journal, sauf le gel en cas de litige, nommé dans la ligne des données sans lien comptable (QN-964-1)', () => {
+// Sous-lot I-2b-1 : trois lignes de ce journal (référentiels, rémunération des commerciaux, autres entrées). Lectures écartées : la
+// rémunération nommée à la fois dans sa ligne et parmi les autres entrées, ou nulle part ; un type de la rémunération protégé aussi
+// comme référentiel.
+test('à l’installation, chaque type du journal des paramètres et des droits du serveur est nommé, en français, une fois : dans l’une des trois lignes de ce journal (référentiels, rémunération des commerciaux, autres entrées), sauf le gel en cas de litige, nommé dans la ligne des données sans lien comptable (QN-964-1, I-2b-1)', () => {
   const lignes = lignesConservation(INSTALLATION);
   const enFrancais = (noms: string[]) => noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`;
   assert.ok(TYPES_SERVEUR.includes(TYPE_GEL_SERVEUR) && !PROTEGES_SERVEUR.includes(TYPE_GEL_SERVEUR), 'témoin : le gel est un type du journal, non protégé dix ans');
-  const autres = TYPES_SERVEUR.filter((type) => !PROTEGES_SERVEUR.includes(type) && type !== TYPE_GEL_SERVEUR);
+  assert.deepEqual(REMUNERATION_SERVEUR, ['REMUNERATION', 'PRIME_COMMERCIAL'], 'témoin : types de la rémunération des commerciaux du serveur');
+  assert.ok(REMUNERATION_SERVEUR.every((type) => TYPES_SERVEUR.includes(type) && !PROTEGES_SERVEUR.includes(type) && type !== TYPE_GEL_SERVEUR), 'témoin : types du journal, ni référentiels ni gel');
+  const autres = TYPES_SERVEUR.filter((type) => !PROTEGES_SERVEUR.includes(type) && !REMUNERATION_SERVEUR.includes(type) && type !== TYPE_GEL_SERVEUR);
+  assert.equal(lignes[RANG.remuneration].donnee, `Journal des paramètres et des droits : ${enFrancais(REMUNERATION_SERVEUR.map(nomTypeProtege))}`);
+  for (const type of REMUNERATION_SERVEUR) {
+    assert.deepEqual(lignes.flatMap((l, rang) => (l.donnee.includes(nomTypeProtege(type)) ? [rang] : [])), [RANG.remuneration], `${type} : nommé dans la seule ligne de la rémunération`);
+  }
   assert.deepEqual(Object.keys(LIBELLES_TYPES_JOURNAL).sort(), [...TYPES_SERVEUR].sort(), 'un libellé par type du serveur');
   assert.equal(lignes[RANG.referentiels].donnee, `Journal des paramètres et des droits : ${enFrancais(PROTEGES_SERVEUR.map(nomTypeProtege))}`);
   assert.equal(lignes[RANG.autresTypes].donnee, `Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map(nomTypeProtege))})`);
@@ -771,7 +835,10 @@ test('textes fixes : titre, colonnes, introduction (N4, E9), renvoi vers l’ong
     'Restent à faire valider par le juriste ou le délégué à la protection des données de la société : la durée des données sans lien comptable et celle des autres entrées du journal des paramètres et des droits ; la qualification des comptes rendus et des devis signés et du tracé de la signature ; la durée des comptes rendus non signés d’une intervention non facturée ; l’usage du gel en cas de litige (quand le poser et le lever, son unité, les données sans client qu’il ne couvre pas), l’accès aux données gelées, l’information de la personne avant la levée d’un gel posé à sa demande, le contenu du motif et la durée de la trace d’un gel ; la conservation, pendant la durée légale, du nom et de l’identifiant des salariés dans les entrées liées à la comptabilité ; les obligations de conservation propres aux métiers de la société ; le registre des traitements et l’information des salariés et des clients.',
   );
   assert.equal(MESSAGE_CONSERVATION_IMPOSSIBLE, 'Les durées de conservation n’ont pas pu être chargées. Rechargez la page pour réessayer.');
-  assert.ok(lignesConservation(INSTALLATION)[RANG.autresTypes].nature.endsWith('; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer'), 'N5');
+  // Sous-lot I-2b-1 : la rémunération commerciale et la prime mensuelle sont classées (dix ans) ; seule la fiche intervenant reste
+  // à confirmer. Lecture écartée : la nature d'avant le lot.
+  assert.ok(lignesConservation(INSTALLATION)[RANG.autresTypes].nature.endsWith('; classement de la fiche intervenant encore à confirmer'), 'N5');
+  assert.ok(!lignesConservation(INSTALLATION)[RANG.autresTypes].nature.includes('rémunération'), 'N5 : rémunération classée');
 });
 
 // C-1 de l'audit des droits de la PR 958 (garde proposée par l'auditeur, reprise sur le texte corrigé) : l'introduction n'annonce

@@ -478,6 +478,7 @@ AD | GET /api/journal-administration | JournalAdministration PARTAGE_PLANNING NO
 AD | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD ← AD PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR ← DIR PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
+AD | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE par SA ← SA POST /api/commissions/arretes sur — | défaut, corps premier arrêté, mois ancien sans affaire | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
@@ -622,6 +623,7 @@ AD | GET /api/journal-administration/export.csv | JournalAdministration PARTAGE_
 AD | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD ← AD PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR ← DIR PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ARRETE par SA ← SA POST /api/commissions/arretes sur — | défaut, corps premier arrêté, mois ancien sans affaire | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
@@ -1380,6 +1382,7 @@ CT | GET /api/journal-administration | JournalAdministration PARTAGE_PLANNING NO
 CT | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD ← AD PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR ← DIR PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE par SA ← SA POST /api/commissions/arretes sur — | défaut, corps premier arrêté, mois ancien sans affaire | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 403 « Accès réservé aux administrateurs »
@@ -2032,6 +2035,7 @@ SA | GET /api/journal-administration | JournalAdministration PARTAGE_PLANNING NO
 SA | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD ← AD PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR ← DIR PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
+SA | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE par SA ← SA POST /api/commissions/arretes sur — | défaut, corps premier arrêté, mois ancien sans affaire | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
@@ -2176,6 +2180,7 @@ SA | GET /api/journal-administration/export.csv | JournalAdministration PARTAGE_
 SA | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par AD ← AD PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par DIR ← DIR PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration PRIME_COMMERCIAL MODIFICATION par SA ← SA PUT /api/commerciaux/:id/prime-mensuelle sur compte-commercial | défaut, corps période et suivi administratif | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ARRETE par SA ← SA POST /api/commissions/arretes sur — | défaut, corps premier arrêté, mois ancien sans affaire | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
@@ -2258,6 +2263,7 @@ SA | POST /api/astreintes/propositions | — | défaut, corps une semaine | 201 
 SA | POST /api/astreintes/publication | — | défaut | 200 écrit (Astreinte,JournalAdministration) ; entrées : JournalAdministration ASTREINTE PUBLICATION par SA
 SA | POST /api/cas-tva-zero | — | défaut, corps cas d’exonération complet | 201 écrit (CasTvaZero,JournalAdministration) ; entrées : JournalAdministration PARAMETRES CREATION par SA
 SA | POST /api/chantiers/:id/envois | chantier-ct | défaut, corps destinataire, messagerie | 201 écrit (EnvoiDocument) ; entrées : EnvoiDocument CHANTIER MESSAGERIE par SA
+SA | POST /api/commissions/arretes | — | défaut, corps premier arrêté, mois ancien sans affaire | 201 écrit (ArreteCommission,JournalAdministration,ReleveCommission) ; entrées : JournalAdministration REMUNERATION ARRETE par SA
 SA | POST /api/comptabilite/comptes | — | défaut, corps compte de fournisseurs | 201 écrit (CompteComptable) ; aucune entrée
 SA | POST /api/comptabilite/importer | — | défaut, corps une ligne | 201 écrit (CompteComptable) ; aucune entrée
 SA | POST /api/contrats-maintenance | clientId=client-actif | défaut, corps titre, périodicité, durée et début | 201 écrit (ContratMaintenance,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT CREATION par SA

@@ -13,6 +13,7 @@ export type ValeursConservation = {
   conservationComptesRendusSupplementAns: number;
   conservationReferentielsAns: number;
   typesReferentielsFacturation: readonly string[];
+  typesRemuneration?: readonly string[];
 };
 
 export type LigneConservation = {
@@ -90,7 +91,9 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
   const proteges = valeurs.typesReferentielsFacturation;
   // Les entrées d'un gel en cas de litige suivent la ligne des données sans lien comptable (réponse de Nelson du 21-12-2026,
   // « Cinq ans, gardée pendant le gel ») : elles sortent des autres entrées.
-  const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type) && type !== TYPE_JOURNAL_GEL);
+  // Les entrées de la rémunération des commerciaux suivent la règle des dix ans (cadrage de l'arrêté des commissions, R-C6).
+  const remuneration = valeurs.typesRemuneration ?? [];
+  const autresTypes = Object.keys(LIBELLES_TYPES_JOURNAL).filter((type) => !proteges.includes(type) && !remuneration.includes(type) && type !== TYPE_JOURNAL_GEL);
   return [
     {
       donnee: 'Compte rendu d’intervention signé : tracé de la signature, nom du signataire, empreinte, compte qui enregistre la signature, texte et auteur du compte rendu, et leurs entrées du journal des chantiers, gardés ensemble',
@@ -223,12 +226,20 @@ export function lignesConservation(valeurs: ValeursConservation): LigneConservat
       source: 'Tables de paramétrage et fichiers référentiels liés à la facture : BOI-BIC-DECLA-30-10-20-40 § 230, 490 et 590',
       application: APPLICATION_APPLIQUEE,
     },
+    ...(remuneration.length ? [{
+      donnee: `Journal des paramètres et des droits : ${liste(remuneration.map(nomTypeProtege))}`,
+      duree: regleDix,
+      depart: 'Date de l’entrée',
+      nature: 'Commissions préparées pour la paie depuis Iris (arrêté des commissions) ; plancher non réglable',
+      source: 'Commissions versées depuis Iris : BOI-BIC-DECLA-30-10-20-40 § 230',
+      application: APPLICATION_APPLIQUEE,
+    }] : []),
     {
       donnee: `Journal des paramètres et des droits : autres entrées (${liste(autresTypes.map(nomTypeProtege))})`,
       duree: `${jours} (réglage de 1 à 90 jours ; 90 à l’installation)`,
       depart: 'Date de l’entrée',
-      nature: `Réglage de la société (valeur actuelle : ${jours}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`,
-      source: `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
+      nature: `Réglage de la société (valeur actuelle : ${jours}) ; classement de la fiche intervenant encore à confirmer`,
+      source: `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`,
       application: APPLICATION_APPLIQUEE,
     },
     {

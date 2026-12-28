@@ -7,7 +7,7 @@
 - La `Facture` actuelle reste le **seul document facturé**, avec ses montants figés, sa numérotation et ses avoirs. Règlements, banque et contrats s'y raccordent par des liens ; ils ne la réécrivent jamais.
 - Toute écriture d'argent est **immuable** : une erreur se corrige par une contre-écriture motivée et journalisée, jamais par une modification.
 - Une génération récurrente (échéances, visites) est **idempotente** : une clé unique empêche les doublons.
-- Les montants qui ouvrent une commission sont **figés au fait générateur**, avec la version du plan appliqué.
+- Les montants qui ouvrent une commission sont **figés à l'arrêté de leur mois de commission**, avec la version du plan appliqué (réponse de Nelson du 27-12-2026 à Q-I-4, « Arrêté, puis complément ou correction » ; sous-lot I-2b-1) : en principe le mois qui contient leur fait générateur ; une affaire jamais comptée dont le nouveau fait générateur, après un changement de ce réglage, tombe dans un mois arrêté l'est à l'arrêté du premier mois ouvert (règle 2 de #1080) ; une affaire tardive, avec son complément, à un arrêté suivant (I-2b-2).
 
 ## Contrats récurrents (lot (k), décisions A4)
 
@@ -72,7 +72,7 @@ Rapprocher ne modifie jamais une facture. Le prélèvement SEPA demanderait un `
 | paramètre général | fait générateur | commande, fin des travaux ou réception du paiement complet (A5 ; lecture retenue, à confirmer : remplace le réglage par plan du 14-10-2026) |
 | `PlanCommercial` | un plan et son barème | nom, barème propre, versions datées. **Implémenté** (#1081 : `PlanCommercial` et `VersionPlanCommercial`, barèmes standard et réduit, objectifs et primes ; date d'effet au plus tôt le lendemain depuis I-2a-1, réponse de Nelson du 27-12-2026 à Q-I-15) |
 | `AttributionPlan` (**implémenté**, `AttributionPlanCommercial`, #1081 ; un plan ou aucun) | plan d'un commercial | commercial, plan, date d'effet. Un changement prend effet à cette date, sans rétroactivité. Un commercial sans attribution n'a pas de commission. |
-| `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement |
+| `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement. **Implémenté pour les affaires** (sous-lot I-2b-1, `ArreteCommission`, `ReleveCommission`, `LigneArreteCommission` : figée à l'arrêté du mois, et non au fait générateur, cadrage d'I-2b, version 3) ; contrats et échéances avec I-4 |
 
 **Déjà en place pour le calcul** (implémenté, non validé pour mise en service) :
 - `Devis.commercialId`, commercial du devis, repris au chantier à la conversion (I-1c, [#1087](https://github.com/OrizonLab/iris/pull/1087)) ;

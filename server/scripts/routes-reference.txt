@@ -177,14 +177,14 @@ PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulem
 PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
 GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98e9e7bf7a4e
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
-DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#02765ef2c449
-PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#17229457e732
+DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1531d87366ab
+PATCH /api/users/:id/role requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#eb3f71964289
 PATCH /api/users/:id/responsable-hierarchique requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#87d521b99b81
-PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#d3d0367318d9
+PATCH /api/users/:id/est-commercial requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#48ba0adb353a
 PUT /api/users/:id/permissions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#aa7a7f3e5c06
 PATCH /api/users/:id/acces-finance requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#dad51a8aa964
-PATCH /api/users/:id/fin-contrat requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#3eeeed6c2da3
-PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#b12972e5ed02
+PATCH /api/users/:id/fin-contrat requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#28f6801990b0
+PATCH /api/users/:id/actif requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#52454b4cf911
 GET /api/commerciaux requireAuth#a7a161b93d66 > <anonymous>#f81bc61b6c55
 GET /api/conducteurs requireAuth#a7a161b93d66 > <anonymous>#e7d2350e8e82
 GET /api/intervenants requireAuth#a7a161b93d66 > <anonymous>#cce3361ae960
@@ -237,7 +237,7 @@ PATCH /api/heures/:id requireAuth#a7a161b93d66 > <anonymous>{permission="chantie
 DELETE /api/heures/:id requireAuth#a7a161b93d66 > <anonymous>{permission="chantiers:archive"}#c4dc4769916b > <anonymous>#032e7ff35057
 POST /api/heures/:id/restaurer requireAuth#a7a161b93d66 > <anonymous>{permission="chantiers:archive"}#c4dc4769916b > <anonymous>#372a3e1dc6a8
 PATCH /api/chantiers/:id/encaisse requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#81d6fc5dc048
-PUT /api/commerciaux/:id/prime-mensuelle requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#90830c91fba8
+PUT /api/commerciaux/:id/prime-mensuelle requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#8130ff4f492e
 GET /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#04ab9320b9ca
 GET /api/registry/companies requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9636734be755
 GET /api/admin/api-keys requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#35436e51748e
@@ -322,7 +322,7 @@ PUT /api/parametres/remuneration requireAuth#a7a161b93d66 > requireSuperAdmin#f8
 PUT /api/parametres requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#de19addf80c2
 GET /api/modules requireAuth#a7a161b93d66 > <anonymous>#c0c60a58ed90
 PUT /api/modules requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#1206679c159d
-GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#9e850ae0409c
+GET /api/journal-administration requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#979e1e890ead
 GET /api/journal-administration/export.csv requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#72c377372775
 PUT /api/journal-administration/conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#6bc7ec13a4db
 PUT /api/journal-administration/conservation-sans-lien requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>{champ="conservationSansLienComptableAns",max=5,min=1,refus="La durée de conservation des entrées sans lien comptable est un nombre entier d’années"}#bb06582eb509
@@ -338,8 +338,10 @@ GET /api/stats/intervenants requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c
 GET /api/stats/fournisseurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#2351afb0b53d
 GET /api/stats/types-chantiers requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#fd822165f6fc
 GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
-GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c003f4800e50
-GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#ea4b0483e6a5
+GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1e18c09d98b6
+GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#5593d804d5c7
+GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
+POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#ded8cf8342d5
 GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a05acaf58ee8
 GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#a89ee9a667bd
 POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#14320b56a36f

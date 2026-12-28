@@ -397,7 +397,12 @@ if (!TEST_DATABASE_URL) {
         WHERE table_schema = 'public' AND table_name = 'ParametresRemuneration' AND column_name IN ('commissionFaitGenerateur', 'commissionJourCoupure') ORDER BY column_name`)).rows;
       assert.deepEqual(colonnes.map((c) => [c.c, c.d, c.n, c.v]), [['commissionFaitGenerateur', 'text', 'YES', null], ['commissionJourCoupure', 'integer', 'YES', null]]);
       const declencheurs = (await sql.query(`SELECT tgrelid::regclass::text AS t, tgname AS n FROM pg_trigger WHERE tgrelid IN ('"VersionPlanCommercial"'::regclass, '"AttributionPlanCommercial"'::regclass) AND NOT tgisinternal ORDER BY 1, 2`)).rows;
-      assert.deepEqual(declencheurs.map((d) => [d.t, d.n]), [['"AttributionPlanCommercial"', 'AttributionPlanCommercial_garde'], ['"VersionPlanCommercial"', 'VersionPlanCommercial_garde']]);
+      // Sous-lot I-2b-1 (cadrage d'I-2b v3 § 2.6, M9 du contrôle d'I-2 ; migration 20261228120000_arretes_commissions) : les versions et
+      // les attributions, que les relevés arrêtés citent, ne se vident plus (BEFORE TRUNCATE ; commissions-arrete.test.mjs).
+      assert.deepEqual(declencheurs.map((d) => [d.t, d.n]), [
+        ['"AttributionPlanCommercial"', 'AttributionPlanCommercial_garde'], ['"AttributionPlanCommercial"', 'attribution_plan_commercial_sans_vidage'],
+        ['"VersionPlanCommercial"', 'VersionPlanCommercial_garde'], ['"VersionPlanCommercial"', 'version_plan_commercial_sans_vidage'],
+      ]);
       const contraintes = (await sql.query(`SELECT conname FROM pg_constraint WHERE conname IN ('ParametresRemuneration_commission_reglages_check', 'PlanCommercial_nom_check', 'VersionPlanCommercial_montants_check', 'VersionPlanCommercial_baremes_check')`)).rows.map((r) => r.conname);
       assert.deepEqual(trie(contraintes), trie(['ParametresRemuneration_commission_reglages_check', 'PlanCommercial_nom_check', 'VersionPlanCommercial_montants_check', 'VersionPlanCommercial_baremes_check']));
       const index = (await sql.query(`SELECT indexname FROM pg_indexes WHERE indexname IN ('PlanCommercial_nom_casse_key', 'VersionPlanCommercial_planId_dateEffet_key', 'AttributionPlanCommercial_commercialId_dateEffet_key')`)).rows.map((r) => r.indexname);

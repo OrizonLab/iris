@@ -77,6 +77,8 @@ test('le réglage de rentabilité des assistantes techniques se lit en clair dan
 test('les entrées de la connexion Microsoft (#264) se lisent en clair au journal d’administration', () => {
   assert.equal(ACTIONS_JOURNAL.LIAISON_MICROSOFT, 'Liaison Microsoft enregistrée');
   assert.equal(ACTIONS_JOURNAL.ADRESSE_MICROSOFT_CHANGEE, 'Changement d’adresse Microsoft détecté');
+  // Arrêté des commissions (I-2b-1) : libellé français, et non le code ARRETE.
+  assert.equal(ACTIONS_JOURNAL.ARRETE, 'Arrêté des commissions');
   assert.equal(CHAMPS_JOURNAL.email, 'Adresse e-mail');
   assert.equal(lisible('prenom.nom@exemple.test', 'email'), 'prenom.nom@exemple.test');
   assert.equal(ACTIONS_JOURNAL.DESACTIVATION, 'Désactivation');

@@ -5,8 +5,8 @@ import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { enVigueur, jourDe } from '../plansCommerciaux/metier';
 import { auCentime, commissionExacte, tranchesExactes } from './bareme';
-import { type AffaireDuMois, type FaitGenerateur, affairesDuMois } from './affaires';
-import { bornesMois } from './moisCommission';
+import { type AffaireDuMois, type AffaireTardive, type FaitGenerateur, affairesDuMois } from './affaires';
+import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisOuvert, statutMois } from './arretes';
 
 // ---------------------------------------------------------------------------
 // Calcul des commissions d'un mois, en lecture (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, versions 1 et 2). Réponses
@@ -29,19 +29,25 @@ import { bornesMois } from './moisCommission';
 //   somme des CA nets ; objectif de marge sur S + R, sans effet quand le fait générateur est la commande ; prime de suivi si le
 //   mois est marqué (PrimeMensuelleCommercial, même clé). Un objectif nul n'est jamais atteint d'office (comportement actuel).
 // - Montant dû : arrondi au centime, moitié vers le haut, du total exact du mois, primes comprises ; parts indicatives non
-//   arrondies (B1). Tous les mois sont recalculés à chaque lecture avec les réglages actuels : montants indicatifs, ni arrêtés
-//   ni versés en paie avant l'arrêté (I-2b). L'arrêté ne décide pas de la charge à payer, qui suit le fait générateur passé
-//   (avis de l'expert-comptable sur #1096, R-1096-2 : BOI-BIC-CHG-40-40-10, § 190).
+//   arrondies (B1). Un mois non arrêté est recalculé à chaque lecture avec les réglages actuels : montants indicatifs, ni
+//   arrêtés ni versés en paie. L'arrêté ne décide pas de la charge à payer, qui suit le fait générateur passé (avis de
+//   l'expert-comptable sur #1096, R-1096-2 : BOI-BIC-CHG-40-40-10, § 190).
+// - Mois arrêtés (I-2b-1, arretes.ts) : un mois arrêté se lit figé (releve.ts) ; un mois antérieur au premier arrêté est
+//   réputé arrêté, sans relevé ; le premier mois ouvert commence le lendemain du dernier jour arrêté ; une affaire figée ne
+//   compte plus ; une affaire tardive est listée au premier mois ouvert, sans montant (complément : I-2b-2).
+// - Montant par différence (R-1096-3, méthode de l'avis de l'expert-comptable sur #1096) : pour une affaire listée après la
+//   date de fin du contrat, avec une version applicable, total exact du mois recalculé avec l'affaire, moins le même sans elle.
 // ---------------------------------------------------------------------------
 
 export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
 export const AVERTISSEMENT_SANS_FAIT_GENERATEUR = 'Le fait générateur des commissions n’est pas réglé (Administration > Plans commerciaux) : aucune commission n’est calculée.';
 
 type Attribution = { planId: string | null; dateEffet: string };
-type Version = {
+export type Version = {
   id: string; planId: string; dateEffet: string; baremeStandard: Prisma.JsonValue; baremeReduit: Prisma.JsonValue;
   objectifCaMensuel: Prisma.Decimal; primeObjectifCa: Prisma.Decimal; objectifMargeMensuel: Prisma.Decimal; primeObjectifMarge: Prisma.Decimal; primeSuiviAdministratif: Prisma.Decimal;
 };
+type Comptee = { affaire: AffaireDuMois; version: Version };
 
 const nombre = (d: Prisma.Decimal) => d.toNumber();
 // Montant qui peut être masqué au commercial (base de nature marge, totaux qui en dépendent ; calculRoutes.ts).
@@ -58,32 +64,107 @@ function versionDuJour(attributions: readonly Attribution[], versionsParPlan: Re
   return enVigueur(versionsParPlan.get(attribution.planId) ?? [], jour);
 }
 
-export async function calculerCommissions(cle: string, options: { commercialId?: string } = {}) {
+// Calcul exact d'un commercial sur ses affaires comptées (pur) : barème du total, parts, objectifs et primes.
+export function calculerCompte(comptees: readonly Comptee[], versionObjectifs: Version | null, suiviMarque: boolean, faitGenerateur: FaitGenerateur) {
+  const S = comptees.filter((c) => !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
+  const R = comptees.filter((c) => c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
+  // Barème de chaque version appliqué au total du mois (Q-I-14), mémorisé par version.
+  const baremes = new Map<string, { standard: Prisma.Decimal; reduit: Prisma.Decimal }>();
+  for (const { version } of comptees) {
+    if (baremes.has(version.id)) continue;
+    baremes.set(version.id, { standard: commissionExacte(S, tranchesExactes(version.baremeStandard)), reduit: commissionExacte(R, tranchesExactes(version.baremeReduit)) });
+  }
+  // Poids de la répartition (R-1096-1) : somme des bases positives de chaque barème ; P ≥ S > 0 dès que S > 0.
+  const positives = (liste: readonly Comptee[], reduit: boolean) => liste.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0)).reduce((s, c) => s.plus(c.affaire.base), zero());
+  const Pstandard = positives(comptees, false), Preduit = positives(comptees, true);
+  const lignes = comptees.map(({ affaire, version }) => {
+    const total = affaire.baremeReduit ? R : S;
+    const poids = affaire.baremeReduit ? Preduit : Pstandard;
+    const bareme = baremes.get(version.id)!;
+    const part = total.gt(0) && affaire.base.gt(0) ? (affaire.baremeReduit ? bareme.reduit : bareme.standard).times(affaire.base).dividedBy(poids) : zero();
+    return { affaire, version, part };
+  });
+  // Total exact du barème (Q-I-14, B1, R-1096-1) : pour chaque barème, la somme des barème_v(total) × base de chaque affaire
+  // positive, divisée une seule fois par la somme des bases positives, en précision étendue, et non la somme des parts
+  // indicatives (voir Exact).
+  const totalBareme = (reduit: boolean, total: Prisma.Decimal, poids: Prisma.Decimal): Prisma.Decimal => {
+    if (!total.gt(0)) return new Exact(0);
+    return comptees.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0))
+      .reduce((s, c) => { const b = baremes.get(c.version.id)!; return s.plus(new Exact(reduit ? b.reduit : b.standard).times(c.affaire.base)); }, new Exact(0))
+      .dividedBy(poids);
+  };
+  const commission = totalBareme(false, S, Pstandard).plus(totalBareme(true, R, Preduit));
+  const parVersion = [...new Map(comptees.map((c) => [c.version.id, c.version])).values()].map((v) => {
+    const siennes = comptees.filter((c) => c.version.id === v.id);
+    const sv = siennes.filter((c) => !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
+    const rv = siennes.filter((c) => c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
+    return {
+      version: v, baseStandard: sv, baseReduite: rv, poidsStandard: positives(siennes, false), poidsReduit: positives(siennes, true),
+      bareme: baremes.get(v.id)!, part: lignes.filter((l) => l.version.id === v.id).reduce((s, l) => s.plus(l.part), zero()),
+    };
+  });
+  // Objectifs et primes : version du premier jour du mois (Q-I-20), sauf départ avant ce jour (M5).
+  const chiffreAffaires = comptees.reduce((s, c) => s.plus(c.affaire.chiffreAffaires), zero());
+  const marge = S.plus(R);
+  let primeObjectifCa = zero(), primeObjectifMarge = zero(), primeSuivi = zero();
+  let caAtteint = false, margeAtteinte = false;
+  if (versionObjectifs) {
+    const objCa = new Prisma.Decimal(versionObjectifs.objectifCaMensuel), objMarge = new Prisma.Decimal(versionObjectifs.objectifMargeMensuel);
+    caAtteint = objCa.gt(0) && chiffreAffaires.gte(objCa);
+    margeAtteinte = faitGenerateur !== 'COMMANDE' && objMarge.gt(0) && marge.gte(objMarge);
+    if (caAtteint) primeObjectifCa = new Prisma.Decimal(versionObjectifs.primeObjectifCa);
+    if (margeAtteinte) primeObjectifMarge = new Prisma.Decimal(versionObjectifs.primeObjectifMarge);
+    if (suiviMarque) primeSuivi = new Prisma.Decimal(versionObjectifs.primeSuiviAdministratif);
+  }
+  const totalExact = commission.plus(primeObjectifCa).plus(primeObjectifMarge).plus(primeSuivi);
+  return {
+    S, R, Pstandard, Preduit, lignes, commission, parVersion, chiffreAffaires,
+    objectifs: { version: versionObjectifs, caAtteint, primeObjectifCa, margeAtteinte, primeObjectifMarge, suiviMarque, primeSuivi },
+    totalExact, montantDu: auCentime(totalExact),
+  };
+}
+
+export type CompteExact = ReturnType<typeof calculerCompte>;
+export type SansMontant = { affaire: AffaireDuMois; motif: 'SANS_PLAN' | 'APRES_FIN_CONTRAT'; version: Version | null; difference: Prisma.Decimal | null };
+export type CommercialExact = {
+  compte: { id: string; name: string; actif: boolean; role: string };
+  finContrat: string | null;
+  exact: CompteExact;
+  sansMontant: SansMontant[];
+  tardives: AffaireTardive[];
+};
+
+// Calcul exact d'un mois non arrêté (ouvert ou à venir) : base de la lecture indicative et de l'arrêté (arreteRoutes.ts).
+// `reglages` : ceux que l'arrêté a lus sous verrou (arreteRoutes.ts), pour figer les bornes qu'il a contrôlées ; lus ici sinon.
+type ReglagesCommission = { commissionFaitGenerateur: string | null; commissionJourCoupure: number | null } | null;
+export async function calculerMoisExact(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string; reglages?: ReglagesCommission } = {}) {
   const [reglages, societe, parametres] = await Promise.all([
-    prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
+    options.reglages !== undefined ? options.reglages
+      : prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
     getCompanySettings(), getParametres(),
   ]);
   const faitGenerateur = (reglages?.commissionFaitGenerateur ?? null) as FaitGenerateur | null;
   const jourCoupure = reglages?.commissionJourCoupure ?? null;
   const fuseau = societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT;
-  const { premierJour, dernierJour } = bornesMois(cle, jourCoupure);
-  const entete = { mois: cle, premierJour, dernierJour, reglages: { faitGenerateur, jourCoupure }, indicatif: true, mention: MENTION_INDICATIVE };
-  if (!faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
+  const { premierJour, dernierJour } = bornesMoisOuvert(cle, jourCoupure, arretes);
+  const entete = { mois: cle, premierJour, dernierJour, reglages: { faitGenerateur, jourCoupure } };
+  if (!faitGenerateur) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
 
-  const affaires = await affairesDuMois({ cle, jourCoupure, faitGenerateur, fuseau, parametres, commercialId: options.commercialId });
+  const { affaires, tardives } = await affairesDuMois({
+    cle, faitGenerateur, fuseau, parametres, commercialId: options.commercialId,
+    moisDe: (jour) => moisDeLAffaire(jour, faitGenerateur, jourCoupure, arretes), listerTardives: cle === moisOuvert(arretes),
+  });
   // Comptes calculés (M3) : tout commercial d'une affaire du mois ou titulaire d'une attribution, actif ou non.
   const attributionsBrutes = await prisma.attributionPlanCommercial.findMany({
     where: options.commercialId ? { commercialId: options.commercialId } : {}, select: { commercialId: true, planId: true, dateEffet: true },
   });
-  const ids = [...new Set([...affaires.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId)])];
-  if (!ids.length) return { ...entete, avertissements: [], commerciaux: [] };
-  const [comptes, versionsBrutes, suivis, plans] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, actif: true, role: true, estCommercial: true, dateFinContrat: true }, orderBy: { name: 'asc' } }),
+  const ids = [...new Set([...affaires.map((a) => a.commercialId), ...tardives.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId)])];
+  if (!ids.length) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
+  const [comptes, versionsBrutes, suivis] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, actif: true, role: true, dateFinContrat: true }, orderBy: { name: 'asc' } }),
     prisma.versionPlanCommercial.findMany({ where: { planId: { in: [...new Set(attributionsBrutes.map((a) => a.planId).filter((p): p is string => !!p))] } } }),
     prisma.primeMensuelleCommercial.findMany({ where: { commercialId: { in: ids }, periode: cle, suiviAdministratif: true }, select: { commercialId: true } }),
-    prisma.planCommercial.findMany({ select: { id: true, nom: true } }),
   ]);
-  const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
   const versionsParPlan = new Map<string, Version[]>();
   for (const v of versionsBrutes) {
     const liste = versionsParPlan.get(v.planId) ?? [];
@@ -97,96 +178,71 @@ export async function calculerCommissions(cle: string, options: { commercialId?:
     attributionsParCompte.set(a.commercialId, liste);
   }
   const marques = new Set(suivis.map((s) => s.commercialId));
-  const versionLue = (v: Version) => ({ id: v.id, dateEffet: v.dateEffet, plan: { id: v.planId, nom: nomPlan.get(v.planId) ?? '' } });
 
-  const commerciaux = comptes.map((compte) => {
+  const commerciaux: CommercialExact[] = comptes.map((compte) => {
     const attributions = attributionsParCompte.get(compte.id) ?? [];
     const finContrat = compte.dateFinContrat ? jourDe(compte.dateFinContrat) : null;
-    const sesAffaires = affaires.filter((a) => a.commercialId === compte.id);
-    const comptees: Array<{ affaire: AffaireDuMois; version: Version }> = [];
-    const sansMontant: Array<{ affaire: AffaireDuMois; motif: 'SANS_PLAN' | 'APRES_FIN_CONTRAT' }> = [];
-    for (const affaire of sesAffaires) {
-      if (finContrat && affaire.jourFaitGenerateur > finContrat) { sansMontant.push({ affaire, motif: 'APRES_FIN_CONTRAT' }); continue; }
+    const comptees: Comptee[] = [];
+    const sansMontant: SansMontant[] = [];
+    for (const affaire of affaires.filter((a) => a.commercialId === compte.id)) {
       const version = versionDuJour(attributions, versionsParPlan, affaire.jourPlan) ?? versionDuJour(attributions, versionsParPlan, affaire.jourFaitGenerateur);
-      if (!version) sansMontant.push({ affaire, motif: 'SANS_PLAN' });
+      if (finContrat && affaire.jourFaitGenerateur > finContrat) sansMontant.push({ affaire, motif: 'APRES_FIN_CONTRAT', version, difference: null });
+      else if (!version) sansMontant.push({ affaire, motif: 'SANS_PLAN', version: null, difference: null });
       else comptees.push({ affaire, version });
     }
-    const S = comptees.filter((c) => !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
-    const R = comptees.filter((c) => c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
-    // Barème de chaque version appliqué au total du mois (Q-I-14), mémorisé par version.
-    const baremes = new Map<string, { standard: Prisma.Decimal; reduit: Prisma.Decimal }>();
-    for (const { version } of comptees) {
-      if (baremes.has(version.id)) continue;
-      baremes.set(version.id, { standard: commissionExacte(S, tranchesExactes(version.baremeStandard)), reduit: commissionExacte(R, tranchesExactes(version.baremeReduit)) });
-    }
-    // Poids de la répartition (R-1096-1) : somme des bases positives de chaque barème ; P ≥ S > 0 dès que S > 0.
-    const positives = (reduit: boolean) => comptees.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0)).reduce((s, c) => s.plus(c.affaire.base), zero());
-    const Pstandard = positives(false), Preduit = positives(true);
-    const lignes = comptees.map(({ affaire, version }) => {
-      const total = affaire.baremeReduit ? R : S;
-      const poids = affaire.baremeReduit ? Preduit : Pstandard;
-      const bareme = baremes.get(version.id)!;
-      const part = total.gt(0) && affaire.base.gt(0) ? (affaire.baremeReduit ? bareme.reduit : bareme.standard).times(affaire.base).dividedBy(poids) : zero();
-      return { affaire, version, part };
-    });
-    // Total exact du barème (Q-I-14, B1, R-1096-1) : pour chaque barème, la somme des barème_v(total) × base de chaque affaire
-    // positive, divisée une seule fois par la somme des bases positives, en précision étendue, et non la somme des parts
-    // indicatives (voir Exact).
-    const totalBareme = (reduit: boolean, total: Prisma.Decimal, poids: Prisma.Decimal): Prisma.Decimal => {
-      if (!total.gt(0)) return new Exact(0);
-      return comptees.filter((c) => c.affaire.baremeReduit === reduit && c.affaire.base.gt(0))
-        .reduce((s, c) => { const b = baremes.get(c.version.id)!; return s.plus(new Exact(reduit ? b.reduit : b.standard).times(c.affaire.base)); }, new Exact(0))
-        .dividedBy(poids);
-    };
-    const commission = totalBareme(false, S, Pstandard).plus(totalBareme(true, R, Preduit));
-    const parVersion = [...new Map(comptees.map((c) => [c.version.id, c.version])).values()].map((v) => {
-      const sv = comptees.filter((c) => c.version.id === v.id && !c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
-      const rv = comptees.filter((c) => c.version.id === v.id && c.affaire.baremeReduit).reduce((s, c) => s.plus(c.affaire.base), zero());
-      const b = baremes.get(v.id)!;
-      return {
-        version: versionLue(v), baseStandard: masquable(sv), baseReduite: masquable(rv),
-        baremeStandardDuTotal: nombre(b.standard), baremeReduitDuTotal: nombre(b.reduit),
-        part: nombre(lignes.filter((l) => l.version.id === v.id).reduce((s, l) => s.plus(l.part), zero())),
-      };
-    });
-
-    // Objectifs et primes : version du premier jour du mois (Q-I-20), sauf départ avant ce jour (M5).
     const versionObjectifs = finContrat && premierJour > finContrat ? null : versionDuJour(attributions, versionsParPlan, premierJour);
-    const chiffreAffaires = comptees.reduce((s, c) => s.plus(c.affaire.chiffreAffaires), zero());
-    const marge = S.plus(R);
-    let primeObjectifCa = zero(), primeObjectifMarge = zero(), primeSuivi = zero();
-    let caAtteint = false, margeAtteinte = false;
-    if (versionObjectifs) {
-      const objCa = new Prisma.Decimal(versionObjectifs.objectifCaMensuel), objMarge = new Prisma.Decimal(versionObjectifs.objectifMargeMensuel);
-      caAtteint = objCa.gt(0) && chiffreAffaires.gte(objCa);
-      margeAtteinte = faitGenerateur !== 'COMMANDE' && objMarge.gt(0) && marge.gte(objMarge);
-      if (caAtteint) primeObjectifCa = new Prisma.Decimal(versionObjectifs.primeObjectifCa);
-      if (margeAtteinte) primeObjectifMarge = new Prisma.Decimal(versionObjectifs.primeObjectifMarge);
-      if (marques.has(compte.id)) primeSuivi = new Prisma.Decimal(versionObjectifs.primeSuiviAdministratif);
+    const exact = calculerCompte(comptees, versionObjectifs, marques.has(compte.id), faitGenerateur);
+    for (const s of sansMontant) {
+      if (s.motif === 'APRES_FIN_CONTRAT' && s.version) {
+        s.difference = calculerCompte([...comptees, { affaire: s.affaire, version: s.version }], versionObjectifs, marques.has(compte.id), faitGenerateur).totalExact.minus(exact.totalExact);
+      }
     }
-    const totalExact = commission.plus(primeObjectifCa).plus(primeObjectifMarge).plus(primeSuivi);
+    return { compte, finContrat, exact, sansMontant, tardives: tardives.filter((t) => t.commercialId === compte.id) };
+  });
+  return { ...entete, faitGenerateur, commerciaux };
+}
+
+const versionLue = (v: Version, nomPlan: ReadonlyMap<string, string>) => ({ id: v.id, dateEffet: v.dateEffet, plan: { id: v.planId, nom: nomPlan.get(v.planId) ?? '' } });
+
+// Lecture indicative d'un mois (route GET /api/commissions) ; un mois arrêté se lit par lireReleveArrete (releve.ts).
+export async function calculerCommissions(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string } = {}) {
+  if (statutMois(cle, arretes) === 'REPUTE_ARRETE') {
+    return { mois: cle, statut: 'REPUTE_ARRETE' as const, indicatif: false, mention: MENTION_REPUTE_ARRETE, avertissements: [] as string[], commerciaux: [] };
+  }
+  const mois = await calculerMoisExact(cle, arretes, options);
+  const entete = { mois: cle, premierJour: mois.premierJour, dernierJour: mois.dernierJour, reglages: mois.reglages, statut: 'OUVERT' as const, indicatif: true, mention: MENTION_INDICATIVE };
+  if (!mois.faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
+  const plans = await prisma.planCommercial.findMany({ select: { id: true, nom: true } });
+  const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
+  const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives }) => {
     const ligneAffaire = (a: AffaireDuMois) => ({
       chantierId: a.chantierId, chantier: a.chantier, devis: a.devis, faitGenerateur: a.faitGenerateur, jourFaitGenerateur: a.jourFaitGenerateur,
       jourPlan: a.jourPlan, nature: a.nature, base: masquable(a.base), avoirsPartielsHt: nombre(a.avoirsPartielsHt), chiffreAffaires: nombre(a.chiffreAffaires),
-      bareme: a.baremeReduit ? 'REDUIT' as const : 'STANDARD' as const,
+      bareme: a.baremeReduit ? 'REDUIT' as const : 'STANDARD' as const, detailBase: a.detail as typeof a.detail | null,
     });
+    const o = exact.objectifs;
     return {
       commercial: { id: compte.id, name: compte.name, actif: compte.actif },
       superAdmin: compte.role === 'SUPERADMIN',
       dateFinContrat: finContrat,
-      lignes: lignes.map((l) => ({ ...ligneAffaire(l.affaire), version: versionLue(l.version), montantIndicatif: nombre(l.part) })),
-      sansMontant: sansMontant.map((s) => ({ ...ligneAffaire(s.affaire), motif: s.motif })),
-      totaux: { baseStandard: masquable(S), baseReduite: masquable(R), chiffreAffaires: nombre(chiffreAffaires) },
-      versions: parVersion,
+      lignes: exact.lignes.map((l) => ({ ...ligneAffaire(l.affaire), version: versionLue(l.version, nomPlan), montantIndicatif: nombre(l.part) })),
+      sansMontant: sansMontant.map((s) => ({ ...ligneAffaire(s.affaire), motif: s.motif, montantParDifference: s.difference ? nombre(s.difference) : null })),
+      tardives,
+      totaux: { baseStandard: masquable(exact.S), baseReduite: masquable(exact.R), chiffreAffaires: nombre(exact.chiffreAffaires), poidsStandard: masquable(exact.Pstandard), poidsReduit: masquable(exact.Preduit) },
+      versions: exact.parVersion.map((v) => ({
+        version: versionLue(v.version, nomPlan), baseStandard: masquable(v.baseStandard), baseReduite: masquable(v.baseReduite),
+        poidsStandard: masquable(v.poidsStandard), poidsReduit: masquable(v.poidsReduit),
+        baremeStandardDuTotal: nombre(v.bareme.standard), baremeReduitDuTotal: nombre(v.bareme.reduit), part: nombre(v.part),
+      })),
       objectifs: {
-        version: versionObjectifs ? versionLue(versionObjectifs) : null,
-        objectifCaMensuel: versionObjectifs ? nombre(new Prisma.Decimal(versionObjectifs.objectifCaMensuel)) : null, caAtteint, primeObjectifCa: nombre(primeObjectifCa),
-        objectifMargeMensuel: versionObjectifs ? nombre(new Prisma.Decimal(versionObjectifs.objectifMargeMensuel)) : null, margeAtteinte, primeObjectifMarge: nombre(primeObjectifMarge),
-        suiviAdministratif: marques.has(compte.id), primeSuiviAdministratif: nombre(primeSuivi),
+        version: o.version ? versionLue(o.version, nomPlan) : null,
+        objectifCaMensuel: o.version ? nombre(new Prisma.Decimal(o.version.objectifCaMensuel)) : null, caAtteint: o.caAtteint, primeObjectifCa: nombre(o.primeObjectifCa),
+        objectifMargeMensuel: o.version ? nombre(new Prisma.Decimal(o.version.objectifMargeMensuel)) : null, margeAtteinte: o.margeAtteinte, primeObjectifMarge: nombre(o.primeObjectifMarge),
+        suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: nombre(o.primeSuivi),
       },
-      commission: nombre(commission),
-      montantDu: nombre(auCentime(totalExact)),
+      commission: nombre(exact.commission),
+      montantDu: nombre(exact.montantDu),
     };
   });
-  return { ...entete, avertissements: [], commerciaux };
+  return { ...entete, avertissements: [] as string[], commerciaux };
 }

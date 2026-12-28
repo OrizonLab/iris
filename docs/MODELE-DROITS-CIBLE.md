@@ -123,7 +123,7 @@ Une permission = **un domaine et une action**, écrite en langage clair. Une seu
 | | `roles.gerer` | Créer, modifier, dupliquer, renommer et supprimer des rôles |
 | Paramètres | `parametres.metier` | Paramètres métier (marge, acompte, alertes) |
 | | `remuneration.consulter` | Consulter les règles de rémunération |
-| | `remuneration.modifier` | Modifier les règles de rémunération |
+| | `remuneration.modifier` | Modifier les règles de rémunération et arrêter les commissions (sous-lot I-2b-1) |
 | | `societe.modifier` | Modifier l'identité de la société et son exercice comptable (exercice rattaché à cette permission depuis le lot « Date de clôture de l'exercice », 12-12-2026 : choix par défaut, à confirmer ; aujourd'hui, super administrateur seul) |
 | | `modules.gerer` | Activer ou désactiver des modules |
 | | `cles.gerer` | Gérer les clés d'intégration |

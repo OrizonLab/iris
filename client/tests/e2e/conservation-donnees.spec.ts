@@ -62,13 +62,21 @@ import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 // reconduction, plancher de la règle des dix ans lue de l'API), choix par défaut, à confirmer ; pas encore appliquée. Textes :
 // ceux du commit du code (a3123f58).
 //
+// Sous-lot I-2b-1 (arrêté des commissions ; cadrage d'I-2b, version 3, § 4, #1080, commentaire 8145394636 ; QN-C6 A du 18-12-2026 et
+// réserve R-C6) : dix-neuf lignes ; une ligne de la rémunération des commerciaux (rémunération commerciale, prime mensuelle d'un
+// commercial), seizième, entre les référentiels de facturation et les autres entrées du journal des paramètres et des droits, qui
+// ne la nomment plus : règle des dix ans lue de l'API, appliquée ; liste des types lue de l'API (typesRemuneration). Textes : ceux
+// du commit du code (8f655a9b), sauf la source de la nouvelle ligne, attendue sans la parenthèse qui cite l'avis de
+// l'expert-comptable et la réserve R-C6 (codesAffiches et la garde du circuit de tests/conservationDonnees.test.ts l'interdisent ;
+// correctif proposé, à confirmer).
+//
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre.
 // Il efface les dates de l'exercice avant et après chaque parcours qui en saisit un (aucune clôture n'y devient passée), comme
 // exercice-comptable.spec.ts et archives-catalogue.spec.ts, et rend aux deux durées leur valeur d'avant.
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const entete = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-type Valeurs = { conservationJours: number; conservationSansLienComptableAns: number; conservationReferentielsAns: number; conservationComptesRendusSupplementAns: number; typesReferentielsFacturation: string[] };
+type Valeurs = { conservationJours: number; conservationSansLienComptableAns: number; conservationReferentielsAns: number; conservationComptesRendusSupplementAns: number; typesReferentielsFacturation: string[]; typesRemuneration?: string[] };
 
 // --- Textes attendus (B3 ; mêmes textes que tests/conservationDonnees.test.ts, corrigés après l'audit des droits de la PR 958,
 // C-1, et la relecture de l'expert-comptable du 19-12-2026 : réserve RT-958-1 et corrections) ---
@@ -89,6 +97,8 @@ const GEL = 'Appliqué : la purge ne supprime aucune de ces données d’un clie
 const RATTACHEMENTS = 'par l’intervention ou une intervention de sa chaîne de suites, son chantier ou le chantier ouvert par le même devis, ou son contrat de maintenance (y compris les échéances d’un contrat récurrent auquel ce contrat est ou a été rattaché, toutes périodes du contrat confondues)';
 const LEGALE = 'Règle légale, non réglable';
 const PROTEGES_INSTALLATION = ['SOCIETE', 'PARAMETRES', 'MAIN_OEUVRE', 'CONSERVATION_JOURNAL'];
+// Sous-lot I-2b-1 : types de la rémunération des commerciaux que rend l'API à l'installation (TYPES_JOURNAL_REMUNERATION).
+const REMUNERATION_INSTALLATION = ['REMUNERATION', 'PRIME_COMMERCIAL'];
 // Noms des types du journal des paramètres et des droits (lib/conservationJournal.ts), et leur ordre dans la liste du filtre.
 const NOMS_TYPES: Record<string, string> = {
   COMPTE: 'droits d’un compte', PARAMETRES: 'paramètres', MODULES: 'modules', REMUNERATION: 'rémunération commerciale',
@@ -107,7 +117,8 @@ const jours = (n: number) => `${n} ${n === 1 ? 'jour' : 'jours'}`;
 const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 const enFrancais = (noms: string[]) => (noms.length <= 1 ? noms.join('') : `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}`);
 
-// Dix-sept lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md).
+// Lignes attendues pour les valeurs que l'écran a reçues (ordre de docs/CONSERVATION-DONNEES.md) : dix-neuf depuis le sous-lot
+// I-2b-1, dix-huit si l'API ne rend aucun type de la rémunération.
 function lignesAttendues(v: Valeurs): string[][] {
   const dix = ans(v.conservationReferentielsAns);
   const regleDix = `${majuscule(dix)} (règle des ${dix})`;
@@ -116,7 +127,9 @@ function lignesAttendues(v: Valeurs): string[][] {
   const comptes = v.conservationSansLienComptableAns === 1 ? 'compté' : 'comptés';
   const j = jours(v.conservationJours);
   // Lot QN-964-1 : le gel en cas de litige n'est plus parmi les autres entrées (il suit les données sans lien comptable).
-  const autres = Object.keys(NOMS_TYPES).filter((type) => !v.typesReferentielsFacturation.includes(type) && type !== 'GEL_CONSERVATION');
+  // Sous-lot I-2b-1 : les types de la rémunération que rend l'API non plus (ligne à eux).
+  const remuneration = v.typesRemuneration ?? [];
+  const autres = Object.keys(NOMS_TYPES).filter((type) => !v.typesReferentielsFacturation.includes(type) && !remuneration.includes(type) && type !== 'GEL_CONSERVATION');
   const supplement = v.conservationComptesRendusSupplementAns;
   // Lot C-b : même durée pour les comptes rendus signé et non signé.
   const dureeComptesRendus = supplement > 0 ? `${regleDix}, plus ${ans(supplement)} de durée supplémentaire réglée` : `${regleDix} ; aucune durée supplémentaire réglée`;
@@ -153,7 +166,10 @@ function lignesAttendues(v: Valeurs): string[][] {
     ['Désactivations et réactivations de fiches clients ; passages de la génération des visites ; entrées d’un gel en cas de litige du journal des paramètres et des droits (pose, motif, levée), jamais supprimées tant que le client est gelé', `${majuscule(sansLien)} (réglage de un à cinq ans ; cinq ans à l’installation), ${comptes} depuis le 31-12 de l’année de l’entrée`, 'Date de l’entrée ; jour du passage pour la génération des visites', `Réglage de la société (valeur actuelle : ${sansLien})`, 'Aucune durée légale. Cinq ans : contrats et correspondance commerciale (fiche F10029 de Service Public Entreprendre, qui renvoie à C. com. art. L110-1 à L110-4 et C. civ. art. 2224). Un ou trois ans : recommandations de la CNIL sur la journalisation. Entrées d’un gel : la société doit pouvoir démontrer qu’elle a gardé puis supprimé des données pour un litige (règlement général sur la protection des données, art. 5, 2)', APPLIQUEE],
     ['Journal des chantiers : toute autre entrée', 'Sans limite', '—', 'Règle de prudence, fixée dans le code', 'Aucun texte : entrée non classée, gardée par prudence', JAMAIS],
     [`Journal des paramètres et des droits : ${enFrancais(v.typesReferentielsFacturation.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', LEGALE, 'Tables de paramétrage et fichiers référentiels liés à la facture : BOI-BIC-DECLA-30-10-20-40 § 230, 490 et 590', APPLIQUEE],
-    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant, de la rémunération commerciale et de la prime mensuelle encore à confirmer`, `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant, rémunération commerciale et prime mensuelle : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris ou verse des commissions depuis Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
+    // Sous-lot I-2b-1 : rémunération des commerciaux, règle des dix ans lue de l'API, appliquée. Lectures écartées : la ligne
+    // absente (types laissés parmi les autres entrées, 90 jours) ; « dix ans » écrit en dur quand l'API rend une autre durée (N3).
+    ...(remuneration.length ? [[`Journal des paramètres et des droits : ${enFrancais(remuneration.map((t) => NOMS_TYPES[t]))}`, regleDix, 'Date de l’entrée', 'Commissions préparées pour la paie depuis Iris (arrêté des commissions) ; plancher non réglable', 'Commissions versées depuis Iris : BOI-BIC-DECLA-30-10-20-40 § 230', APPLIQUEE]] : []),
+    [`Journal des paramètres et des droits : autres entrées (${enFrancais(autres.map((t) => NOMS_TYPES[t]))})`, `${j} (réglage de 1 à 90 jours ; 90 à l’installation)`, 'Date de l’entrée', `Réglage de la société (valeur actuelle : ${j}) ; classement de la fiche intervenant encore à confirmer`, `Comptes, droits, modules, clés d’intégration et partage du planning : aucune durée légale ; la CNIL recommande de six mois à un an pour la traçabilité des actions des utilisateurs, au-dessus du plafond de 90 jours (à faire valider). Fiche intervenant : ${dix} si la société valorise ses travaux en cours avec les coûts d’Iris (BOI-BIC-DECLA-30-10-20-40 § 230), à confirmer`, APPLIQUEE],
     ['Signature d’un devis : nom saisi du signataire, empreinte, compte qui l’enregistre, identité de l’émetteur et nom et adresse du client recopiés à la signature', `${regleDix} pour un devis qui a conduit à une facture (à confirmer) ; sans facture, à fixer avec la qualification`, 'À confirmer avec la qualification ; pour un devis conclu par voie électronique avec un consommateur, à partir de 120 € : livraison ou prestation', 'Règle légale, qualification à confirmer par un juriste', 'BOI-TVA-DECLA-30-20-30-20 § 70 ; C. consom. art. L213-1, D213-1 et D213-2 ; fiche F10029 de Service Public Entreprendre', A_VENIR],
     ['Gel en cas de litige : données d’un client gelé que la purge supprimerait (comptes rendus et leurs signatures, entrées du journal des chantiers et du journal des factures, envois, transmissions notées hors d’Iris)', 'Aucune suppression tant que le gel n’est pas levé ; à la levée, chaque donnée retrouve son échéance, sans délai ajouté : celles dont l’échéance est passée sont supprimées aussitôt', 'Pose du gel par le super administrateur, dans l’onglet « Journal »', 'Choix de la société : gel posé et levé à la main par le super administrateur, journalisé (pose et levée gardées comme les données sans lien comptable, et tant que le client est gelé)', 'Règlement général sur la protection des données, art. 17, 3, e (constatation, exercice ou défense de droits en justice)', GEL],
   ];
@@ -170,7 +186,9 @@ const RANG_CONFIRMATIONS_RESILIATION = 7;
 const RANG_INTERVENTIONS = 11;
 const RANG_SANS_LIEN = 12;
 const RANG_REFERENTIELS = 14;
-const RANG_AUTRES_TYPES = 15;
+// Sous-lot I-2b-1 : la ligne de la rémunération des commerciaux, seizième, décale d'un rang les lignes qui la suivent.
+const RANG_REMUNERATION = 15;
+const RANG_AUTRES_TYPES = 16;
 
 // --- Appels ---
 async function lireJournal(request: APIRequestContext, token: string) {
@@ -268,7 +286,7 @@ async function verifierOnglet(page: Page, quoi: string, v: Valeurs) {
   await expect(vue.getByText(REGLAGES, { exact: true }), quoi).toBeVisible();
   await expect(vue.getByText(JURISTE, { exact: true }), quoi).toBeVisible();
   await expect(tableau(page).getByRole('columnheader'), quoi).toHaveText(COLONNES);
-  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(18);
+  await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(19);
   expect(await lignesAffichees(page), quoi).toEqual(lignesAttendues(v));
   // En lecture seule (C1 : les réglages restent dans l'onglet « Journal ») : aucun champ, aucun bouton, aucun formulaire.
   await expect(vue.locator('input, select, textarea, button, form'), quoi).toHaveCount(0);
@@ -286,11 +304,12 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // actuelle (90 jours et 5 ans à l'installation) ; les données encore conservées sans limite ». Lectures écartées : un onglet
   // réservé au super administrateur (comme le réglage), ou fermé au directeur ; un tableau partiel ; un champ de réglage dans
   // l'onglet ; une écriture envoyée au serveur par la simple consultation ; une valeur de réglage autre que celle de l'API.
-  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : dix-huit lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
+  test('l’administrateur, le directeur et le super administrateur ouvrent l’onglet « Conservation », juste après « Journal » : dix-neuf lignes, valeurs des réglages lues de l’API, règle des dix ans, renvoi vers « Journal », phrase du juriste, sans champ ni écriture', async ({ connexion, request, session }) => {
     const valeurs = await lireJournal(request, session.token);
     // Témoin : durée légale et types protégés de l'API à l'installation (sources du serveur).
     expect(valeurs.conservationReferentielsAns).toBe(10);
     expect(valeurs.typesReferentielsFacturation).toEqual(PROTEGES_INSTALLATION);
+    expect(valeurs.typesRemuneration).toEqual(REMUNERATION_INSTALLATION);
     const administrateur = await creerCompte(request, session.token, 'ADMIN', 'ad');
     const directeur = await creerCompte(request, session.token, 'DIRECTEUR', 'dir');
     for (const [quoi, compte] of [['super administrateur', 'SA'], ['administrateur', administrateur], ['directeur', directeur]] as const) {
@@ -333,7 +352,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
   // lignes 1 et 2 (lecture écartée : la ligne du compte rendu non signé restée « Sans limite »).
   test('les durées et la liste des types protégés affichées sont celles que rend l’API, et non des valeurs écrites dans l’écran ; un an s’écrit au singulier, « compté » (N3)', async ({ allerSurPageAdmin, page }) => {
     const servies: Valeurs[] = [];
-    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'] };
+    const modifiees: Valeurs = { conservationJours: 37, conservationSansLienComptableAns: 1, conservationReferentielsAns: 7, conservationComptesRendusSupplementAns: 3, typesReferentielsFacturation: ['CONSERVATION_JOURNAL', 'SOCIETE'], typesRemuneration: ['PRIME_COMMERCIAL', 'REMUNERATION'] };
     await page.route((url) => url.pathname === '/api/journal-administration', async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
       const reponse = await route.fetch();
@@ -349,8 +368,11 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       expect(corps.conservationReferentielsAns).toBe(10);
       expect(corps.typesReferentielsFacturation).toEqual(PROTEGES_INSTALLATION);
       expect(corps.conservationComptesRendusSupplementAns).toBe(0);
+      expect(corps.typesRemuneration).toEqual(REMUNERATION_INSTALLATION);
     }
     await verifierOnglet(vue, 'valeurs modifiées', modifiees);
+    // Sous-lot I-2b-1 : la liste des types de la rémunération vient de l'API (autre ordre que celui du serveur).
+    expect((await lignesAffichees(vue))[RANG_REMUNERATION][0]).toBe('Journal des paramètres et des droits : prime mensuelle d’un commercial et rémunération commerciale');
     const lignes = await lignesAffichees(vue);
     expect(lignes[RANG_COMPTE_RENDU_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
     expect(lignes[RANG_COMPTE_RENDU_NON_SIGNE][1]).toBe('Sept ans (règle des sept ans), plus trois ans de durée supplémentaire réglée');
@@ -361,7 +383,9 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     expect(lignes[RANG_SANS_LIEN][1]).toBe('Un an (réglage de un à cinq ans ; cinq ans à l’installation), compté depuis le 31-12 de l’année de l’entrée');
     expect(lignes[RANG_SANS_LIEN][3]).toBe('Réglage de la société (valeur actuelle : un an)');
     expect(lignes[RANG_INTERVENTIONS][1]).toContain('; sinon, celle des données sans lien comptable (un an, compté depuis le 31-12 de l’année). Entrées d’un compte rendu et de sa signature');
-    expect(lignes[RANG_AUTRES_TYPES][4]).toContain('Fiche intervenant, rémunération commerciale et prime mensuelle : sept ans si la société');
+    expect(lignes[RANG_AUTRES_TYPES][4]).toContain('Fiche intervenant : sept ans si la société');
+    // Sous-lot I-2b-1 : la règle des dix ans de la rémunération des commerciaux vient aussi de l'API.
+    expect(lignes[RANG_REMUNERATION][1]).toBe('Sept ans (règle des sept ans)');
     // Lot K-3b-2 (décision de Nelson du 23-12-2026, « Fin du contrat plus 5 ans ») : le plancher suit la règle lue de l'API (sept
     // ans) ; la cinquième année est la décision, et non le réglage des données sans lien comptable (un an ici).
     expect(lignes[RANG_INFORMATIONS_RECONDUCTION][1]).toBe('Jusqu’au 31-12 de la cinquième année qui suit la fin du contrat, et au moins sept ans après l’envoi ou son annulation ; jamais pendant un gel');
@@ -385,7 +409,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
         expect((await exercices.json() as { renseigne: boolean }).renseigne, quoi).toBe(false);
         const note = onglet(page).getByRole('note');
         await expect(note, quoi).toHaveText(AVERTISSEMENT);
-        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(18);
+        await expect(tableau(page).getByRole('rowheader'), quoi).toHaveCount(19);
       }
 
       const T = await aujourdhuiSociete(request, session.token);
@@ -397,7 +421,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       await page.goto('/admin', { waitUntil: 'networkidle' });
       let lecture = await ouvrirConservation(page);
       expect((await lecture.exercices.json() as { renseigne: boolean }).renseigne).toBe(true);
-      await expect(tableau(page).getByRole('rowheader')).toHaveCount(18);
+      await expect(tableau(page).getByRole('rowheader')).toHaveCount(19);
       await laisserRendre(page);
       await expect(onglet(page).getByRole('note')).toHaveCount(0);
       await expect(page.getByText(AVERTISSEMENT)).toHaveCount(0);
@@ -426,7 +450,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
       const { exercices } = await ouvrirConservation(vue);
       expect(exercices.status()).toBe(500);
       expect(refusees).toBeGreaterThan(0);
-      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(18);
+      await expect(tableau(vue).getByRole('rowheader')).toHaveCount(19);
       await laisserRendre(vue);
       await expect(onglet(vue).getByRole('note')).toHaveCount(0);
       await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
@@ -557,7 +581,7 @@ test.describe('Administration, onglet « Conservation » (en lecture)', () => {
     await page.unroute(lectureJournal);
     await vue.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await ouvrirConservation(vue);
-    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(18);
+    await expect(tableau(vue).getByRole('rowheader')).toHaveCount(19);
     await expect(onglet(vue).getByRole('alert')).toHaveCount(0);
   });
 });

@@ -87,6 +87,36 @@ test('l’en-tête du journal annonce la durée réglée et les quatre types pro
   assert.equal(texteConservationJournal(45, ['MAIN_OEUVRE'], 10, 5), phrase(45, 'mains d’œuvre', 'dix ans'));
 });
 
+// Sous-lot I-2b-1 (arrêté des commissions ; cadrage d'I-2b, version 3, § 4 : « Journal REMUNERATION et PRIME_COMMERCIAL : dix ans,
+// règle (d) » ; R-C6) : l'en-tête nomme les types de la rémunération des commerciaux que rend l'API (typesRemuneration, cinquième
+// argument), gardés comme les référentiels de facturation : dix ans comptés depuis la plus tardive du 31-12 de leur année et de la
+// clôture de l'exercice, jamais supprimés sans exercice connu. Texte exact non fixé par le cadrage : le test en vérifie le sens,
+// et non les mots. La phrase qui les nomme doit suivre celle des référentiels, avant celle du gel : placée après celle du gel, son
+// « de même » renvoie à la règle du gel (durée des données sans lien comptable, cinq ans ici, et tant que le client est gelé), ce
+// qui est inexact. Valeurs : sept ans pour les référentiels et trois ans pour le gel, pour que les deux règles diffèrent. Lectures
+// écartées : la rémunération absente de l'en-tête ; ses types nommés par leur code ; la phrase rattachée à la règle du gel ; la
+// phrase des référentiels ou celle du gel modifiées ; un en-tête changé quand l'API ne rend aucun type de la rémunération.
+test('l’en-tête nomme les types de la rémunération des commerciaux reçus de l’API, rattachés à la règle des référentiels de facturation et non à celle du gel ; sans type reçu, l’en-tête est inchangé (I-2b-1)', () => {
+  const remuneration = ['REMUNERATION', 'PRIME_COMMERCIAL'];
+  const noms = 'identité et exercice comptable de la société, paramètres, mains d’œuvre, conservation du journal';
+  const texte = texteConservationJournal(60, PROTEGES, 7, 3, remuneration);
+  const referentiels = `Les entrées sont conservées 60 jours, sauf celles qui tracent un référentiel de facturation (${noms}), conservées sept ans ${DEPART} (obligation fiscale) ; ${SANS_EXERCICE}`;
+  const gel = phraseGel('trois ans');
+  assert.ok(texte.startsWith(referentiels), `phrase des référentiels inchangée, en tête :\n${texte}`);
+  assert.ok(texte.includes(gel), `phrase du gel inchangée :\n${texte}`);
+  assert.ok(texte.includes('rémunération commerciale, prime mensuelle d’un commercial'), `types de la rémunération nommés dans l’ordre reçu :\n${texte}`);
+  assert.doesNotMatch(texte, /REMUNERATION|PRIME_COMMERCIAL/, 'aucun code de type');
+  const rang = texte.indexOf('rémunération commerciale');
+  assert.ok(rang > referentiels.length - 1, 'la rémunération suit la phrase des référentiels');
+  assert.ok(rang < texte.indexOf(gel), `la rémunération précède la phrase du gel, dont la règle n’est pas la sienne :\n${texte}`);
+  // Ordre reçu, et seuls les types reçus.
+  const prime = texteConservationJournal(60, PROTEGES, 7, 3, ['PRIME_COMMERCIAL']);
+  assert.ok(prime.includes('prime mensuelle d’un commercial') && !prime.includes('rémunération commerciale'), prime);
+  // Sans type reçu (liste vide ou absente) : l'en-tête d'avant le lot.
+  assert.equal(texteConservationJournal(60, PROTEGES, 7, 3, []), phrase(60, noms, 'sept ans', 'trois ans'));
+  assert.equal(texteConservationJournal(60, PROTEGES, 7, 3), phrase(60, noms, 'sept ans', 'trois ans'));
+});
+
 // Lecture écartée : la phrase à rallonge avec une parenthèse vide quand l'API ne rend aucun type protégé. Lot QN-964-1 (B2) : « sans
 // type protégé : « Les entrées sont conservées {jours} jours. » suivi de la même phrase » du gel. Lectures écartées : la phrase du gel
 // omise sans type protégé ; la durée des référentiels reprise pour le gel.
@@ -153,6 +183,10 @@ test('l’avertissement du réglage dit que la réduction ne supprime que les au
   assert.equal(texteReductionConservation(1, 5), reduction('un an'), '« an » au singulier pour un');
   assert.equal(texteReductionConservation(12, 5), reduction('12 ans'), 'en chiffres au-delà de dix');
   assert.equal(texteReductionConservation(10, 3), reduction('dix ans', 'trois ans'), 'durée du gel reprise de l’API, distincte de celle des référentiels');
+  // I-2b-1 : les types de la rémunération reçus de l'API sont nommés parmi les entrées gardées ; sans type reçu, texte inchangé.
+  const avecRemuneration = texteReductionConservation(10, 5, ['REMUNERATION', 'PRIME_COMMERCIAL']);
+  assert.ok(avecRemuneration.includes('depuis la clôture de l’exercice qui les contient ; celles de la rémunération des commerciaux (rémunération commerciale, prime mensuelle d’un commercial) de même ; celles d’un gel'), avecRemuneration);
+  assert.equal(texteReductionConservation(10, 5, []), texteReductionConservation(10, 5));
 });
 
 // Accord du participe de la phrase du gel (décision de Claude Code du 21-12-2026, sur le point remonté par le rédacteur des tests :

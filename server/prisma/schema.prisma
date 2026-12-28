@@ -68,6 +68,9 @@ model User {
   plansCommerciauxCrees           PlanCommercial[]            @relation("PlanCommercialCreePar")
   versionsPlanCommercialCrees     VersionPlanCommercial[]     @relation("VersionPlanCommercialCreePar")
   attributionsPlanCommercialCrees AttributionPlanCommercial[] @relation("AttributionPlanCommercialCreePar")
+  // Arrêtés des commissions (lot (i), I-2b-1) : arrêtés passés par ce compte, et relevés figés de ce commercial.
+  arretesCommissionPasses         ArreteCommission[]          @relation("ArreteCommissionAuteur")
+  relevesCommission               ReleveCommission[]          @relation("ReleveCommissionCommercial")
   profilIntervenant       Intervenant?               @relation("IntervenantCompte")
   rapportsIntervention    InterventionRapport[]
   reglementsSaisis        Reglement[]                @relation("ReglementAuteur")
@@ -185,6 +188,7 @@ model Chantier {
   @@index([clientId])
   @@index([responsableId])
   @@index([commercialId])
+  ligneArreteCommission LigneArreteCommission? // Affaire figée par un arrêté des commissions (I-2b-1 ; règle 2 : une seule fois)
 }
 
 model Categorie {
@@ -2231,6 +2235,7 @@ model VersionPlanCommercial {
   createdById             String
   createdBy               User           @relation("VersionPlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt               DateTime       @default(now())
+  lignesArreteCommission  LigneArreteCommission[]
 
   @@unique([planId, dateEffet])
 }
@@ -2251,6 +2256,77 @@ model AttributionPlanCommercial {
 
   @@unique([commercialId, dateEffet])
   @@index([planId])
+}
+
+// Arrêté des commissions d'un mois (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b v3, #1080, commentaire 8145394636 ; Q-I-4,
+// « Arrêté, puis complément ou correction ») : figé (déclencheurs de la migration 20261228120000_arretes_commissions : ni
+// modification, ni suppression, ni vidage), un seul par mois, bornes et réglages appliqués copiés.
+model ArreteCommission {
+  id             String             @id @default(uuid())
+  mois           String             @unique
+  premierJour    DateTime           @db.Date
+  dernierJour    DateTime           @db.Date
+  faitGenerateur String
+  jourCoupure    Int?
+  methode        String
+  auteurId       String
+  auteur         User               @relation("ArreteCommissionAuteur", fields: [auteurId], references: [id], onDelete: Restrict)
+  auteurNom      String
+  creeLe         DateTime           @default(now())
+  releves        ReleveCommission[]
+}
+
+// Relevé figé d'un commercial dans un arrêté (montant dû jamais négatif, CHECK).
+model ReleveCommission {
+  id               String                  @id @default(uuid())
+  arreteId         String
+  arrete           ArreteCommission        @relation(fields: [arreteId], references: [id], onDelete: Restrict)
+  commercialId     String
+  commercial       User                    @relation("ReleveCommissionCommercial", fields: [commercialId], references: [id], onDelete: Restrict)
+  commercialNom    String
+  superAdmin       Boolean
+  dateFinContrat   DateTime?               @db.Date
+  baseStandard     Decimal                 @db.Decimal(65, 30)
+  baseReduite      Decimal                 @db.Decimal(65, 30)
+  poidsStandard    Decimal                 @db.Decimal(65, 30)
+  poidsReduit      Decimal                 @db.Decimal(65, 30)
+  chiffreAffaires  Decimal                 @db.Decimal(65, 30)
+  versions         Json
+  objectifs        Json
+  commissionExacte Decimal                 @db.Decimal(65, 30)
+  totalExact       Decimal                 @db.Decimal(65, 30)
+  montantDu        Decimal                 @db.Decimal(12, 2)
+  lignes           LigneArreteCommission[]
+
+  @@unique([arreteId, commercialId])
+  @@index([commercialId])
+}
+
+// Ligne d'affaire figée : comptée (part exacte, version) ou listée sans montant (motif). Un chantier n'est figé qu'une fois.
+model LigneArreteCommission {
+  id                   String                 @id @default(uuid())
+  releveId             String
+  releve               ReleveCommission       @relation(fields: [releveId], references: [id], onDelete: Restrict)
+  chantierId           String                 @unique
+  chantier             Chantier               @relation(fields: [chantierId], references: [id], onDelete: Restrict)
+  chantierNom          String
+  devis                Json?
+  jourPlan             DateTime               @db.Date
+  faitGenerateur       String
+  jourFaitGenerateur   DateTime               @db.Date
+  versionId            String?
+  version              VersionPlanCommercial? @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  planNom              String?
+  bareme               String
+  nature               String
+  base                 Decimal                @db.Decimal(65, 30)
+  chiffreAffaires      Decimal                @db.Decimal(65, 30)
+  detailBase           Json
+  part                 Decimal?               @db.Decimal(65, 30)
+  motifSansMontant     String?
+  montantParDifference Decimal?               @db.Decimal(65, 30)
+
+  @@index([releveId])
 }
 
 // Partage public en lecture seule du planning d'intervention (singleton) — lien de type

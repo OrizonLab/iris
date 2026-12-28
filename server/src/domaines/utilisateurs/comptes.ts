@@ -7,7 +7,7 @@ import {
   ROLE_RESPONSABLE, ROLE_DIRECTEUR, ROLE_SYSTEME, isSuperAdminRole, peutEtreAussiCommercial,
 } from '../../droits/roles';
 import { RefusPlanCommercial, annulerAttributionsSiPlusCommercial } from '../plansCommerciaux/metier';
-import { RefusFinContrat, appliquerFinContrat, jourFinContrat, lireFinContratCorps, modifierFinContrat, pourJournal } from './finContrat';
+import { RefusFinContrat, appliquerFinContrat, jourFinContrat, lireFinContratCorps, modifierFinContrat, pourJournal, verrouillerArretesPartage } from './finContrat';
 import { DROITS_INTERDITS_TECHNICIEN, permissionsEffectives } from '../../droits/permissions';
 import { type AuthRequest, brancheHierarchique, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
@@ -263,7 +263,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       }
       // Les clés étrangères RESTRICT restent le verrou contre une course ; ce contrôle rend le refus
       // lisible à l’administrateur lorsqu’un compte porte une preuve de traçabilité métier.
-      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees, devisCommercial] = await Promise.all([
+      const [achatsCrees, achatsMisAJour, achatsArchives, pointagesCrees, pointagesMisAJour, pointagesArchives, journauxSaisie, journauxComptables, journauxRegles, coutsHeuresCrees, coutsAchatsCrees, coutsHeuresArchives, coutsAchatsArchives, reglements, comptesRendus, signaturesIntervention, signaturesDevis, primesMensuelles, gelsPoses, attributionsPlans, plansCrees, versionsPlansCreees, devisCommercial, arretesPasses, relevesCommission] = await Promise.all([
         prisma.achatReel.count({ where: { createdById: id } }),
         prisma.achatReel.count({ where: { updatedById: id } }),
         prisma.achatReel.count({ where: { archivedById: id } }),
@@ -297,8 +297,11 @@ export function enregistrerRoutesComptes(app: Express): void {
         prisma.versionPlanCommercial.count({ where: { createdById: id } }),
         // Commercial d'un devis (lot (i), I-1c) : clé RESTRICT ; la commission en dépend, le compte se désactive.
         prisma.devis.count({ where: { commercialId: id } }),
+        // Arrêtés des commissions (lot (i), I-2b-1) : auteur d'un arrêté, et relevé figé d'un commercial (clés RESTRICT).
+        prisma.arreteCommission.count({ where: { auteurId: id } }),
+        prisma.releveCommission.count({ where: { commercialId: id } }),
       ]);
-      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees + devisCommercial > 0) {
+      if (achatsCrees + achatsMisAJour + achatsArchives + pointagesCrees + pointagesMisAJour + pointagesArchives + journauxSaisie + journauxComptables + journauxRegles + coutsHeuresCrees + coutsAchatsCrees + coutsHeuresArchives + coutsAchatsArchives + reglements + comptesRendus + signaturesIntervention + signaturesDevis + primesMensuelles + gelsPoses + attributionsPlans + plansCrees + versionsPlansCreees + devisCommercial + arretesPasses + relevesCommission > 0) {
         return res.status(409).json({ error: 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.' });
       }
       await transactionVerifiee(async (tx) => {
@@ -398,6 +401,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(403).json({ error: refus });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         // Un autre type peut retirer un super administrateur : verrou des retraits en tête. Puis la
         // fiche intervenant, verrouillée avant le compte, dans le même ordre que la route qui la relie.
         if (!isSuperAdminRole(role)) await verrouillerRetraitsComptes(tx);
@@ -528,6 +532,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(404).json({ error: COMPTE_INTROUVABLE });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         refuserCibleSuperAdminSousVerrou(req, avant.role);
@@ -633,6 +638,7 @@ export function enregistrerRoutesComptes(app: Express): void {
       const target = await prisma.user.findFirst({ where: compteGere(paramId(req)) });
       if (!target) return res.status(404).json({ error: 'Utilisateur introuvable.' });
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });
         const apres = await modifierFinContrat(tx, req as AuthRequest, avant, saisie, SELECTION_COMPTE);
@@ -669,6 +675,7 @@ export function enregistrerRoutesComptes(app: Express): void {
         return res.status(400).json({ error: 'Vous ne pouvez pas désactiver votre propre compte.' });
       }
       const user = await transactionVerifiee(async (tx) => {
+        await verrouillerArretesPartage(tx);
         if (!actif) await verrouillerRetraitsComptes(tx);
         const avant = await lireCompteVerrouille(tx, target.id);
         if (!avant) throw Object.assign(new Error('Utilisateur introuvable.'), { code: 'P2025' });

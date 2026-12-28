@@ -1,0 +1,171 @@
+import { Prisma } from '@prisma/client';
+import { prisma } from '../../db';
+import { dateSeuleEnJourCivil } from '../../commun/dates';
+import type { DetailBase } from './affaires';
+import { type ArreteResume, INTITULE_RELEVE, resumeArrete } from './arretes';
+import type { CommercialExact, Version, calculerMoisExact } from './calcul';
+
+// ---------------------------------------------------------------------------
+// Relevé figé d'un mois arrêté (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.5 et 2.7, #1080, commentaire
+// 8145394636 ; réserve 3 du lot, R-I2-5, R-I2b-4, R-1100-1, R-1100-2 a). Écriture à l'arrêté (figerMois) et lecture
+// (lireReleveArrete), dans la forme de la lecture indicative (calcul.ts), plus l'arrêté, les poids, le détail de la base et
+// l'intitulé de la règle 9 ; montants bruts, sans la mention des montants indicatifs. Le masquage de la marge pour le
+// commercial (calculRoutes.ts) s'y applique de même.
+// ---------------------------------------------------------------------------
+
+type Client = Prisma.TransactionClient | typeof prisma;
+const texte = (d: Prisma.Decimal) => d.toString();
+const decimal = (d: Prisma.Decimal) => new Prisma.Decimal(d.toString());
+const nombre = (v: Prisma.Decimal | string | number) => Number(v.toString());
+const colonneDate = (jour: string) => new Date(`${jour}T00:00:00.000Z`);
+
+export async function lireArretes(client: Client = prisma): Promise<ArreteResume[]> {
+  const arretes = await client.arreteCommission.findMany({ orderBy: { mois: 'asc' }, select: { mois: true, premierJour: true, dernierJour: true, faitGenerateur: true } });
+  return arretes.map(resumeArrete);
+}
+
+const versionFigee = (v: Version, nomPlan: ReadonlyMap<string, string>) => ({ id: v.id, dateEffet: v.dateEffet, plan: { id: v.planId, nom: nomPlan.get(v.planId) ?? '' } });
+
+// Marquage de la prime de suivi : dernière entrée du journal pour ce commercial et cette période (auteur et instant), ou null.
+async function marquagesDuMois(client: Client, cle: string, ids: string[]) {
+  const entrees = ids.length ? await client.journalAdministration.findMany({
+    where: { type: 'PRIME_COMMERCIAL', cibleId: { in: ids }, detail: `Période ${cle.slice(5, 7)}-${cle.slice(0, 4)}` },
+    orderBy: { createdAt: 'desc' }, select: { cibleId: true, auteurNom: true, createdAt: true },
+  }) : [];
+  const parCompte = new Map<string, { auteur: string; le: string }>();
+  for (const e of entrees) if (e.cibleId && !parCompte.has(e.cibleId)) parCompte.set(e.cibleId, { auteur: e.auteurNom, le: e.createdAt.toISOString() });
+  return parCompte;
+}
+
+// Fige le calcul exact d'un mois (arreteRoutes.ts, sous le verrou des arrêtés) : arrêté, relevés, lignes comptées et sans montant.
+export async function figerMois(
+  tx: Prisma.TransactionClient,
+  mois: Awaited<ReturnType<typeof calculerMoisExact>>,
+  arrete: { methode: string; auteurId: string; auteurNom: string },
+) {
+  const plans = await tx.planCommercial.findMany({ select: { id: true, nom: true } });
+  const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
+  const marquages = await marquagesDuMois(tx, mois.mois, mois.commerciaux.filter((c) => c.exact.objectifs.suiviMarque).map((c) => c.compte.id));
+  const cree = await tx.arreteCommission.create({
+    data: {
+      mois: mois.mois, premierJour: colonneDate(mois.premierJour), dernierJour: colonneDate(mois.dernierJour),
+      faitGenerateur: mois.faitGenerateur!, jourCoupure: mois.reglages.jourCoupure, methode: arrete.methode, auteurId: arrete.auteurId, auteurNom: arrete.auteurNom,
+    },
+  });
+  for (const c of mois.commerciaux as CommercialExact[]) {
+    const { exact } = c;
+    const o = exact.objectifs;
+    const releve = await tx.releveCommission.create({
+      data: {
+        arreteId: cree.id, commercialId: c.compte.id, commercialNom: c.compte.name, superAdmin: c.compte.role === 'SUPERADMIN',
+        dateFinContrat: c.finContrat ? colonneDate(c.finContrat) : null,
+        baseStandard: decimal(exact.S), baseReduite: decimal(exact.R), poidsStandard: decimal(exact.Pstandard), poidsReduit: decimal(exact.Preduit),
+        chiffreAffaires: decimal(exact.chiffreAffaires),
+        versions: exact.parVersion.map((v) => ({
+          version: versionFigee(v.version, nomPlan), baremeStandard: v.version.baremeStandard, baremeReduit: v.version.baremeReduit,
+          baseStandard: texte(v.baseStandard), baseReduite: texte(v.baseReduite), poidsStandard: texte(v.poidsStandard), poidsReduit: texte(v.poidsReduit),
+          baremeStandardDuTotal: texte(v.bareme.standard), baremeReduitDuTotal: texte(v.bareme.reduit), part: texte(v.part),
+        })) as Prisma.InputJsonValue,
+        objectifs: {
+          version: o.version ? versionFigee(o.version, nomPlan) : null,
+          objectifCaMensuel: o.version ? texte(new Prisma.Decimal(o.version.objectifCaMensuel)) : null, caAtteint: o.caAtteint, primeObjectifCa: texte(o.primeObjectifCa),
+          objectifMargeMensuel: o.version ? texte(new Prisma.Decimal(o.version.objectifMargeMensuel)) : null, margeAtteinte: o.margeAtteinte, primeObjectifMarge: texte(o.primeObjectifMarge),
+          suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: texte(o.primeSuivi), marquageSuivi: marquages.get(c.compte.id) ?? null,
+        } as Prisma.InputJsonValue,
+        commissionExacte: decimal(exact.commission), totalExact: decimal(exact.totalExact), montantDu: decimal(exact.montantDu),
+      },
+    });
+    const commun = (a: CommercialExact['exact']['lignes'][number]['affaire']) => ({
+      releveId: releve.id, chantierId: a.chantierId, chantierNom: a.chantier, devis: a.devis ?? Prisma.JsonNull, jourPlan: colonneDate(a.jourPlan),
+      faitGenerateur: a.faitGenerateur, jourFaitGenerateur: colonneDate(a.jourFaitGenerateur), bareme: a.baremeReduit ? 'REDUIT' : 'STANDARD', nature: a.nature,
+      base: decimal(a.base), chiffreAffaires: decimal(a.chiffreAffaires), detailBase: a.detail as Prisma.InputJsonValue,
+    });
+    for (const l of exact.lignes) {
+      await tx.ligneArreteCommission.create({ data: { ...commun(l.affaire), versionId: l.version.id, planNom: nomPlan.get(l.version.planId) ?? '', part: decimal(l.part) } });
+    }
+    for (const s of c.sansMontant) {
+      await tx.ligneArreteCommission.create({
+        data: {
+          ...commun(s.affaire), versionId: s.version?.id ?? null, planNom: s.version ? (nomPlan.get(s.version.planId) ?? '') : null,
+          motifSansMontant: s.motif, montantParDifference: s.difference ? decimal(s.difference) : null,
+        },
+      });
+    }
+  }
+  return cree;
+}
+
+type LigneFigee = Prisma.LigneArreteCommissionGetPayload<{ include: { version: { select: { id: true; dateEffet: true; planId: true } } } }>;
+
+// Lecture d'un mois arrêté (route GET /api/commissions, /mes-commissions), dans la forme de la lecture indicative.
+export async function lireReleveArrete(cle: string, options: { commercialId?: string } = {}) {
+  const arrete = await prisma.arreteCommission.findUnique({ where: { mois: cle } });
+  if (!arrete) return null;
+  const releves = await prisma.releveCommission.findMany({
+    where: { arreteId: arrete.id, ...(options.commercialId ? { commercialId: options.commercialId } : {}) },
+    include: {
+      commercial: { select: { actif: true } },
+      lignes: { include: { version: { select: { id: true, dateEffet: true, planId: true } } }, orderBy: [{ jourFaitGenerateur: 'asc' }, { chantierNom: 'asc' }] },
+    },
+    orderBy: { commercialNom: 'asc' },
+  });
+  const ligneAffaire = (l: LigneFigee) => {
+    const detail = l.detailBase as unknown as DetailBase;
+    const avoirs = detail.avoirs.reduce((s, a) => s.plus(String(a.totalHt)), new Prisma.Decimal(0));
+    return {
+      chantierId: l.chantierId, chantier: l.chantierNom, devis: l.devis as { id: string; numero: string; version: number } | null,
+      faitGenerateur: l.faitGenerateur, jourFaitGenerateur: dateSeuleEnJourCivil(l.jourFaitGenerateur), jourPlan: dateSeuleEnJourCivil(l.jourPlan),
+      nature: l.nature as 'CA' | 'MARGE', base: nombre(l.base) as number | null, avoirsPartielsHt: avoirs.toNumber(), chiffreAffaires: nombre(l.chiffreAffaires),
+      bareme: l.bareme as 'STANDARD' | 'REDUIT', detailBase: detail as DetailBase | null,
+    };
+  };
+  const versionLue = (l: LigneFigee) => (l.version ? { id: l.version.id, dateEffet: dateSeuleEnJourCivil(l.version.dateEffet), plan: { id: l.version.planId, nom: l.planNom ?? '' } } : null);
+  type VersionJson = { version: unknown; baseStandard: string; baseReduite: string; poidsStandard: string; poidsReduit: string; baremeStandardDuTotal: string; baremeReduitDuTotal: string; part: string; baremeStandard: unknown; baremeReduit: unknown };
+  type ObjectifsJson = Record<string, unknown> & { objectifCaMensuel: string | null; primeObjectifCa: string; objectifMargeMensuel: string | null; primeObjectifMarge: string; primeSuiviAdministratif: string };
+  const commerciaux = releves.map((r) => {
+    const o = r.objectifs as ObjectifsJson;
+    return {
+      commercial: { id: r.commercialId, name: r.commercialNom, actif: r.commercial.actif },
+      superAdmin: r.superAdmin,
+      dateFinContrat: r.dateFinContrat ? dateSeuleEnJourCivil(r.dateFinContrat) : null,
+      lignes: r.lignes.filter((l) => l.part !== null).map((l) => ({ ...ligneAffaire(l), version: versionLue(l)!, montantIndicatif: nombre(l.part!) })),
+      sansMontant: r.lignes.filter((l) => l.part === null).map((l) => ({ ...ligneAffaire(l), motif: l.motifSansMontant as 'SANS_PLAN' | 'APRES_FIN_CONTRAT', montantParDifference: l.montantParDifference === null ? null : nombre(l.montantParDifference) })),
+      tardives: [],
+      totaux: {
+        baseStandard: nombre(r.baseStandard) as number | null, baseReduite: nombre(r.baseReduite) as number | null, chiffreAffaires: nombre(r.chiffreAffaires),
+        poidsStandard: nombre(r.poidsStandard) as number | null, poidsReduit: nombre(r.poidsReduit) as number | null,
+      },
+      versions: (r.versions as VersionJson[]).map((v) => ({
+        version: v.version, baremeStandard: v.baremeStandard, baremeReduit: v.baremeReduit,
+        baseStandard: nombre(v.baseStandard) as number | null, baseReduite: nombre(v.baseReduite) as number | null,
+        poidsStandard: nombre(v.poidsStandard) as number | null, poidsReduit: nombre(v.poidsReduit) as number | null,
+        baremeStandardDuTotal: nombre(v.baremeStandardDuTotal), baremeReduitDuTotal: nombre(v.baremeReduitDuTotal), part: nombre(v.part),
+      })),
+      objectifs: {
+        ...o,
+        objectifCaMensuel: o.objectifCaMensuel === null ? null : nombre(o.objectifCaMensuel), primeObjectifCa: nombre(o.primeObjectifCa),
+        objectifMargeMensuel: o.objectifMargeMensuel === null ? null : nombre(o.objectifMargeMensuel), primeObjectifMarge: nombre(o.primeObjectifMarge),
+        primeSuiviAdministratif: nombre(o.primeSuiviAdministratif),
+      },
+      commission: nombre(r.commissionExacte),
+      montantDu: nombre(r.montantDu),
+    };
+  });
+  return {
+    mois: cle, premierJour: dateSeuleEnJourCivil(arrete.premierJour), dernierJour: dateSeuleEnJourCivil(arrete.dernierJour),
+    reglages: { faitGenerateur: arrete.faitGenerateur, jourCoupure: arrete.jourCoupure },
+    statut: 'ARRETE' as const, indicatif: false, intitule: INTITULE_RELEVE,
+    arrete: { id: arrete.id, methode: arrete.methode, auteur: arrete.auteurNom, creeLe: arrete.creeLe.toISOString() },
+    avertissements: [] as string[], commerciaux,
+  };
+}
+
+// Liste des arrêtés (route GET /api/commissions/arretes) : mois, bornes, réglages, auteur, instant, montant dû total.
+export async function listerArretes() {
+  const arretes = await prisma.arreteCommission.findMany({ orderBy: { mois: 'desc' }, include: { releves: { select: { montantDu: true } } } });
+  return arretes.map((a) => ({
+    id: a.id, mois: a.mois, premierJour: dateSeuleEnJourCivil(a.premierJour), dernierJour: dateSeuleEnJourCivil(a.dernierJour),
+    faitGenerateur: a.faitGenerateur, jourCoupure: a.jourCoupure, methode: a.methode, auteur: a.auteurNom, creeLe: a.creeLe.toISOString(),
+    commerciaux: a.releves.length, montantDu: a.releves.reduce((s, r) => s.plus(r.montantDu), new Prisma.Decimal(0)).toNumber(),
+  }));
+}
