@@ -101,6 +101,22 @@ export function enregistrerRouteCommercialContrat(app: Express): void {
   });
 }
 
+// Date de signature d'un contrat signé dans un mois de commission arrêté (N1 de l'audit des droits de #1129, suivi #1130 ; règle
+// suggérée par le contrôle de cohérence, à appliquer au plus tard avec I-4b-2) : elle ne se déplace ni ne se vide plus, sinon
+// sortir le contrat du mois arrêté rendrait son commercial modifiable (règle 8 du cadrage du lot (i)) et changerait le mois de sa
+// commission. Saisir une date manquante reste admis, même dans un mois arrêté (contrat tardif, règle 12 du cadrage d'I-4) ; un
+// contrat de maintenance n'est pas concerné (aucune commission). Vaut avec ou sans commercial : sinon, déplacer la date puis
+// ajouter un commercial contournerait la règle. L'appelant tient le verrou partagé des arrêtés (verrouillerArretesPartage).
+export const REFUS_DATE_SIGNATURE_ARRETEE = 'La date de signature ne se change plus : elle tombe dans un mois de commission arrêté, dont dépendent le commercial et la commission du contrat. Une erreur se corrige par une régularisation motivée.';
+export async function dateSignatureFigee(
+  tx: Prisma.TransactionClient, contrat: { type: string; dateSignature: Date | null }, nouvelle: string | null | undefined,
+): Promise<boolean> {
+  if (contrat.type === 'MAINTENANCE' || nouvelle === undefined || !contrat.dateSignature) return false;
+  if (nouvelle === contrat.dateSignature.toISOString()) return false;
+  const dernier = dernierJourArrete(await lireArretes(tx));
+  return dernier !== null && contrat.dateSignature.toISOString().slice(0, 10) <= dernier;
+}
+
 // Lecture de la fiche du contrat (texte T28) : le jour de signature tombe-t-il dans un mois arrêté (ou réputé arrêté) ?
 export async function signatureDansMoisArrete(dateSignature: Date | null): Promise<boolean> {
   if (!dateSignature) return false;

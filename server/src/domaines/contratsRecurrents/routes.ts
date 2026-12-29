@@ -43,7 +43,11 @@ import {
   REFUS_ANNULATION_LOCATION_FACTUREE, REFUS_CLOTURE_LOCATION_SANS_SITE, REFUS_SITE_LIVRAISON_INTROUVABLE, locationAUneFactureVivante, piecesDuFinanceur, siteDuLocataire, siteLivraisonCopie,
 } from './locationFactures';
 import { REFUS_SITE_COPIE } from '../clients/siteRenseigne';
-import { RefusCommercialContrat, enregistrerRouteCommercialContrat, lireCommercialCreation, signatureDansMoisArrete } from './commercial';
+import {
+  REFUS_DATE_SIGNATURE_ARRETEE, RefusCommercialContrat, dateSignatureFigee, enregistrerRouteCommercialContrat, lireCommercialCreation,
+  signatureDansMoisArrete,
+} from './commercial';
+import { verrouillerArretesPartage } from '../utilisateurs/finContrat';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -253,6 +257,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
       await getParametres();
       const resultat = await transactionVerifiee(async (tx) => {
+        // Date de signature envoyée : verrou partagé des arrêtés des commissions d'abord (même ordre que la route du commercial),
+        // pour qu'un arrêté ne passe pas entre la lecture du dernier jour arrêté et l'écriture (dateSignatureFigee, plus bas).
+        if (Object.prototype.hasOwnProperty.call(body, 'dateSignature')) await verrouillerArretesPartage(tx);
         await verrouillerContratRecurrent(tx, paramId(req));
         // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
@@ -272,6 +279,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (estLocation(contrat)) {
           const donneesLocation = lireModificationLocation(body, bornes);
           if (modificationLocationSansEffet(donneesLocation, contrat)) return refus(409, 'Le contrat est inchangé.');
+          if (await dateSignatureFigee(tx, contrat, donneesLocation.dateSignature)) return refus(409, REFUS_DATE_SIGNATURE_ARRETEE);
           // Le loyer indicatif est celui d'une période : une périodicité changée sans lui changerait son sens en silence (N-3 de
           // #1051 ; choix par défaut, le plus restrictif, à confirmer). Le loyer est alors exigé, vide s'il n'est pas connu.
           if (donneesLocation.periodiciteFacturationMois !== undefined && donneesLocation.periodiciteFacturationMois !== contrat.periodiciteFacturationMois
@@ -299,6 +307,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           ? (await tx.client.findUniqueOrThrow({ where: { id: contrat.clientId }, select: { typeClient: true } })).typeClient : null;
         const donnees = lireModification(body, contrat, bornes, typeClient);
         if (modificationSansEffet(donnees, contrat)) return refus(409, 'Le contrat est inchangé.');
+        if (await dateSignatureFigee(tx, contrat, donnees.dateSignature)) return refus(409, REFUS_DATE_SIGNATURE_ARRETEE);
         if (periodiciteOuTermeChange(donnees, contrat)) {
           const lignes = await tx.contratRecurrentLigne.findMany({
             where: { contratRecurrentId: contrat.id }, orderBy: { ordre: 'asc' },

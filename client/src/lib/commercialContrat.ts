@@ -9,6 +9,9 @@ export const AIDE_COMMERCIAL_CONTRAT = 'Facultatif. Il se change ensuite depuis 
 // Texte T28 de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), repris mot pour mot : contrat
 // qui porte un commercial et dont la signature tombe dans un mois déjà arrêté (contrat créé ou daté après coup).
 export const TEXTE_SIGNATURE_MOIS_ARRETE = 'Contrat signé dans un mois déjà arrêté : sa commission sera comptée au premier mois ouvert. Vérifiez qu’elle n’a pas déjà été versée hors d’Iris.';
+// Date de signature d'un contrat signé dans un mois arrêté (#1130, N1 de l'audit des droits de #1129) : elle ne se déplace ni ne
+// se vide plus (refus 409 du serveur) ; le champ est verrouillé dans le formulaire de modification.
+export const TEXTE_DATE_SIGNATURE_FIGEE = 'Le mois de commission de la signature est arrêté : la date de signature ne se change plus.';
 // Le commercial ne se change plus : mois de commission de la signature arrêté (même règle que le refus du serveur).
 export const TEXTE_COMMERCIAL_FIGE = 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 
