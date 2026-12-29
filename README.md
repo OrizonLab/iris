@@ -45,9 +45,10 @@ réduit se règle dans **Administration > Marges & Commissions**. Ils étaient a
 en dur dans `server/index.ts` : changer un taux imposait un redéploiement, et chaque instance
 livrée portait les règles de rémunération d'une autre société.
 
-Les anciennes règles générales (`ParametresRemuneration`) ne sont plus appliquées, et ne se
-modifient plus à l'écran, hors le libellé du barème réduit : sans plan commercial attribué,
-un commercial ne touche aucune commission ni prime (décision du 17-10-2026, #159). Depuis le
+Les anciennes règles générales (barèmes, objectifs et primes de `ParametresRemuneration`) sont
+retirées de la base depuis le lot (i) (#1123, migration `20261229080000`) ; seul le libellé du
+barème réduit y reste réglé. Sans plan commercial attribué, un commercial ne touche aucune
+commission ni prime (décision du 17-10-2026, #159). Depuis le
 sous-lot I-2a-2 (#1096), les commissions se calculent selon les plans (`GET /api/commissions`) :
 montants indicatifs tant que le mois n'est pas arrêté. Depuis le sous-lot I-2b (#1102, #1104,
 #1106), le super administrateur arrête un mois, ce qui fige un relevé, avec ses régularisations

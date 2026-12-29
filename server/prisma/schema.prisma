@@ -2154,17 +2154,11 @@ model ClientSite {
   @@index([clientId])
 }
 
-// Règles de rémunération commerciale (singleton), sorties du code pour être éditables par
-// la direction sans redéploiement — et pour qu'Iris ne porte plus dans ses sources les
-// barèmes d'une société en particulier. Une nouvelle instance démarre sur les valeurs par
-// défaut ci-dessous et les ajuste depuis Administration > Rémunération commerciale.
-// Depuis la décision du 17-10-2026, ces règles générales ne sont plus appliquées : sans plan
-// commercial, aucune commission ni prime.
-//
-// Les barèmes sont stockés en JSON : un tableau de tranches, chacune { plafond, taux }.
-// `plafond: null` marque la DERNIÈRE tranche, celle qui n'est pas plafonnée (JSON ne sait
-// pas représenter Infinity). Le barème est progressif, comme l'impôt sur le revenu :
-// franchir un plafond ne requalifie que la fraction qui le dépasse.
+// Réglages de la rémunération commerciale (singleton) : libellé du barème réduit, fait générateur et jour de coupure des
+// commissions, commercial obligatoire pour signer un devis. Les anciennes règles générales (barèmes en JSON, objectifs,
+// primes), sorties du code pour ne porter les barèmes d'aucune société et sans effet sur un montant depuis la décision du
+// 17-10-2026 (#159), sont retirées (migration 20261229080000) : barèmes, objectifs et primes se règlent par plan commercial
+// (VersionPlanCommercial, dont le commentaire décrit le format des barèmes).
 model ParametresRemuneration {
   id String @id @default("singleton")
 

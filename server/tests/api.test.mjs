@@ -36959,6 +36959,31 @@ if (!TEST_DATABASE_URL) {
       }
     });
 
+    // Règle : « PUT n'enregistre que le libellé » : les autres réglages de la même ligne (fait générateur, jour de coupure,
+    // commercial obligatoire pour signer), qui se règlent par PUT /api/plans-commerciaux/reglages avec ses propres refus et son
+    // journal, envoyés ici avec le libellé, sont ignorés comme les anciens champs. Valeurs envoyées toutes distinctes de celles de
+    // la ligne. Écarte : une route qui recopierait d'autres colonnes du corps dans la ligne des réglages, ou les citerait au journal
+    // (audit des droits de #1123, mutant M9).
+    test('PUT : fait générateur, jour de coupure et commercial obligatoire envoyés avec le libellé sont ignorés ; seul le libellé est enregistré et journalisé', async () => {
+      const depart = `TEST Libellé réglages ${suffixe}`.slice(0, 80);
+      await poserLibelle(depart);
+      const ligne = await ligneReglages();
+      const autres = {
+        commissionFaitGenerateur: ligne.commissionFaitGenerateur === 'COMMANDE' ? 'PAIEMENT_COMPLET' : 'COMMANDE',
+        commissionJourCoupure: ligne.commissionJourCoupure === 7 ? 8 : 7,
+        commercialObligatoireDevis: !ligne.commercialObligatoireDevis,
+      };
+      const libelle = `TEST Libellé réglages ignorés ${suffixe}`.slice(0, 80);
+      const debut = await instantBase();
+      const res = await appeler('put', sa, { ...autres, libelleBaremeReduit: libelle });
+      assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: libelle }], 'seul le libellé rendu');
+      const { updatedAt: _u1, libelleBaremeReduit: libelleEnBase, ...resteApres } = await ligneReglages();
+      const { updatedAt: _u0, libelleBaremeReduit: _l0, ...resteAvant } = ligne;
+      assert.equal(libelleEnBase, libelle, 'libellé enregistré');
+      assert.deepEqual(resteApres, resteAvant, 'fait générateur, jour de coupure et commercial obligatoire inchangés');
+      assert.deepEqual((await entreesDepuis(debut)).map((e) => [e.avant, e.apres]), [[{ libelleBaremeReduit: depart }, { libelleBaremeReduit: libelle }]], 'une entrée, sur le seul libellé');
+    });
+
     // Règle : « libellé obligatoire, 80 caractères au plus, 400 sinon », avec ou sans anciens champs ; 80 caractères admis (borne).
     // Écarte : une borne à 79 ou à 81 ; un libellé en blancs admis (trim manquant) ; un refus qui écrirait les anciens champs ou le
     // journal ; un libellé absent lu comme « inchangé ».
