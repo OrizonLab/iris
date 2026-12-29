@@ -38,7 +38,7 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCom
 //   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
 // - Compléments des affaires tardives (I-2b-2b, complements.ts) : au premier mois ouvert, calculés ; au mois arrêté, figés ; les
 //   lignes de leurs affaires suivent le même masquage que celles du mois.
-// - GET /api/commissions/etat?date=JJ-MM-AAAA (I-3c-3a, etat.ts) : état des commissions acquises à une date, mêmes lecteurs que
+// - GET /api/commissions/etat?date=JJ-MM-AAAA ou AAAA-MM-JJ (I-3c-3a, etat.ts) : état des commissions acquises à une date, mêmes lecteurs que
 //   GET /api/commissions ; sans date, clôture du dernier exercice clos, sinon le jour de la société ; date future refusée. Le
 //   détail des bases (dépenses, coût de main-d'œuvre) n'y est pas rendu.
 // ---------------------------------------------------------------------------
