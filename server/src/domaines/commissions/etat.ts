@@ -32,11 +32,17 @@ import { lireArretes } from './releve';
 //   montants arrondis une fois chacun, primes exclues ; primes listées à part avec leurs données, sans prorata.
 // - Affaire figée : jour et fait générateur figés, noms du relevé ; elle reste même si son chantier est annulé ensuite. Une
 //   affaire non figée annulée n'entre pas (joursDesAffaires, affairesDuMois).
+// - Affaire comptée dans un mois qui commence après son jour (fait générateur changé après un arrêté : premier mois ouvert, sans
+//   complément) : son mois est retenu dès qu'elle tombe au plus tard à la date, comme un mois à cheval (R1 du contrôle de
+//   cohérence de #1125).
+// - Complément dont aucune affaire comptée ne tombe au plus tard à la date : aucune commission n'était acquise à la date, il est
+//   exclu (R-1125-1 de l'avis de l'expert-comptable sur #1125, voie (a)) ; un complément dont des affaires suivent la date compte
+//   entier dans les deux estimations, signalé (aChevalSurLaDate), sans être scindé.
 // ---------------------------------------------------------------------------
 
-export const REFUS_DATE_ETAT = 'Date invalide : attendue au format JJ-MM-AAAA.';
+export const REFUS_DATE_ETAT = 'La date de l’état est invalide (JJ-MM-AAAA).';
 export const REFUS_DATE_ETAT_FUTURE = 'La date de l’état ne peut pas suivre aujourd’hui : les affaires à venir ne sont pas connues.';
-export const AVERTISSEMENT_SANS_EXERCICE = 'Aucun exercice déclaré ne contient cette date : l’état ne montre que les montants non arrêtés à la date. Déclarez les exercices de la société (écran Société) pour y ajouter ceux de l’exercice.';
+export const AVERTISSEMENT_SANS_EXERCICE = 'Aucun exercice renseigné ne contient cette date : l’état ne montre que les montants non arrêtés à la date. Pour y ajouter ceux de l’exercice, le super administrateur renseigne la date de clôture de l’exercice (écran Société).';
 
 export type GroupeEtat = 'ARRETE_AU_PLUS_TARD' | 'ARRETE_APRES' | 'NON_ARRETE';
 type Bornes = { premierJour: string; dernierJour: string };
@@ -50,7 +56,7 @@ export type LigneEtat = {
   nature: 'CA' | 'MARGE'; base: number; baseFigeeLe: string | null;
   // Parts au centime ; null : sans montant, ou part à la date d'une affaire tardive (le complément n'est pas scindé).
   partMois: number | null; partDate: number | null; motifSansMontant: Motif | null;
-  exerciceAnterieur: boolean; anterieureExercice: boolean; apresLaDate: boolean;
+  exerciceAnterieur: boolean; avantDebutExercice: boolean; apresLaDate: boolean;
 };
 export type UniteEtat = {
   type: 'MOIS' | 'COMPLEMENT' | 'REGULARISATION'; commercialId: string; commercial: string;
@@ -129,6 +135,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
   };
   const retenue = (r: Bornes, moisDu: string) => r.premierJour <= date && ((debut !== null && r.dernierJour >= debut) || groupe(moisDu) !== 'ARRETE_AU_PLUS_TARD');
   const anterieur = (r: Bornes) => debut !== null && r.dernierJour < debut;
+  const aChevalSurDebut = (r: Bornes) => debut !== null && r.premierJour < debut && r.dernierJour >= debut;
 
   const lignes: LigneEtat[] = [];
   const unites: UniteEtat[] = [];
@@ -141,13 +148,19 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     if (!retenue(ratt, moisDu)) return;
     unite({
       type: 'REGULARISATION', commercialId: r.commercialId, commercial: r.commercialNom, mois: r.moisOrigine, jour, moisDu,
-      exerciceAnterieur: anterieur(ratt), aChevalSurLaDate: false, aChevalSurDebut: false, montantMois: centime(dec(r.montant)),
+      exerciceAnterieur: anterieur(ratt), aChevalSurLaDate: ratt.dernierJour > date, aChevalSurDebut: aChevalSurDebut(ratt), montantMois: centime(dec(r.montant)),
       annulee: r.annuleeLe !== null, motif: r.motif, regularisationId: r.id,
     });
   };
 
   // 1. Mois arrêtés : commission du mois figée (relevé repris tel quel ; mois à cheval sur la date : deux estimations).
-  const arretesRetenus = arretes.filter((a) => retenue(a, a.mois));
+  // Affaire comptée dans un mois qui commence après son jour (fait générateur changé après un arrêté : règle 2 d'arretes.ts,
+  // premier mois ouvert sans complément) : son mois est retenu dès qu'elle tombe au plus tard à la date.
+  const precoces = await prisma.ligneArreteCommission.findMany({
+    where: { source: 'MOIS', jourFaitGenerateur: { lte: new Date(`${date}T00:00:00.000Z`) } }, select: { releve: { select: { arrete: { select: { mois: true } } } } },
+  });
+  const moisPrecoces = new Set(precoces.map((l) => l.releve.arrete.mois));
+  const arretesRetenus = arretes.filter((a) => retenue(a, a.mois) || (moisPrecoces.has(a.mois) && retenue({ premierJour: date, dernierJour: a.dernierJour }, a.mois)));
   const releves = arretesRetenus.length ? await prisma.releveCommission.findMany({
     where: { arreteId: { in: arretesRetenus.map((a) => idArrete.get(a.mois)!) } },
     include: { arrete: { select: { mois: true } }, lignes: { where: { source: 'MOIS' } } },
@@ -178,7 +191,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
       aLaDate.lignes.forEach((l, i) => partsDate.set(retenues[i].ligne.id, l.part));
       const o = r.objectifs as { version: { id: string; dateEffet: string } | null; suiviAdministratif: boolean };
       const version = o.version ? versionsFigees.get(o.version.id) ?? null : null;
-      if (version || o.suiviAdministratif) primes.push(primesDuMois({
+      if (a.premierJour <= date && (version || o.suiviAdministratif)) primes.push(primesDuMois({
         commercialId: r.commercialId, commercial: r.commercialNom, mois: a.mois, figees: true, version, suiviMarque: o.suiviAdministratif, faitGenerateur: a.faitGenerateur,
         caALaDate: retenues.reduce((s, c) => s.plus(c.affaire.chiffreAffaires), zero()), caDuMois: dec(r.chiffreAffaires),
         margeALaDate: retenues.reduce((s, c) => s.plus(c.affaire.base), zero()), margeDuMois: dec(r.baseStandard).plus(dec(r.baseReduite)),
@@ -188,7 +201,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     const exerciceAnterieur = anterieur(a);
     unite({
       type: 'MOIS', commercialId: r.commercialId, commercial: r.commercialNom, mois: a.mois, jour: null, moisDu: a.mois,
-      exerciceAnterieur, aChevalSurLaDate: aCheval, aChevalSurDebut: debut !== null && a.premierJour < debut && a.dernierJour >= debut, montantMois, montantDate,
+      exerciceAnterieur, aChevalSurLaDate: aCheval, aChevalSurDebut: aChevalSurDebut(a), montantMois, montantDate,
     });
     for (const l of lues) {
       const jour = dateSeuleEnJourCivil(l.jourFaitGenerateur);
@@ -197,7 +210,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
         commercialId: r.commercialId, commercial: r.commercialNom, chantierId: l.chantierId, chantier: l.chantierNom, faitGenerateur: l.faitGenerateur, jourFaitGenerateur: jour,
         mois: a.mois, moisDu: a.mois, statutMois: 'ARRETE', tardive: false, nature: l.nature as 'CA' | 'MARGE', base: dec(l.base).toNumber(), baseFigeeLe: arreteLe.get(a.mois) ?? null,
         partMois: part === null ? null : centime(part), partDate: part === null ? null : centime(aCheval ? partsDate.get(l.id)! : part),
-        motifSansMontant: (l.motifSansMontant as Motif | null) ?? null, exerciceAnterieur, anterieureExercice: debut !== null && jour < debut, apresLaDate: false,
+        motifSansMontant: (l.motifSansMontant as Motif | null) ?? null, exerciceAnterieur, avantDebutExercice: debut !== null && jour < debut, apresLaDate: false,
       });
     }
   }
@@ -215,10 +228,11 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     const P = k.releve.arrete.mois;
     const ratt = bornes(k.moisOrigine);
     const siennes = lignesComplements.filter((l) => l.releveId === k.releveId && l.moisOrigine === k.moisOrigine);
+    if (!siennes.some((l) => l.part !== null && dateSeuleEnJourCivil(l.jourFaitGenerateur) <= date)) continue;
     const exerciceAnterieur = anterieur(ratt);
     unite({
       type: 'COMPLEMENT', commercialId: k.releve.commercialId, commercial: k.releve.commercialNom, mois: k.moisOrigine, jour: null, moisDu: P, exerciceAnterieur,
-      aChevalSurLaDate: siennes.some((l) => dateSeuleEnJourCivil(l.jourFaitGenerateur) > date), aChevalSurDebut: false, montantMois: centime(dec(k.montant)),
+      aChevalSurLaDate: siennes.some((l) => dateSeuleEnJourCivil(l.jourFaitGenerateur) > date), aChevalSurDebut: aChevalSurDebut(ratt), montantMois: centime(dec(k.montant)),
     });
     for (const l of siennes) {
       const jour = dateSeuleEnJourCivil(l.jourFaitGenerateur);
@@ -226,7 +240,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
         commercialId: k.releve.commercialId, commercial: k.releve.commercialNom, chantierId: l.chantierId, chantier: l.chantierNom, faitGenerateur: l.faitGenerateur, jourFaitGenerateur: jour,
         mois: k.moisOrigine, moisDu: P, statutMois: statutMois(k.moisOrigine, arretes) as LigneEtat['statutMois'], tardive: true, nature: l.nature as 'CA' | 'MARGE',
         base: dec(l.base).toNumber(), baseFigeeLe: arreteLe.get(P) ?? null, partMois: l.part === null ? null : centime(dec(l.part)), partDate: null,
-        motifSansMontant: (l.motifSansMontant as Motif | null) ?? null, exerciceAnterieur, anterieureExercice: false, apresLaDate: jour > date,
+        motifSansMontant: (l.motifSansMontant as Motif | null) ?? null, exerciceAnterieur, avantDebutExercice: debut !== null && jour < debut, apresLaDate: jour > date,
       });
     }
   }
@@ -257,7 +271,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
       const aCheval = calcul.dernierJour > date;
       for (const c of calcul.commerciaux) {
         const nom = c.compte.name;
-        if (ratt.premierJour <= date) {
+        if (ratt.premierJour <= date || c.exact.lignes.some((l) => l.affaire.jourFaitGenerateur <= date) || c.sansMontant.some((s) => s.affaire.jourFaitGenerateur <= date)) {
           const retenues = c.exact.lignes.filter((l) => l.affaire.jourFaitGenerateur <= date);
           const sans = c.sansMontant.filter((s) => s.affaire.jourFaitGenerateur <= date);
           let montantMois = centime(c.exact.totalExact), montantDate = montantMois;
@@ -268,7 +282,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
             montantDate = centime(aLaDate.commission);
             partsDate = aLaDate.lignes.map((l) => l.part);
             const o = c.exact.objectifs;
-            if (o.version || o.suiviMarque) {
+            if (ratt.premierJour <= date && (o.version || o.suiviMarque)) {
               primes.push(primesDuMois({
                 commercialId: c.compte.id, commercial: nom, mois: m, figees: false, version: o.version, suiviMarque: o.suiviMarque, faitGenerateur,
                 caALaDate: retenues.reduce((s, l) => s.plus(l.affaire.chiffreAffaires), zero()), caDuMois: c.exact.chiffreAffaires,
@@ -280,13 +294,13 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
             const exerciceAnterieur = anterieur(ratt);
             unite({
               type: 'MOIS', commercialId: c.compte.id, commercial: nom, mois: m, jour: null, moisDu: m, exerciceAnterieur, aChevalSurLaDate: aCheval,
-              aChevalSurDebut: debut !== null && ratt.premierJour < debut && ratt.dernierJour >= debut, montantMois, montantDate,
+              aChevalSurDebut: aChevalSurDebut(ratt), montantMois, montantDate,
             });
             const ligneLue = (a: (typeof retenues)[number]['affaire'], partMois: Prisma.Decimal | null, partDate: Prisma.Decimal | null, motif: Motif | null): LigneEtat => ({
               commercialId: c.compte.id, commercial: nom, chantierId: a.chantierId, chantier: a.chantier, faitGenerateur: a.faitGenerateur, jourFaitGenerateur: a.jourFaitGenerateur,
               mois: m, moisDu: m, statutMois: 'OUVERT', tardive: false, nature: a.nature, base: a.base.toNumber(), baseFigeeLe: null,
               partMois: partMois === null ? null : centime(partMois), partDate: partDate === null ? null : centime(partDate), motifSansMontant: motif,
-              exerciceAnterieur, anterieureExercice: debut !== null && a.jourFaitGenerateur < debut, apresLaDate: false,
+              exerciceAnterieur, avantDebutExercice: debut !== null && a.jourFaitGenerateur < debut, apresLaDate: false,
             });
             retenues.forEach((l, i) => lignes.push(ligneLue(l.affaire, l.part, partsDate[i], null)));
             for (const s of sans) lignes.push(ligneLue(s.affaire, null, null, s.motif));
@@ -294,19 +308,19 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
         }
         for (const k of c.complements) {
           const rk = bornes(k.moisOrigine);
-          if (!retenue(rk, m)) continue;
+          if (!retenue(rk, m) || !k.lignes.some((l) => l.affaire.jourFaitGenerateur <= date)) continue;
           const exerciceAnterieur = anterieur(rk);
           const toutes = [...k.lignes.map((l) => ({ affaire: l.affaire, part: l.part as Prisma.Decimal | null, motif: null as Motif | null })), ...k.sansMontant.map((s) => ({ affaire: s.affaire, part: null, motif: s.motif }))];
           unite({
             type: 'COMPLEMENT', commercialId: c.compte.id, commercial: nom, mois: k.moisOrigine, jour: null, moisDu: m, exerciceAnterieur,
-            aChevalSurLaDate: toutes.some((t) => t.affaire.jourFaitGenerateur > date), aChevalSurDebut: false, montantMois: centime(k.montant),
+            aChevalSurLaDate: toutes.some((t) => t.affaire.jourFaitGenerateur > date), aChevalSurDebut: aChevalSurDebut(rk), montantMois: centime(k.montant),
           });
           for (const t of toutes) {
             lignes.push({
               commercialId: c.compte.id, commercial: nom, chantierId: t.affaire.chantierId, chantier: t.affaire.chantier, faitGenerateur: t.affaire.faitGenerateur,
               jourFaitGenerateur: t.affaire.jourFaitGenerateur, mois: k.moisOrigine, moisDu: m, statutMois: k.statutOrigine, tardive: true, nature: t.affaire.nature,
               base: t.affaire.base.toNumber(), baseFigeeLe: null, partMois: t.part === null ? null : centime(t.part), partDate: null, motifSansMontant: t.motif,
-              exerciceAnterieur, anterieureExercice: false, apresLaDate: t.affaire.jourFaitGenerateur > date,
+              exerciceAnterieur, avantDebutExercice: debut !== null && t.affaire.jourFaitGenerateur < debut, apresLaDate: t.affaire.jourFaitGenerateur > date,
             });
           }
         }

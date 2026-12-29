@@ -22,6 +22,11 @@
 //    (ex. 4 : 260,00, jamais 480,00) ; sans montant listée avec son motif ; commercial parti gardé ;
 //  - § 7 : sans fait générateur réglé, avertissement et montants figés seuls (M7) ; régularisation annulée listée hors totaux
 //    (choix par défaut 5).
+// Corrections de #1125 (consigne de Claude Code du 29-12-2026) : R-1125-1 de l'avis de l'expert-comptable (voie (a) : complément
+// dont aucune affaire comptée ne tombe au plus tard à la date exclu ; complément dont des affaires suivent la date compté entier,
+// signalé à cheval) ; R1 du contrôle de cohérence (affaire comptée dans un mois qui commence après son jour : mois retenu dès
+// qu'elle tombe au plus tard à la date) ; indicateurs aChevalSurLaDate d'une régularisation, aChevalSurDebut d'une régularisation
+// et d'un complément, avantDebutExercice d'une ligne tardive.
 //
 // Ce que le fichier prouve, par des requêtes HTTP réelles (GET /api/commissions/etat, GET /api/commissions, POST
 // /api/commissions/arretes, POST /api/commissions/regularisations et leur annulation, PUT /api/plans-commerciaux/reglages,
@@ -33,14 +38,18 @@
 //  - Phase A, sans affaire : droits, dates, date par défaut.
 //  - Phase B : arrêtés de 12-2024, 01-2025, 02-2025 et 03-2025, puis une affaire tardive de 12-2024 (KA) et une de 11-2024,
 //    mois réputé arrêté (KR), et cinq régularisations de KG au premier mois ouvert (04-2025) ; affaires de 07-2025 non arrêtées.
-//    Exercice déclaré du 01-01-2025 au 31-12-2025 (sauf dans les tests des exercices, qui le remettent en place).
+//    Exercice déclaré du 01-01-2025 au 31-12-2025 (sauf, le temps de quelques lectures, dans le test des exercices et celui de
+//    l'arrêté de 04-2025, qui le remettent en place).
 //  - Phase C : arrêté de 04-2025, qui fige les compléments et les régularisations.
 //  - Phase D : fait générateur vidé puis rétabli.
+//  - Tests de l'audit des montants : arrêté de 05-2025. Corrections de #1125 : arrêté de 06-2025 en fin des travaux (R1), puis
+//    de 07-2025 et de 08-2025 à la commande (compléments de KN).
 // Jours de création des arrêtés (« creeLe ») : l'API écrit l'instant de l'arrêté ; le fichier les replace à des instants passés,
 // en mode réplica, comme les pièces datées des fichiers des commissions (signature, clôture, plans) :
 //    12-2024 → 2025-01-05T10:00Z (05-01-2025 à Paris) ; 01-2025 → 2025-02-03T10:00Z (03-02-2025) ;
 //    02-2025 → 2025-03-31T22:30Z (01-04-2025 à 00:30 à Paris, heure d'été ; 31-03-2025 en UTC et à Cayenne) ;
-//    03-2025 → 2025-04-10T21:59:59Z (10-04-2025 à 23:59:59 à Paris) ; 04-2025 → 2025-05-06T08:00Z (06-05-2025).
+//    03-2025 → 2025-04-10T21:59:59Z (10-04-2025 à 23:59:59 à Paris) ; 04-2025 → 2025-05-06T08:00Z (06-05-2025) ;
+//    05-2025 → 2025-06-03T10:00Z ; 06-2025 → 2025-07-03T10:00Z ; 07-2025 → 2025-08-04T10:00Z ; 08-2025 → 2025-09-02T10:00Z.
 //
 // Fichier propre au lot, avec sa base jetable copiée du modèle migré (aides/base-modele.mjs). Sans TEST_DATABASE_URL, il
 // s'annonce ignoré : un SKIP n'est pas une réussite.
@@ -59,10 +68,10 @@ const REFUS = {
   session: 'Session expirée ou invalide',
   desactive: 'Ce compte est désactivé.',
   administration: 'Accès réservé aux administrateurs',
-  date: 'Date invalide : attendue au format JJ-MM-AAAA.',
+  date: 'La date de l’état est invalide (JJ-MM-AAAA).',
   future: 'La date de l’état ne peut pas suivre aujourd’hui : les affaires à venir ne sont pas connues.',
 };
-const AVERTISSEMENT_SANS_EXERCICE = 'Aucun exercice déclaré ne contient cette date : l’état ne montre que les montants non arrêtés à la date. Déclarez les exercices de la société (écran Société) pour y ajouter ceux de l’exercice.';
+const AVERTISSEMENT_SANS_EXERCICE = 'Aucun exercice renseigné ne contient cette date : l’état ne montre que les montants non arrêtés à la date. Pour y ajouter ceux de l’exercice, le super administrateur renseigne la date de clôture de l’exercice (écran Société).';
 const AVERTISSEMENT_SANS_FAIT_GENERATEUR = 'Le fait générateur des commissions n’est pas réglé (Administration > Plans commerciaux) : aucune commission n’est calculée.';
 // Barèmes des versions (tranches d'I-1a : plafond en euros, null pour la dernière ; taux en %). PROGRESSIF : barème « PROG » des
 // exemples de l'avis (5 % jusqu'à 10 000, 8 % au-delà).
@@ -166,8 +175,8 @@ if (!TEST_DATABASE_URL) {
     const uComplement = (origine, moisDu, { groupe, arreteLe = null, anterieur = false, aCheval = false, montant }) => ({
       type: 'COMPLEMENT', mois: origine, jour: null, moisDu, groupe, arreteLe, exerciceAnterieur: anterieur, aChevalSurLaDate: aCheval, montantMois: montant, montantDate: montant, annulee: false,
     });
-    const uRegul = (r, { moisDu = '2025-04', groupe = 'NON_ARRETE', arreteLe = null, anterieur = false }) => ({
-      type: 'REGULARISATION', mois: r.moisOrigine, jour: r.jour, moisDu, groupe, arreteLe, exerciceAnterieur: anterieur, aChevalSurLaDate: false,
+    const uRegul = (r, { moisDu = '2025-04', groupe = 'NON_ARRETE', arreteLe = null, anterieur = false, aCheval = false }) => ({
+      type: 'REGULARISATION', mois: r.moisOrigine, jour: r.jour, moisDu, groupe, arreteLe, exerciceAnterieur: anterieur, aChevalSurLaDate: aCheval,
       montantMois: r.montant, montantDate: r.montant, annulee: r.annulee, regularisationId: r.id, motif: r.motif,
     });
     const vueLigne = (l) => ({
@@ -764,16 +773,23 @@ if (!TEST_DATABASE_URL) {
     // Cadrage, § 3 (R-I3c3-1, R-I3c3-3, E1, E4 ; ex. 4) : complément rattaché à son mois d'origine O, dû au premier mois ouvert ;
     // « exercice antérieur » ; jamais additionné à la part de l'affaire tardive. KA : 12-2024 arrêté le 05-01-2025 (A2 → 400,00) ;
     // T (15-12-2024), non figée : complément 260,00 (recalcul 660,00 − 400,00), part de T 220,00, information hors totaux.
+    // R-1125-1 (avis de l'expert-comptable sur #1125, voie (a) ; consigne de Claude Code du 29-12-2026) : un complément dont aucune
+    // affaire comptée ne tombe au plus tard à la date est exclu (aucune commission n'était acquise à la date).
     //  - au 11-07-2025 (exercice 2025) : 12-2024, avant l'exercice et arrêté à la date, n'est pas retenu ; le complément l'est
     //    (non arrêté) : KA = 260,00, dont exercice antérieur 260,00 ; écarte 480,00 (complément + part de T), 660,00 (mois repris),
-    //    880,00, et un complément absent parce que antérieur à l'exercice ;
+    //    880,00, et un complément absent parce que antérieur à l'exercice ; lignes de T et de R1 (jours des 15-12 et 20-11-2024)
+    //    marquées « avant le début de l'exercice » (avantDebutExercice) ;
     //  - au 03-01-2025 : 12-2024 arrêté après la date (05-01) est retenu : 400,00 + 260,00 = 660,00, tout en exercice antérieur ;
     //  - au 12-12-2024 (aucun exercice ne contient la date) : 12-2024 à cheval (A2 au plus tard à la date, 400,00 pour les deux
-    //    parts) et complément 260,00 entier, signalé à cheval (T, du 15-12, après la date), sans exercice antérieur.
+    //    parts) ; le complément de 12-2024, dont la seule affaire (T, du 15-12) suit la date, est exclu, avec sa ligne : KA =
+    //    400,00 (attendu de l'expert-comptable). Écarte : le complément compté entier (660,00) ; une unité de complément listée à
+    //    0,00 ; la ligne de T listée sans son unité. KR : R1 (20-11) au plus tard à la date, son complément de 100,00 reste ; sans
+    //    exercice, R1 n'est pas « avant le début de l'exercice ».
     // KR : R1 (20-11-2024), mois réputé arrêté 11-2024 : complément 100,00, ligne au statut « réputé arrêté ».
-    test('affaire tardive d’un exercice antérieur non figée à la date (ex. 4) : complément 260,00 compté une fois (jamais 480,00), exercice antérieur, part de T 220,00 hors totaux ; mois d’origine retenu tant qu’il n’est pas arrêté à la date ; complément d’un mois réputé arrêté (KR, 100,00)', async () => {
+    test('affaire tardive d’un exercice antérieur non figée à la date (ex. 4) : complément 260,00 compté une fois (jamais 480,00), exercice antérieur, part de T 220,00 hors totaux ; mois d’origine retenu tant qu’il n’est pas arrêté à la date ; complément exclu quand son affaire suit la date (au 12-12-2024 : KA 400,00) ; complément d’un mois réputé arrêté (KR, 100,00)', async () => {
       const tardiveT = (extra = {}) => ligne(s.T, s.KA, { jour: '2024-12-15', mois: '2024-12', moisDu: '2025-04', statut: 'ARRETE', tardive: true, base: 4000, partMois: 220, ...extra });
       const r1 = ligne(s.R1, s.KR, { jour: '2024-11-20', mois: '2024-11', moisDu: '2025-04', statut: 'REPUTE_ARRETE', tardive: true, base: 2000, partMois: 100 });
+      const marques = (corps) => corps.lignes.filter((l) => [s.T.id, s.R1.id].includes(l.chantierId)).map((l) => [l.chantierId, l.avantDebutExercice, l.exerciceAnterieur]);
 
       let corps = await etat('2025-07-11');
       coherents(corps);
@@ -782,6 +798,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(totauxDe(corps, s.KA), { partMois: totaux({ non: 260, anterieur: 260 }), partDate: totaux({ non: 260, anterieur: 260 }) });
       assert.deepEqual(unitesDe(corps, s.KR), [uComplement('2024-11', '2025-04', { groupe: 'NON_ARRETE', anterieur: true, montant: 100 })]);
       assert.deepEqual(lignesDe(corps, s.KR), [r1]);
+      assert.deepEqual(marques(corps), [[s.R1.id, true, true], [s.T.id, true, true]], 'tardives antérieures au début de l’exercice');
 
       corps = await etat('2025-01-03');
       coherents(corps);
@@ -797,28 +814,30 @@ if (!TEST_DATABASE_URL) {
       corps = await etat('2024-12-12');
       coherents(corps);
       assert.deepEqual([corps.exercice, corps.avertissements], [null, [AVERTISSEMENT_SANS_EXERCICE]]);
-      assert.deepEqual(unitesDe(corps, s.KA), [
-        uMois('2024-12', { groupe: 'ARRETE_APRES', arreteLe: '2025-01-05', aCheval: true, montantMois: 400 }),
-        uComplement('2024-12', '2025-04', { groupe: 'NON_ARRETE', aCheval: true, montant: 260 }),
-      ]);
+      assert.deepEqual(unitesDe(corps, s.KA), [uMois('2024-12', { groupe: 'ARRETE_APRES', arreteLe: '2025-01-05', aCheval: true, montantMois: 400 })], 'complément dont l’affaire suit la date : exclu');
       assert.deepEqual(lignesDe(corps, s.KA), [
-        ligne(s.A2, s.KA, { jour: '2024-12-10', mois: '2024-12', statut: 'ARRETE', base: 8000, figeeLe: '2025-01-05', partMois: 400 }), tardiveT({ apres: true }),
+        ligne(s.A2, s.KA, { jour: '2024-12-10', mois: '2024-12', statut: 'ARRETE', base: 8000, figeeLe: '2025-01-05', partMois: 400 }),
       ]);
+      assert.deepEqual(totauxDe(corps, s.KA), { partMois: totaux({ apres: 400 }), partDate: totaux({ apres: 400 }) }, 'KA au 12-12-2024 : 400,00');
       assert.deepEqual(unitesDe(corps, s.KR), [uComplement('2024-11', '2025-04', { groupe: 'NON_ARRETE', montant: 100 })]);
+      assert.deepEqual(lignesDe(corps, s.KR), [r1]);
+      assert.deepEqual(marques(corps), [[s.R1.id, false, false]], 'sans exercice, aucune ligne n’est avant son début');
     });
 
     // Cadrage, § 3 (R-I3c3-3, M6, choix par défaut 5) et réponse de l'avis à E4 : « l'état retient une régularisation non annulée
     // dont le mois d'origine commence au plus tard à la date ; à défaut de mois d'origine, si sa date tombe au plus tard à la
     // date » ; due au premier mois ouvert (04-2025, non arrêté) ; une annulée est listée, hors totaux. KG, exercice 2025 :
     //  - au 15-02-2025 : RG1 (origine 02-2025, datée du 28-04) et RG5 (origine 12-2024, exercice antérieur) ; pas RG4 (datée du
-    //    20-01, mais d'origine 03-2025) : 57,10 ; écarte la date au lieu du mois d'origine (5,00, ou 62,10) ;
+    //    20-01, mais d'origine 03-2025) : 57,10 ; écarte la date au lieu du mois d'origine (5,00, ou 62,10) ; RG1, dont le mois
+    //    d'origine (01-02 au 28-02) finit après la date, est signalée à cheval sur la date (aChevalSurLaDate, comme une commission
+    //    du mois ou un complément à cheval), comptée entière ; RG5 ne l'est pas (12-2024 fini) ; aux 21 et 30-04, aucune ne l'est ;
     //  - au 21-04-2025 : RG1, RG4, RG5 ; pas RG2 ni RG3, datées des 25 et 22-04 : 62,10 ;
     //  - au 30-04-2025 : les cinq, RG3 annulée listée : 50,10 − 20,20 + 5,00 + 7,00 = 41,90, dont exercice antérieur 7,00 ; écarte
     //    l'annulée comptée (71,90), une somme binaire (41,900000000000006).
     test('régularisations : rattachées à leur mois d’origine, à défaut à leur date, dues au mois ouvert ; annulée listée hors totaux ; exercice antérieur (au 15-02-2025 : 57,10 ; au 21-04-2025 : 62,10 ; au 30-04-2025 : 41,90 exactement)', async () => {
       const kg = (r, anterieur = false) => uRegul(s[r], { anterieur });
       const cas = [
-        ['2025-02-15', [kg('RG1'), kg('RG5', true)], totaux({ non: 57.1, anterieur: 7 })],
+        ['2025-02-15', [uRegul(s.RG1, { aCheval: true }), kg('RG5', true)], totaux({ non: 57.1, anterieur: 7 })],
         ['2025-04-21', [kg('RG1'), kg('RG4'), kg('RG5', true)], totaux({ non: 62.1, anterieur: 7 })],
         ['2025-04-30', [kg('RG1'), kg('RG2'), kg('RG3'), kg('RG4'), kg('RG5', true)], totaux({ non: 41.9, anterieur: 7 })],
       ];
@@ -879,7 +898,13 @@ if (!TEST_DATABASE_URL) {
     //    total 1 622,10, aucun exercice antérieur ; écarte un état vide, un refus, ou les mois arrêtés repris (2 307,28) ;
     //  - exercice du 11-02-2025 au 10-02-2026, au 01-04-2025 : 02-2025 à cheval sur le premier jour, repris entier (500,00, et non
     //    les seules affaires des 12 et 14-02, 250,00), F1 (10-02) marquée « antérieure à l'exercice » ; 01-2025 exclu ; total
-    //    2 122,10, dont exercice antérieur 367,00 (compléments et RG5 ; RG1, d'origine 02-2025, n'en est pas) ;
+    //    2 122,10, dont exercice antérieur 367,00 (compléments et RG5 ; RG1, d'origine 02-2025, n'en est pas) ; RG1, dont le mois
+    //    d'origine (01-02 au 28-02) est à cheval sur le premier jour de l'exercice, est signalée comme le mois 02-2025
+    //    (aChevalSurDebut) ; RG4 (03-2025, après le 11-02), RG5 et le complément de 12-2024 (finis avant) ne le sont pas ;
+    //  - exercice du 11-12-2024 au 10-12-2025, au 01-04-2025 : 12-2024 (arrêté, 400,00) et le complément de 12-2024 (260,00), à
+    //    cheval sur le premier jour de l'exercice, repris entiers et signalés (aChevalSurDebut), sans exercice antérieur : KA =
+    //    660,00 ; A2 (10-12) est avant le début de l'exercice, la tardive T (15-12) ne l'est pas. Écarte : 12-2024 exclu comme
+    //    antérieur (260,00) ; le complément marqué « exercice antérieur » ; une tardive marquée d'après son seul mois d'origine ;
     //  - exercice du 01-08-2025 au 31-07-2026, au 10-08-2025 : 07-2025, non arrêté et antérieur, retenu en exercice antérieur
     //    (KB 1 200,00) ; les mois arrêtés antérieurs exclus.
     test('exercice : aucun exercice, ou date hors exercice (au 01-04-2025) : seuls les montants non arrêtés à la date, avertissement ; mois à cheval sur le premier jour de l’exercice repris entier (500,00), affaire antérieure marquée ; mois non arrêté d’un exercice antérieur retenu', async () => {
@@ -907,13 +932,23 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual([corps.exercice, corps.avertissements], [{ debut: '2025-02-11', cloture: '2026-02-10' }, []]);
         assert.deepEqual(unitesDe(corps, s.KF), [uMois('2025-02', { groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2025-04-01', montantMois: 500 })]);
         assert.equal(corps.unites.find((u) => u.commercialId === s.KF.id).aChevalSurDebut, true, 'mois à cheval sur le premier jour de l’exercice');
-        assert.deepEqual(corps.lignes.filter((l) => l.commercialId === s.KF.id).map((l) => [l.chantierId, l.anterieureExercice, l.exerciceAnterieur]),
+        assert.deepEqual(corps.lignes.filter((l) => l.commercialId === s.KF.id).map((l) => [l.chantierId, l.avantDebutExercice, l.exerciceAnterieur]),
           [[s.F1.id, true, false], [s.F2.id, false, false], [s.F3.id, false, false]]);
         assert.deepEqual(unitesDe(corps, s.KD), [], '01-2025, avant l’exercice et arrêté à la date : exclu');
         assert.deepEqual(unitesDe(corps, s.KG), triees([uRegul(s.RG1, {}), uRegul(s.RG4, {}), uRegul(s.RG5, { anterieur: true })]));
         assert.deepEqual(unitesDe(corps, s.KA), [uComplement('2024-12', '2025-04', { groupe: 'NON_ARRETE', anterieur: true, montant: 260 })]);
+        const surDebut = Object.fromEntries(corps.unites.filter((u) => [s.KG.id, s.KA.id].includes(u.commercialId)).map((u) => [u.regularisationId ?? `complément ${u.mois}`, u.aChevalSurDebut]));
+        assert.deepEqual(surDebut, { [s.RG1.id]: true, [s.RG4.id]: false, [s.RG5.id]: false, 'complément 2024-12': false }, 'rattachement à cheval sur le premier jour de l’exercice : RG1 seule');
         const t = totaux({ au: 500, apres: 1200, non: 422.1, anterieur: 367 });
         assert.deepEqual(corps.totaux, { partMois: t, partDate: t });
+
+        await exercices([['2024-12-11', '2025-12-10']]);
+        corps = await etat('2025-04-01');
+        coherents(corps);
+        assert.deepEqual(corps.unites.filter((u) => u.commercialId === s.KA.id).map((u) => [u.type, u.mois, u.groupe, u.exerciceAnterieur, u.aChevalSurDebut, u.montantMois]),
+          [['COMPLEMENT', '2024-12', 'NON_ARRETE', false, true, 260], ['MOIS', '2024-12', 'ARRETE_AU_PLUS_TARD', false, true, 400]], 'KA, exercice ouvert le 11-12-2024 : 12-2024 et son complément à cheval sur le premier jour');
+        assert.deepEqual(totauxDe(corps, s.KA), { partMois: totaux({ au: 400, non: 260 }), partDate: totaux({ au: 400, non: 260 }) });
+        assert.deepEqual(corps.lignes.filter((l) => l.commercialId === s.KA.id).map((l) => [l.chantierId, l.avantDebutExercice]), [[s.A2.id, true], [s.T.id, false]], 'A2 (10-12) avant le 11-12, T (15-12) après');
 
         await exercices([['2025-08-01', '2026-07-31']]);
         corps = await etat('2025-08-10');
@@ -936,8 +971,15 @@ if (!TEST_DATABASE_URL) {
     //    après la date), ligne de T à base figée le 06-05-2025, part 220,00 hors totaux ; KR 100,00 ; KG, cinq régularisations
     //    « arrêtées après », 41,90 ; aucune commission du mois de 04-2025 en double (relevés sans affaire du mois) ;
     //  - au 06-05-2025 : arrêtées le jour même : les unités d'avant l'exercice (compléments de KA et KR, RG5) ne sont plus retenues ;
-    //    KG : RG1, RG2, RG3 (annulée, listée), RG4 : 34,90 exactement (et non 34,900000000000006, ni 41,90 avec RG5).
-    test('arrêté de 04-2025 : complément (ex. 4) et régularisations figés « arrêtés après la date » au 30-04-2025 (KA 260,00, KG 41,90), puis, arrêtés au plus tard au 06-05-2025, les unités d’un exercice antérieur sortent (KG 34,90)', async () => {
+    //    KG : RG1, RG2, RG3 (annulée, listée), RG4 : 34,90 exactement (et non 34,900000000000006, ni 41,90 avec RG5) ;
+    //  - au 12-12-2024 (aucun exercice) : R-1125-1 (avis de l'expert-comptable sur #1125, voie (a)) vaut aussi pour un complément
+    //    figé : celui de KA, dont la seule affaire (T, du 15-12) suit la date, est exclu avec sa ligne, et KA = 400,00 (12-2024 à
+    //    cheval) comme avant l'arrêté de 04-2025 ; celui de KR (R1, du 20-11) reste, « arrêté après la date », 100,00. Écarte : le
+    //    complément figé compté parce qu'il est arrêté (660,00), ou listé à 0,00.
+    // La ligne figée de T (15-12-2024) reste marquée « avant le début de l'exercice » au 30-04-2025, comme avant l'arrêté ; avec un
+    // exercice ouvert le 11-12-2024, le complément figé de 12-2024 est signalé à cheval sur son premier jour (aChevalSurDebut),
+    // sans exercice antérieur, et la ligne de T n'est plus avant son début.
+    test('arrêté de 04-2025 : complément (ex. 4) et régularisations figés « arrêtés après la date » au 30-04-2025 (KA 260,00, KG 41,90), puis, arrêtés au plus tard au 06-05-2025, les unités d’un exercice antérieur sortent (KG 34,90) ; complément figé exclu quand son affaire suit la date (KA 400,00 au 12-12-2024)', async () => {
       await ok(arreter('2025-04'), 201);
       await dater('2025-04', '2025-05-06T08:00:00.000Z');
       assert.deepEqual((await sql.query(`SELECT r."commercialId", c."moisOrigine", c."montant"::text AS montant FROM "ComplementCommission" c JOIN "ReleveCommission" r ON r."id" = c."releveId" ORDER BY c."moisOrigine"`)).rows,
@@ -947,12 +989,23 @@ if (!TEST_DATABASE_URL) {
       coherents(corps);
       assert.deepEqual(unitesDe(corps, s.KA), [uComplement('2024-12', '2025-04', { ...apres, anterieur: true, montant: 260 })]);
       assert.deepEqual(lignesDe(corps, s.KA), [ligne(s.T, s.KA, { jour: '2024-12-15', mois: '2024-12', moisDu: '2025-04', statut: 'ARRETE', tardive: true, base: 4000, figeeLe: '2025-05-06', partMois: 220 })]);
+      assert.deepEqual(corps.lignes.filter((l) => l.chantierId === s.T.id).map((l) => [l.avantDebutExercice, l.exerciceAnterieur]), [[true, true]], 'ligne figée de T : avant le début de l’exercice');
       assert.deepEqual(totauxDe(corps, s.KA), { partMois: totaux({ apres: 260, anterieur: 260 }), partDate: totaux({ apres: 260, anterieur: 260 }) });
       assert.deepEqual(unitesDe(corps, s.KR), [uComplement('2024-11', '2025-04', { ...apres, anterieur: true, montant: 100 })]);
       assert.deepEqual(lignesDe(corps, s.KR).map((l) => [l.chantierId, l.statutMois, l.partMois, l.baseFigeeLe]), [[s.R1.id, 'REPUTE_ARRETE', 100, '2025-05-06']]);
       assert.deepEqual(unitesDe(corps, s.KG), triees(['RG1', 'RG2', 'RG3', 'RG4', 'RG5'].map((r) => uRegul(s[r], { ...apres, anterieur: r === 'RG5' }))));
       assert.deepEqual(totauxDe(corps, s.KG), { partMois: totaux({ apres: 41.9, anterieur: 7 }), partDate: totaux({ apres: 41.9, anterieur: 7 }) });
       assert.deepEqual(corps.unites.filter((u) => u.type === 'MOIS' && u.mois === '2025-04'), [], 'aucune commission du mois de 04-2025');
+      await exercices([['2024-12-11', '2025-12-10']]);
+      try {
+        corps = await etat('2025-04-30');
+        coherents(corps);
+        assert.deepEqual(corps.unites.filter((u) => u.commercialId === s.KA.id).map((u) => [u.type, u.mois, u.groupe, u.exerciceAnterieur, u.aChevalSurDebut, u.montantMois]),
+          [['COMPLEMENT', '2024-12', 'ARRETE_APRES', false, true, 260], ['MOIS', '2024-12', 'ARRETE_AU_PLUS_TARD', false, true, 400]], 'KA, exercice ouvert le 11-12-2024 : complément figé à cheval sur le premier jour');
+        assert.deepEqual(corps.lignes.filter((l) => l.commercialId === s.KA.id).map((l) => [l.chantierId, l.avantDebutExercice]), [[s.A2.id, true], [s.T.id, false]], 'ligne figée de T (15-12) après le 11-12');
+      } finally {
+        await exercices([E2025]);
+      }
 
       corps = await etat('2025-05-06');
       coherents(corps);
@@ -961,6 +1014,13 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(unitesDe(corps, s.KG), triees(['RG1', 'RG2', 'RG3', 'RG4'].map((r) => uRegul(s[r], auPlusTard))));
       assert.deepEqual(totauxDe(corps, s.KG), { partMois: totaux({ au: 34.9 }), partDate: totaux({ au: 34.9 }) });
       assert.equal(commercialDe(corps, s.KG).partMois.total, 34.9);
+
+      corps = await etat('2024-12-12');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KA), [uMois('2024-12', { groupe: 'ARRETE_APRES', arreteLe: '2025-01-05', aCheval: true, montantMois: 400 })], 'complément figé dont l’affaire suit la date : exclu');
+      assert.deepEqual(lignesDe(corps, s.KA), [ligne(s.A2, s.KA, { jour: '2024-12-10', mois: '2024-12', statut: 'ARRETE', base: 8000, figeeLe: '2025-01-05', partMois: 400 })]);
+      assert.deepEqual(totauxDe(corps, s.KA), { partMois: totaux({ apres: 400 }), partDate: totaux({ apres: 400 }) }, 'KA au 12-12-2024, complément figé : 400,00');
+      assert.deepEqual(unitesDe(corps, s.KR), [uComplement('2024-11', '2025-04', { ...apres, montant: 100 })], 'complément figé dont l’affaire précède la date : gardé');
     });
 
     // ------------------------------------------------------------------------------------------------------------------
@@ -994,6 +1054,241 @@ if (!TEST_DATABASE_URL) {
       } finally {
         await regler('COMMANDE', null);
       }
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Tests ajoutés par l'audit des montants (premier passage, tête 25798b35) : chacun sépare une règle d'une autre lecture
+    // plausible, nommée en commentaire. Ils suivent la phase D et ne changent aucun test précédent.
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Cadrage, § 5 : « L'unité « commission du mois M » a alors deux montants, arrondis une fois chacun : somme des parts du mois
+    // des affaires retenues ; commission recalculée à la date. Les primes n'y entrent pas. » ; § 3 : commission du mois
+    // « (commission et primes) » une fois le mois terminé ; § 5 : primes listées « avec … le CA et la marge atteints à la date et
+    // sur le mois ». Exercice 2025.
+    //  - KB, 07-2025 non arrêté (B1 6 000 le 05-07, B2 9 000 le 20-07 ; objectif de CA 10 000, prime 300) : au 25-07-2025, les deux
+    //    affaires sont à la date et l'objectif est atteint à la date, mais le mois reste à cheval : 900,00 pour les deux montants,
+    //    prime listée à part (CA 15 000 à la date) ; au 31-07-2025, mois terminé le jour même : 1 200,00, prime comprise. Écarte :
+    //    la prime atteinte à la date ajoutée à la part à la date (1 200,00 au 25-07) ; un mois encore à cheval le jour de sa fin
+    //    (900,00 au 31-07) ;
+    //  - KM, 03-2025 arrêté le 10-04 (M1 6 000 le 05-03, M2 9 000 le 20-03) : au 25-03-2025, 900,00 pour les deux montants, sur les
+    //    bases figées ; écarte la prime figée ajoutée à la part à la date (1 200,00) ;
+    //  - KC, 07-2025 (C1 6 000 le 05-07 ; C2 en perte, base −2 000, CA 1 000, le 12-07) : au 15-07-2025, 200,00 pour les deux
+    //    montants ; données des primes : marge à la date et du mois 4 000 (S + R, perte comprise, comme la marge de l'objectif dans
+    //    calcul.ts), CA 7 000 ; écarte une marge sur les seules bases positives (6 000) ;
+    //  - KQ (10 %, prime de suivi 45,50, aucune affaire), suivi marqué pour 05-2025 et 06-2025 : au 11-07-2025, deux commissions du
+    //    mois de 45,50 (05-2025, premier mois ouvert ; 06-2025, mois sans aucune affaire, retenu par sa prime de suivi) ; au
+    //    15-06-2025, 05-2025 45,50 ; 06-2025, à cheval, n'a aucun montant (prime exclue) et sa prime de suivi est listée à part.
+    //    Écarte : un mois de prime de suivi sans affaire oublié (45,50 au lieu de 91,00) ; un mois sans affaire à la date ignoré
+    //    (prime perdue) ; la prime de suivi ajoutée à la part à la date (unité de 06-2025 à 0,00 et 45,50).
+    test('audit : primes hors des deux montants d’un mois à cheval même atteintes à la date (KB 900,00 au 25-07, KM 900,00 au 25-03) ; mois terminé le jour même (KB 1 200,00 au 31-07) ; marge des primes perte comprise (KC) ; mois de prime de suivi sans affaire (KQ 45,50)', async () => {
+      const k25 = await etat('2025-07-25');
+      coherents(k25);
+      assert.deepEqual(unitesDe(k25, s.KB), [uMois('2025-07', { groupe: 'NON_ARRETE', aCheval: true, montantMois: 900, montantDate: 900 })], 'KB au 25-07-2025');
+      assert.deepEqual(k25.primes.filter((p) => p.commercialId === s.KB.id).map((p) => [p.mois, p.caALaDate, p.caDuMois, p.primeObjectifCa]), [['2025-07', 15000, 15000, 300]], 'KB au 25-07-2025 : prime à part');
+      const k31 = await etat('2025-07-31');
+      coherents(k31);
+      assert.deepEqual(unitesDe(k31, s.KB), [uMois('2025-07', { groupe: 'NON_ARRETE', montantMois: 1200 })], 'KB au 31-07-2025');
+      const m25 = await etat('2025-03-25');
+      coherents(m25);
+      assert.deepEqual(unitesDe(m25, s.KM), [uMois('2025-03', { groupe: 'ARRETE_APRES', arreteLe: '2025-04-10', aCheval: true, montantMois: 900, montantDate: 900 })], 'KM au 25-03-2025');
+      const c15 = await etat('2025-07-15');
+      coherents(c15);
+      assert.deepEqual(unitesDe(c15, s.KC), [uMois('2025-07', { groupe: 'NON_ARRETE', aCheval: true, montantMois: 200, montantDate: 200 })], 'KC au 15-07-2025');
+      assert.deepEqual(c15.primes.filter((p) => p.commercialId === s.KC.id).map((p) => [p.caALaDate, p.caDuMois, p.margeALaDate, p.margeDuMois]), [[7000, 7000, 4000, 4000]], 'KC au 15-07-2025 : données des primes');
+
+      s.KQ = await nouveauCommercial('KQ'); await planDe(s.KQ, { baremeStandard: PLAT(10), primeSuiviAdministratif: 45.5 });
+      for (const periode of ['2025-05', '2025-06']) await ok(appeler('put', `/commerciaux/${s.KQ.id}/prime-mensuelle`, { periode, suiviAdministratif: true }));
+      const q11 = await etat('2025-07-11');
+      coherents(q11);
+      assert.deepEqual(unitesDe(q11, s.KQ), [uMois('2025-05', { groupe: 'NON_ARRETE', montantMois: 45.5 }), uMois('2025-06', { groupe: 'NON_ARRETE', montantMois: 45.5 })], 'KQ au 11-07-2025');
+      assert.deepEqual(totauxDe(q11, s.KQ), { partMois: totaux({ non: 91 }), partDate: totaux({ non: 91 }) }, 'KQ au 11-07-2025 : totaux');
+      const q15 = await etat('2025-06-15');
+      coherents(q15);
+      assert.deepEqual(unitesDe(q15, s.KQ), [uMois('2025-05', { groupe: 'NON_ARRETE', montantMois: 45.5 })], 'KQ au 15-06-2025');
+      assert.deepEqual(q15.primes.filter((p) => p.commercialId === s.KQ.id).map((p) => [p.mois, p.figees, p.suiviMarque, p.primeSuivi, p.caALaDate, p.caDuMois]), [['2025-06', false, true, 45.5, 0, 0]], 'KQ au 15-06-2025 : prime de suivi à part');
+    });
+
+    // Cadrage, § 3 (commission du mois « arrondi une fois au centime du total exact du mois ») et § 5 (part du mois : « somme des
+    // parts du mois des affaires retenues », arrondie une fois) ; § 7 : « Décimal exact côté serveur (précision du calcul des
+    // relevés) ». Barème 5 % jusqu'à 10 000 puis 7 % ; affaires de 1 508,00, 7 876,00 et 3 812,50 (exemple R1 de
+    // commissions-calcul.test.mjs) : total exact 500 + 7 % × 3 196,50 = 723,755 → 723,76 ; la somme des parts, chacune à 20
+    // chiffres significatifs (82,705455234342439283 + 431,95501686053120145 + 209,09452790512635926 = 723,75499999999999999),
+    // donnerait 723,75. KP : 05-2025 (02, 05 et 06-05) et 09-2025 (02, 03 et 04-09), exercice 2025.
+    //  - mois non arrêtés : au 10-09-2025, 09-2025 à cheval, toutes ses affaires à la date : 723,76 pour les deux montants ; 05-2025
+    //    terminé : 723,76 ; au 06-10-2025, 09-2025 terminé : 723,76 ;
+    //  - arrêté de 05-2025 (daté du 03-06-2025) : au 10-05-2025, à cheval, arrêté après la date : 723,76 pour les deux montants, sur
+    //    les parts figées ; au 10-06-2025, arrêté au plus tard : 723,76 (relevé repris tel quel).
+    // Écarte, à chaque fois, la somme des parts à 20 chiffres (723,75), figées ou indicatives, du mois ou à la date.
+    // Bornes (§ 3 : rattachement qui « commence au plus tard à la date », qui « finit au plus tôt le premier jour de l'exercice »,
+    // « exercice antérieur » s'il « finit avant le premier jour ») : RG6 de KG, 10,00, datée du 01-01-2025 (premier jour de
+    // l'exercice), sans mois d'origine, due en 05-2025 : au 01-01-2025, retenue, non antérieure ; au 11-07-2025, une fois 05-2025
+    // arrêté au plus tard, toujours retenue (elle chevauche l'exercice). Écarte : un rattachement qui doit commencer avant la date ;
+    // une fin le premier jour comptée « exercice antérieur » ; une fin strictement après le premier jour exigée.
+    // KQ (prime de suivi seule, test précédent) : relevé de 05-2025 sans affaire ; au 10-05-2025, à cheval, aucun montant, prime
+    // figée listée à part ; au 10-06-2025, 45,50. Écarte : un relevé sans affaire à la date ignoré (prime perdue) ; la prime figée
+    // ajoutée à la part à la date.
+    test('audit : total exact et non somme des parts à 20 chiffres (723,755 → 723,76) au mois ouvert et au relevé figé, à cheval et terminé ; bornes du rattachement au premier jour de l’exercice (RG6) ; relevé d’une prime de suivi seule (KQ 45,50)', async () => {
+      s.KP = await nouveauCommercial('KP'); await planDe(s.KP, { baremeStandard: [{ plafond: 10000, taux: 5 }, { plafond: null, taux: 7 }] });
+      for (const [nom, jour, totalHt] of [['P1', '2025-05-02', 1508], ['P2', '2025-05-05', 7876], ['P3', '2025-05-06', 3812.5], ['Q1', '2025-09-02', 1508], ['Q2', '2025-09-03', 7876], ['Q3', '2025-09-04', 3812.5]]) {
+        s[nom] = await signee(s.KP, nom, jour, totalHt);
+      }
+      const rg6 = (await regulariser({ commercialId: s.KG.id, montant: '10.00', motif: 'TEST RG6 état des commissions', jour: '01-01-2025' })).regularisation;
+      assert.equal(rg6.mois, '2025-05', 'RG6 : au premier mois ouvert');
+      s.RG6 = { id: rg6.id, montant: 10, jour: '2025-01-01', moisOrigine: null, motif: 'TEST RG6 état des commissions', annulee: false };
+
+      let corps = await etat('2025-09-10');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KP), [uMois('2025-05', { groupe: 'NON_ARRETE', montantMois: 723.76 }), uMois('2025-09', { groupe: 'NON_ARRETE', aCheval: true, montantMois: 723.76, montantDate: 723.76 })], 'KP au 10-09-2025');
+      corps = await etat('2025-10-06');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KP), [uMois('2025-05', { groupe: 'NON_ARRETE', montantMois: 723.76 }), uMois('2025-09', { groupe: 'NON_ARRETE', montantMois: 723.76 })], 'KP au 06-10-2025');
+      corps = await etat('2025-01-01');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KG).filter((u) => u.regularisationId === s.RG6.id), [uRegul(s.RG6, { moisDu: '2025-05' })], 'RG6 au 01-01-2025');
+
+      await ok(arreter('2025-05'), 201);
+      await dater('2025-05', '2025-06-03T10:00:00.000Z');
+      corps = await etat('2025-05-10');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KP), [uMois('2025-05', { groupe: 'ARRETE_APRES', arreteLe: '2025-06-03', aCheval: true, montantMois: 723.76, montantDate: 723.76 })], 'KP au 10-05-2025');
+      assert.deepEqual(unitesDe(corps, s.KQ), [], 'KQ au 10-05-2025 : aucun montant');
+      assert.deepEqual(corps.primes.filter((p) => p.commercialId === s.KQ.id).map((p) => [p.mois, p.figees, p.suiviMarque, p.primeSuivi]), [['2025-05', true, true, 45.5]], 'KQ au 10-05-2025 : prime figée à part');
+      corps = await etat('2025-06-10');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KP), [uMois('2025-05', { groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2025-06-03', montantMois: 723.76 })], 'KP au 10-06-2025');
+      assert.deepEqual(unitesDe(corps, s.KQ), [uMois('2025-05', { groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2025-06-03', montantMois: 45.5 })], 'KQ au 10-06-2025');
+      corps = await etat('2025-07-11');
+      coherents(corps);
+      assert.deepEqual(unitesDe(corps, s.KG).filter((u) => u.regularisationId === s.RG6.id), [uRegul(s.RG6, { moisDu: '2025-05', groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2025-06-03' })], 'RG6 au 11-07-2025');
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Corrections de #1125 (consigne de Claude Code du 29-12-2026) : R1 du contrôle de cohérence et R-1125-1 de l'avis de
+    // l'expert-comptable. Ces tests suivent ceux de l'audit et arrêtent 06-2025, 07-2025 puis 08-2025.
+    // ------------------------------------------------------------------------------------------------------------------
+
+    // Lignes figées d'un commercial, par mois arrêté (témoin des arrêtés).
+    const figeesDe = async (compte) => (await sql.query(
+      `SELECT a."mois", l."chantierId", l."faitGenerateur", l."jourFaitGenerateur"::text AS jour, l."source" FROM "LigneArreteCommission" l
+       JOIN "ReleveCommission" r ON r."id" = l."releveId" JOIN "ArreteCommission" a ON a."id" = r."arreteId" WHERE r."commercialId" = $1 ORDER BY a."mois", l."jourFaitGenerateur"`,
+      [compte.id],
+    )).rows.map((l) => [l.mois, l.chantierId, l.faitGenerateur, l.jour, l.source]);
+
+    // R1 du contrôle de cohérence de #1125 (sonde du contrôleur, versée dans ce fichier) : une affaire comptée dans un mois qui
+    // commence après son jour (fait générateur changé après un arrêté : règle 2 d'arretes.ts, premier mois ouvert sans complément)
+    // fait retenir son mois dès qu'elle tombe au plus tard à la date, comme un mois à cheval (cadrage, § 3 : unité non arrêtée à
+    // la date retenue ; § 5 : part à la date des affaires au plus tard à la date ; § 6 : lignes des affaires au plus tard à la
+    // date). KX (5 %) : 06-2025 arrêté en fin des travaux, daté du 03-07-2025, avec X0 (sans devis, première clôture le
+    // 10-06-2025, base marge 2 000,00 → 100,00) ; X, devis de 1 000,00 signé le 15-06-2025, première clôture le 20-07-2025, hors
+    // de 06-2025 en fin des travaux. Réglage remis ensuite à la commande : X tombe le 15-06, dans un mois arrêté sous un autre
+    // fait générateur, et compte en 07-2025, premier mois ouvert (5 % de 1 000 = 50,00).
+    //  - au 30-06-2025 : 06-2025 (100,00, arrêté après la date, fini à la date) et 07-2025 (X, 50,00 pour les deux montants, à
+    //    cheval) : KX = 150,00 ; aucune prime de 07-2025 (mois qui commence après la date), d'aucun commercial ;
+    //  - au 20-06-2025, et au 15-06-2025, jour même de X : 06-2025 à cheval (X0, 100,00) et 07-2025 (X, 50,00) : 150,00 ; prime
+    //    figée de 06-2025 seule listée ;
+    //  - au 14-06-2025 : X suit la date : 06-2025 seul (100,00), aucune unité ni ligne de 07-2025 ;
+    //  - mêmes lectures une fois 07-2025 arrêté (daté du 04-08-2025) : X figée en 07-2025 au jour du 15-06, « arrêté après ».
+    // Écarte : X perdue avant le mois où elle compte (KX 100,00 au 30-06, au 20-06 ou le jour même) ; X listée sans son unité ;
+    // 07-2025 retenu avant le jour de X (150,00 au 14-06) ; une prime listée pour un mois qui commence après la date.
+    test('affaire comptée dans un mois qui commence après son jour (fait générateur changé après l’arrêté, R1 du contrôle de cohérence de #1125) : son mois retenu dès qu’elle tombe au plus tard à la date, ouvert puis arrêté (KX 150,00 au 30-06-2025, 100,00 au 14-06-2025)', async () => {
+      s.KX = await nouveauCommercial('KX'); await planDe(s.KX, { baremeStandard: PLAT(5) });
+      await regler('FIN_TRAVAUX', null);
+      try {
+        s.X0 = await poserAffaire({ commercial: s.KX, nom: 'X0', vendu: 2000, premiereCloture: '2025-06-10' });
+        s.X = await poserAffaire({ commercial: s.KX, nom: 'X', signeLe: '2025-06-15T09:00:00.000Z', totalHt: 1000, vendu: 1000, premiereCloture: '2025-07-20' });
+        await ok(arreter('2025-06'), 201);
+        await dater('2025-06', '2025-07-03T10:00:00.000Z');
+      } finally {
+        await regler('COMMANDE', null);
+      }
+      assert.deepEqual(await figeesDe(s.KX), [['2025-06', s.X0.id, 'FIN_TRAVAUX', '2025-06-10', 'MOIS']], 'témoin : X0 seule figée en 06-2025');
+      const juillet = await calcul('2025-07');
+      const lx = de(juillet, s.KX).lignes.find((l) => l.chantierId === s.X.id);
+      assert.deepEqual([juillet.premierJour.slice(0, 10), lx.jourFaitGenerateur.slice(0, 10), lx.montantIndicatif], ['2025-07-01', '2025-06-15', 50], 'témoin : X compte en 07-2025 au jour du 15-06-2025');
+
+      const x0 = ligne(s.X0, s.KX, { jour: '2025-06-10', fait: 'FIN_TRAVAUX', nature: 'MARGE', mois: '2025-06', statut: 'ARRETE', base: 2000, figeeLe: '2025-07-03', partMois: 100 });
+      const juin = (aCheval) => uMois('2025-06', { groupe: 'ARRETE_APRES', arreteLe: '2025-07-03', aCheval, montantMois: 100 });
+      const lire = async (j07, lx07, total) => {
+        let corps = await etat('2025-06-30');
+        coherents(corps);
+        assert.deepEqual(unitesDe(corps, s.KX), [juin(false), j07], 'KX au 30-06-2025');
+        assert.deepEqual(lignesDe(corps, s.KX), [x0, lx07], 'KX au 30-06-2025 : lignes');
+        assert.deepEqual(totauxDe(corps, s.KX), { partMois: total, partDate: total }, 'KX au 30-06-2025 : 150,00');
+        assert.deepEqual(corps.unites.filter((u) => u.mois === '2025-07').map((u) => u.commercialId), [s.KX.id], '30-06-2025 : 07-2025 retenu pour KX seul');
+        assert.deepEqual([corps.primes.filter((p) => p.mois === '2025-07'), corps.primes.filter((p) => p.commercialId === s.KX.id)], [[], []], '30-06-2025 : aucune prime de 07-2025');
+        for (const jour of ['2025-06-15', '2025-06-20']) {
+          corps = await etat(jour);
+          coherents(corps);
+          assert.deepEqual(unitesDe(corps, s.KX), [juin(true), j07], `KX au ${jour}`);
+          assert.deepEqual(lignesDe(corps, s.KX), [x0, lx07], `KX au ${jour} : lignes`);
+          assert.deepEqual(totauxDe(corps, s.KX), { partMois: total, partDate: total }, `KX au ${jour} : 150,00`);
+          assert.deepEqual(corps.primes.filter((p) => p.commercialId === s.KX.id || p.mois === '2025-07').map((p) => [p.commercialId, p.mois, p.figees]), [[s.KX.id, '2025-06', true]], `${jour} : prime figée de 06-2025 seule`);
+        }
+        corps = await etat('2025-06-14');
+        coherents(corps);
+        assert.deepEqual(unitesDe(corps, s.KX), [juin(true)], 'KX au 14-06-2025 : X suit la date');
+        assert.deepEqual(lignesDe(corps, s.KX), [x0], 'KX au 14-06-2025 : lignes');
+        assert.deepEqual(totauxDe(corps, s.KX), { partMois: totaux({ apres: 100 }), partDate: totaux({ apres: 100 }) }, 'KX au 14-06-2025 : 100,00');
+      };
+      await lire(
+        uMois('2025-07', { groupe: 'NON_ARRETE', aCheval: true, montantMois: 50 }),
+        ligne(s.X, s.KX, { jour: '2025-06-15', mois: '2025-07', statut: 'OUVERT', base: 1000, partMois: 50 }),
+        totaux({ apres: 100, non: 50 }),
+      );
+
+      await ok(arreter('2025-07'), 201);
+      await dater('2025-07', '2025-08-04T10:00:00.000Z');
+      assert.deepEqual(await figeesDe(s.KX), [['2025-06', s.X0.id, 'FIN_TRAVAUX', '2025-06-10', 'MOIS'], ['2025-07', s.X.id, 'COMMANDE', '2025-06-15', 'MOIS']], 'témoin : X figée en 07-2025 au jour du 15-06-2025');
+      await lire(
+        uMois('2025-07', { groupe: 'ARRETE_APRES', arreteLe: '2025-08-04', aCheval: true, montantMois: 50 }),
+        ligne(s.X, s.KX, { jour: '2025-06-15', mois: '2025-07', statut: 'ARRETE', base: 1000, figeeLe: '2025-08-04', partMois: 50 }),
+        totaux({ apres: 150 }),
+      );
+    });
+
+    // R-1125-1 (avis de l'expert-comptable sur #1125, voie (a) ; consigne de Claude Code du 29-12-2026) : un complément dont des
+    // affaires suivent la date compte entier dans les deux estimations, signalé à cheval sur la date (aChevalSurLaDate), sans être
+    // scindé ; un complément dont aucune affaire ne tombe au plus tard à la date est exclu. KN (PROG) : N1, 6 000,00 € signée le
+    // 10-05-2025, et N2, 9 000,00 € signée le 20-05-2025, posées après l'arrêté de 05-2025 (où KN n'a aucun relevé) : affaires
+    // tardives de 05-2025, complément dû au premier mois ouvert (08-2025) = recalcul 900,00 (5 % de 10 000 + 8 % de 5 000) − 0,00 ;
+    // parts 360,00 et 540,00 (900 × 6 000 / 15 000 et 900 × 9 000 / 15 000). Exercice 2025.
+    //  - au 15-05-2025 (N1 au plus tard à la date, N2 après) : complément de 05-2025, 900,00 pour les deux montants, signalé à
+    //    cheval, sans exercice antérieur ; lignes de N1 et de N2 (N2 « après la date »), ni l'une ni l'autre avant le début de
+    //    l'exercice. Écarte : un complément scindé à la date (360,00, part de N1 ; 300,00, recalcul de N1 seule) ; un complément
+    //    exclu parce qu'une de ses affaires suit la date ; un complément non signalé ;
+    //  - au 10-05-2025, jour même de N1 : complément retenu (900,00, à cheval) ; écarte une affaire du jour même tenue pour
+    //    postérieure ;
+    //  - au 05-05-2025 (N1 et N2 après la date) : complément exclu, aucune ligne ; écarte 900,00 ;
+    //  - mêmes lectures une fois 08-2025 arrêté (daté du 02-09-2025) : complément figé, « arrêté après la date ».
+    test('complément dont des affaires suivent la date (R-1125-1) : compté entier dans les deux estimations et signalé à cheval (KN 900,00 au 15-05-2025, et non 360,00 ni 300,00) ; exclu quand toutes ses affaires suivent la date (au 05-05-2025) ; indicatif puis figé', async () => {
+      s.KN = await nouveauCommercial('KN'); await planDe(s.KN, { baremeStandard: PROGRESSIF });
+      s.N1 = await signee(s.KN, 'N1', '2025-05-10', 6000);
+      s.N2 = await signee(s.KN, 'N2', '2025-05-20', 9000);
+      const aout = await calcul('2025-08');
+      assert.deepEqual(de(aout, s.KN).complements.map((k) => [k.moisOrigine, k.statutOrigine, k.recalculExact, k.montantArreteOrigine, k.montant, k.lignes.map((l) => [l.chantierId, l.montantIndicatif])]),
+        [['2025-05', 'ARRETE', 900, 0, 900, [[s.N1.id, 360], [s.N2.id, 540]]]], 'témoin : complément de 05-2025 dû en 08-2025');
+
+      const lire = async (du, figeeLe, t) => {
+        const tardive = (chantier, jour, base, partMois, apres) => ligne(chantier, s.KN, { jour, mois: '2025-05', moisDu: '2025-08', statut: 'ARRETE', tardive: true, base, figeeLe, partMois, apres });
+        let corps = await etat('2025-05-10');
+        coherents(corps);
+        assert.deepEqual(unitesDe(corps, s.KN), [uComplement('2025-05', '2025-08', { ...du, aCheval: true, montant: 900 })], 'KN au 10-05-2025, jour même de N1 : complément retenu');
+        corps = await etat('2025-05-15');
+        coherents(corps);
+        assert.deepEqual(unitesDe(corps, s.KN), [uComplement('2025-05', '2025-08', { ...du, aCheval: true, montant: 900 })], 'KN au 15-05-2025 : complément entier, à cheval');
+        assert.deepEqual(lignesDe(corps, s.KN), [tardive(s.N1, '2025-05-10', 6000, 360, false), tardive(s.N2, '2025-05-20', 9000, 540, true)], 'KN au 15-05-2025 : lignes');
+        assert.deepEqual(corps.lignes.filter((l) => l.commercialId === s.KN.id).map((l) => [l.avantDebutExercice, l.exerciceAnterieur]), [[false, false], [false, false]], 'KN au 15-05-2025 : tardives dans l’exercice');
+        assert.deepEqual(totauxDe(corps, s.KN), { partMois: t, partDate: t }, 'KN au 15-05-2025 : 900,00');
+        corps = await etat('2025-05-05');
+        coherents(corps);
+        assert.deepEqual([unitesDe(corps, s.KN), lignesDe(corps, s.KN), commercialDe(corps, s.KN)], [[], [], undefined], 'KN au 05-05-2025 : complément exclu');
+      };
+      await lire({ groupe: 'NON_ARRETE' }, null, totaux({ non: 900 }));
+
+      await ok(arreter('2025-08'), 201);
+      await dater('2025-08', '2025-09-02T10:00:00.000Z');
+      assert.deepEqual(await figeesDe(s.KN), [['2025-08', s.N1.id, 'COMMANDE', '2025-05-10', 'COMPLEMENT'], ['2025-08', s.N2.id, 'COMMANDE', '2025-05-20', 'COMPLEMENT']], 'témoin : N1 et N2 figées au complément de 08-2025');
+      await lire({ groupe: 'ARRETE_APRES', arreteLe: '2025-09-02' }, '2025-09-02', totaux({ apres: 900 }));
     });
   });
 }

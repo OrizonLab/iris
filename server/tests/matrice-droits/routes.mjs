@@ -527,6 +527,12 @@ export const ROUTES_SESSION = {
   // GET /api/factures/deja-facturee. Leurs montants, leur isolement, la marge masquée et la clé du mois sont éprouvés par
   // commissions-calcul.test.mjs.
   'GET /api/commissions': L(),
+  // État des commissions acquises à une date (lot (i), sous-lot I-3c-3a ; cadrage d'I-3c-3, version 2, #1080, commentaire
+  // 8177113281) : session seulement, aucune route /api/v1 ; lecture de l'administration (requireAdmin ; droit cible
+  // remuneration.consulter). Jouée sans paramètre, elle lit la date par défaut (clôture du dernier exercice clos, sinon le jour
+  // de la société) et répond 200 à qui passe sa garde. Ses montants, ses dates et leurs refus sont éprouvés par
+  // commissions-etat.test.mjs.
+  'GET /api/commissions/etat': L(),
   'GET /api/commissions/mes-commissions': L(),
   // Arrêté des commissions (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2 et § 5, #1080, commentaire 8145394636) :
   // session seulement, aucune route /api/v1. La liste des arrêtés est une lecture de l'administration (requireAdmin ; droit cible

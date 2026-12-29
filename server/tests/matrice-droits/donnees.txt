@@ -639,6 +639,17 @@ AD | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléme
 AD | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
+AD | GET /api/commissions/etat | — | défaut | clés . | aujourdhui, avertissements, commerciaux, date, dateParDefaut, exercice, lectureLe, lignes, moisACheval, primes, reglages, totaux, unites
+AD | GET /api/commissions/etat | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD | GET /api/commissions/etat | — | défaut | clés .totaux | partDate, partMois
+AD | GET /api/commissions/etat | — | défaut | clés .totaux.partDate | dontExerciceAnterieur, groupes, total
+AD | GET /api/commissions/etat | — | défaut | clés .totaux.partDate.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+AD | GET /api/commissions/etat | — | défaut | clés .totaux.partMois | dontExerciceAnterieur, groupes, total
+AD | GET /api/commissions/etat | — | défaut | clés .totaux.partMois.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+AD | GET /api/commissions/etat | — | défaut | éléments .commerciaux[] | (aucun)
+AD | GET /api/commissions/etat | — | défaut | éléments .lignes[] | (aucun)
+AD | GET /api/commissions/etat | — | défaut | éléments .primes[] | (aucun)
+AD | GET /api/commissions/etat | — | défaut | éléments .unites[] | (aucun)
 AD | GET /api/commissions/prochain-arrete | — | défaut | clés . | dernierJour, mois, moisDuJour, premier, premierJour, termine
 AD | GET /api/commissions/regularisations | — | défaut | clés . | aides, regularisations
 AD | GET /api/commissions/regularisations | — | défaut | clés .regularisations[] | annulation, auteur, chantier, commercial, creeLe, figee, id, jour, mois, moisOrigine, montant, motif
@@ -1877,6 +1888,17 @@ AD-COM | GET /api/clients/:id/journal-saisies | client-desactive | défaut | él
 AD-COM | GET /api/commerciaux | — | défaut | clés [] | id, name
 AD-COM | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 AD-COM | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
+AD-COM | GET /api/commissions/etat | — | défaut | clés . | aujourdhui, avertissements, commerciaux, date, dateParDefaut, exercice, lectureLe, lignes, moisACheval, primes, reglages, totaux, unites
+AD-COM | GET /api/commissions/etat | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD-COM | GET /api/commissions/etat | — | défaut | clés .totaux | partDate, partMois
+AD-COM | GET /api/commissions/etat | — | défaut | clés .totaux.partDate | dontExerciceAnterieur, groupes, total
+AD-COM | GET /api/commissions/etat | — | défaut | clés .totaux.partDate.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+AD-COM | GET /api/commissions/etat | — | défaut | clés .totaux.partMois | dontExerciceAnterieur, groupes, total
+AD-COM | GET /api/commissions/etat | — | défaut | clés .totaux.partMois.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+AD-COM | GET /api/commissions/etat | — | défaut | éléments .commerciaux[] | (aucun)
+AD-COM | GET /api/commissions/etat | — | défaut | éléments .lignes[] | (aucun)
+AD-COM | GET /api/commissions/etat | — | défaut | éléments .primes[] | (aucun)
+AD-COM | GET /api/commissions/etat | — | défaut | éléments .unites[] | (aucun)
 AD-COM | GET /api/commissions/mes-commissions | — | défaut | clés . | avertissements, commercial, dernierJour, indicatif, mention, mois, moisDuJour, noteRegularisationNegative, premierJour, reglages, statut, transition
 AD-COM | GET /api/commissions/mes-commissions | — | défaut | clés .reglages | faitGenerateur, jourCoupure
 AD-COM | GET /api/commissions/prochain-arrete | — | défaut | clés . | dernierJour, mois, moisDuJour, premier, premierJour, termine
@@ -5323,6 +5345,17 @@ DIR | GET /api/clients/:id/journal-saisies | client-desactive | défaut | élém
 DIR | GET /api/commerciaux | — | défaut | clés [] | id, name
 DIR | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 DIR | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
+DIR | GET /api/commissions/etat | — | défaut | clés . | aujourdhui, avertissements, commerciaux, date, dateParDefaut, exercice, lectureLe, lignes, moisACheval, primes, reglages, totaux, unites
+DIR | GET /api/commissions/etat | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+DIR | GET /api/commissions/etat | — | défaut | clés .totaux | partDate, partMois
+DIR | GET /api/commissions/etat | — | défaut | clés .totaux.partDate | dontExerciceAnterieur, groupes, total
+DIR | GET /api/commissions/etat | — | défaut | clés .totaux.partDate.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+DIR | GET /api/commissions/etat | — | défaut | clés .totaux.partMois | dontExerciceAnterieur, groupes, total
+DIR | GET /api/commissions/etat | — | défaut | clés .totaux.partMois.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+DIR | GET /api/commissions/etat | — | défaut | éléments .commerciaux[] | (aucun)
+DIR | GET /api/commissions/etat | — | défaut | éléments .lignes[] | (aucun)
+DIR | GET /api/commissions/etat | — | défaut | éléments .primes[] | (aucun)
+DIR | GET /api/commissions/etat | — | défaut | éléments .unites[] | (aucun)
 DIR | GET /api/commissions/prochain-arrete | — | défaut | clés . | dernierJour, mois, moisDuJour, premier, premierJour, termine
 DIR | GET /api/commissions/regularisations | — | défaut | clés . | aides, regularisations
 DIR | GET /api/commissions/regularisations | — | défaut | clés .regularisations[] | annulation, auteur, chantier, commercial, creeLe, figee, id, jour, mois, moisOrigine, montant, motif
@@ -6880,6 +6913,17 @@ SA | GET /api/clients/:id/journal-saisies | client-desactive | défaut | éléme
 SA | GET /api/commerciaux | — | défaut | clés [] | id, name
 SA | GET /api/commerciaux | — | défaut | éléments [] | AD-COM, COM
 SA | GET /api/commissions/arretes | — | défaut | éléments [] | (aucun)
+SA | GET /api/commissions/etat | — | défaut | clés . | aujourdhui, avertissements, commerciaux, date, dateParDefaut, exercice, lectureLe, lignes, moisACheval, primes, reglages, totaux, unites
+SA | GET /api/commissions/etat | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+SA | GET /api/commissions/etat | — | défaut | clés .totaux | partDate, partMois
+SA | GET /api/commissions/etat | — | défaut | clés .totaux.partDate | dontExerciceAnterieur, groupes, total
+SA | GET /api/commissions/etat | — | défaut | clés .totaux.partDate.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+SA | GET /api/commissions/etat | — | défaut | clés .totaux.partMois | dontExerciceAnterieur, groupes, total
+SA | GET /api/commissions/etat | — | défaut | clés .totaux.partMois.groupes | ARRETE_APRES, ARRETE_AU_PLUS_TARD, NON_ARRETE
+SA | GET /api/commissions/etat | — | défaut | éléments .commerciaux[] | (aucun)
+SA | GET /api/commissions/etat | — | défaut | éléments .lignes[] | (aucun)
+SA | GET /api/commissions/etat | — | défaut | éléments .primes[] | (aucun)
+SA | GET /api/commissions/etat | — | défaut | éléments .unites[] | (aucun)
 SA | GET /api/commissions/prochain-arrete | — | défaut | clés . | dernierJour, mois, moisDuJour, premier, premierJour, termine
 SA | GET /api/commissions/regularisations | — | défaut | clés . | aides, regularisations
 SA | GET /api/commissions/regularisations | — | défaut | clés .regularisations[] | annulation, auteur, chantier, commercial, creeLe, figee, id, jour, mois, moisOrigine, montant, motif
