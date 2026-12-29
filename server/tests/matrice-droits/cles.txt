@@ -1157,6 +1157,7 @@ CLE-TOUS-SCOPES | PATCH /api/comptabilite/comptes/:id/activation | inexistant | 
 CLE-TOUS-SCOPES | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
+CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 « Session expirée ou invalide »
 CLE-TOUS-SCOPES | PATCH /api/devis/:id | inexistant | défaut | 401 « Session expirée ou invalide »

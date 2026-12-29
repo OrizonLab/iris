@@ -112,7 +112,7 @@ test('location financée : l’administration ajoute un financeur depuis sa fich
   const { section, ligne: ligneFinanceur, financeur } = await ajouterFinanceur(page, clientFinanceur);
   expect((await lire('/financeurs') as Financeur[]).find((f) => f.id === financeur.id), 'financeur relu par l’API').toMatchObject({ actif: true, client: { id: clientFinanceur.id, raisonSociale: clientFinanceur.raisonSociale } });
 
-  // 3. Nouvelle location financée : douze champs (dont le site de livraison, lot K-6d-2), aucun prérempli (« pas de valeurs par
+  // 3. Nouvelle location financée : treize champs (dont le site de livraison, lot K-6d-2, et le commercial, sous-lot I-4a), aucun prérempli (« pas de valeurs par
   // defaut ») ; le financeur ajouté est proposé.
   await page.getByRole('button', { name: 'Nouvelle location financée', exact: true }).click();
   const formulaire = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Nouvelle location financée' }) });
@@ -121,7 +121,7 @@ test('location financée : l’administration ajoute un financeur depuis sa fich
   await expect(formulaire).toContainText(AIDE_LOYER);
   await expect(selectFinanceur(formulaire).locator(`option[value="${financeur.id}"]`)).toHaveCount(1);
   const champsCreation = await valeurs(formulaire);
-  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(12);
+  expect(champsCreation.length, JSON.stringify(champsCreation)).toBe(13);
   for (const [nom, valeur] of champsCreation) expect(valeur, `création : ${nom} non prérempli`).toBe('');
   expect(await options(liste(formulaire, 'Périodicité des loyers'))).toEqual(['Choisir…', 'Mensuelle', 'Trimestrielle', 'Semestrielle', 'Annuelle']);
   expect(await options(liste(formulaire, 'Terme des loyers'))).toEqual(['Choisir…', 'À échoir', 'Échu']);

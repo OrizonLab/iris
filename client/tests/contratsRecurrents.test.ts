@@ -78,11 +78,13 @@ const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 // « Oui, motifs légaux compris », « Avant l'effet, accord noté ») : onzième et douzième, RESILIATION, « Résiliation notée », et
 // ANNULATION_RESILIATION, « Annulation de la résiliation ». Lot K-3a-4 (réponse de Nelson du 23-12-2026, « Oui, correction
 // motivée » ; N7 du contrôle du cadrage) : treizième, CORRECTION_RESILIATION, « Correction de la date d’effet de la résiliation ».
+// Sous-lot I-4a (cadrage d'I-4, version 2, règle 3 : « journal CONTRAT_RECURRENT CHANGEMENT_COMMERCIAL ») : quatorzième,
+// CHANGEMENT_COMMERCIAL, « Changement du commercial ».
 // Lot K-6b (N-1 de l'issue #1051 : « LIBELLES_TYPE (client) et TYPES_CONTRAT_RECURRENT (serveur) ignorent LOCATION ; le test
 // « exactement les valeurs du serveur » ne la voit pas ») : les types sont ceux de TYPES_CONTRAT_RECURRENT et TYPE_LOCATION, et
 // LOCATION se lit « Location financée » (choix par défaut 2 de #1049, à confirmer). Lecture écartée : une location affichée au
 // registre sans type (LIBELLES_TYPE.LOCATION absent).
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, location financée comprise, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, treize actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, location financée comprise, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, quatorze actions du journal, statuts du contrat de maintenance), chacune en français', () => {
   const typeLocation = LOCATION.match(/export const TYPE_LOCATION = '([A-Z_]+)';/);
   assert.ok(typeLocation, 'TYPE_LOCATION relevé dans les sources du serveur');
   const types = [...listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT'), typeLocation[1]];
@@ -105,7 +107,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 13, 'treize actions du journal du contrat');
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 14, 'quatorze actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -120,7 +122,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
     RATTACHEMENT_MAINTENANCE: 'Rattachement d’un contrat de maintenance', DETACHEMENT_MAINTENANCE: 'Détachement du contrat de maintenance',
     AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
     AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne', RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
-    CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
+    CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation', CHANGEMENT_COMMERCIAL: 'Changement du commercial',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -560,7 +562,7 @@ const entreeAugmentation = ({ taux = 2.5, prix = 49.8, nouveau = 51.05, periode 
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des treize actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des quatorze actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -636,6 +638,12 @@ test('historique : un résumé français pour chacune des treize actions, champs
       enBase({ ...RESILIE, resiliationEffetLe: '2027-03-20T00:00:00.000Z', resiliationJusquAuTerme: true, resiliationTermeLe: '2027-12-31T00:00:00.000Z', resiliationCorrigeeLe: '2027-04-02T08:00:00.000Z', resiliationCorrigeeParId: 'u-2' })), [
       'Dernier jour du service : 17-03-2027 → 20-03-2027',
     ]],
+    // Sous-lot I-4a : changement du commercial, avant et après étant { commercialId, commercialNom } comme le serveur les écrit
+    // (contratsRecurrents/commercial.ts) ; « Aucun » sans commercial (ajout, retrait). Écarte : l'identifiant affiché au lieu du nom ;
+    // « null » ou un tiret pour l'absence de commercial.
+    [entree('CHANGEMENT_COMMERCIAL', { commercialId: 'u-1', commercialNom: 'TEST Claire Martin' }, { commercialId: 'u-2', commercialNom: 'TEST Paul Durand' }), ['Commercial : TEST Claire Martin → TEST Paul Durand']],
+    [entree('CHANGEMENT_COMMERCIAL', { commercialId: null, commercialNom: null }, { commercialId: 'u-2', commercialNom: 'TEST Paul Durand' }), ['Commercial : Aucun → TEST Paul Durand']],
+    [entree('CHANGEMENT_COMMERCIAL', { commercialId: 'u-1', commercialNom: 'TEST Claire Martin' }, { commercialId: null, commercialNom: null }), ['Commercial : TEST Claire Martin → Aucun']],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -646,7 +654,7 @@ test('historique : un résumé français pour chacune des treize actions, champs
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les treize actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les quatorze actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);
@@ -1394,4 +1402,21 @@ test('historique d’une résiliation : « Reçue par : … » ou « Envoyée pa
   for (const avant of [{}, { resiliationCanal: null, resiliationCanalPrecision: null, resiliationEnvoyeeLe: null }]) {
     assert.deepEqual(resumeEntree(entree('RESILIATION', enBase(), enBase({ ...RESILIE, ...avant }))), deux, JSON.stringify(avant));
   }
+});
+
+// --- Sous-lot I-4a : commercial d'un contrat récurrent (cadrage d'I-4, version 2, #1080, commentaire 8185095911, règles 2 et 3) ---
+// Texte T28 de l'avis de l'expert-comptable (#1080, commentaire 8185077143, § 5), repris mot pour mot (R-I4-6), recopié ici en
+// littéral. Règle 2 : jamais de commercial sur un contrat de maintenance ; « Aucun » sans commercial, comme au journal.
+test('commercial du contrat : texte T28 mot pour mot, libellé et aide de la fiche, commercial sur l’abonnement et la location seulement, « Aucun » sans commercial', async () => {
+  const commercialContrat = await import('../src/lib/commercialContrat.ts');
+  assert.equal(commercialContrat.TEXTE_SIGNATURE_MOIS_ARRETE, 'Contrat signé dans un mois déjà arrêté : sa commission sera comptée au premier mois ouvert. Vérifiez qu’elle n’a pas déjà été versée hors d’Iris.');
+  assert.equal(commercialContrat.LIBELLE_COMMERCIAL_CONTRAT, 'Commercial (commissions)');
+  assert.equal(commercialContrat.AIDE_COMMERCIAL_CONTRAT, 'Facultatif. Il se change ensuite depuis la fiche, avec un motif, tant que le mois de commission de la signature n’est pas arrêté.');
+  // Même règle et mêmes mots que le refus du serveur (contratsRecurrents/commercial.ts, REFUS_COMMERCIAL_MOIS_ARRETE).
+  assert.equal(commercialContrat.TEXTE_COMMERCIAL_FIGE, 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.');
+  for (const texte of [commercialContrat.TEXTE_SIGNATURE_MOIS_ARRETE, commercialContrat.AIDE_COMMERCIAL_CONTRAT, commercialContrat.TEXTE_COMMERCIAL_FIGE]) assert.ok(!texte.includes('\''), texte);
+  assert.deepEqual(['ABONNEMENT', 'LOCATION', 'MAINTENANCE'].map((type) => commercialContrat.avecCommercial({ type } as never)), [true, true, false]);
+  assert.equal(commercialContrat.commercialLisible({ id: 'u-1', name: 'TEST Claire Martin' }), 'TEST Claire Martin');
+  assert.equal(commercialContrat.commercialLisible(null), 'Aucun');
+  assert.equal(commercialContrat.commercialLisible(undefined), 'Aucun');
 });

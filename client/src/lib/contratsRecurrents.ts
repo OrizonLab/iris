@@ -43,6 +43,9 @@ export type ContratRecurrent = {
   preavisMois?: number | null; dureeReconductionMois?: number | null; regimeConsommateur?: boolean | null;
   // Location de matériel en propre (lot K-6c ; lib/locationMateriel.ts) : abonnement seulement.
   locationMateriel?: boolean;
+  // Commercial du contrat (sous-lot I-4a ; lib/commercialContrat.ts) : null sans commercial ; signature dans un mois de commission
+  // arrêté (fiche seulement).
+  commercial?: { id: string; name: string } | null; signatureMoisArrete?: boolean;
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
   resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
@@ -179,6 +182,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
   MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
   RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation', CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
+  CHANGEMENT_COMMERCIAL: 'Changement du commercial',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -620,6 +624,9 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
         ? ` ; prix de la période HT saisi ${prix(avant.prixPeriodeHt)} → ${prix(nouvelle.prixPeriodeHt)} par unité` : '';
       return [`Ligne « ${texte(avant?.designation)} » augmentée de ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))} au ${jourDe(texte(apres?.dateEffet))} : prix unitaire HT ${prix(avant?.prixUnitaireHt)} → ${prix(nouvelle?.prixUnitaireHt)} par mois${periode}`];
     }
+    // Commercial du contrat (sous-lot I-4a) : nom lu dans l'instantané, « Aucun » sans commercial.
+    case 'CHANGEMENT_COMMERCIAL':
+      return [`Commercial : ${texte(avant?.commercialNom) || 'Aucun'} → ${texte(apres?.commercialNom) || 'Aucun'}`];
     case 'MODIFICATION_TAUX_AUGMENTATION':
       return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
     case 'RESILIATION': {

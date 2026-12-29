@@ -3,13 +3,18 @@ import { EditeurBareme } from './EditeurBareme';
 import { MOTIF_PRIX_DEVIS, TITRE_PRIX_DEVIS } from '../lib/catalogueDevis';
 import { affichageSaisie } from '../lib/saisiesDecimales';
 import { toDateFrancaise } from '../lib/formats';
-import { AIDE_DATE_EFFET_VERSION, CHAMPS_MONTANTS_VERSION, lendemain, type ChampMontantVersion, type Tranche, type VersionPlan } from '../lib/plansCommerciaux';
+import {
+  AIDE_DATE_EFFET_VERSION, CHAMPS_MONTANTS_VERSION, TYPES_RECURRENTS, lendemain, type ChampMontantVersion, type ModeRecurrent, type Tranche, type VersionPlan,
+} from '../lib/plansCommerciaux';
+import { ReglagesRecurrentsVersion, type SaisieRecurrente } from './ReglagesRecurrentsVersion';
 
 // Saisie d'une version de plan commercial (lot (i), I-1b) : date d'effet (au plus tôt le lendemain, Q-I-15, contrôlée par le
 // serveur), barèmes standard et réduit, objectifs et primes mensuels. Sert à la création d'un plan (avec son nom), à sa
 // copie et à une nouvelle version ; la saisie part de la version de référence quand il y en a une (cadrage I-1b, M3).
 export type CorpsVersion = {
   dateEffet: string; baremeStandard: Tranche[]; baremeReduit: Tranche[];
+  recurrentAbonnementMode: ModeRecurrent; recurrentAbonnementValeur: string | number | null;
+  recurrentLocationMode: ModeRecurrent; recurrentLocationValeur: string | number | null;
 } & Record<ChampMontantVersion, string | number>;
 
 export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', reference, jour, mention, libelleBaremeReduit, envoyer, annuler }: {
@@ -30,6 +35,10 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
   const [montants, setMontants] = useState<Record<ChampMontantVersion, string | number>>(() => Object.fromEntries(
     CHAMPS_MONTANTS_VERSION.map(([cle]) => [cle, reference ? reference[cle] : '']),
   ) as Record<ChampMontantVersion, string | number>);
+  // Commissions sur contrats (sous-lot I-4a), reprises de la version de référence, sinon « Aucune ».
+  const [recurrentes, setRecurrentes] = useState<SaisieRecurrente>(() => Object.fromEntries(TYPES_RECURRENTS.map(([type]) => [type, {
+    mode: reference?.[`${type}Mode`] ?? 'AUCUNE', valeur: reference?.[`${type}Valeur`] ?? '',
+  }])) as SaisieRecurrente);
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
 
@@ -41,6 +50,10 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
       baremeStandard: baremeStandard.map((t) => ({ plafond: t.plafond === '' ? null : t.plafond, taux: t.taux })),
       baremeReduit: baremeReduit.map((t) => ({ plafond: t.plafond === '' ? null : t.plafond, taux: t.taux })),
       ...montants,
+      recurrentAbonnementMode: recurrentes.recurrentAbonnement.mode,
+      recurrentAbonnementValeur: recurrentes.recurrentAbonnement.mode === 'AUCUNE' ? null : recurrentes.recurrentAbonnement.valeur,
+      recurrentLocationMode: recurrentes.recurrentLocation.mode,
+      recurrentLocationValeur: recurrentes.recurrentLocation.mode === 'AUCUNE' ? null : recurrentes.recurrentLocation.valeur,
     };
     const refus = await envoyer(corps, nom);
     setEnCours(false);
@@ -78,6 +91,7 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
           </div>
         ))}
       </div>
+      <ReglagesRecurrentsVersion saisie={recurrentes} onChange={setRecurrentes} />
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={enCours}>Enregistrer</button>

@@ -29,6 +29,8 @@ export const CONTRAT_RECURRENT_INCLUDE = {
   // Site de livraison d'une location financée (lot K-6d-1), adresse lisible ; null pour un autre type ou sans site.
   siteLivraison: { select: { id: true, nom: true, adresse: true, complementAdresse: true, codePostal: true, ville: true, codePays: true } },
   contratMaintenance: { select: { id: true, titre: true, statut: true } },
+  // Commercial du contrat (sous-lot I-4a), nom lisible ; null sans commercial (toujours pour un contrat de maintenance).
+  commercial: { select: { id: true, name: true } },
 } as const;
 
 // Fiche d'un contrat, avec ses lignes de prix (lot K-1a-2), dans l'ordre. La liste et les entrées du journal du
@@ -349,7 +351,8 @@ export function modificationSansEffet(
 }
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'
-  | 'MODIFICATION_TAUX_AUGMENTATION' | 'AUGMENTATION_LIGNE' | 'RESILIATION' | 'ANNULATION_RESILIATION' | 'CORRECTION_RESILIATION';
+  | 'MODIFICATION_TAUX_AUGMENTATION' | 'AUGMENTATION_LIGNE' | 'RESILIATION' | 'ANNULATION_RESILIATION' | 'CORRECTION_RESILIATION'
+  | 'CHANGEMENT_COMMERCIAL';
 
 // Journal des chantiers, interventions et contrats (ajout seul, horodaté par la base), cible propre :
 // chaque écriture du registre y entre dans sa transaction (« sans la trace, le changement n'a pas lieu »,

@@ -281,6 +281,9 @@ const CORPS = {
   // motivée ; contrat-recurrent-actif est un abonnement créé sans taux saisi (copie du réglage, 0 % par défaut), donc 3 %
   // change sa valeur et s'écrit.
   'PATCH /api/contrats-recurrents/:id/taux-augmentation': () => [{ nom: 'taux et motif', corps: () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }) }],
+  // Commercial du contrat (sous-lot I-4a, cadrage d'I-4 v2, règle 3) : sa propre action, motivée ; contrat-recurrent-actif est un
+  // abonnement sans commercial ni date de signature dans un mois arrêté, donc le commercial COM (actif) s'écrit.
+  'PATCH /api/contrats-recurrents/:id/commercial': (_cible, d) => [{ nom: 'commercial COM et motif', corps: () => ({ commercialId: d.comptes.COM.id, motif: motif('changement du commercial') }) }],
   // Résiliation notée (lot K-3a-2a ; réponses de Nelson du 22-12-2026, « Oui, motifs légaux compris », « Au jour près ») :
   // demande et effet du jour, faute du prestataire (motif légal, sans préavis), à l'initiative du client, motivée (sur
   // contrat-recurrent-actif : écrit). Annulation avant l'effet, avec l'accord du client noté (« Avant l'effet, accord noté ») :
@@ -878,11 +881,12 @@ if (!TEST_DATABASE_URL) {
     // (109, dont 96 jouées) ; lot J-2b : le remplacement en cours de période (110, dont 97 jouées) ; lot I-1a (#1080) : la création
     // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées) ; sous-lot
     // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées) ; sous-lot I-2b-2a (cadrage
-    // d'I-2b, version 4, choix 2) : la saisie d'une régularisation des commissions (116, dont 103 jouées).
-    testPrepare('périmètre : les 116 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 116, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // d'I-2b, version 4, choix 2) : la saisie d'une régularisation des commissions (116, dont 103 jouées) ; sous-lot I-4a (cadrage
+    // d'I-4, version 2, règle 3) : le changement motivé du commercial d'un contrat récurrent (117, dont 104 jouées).
+    testPrepare('périmètre : les 117 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 117, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 103, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 104, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

@@ -136,6 +136,9 @@ const attributionDuJour = (commercialId: string, planId: string, j0: string) => 
   [commercialId, planId, j0],
 );
 
+// Réglages des commissions sur contrats (sous-lot I-4a) que le formulaire envoie quand ils restent à « Aucune ».
+const SANS_RECURRENTES = { recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null };
+
 const contenu = (standard: Tranche[], reduit: Tranche[], montants: [number, number, number, number, number]): Contenu => ({
   baremeStandard: standard, baremeReduit: reduit, objectifCaMensuel: montants[0], primeObjectifCa: montants[1], objectifMargeMensuel: montants[2],
   primeObjectifMarge: montants[3], primeSuiviAdministratif: montants[4],
@@ -403,7 +406,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     page.on('request', suivre);
     envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux' && r.method() === 'POST');
     await formulaire.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    expect((await envoi).postDataJSON()).toEqual({ nom: copie, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]) } });
+    expect((await envoi).postDataJSON()).toEqual({ nom: copie, version: { dateEffet: fr(decaler(j0, 1)), ...contenu([{ plafond: 10000, taux: 5 }, { plafond: null, taux: 8 }], [{ plafond: null, taux: 3.5 }], [12345.5, 250, 4000, 150.75, 80]), ...SANS_RECURRENTES } });
     await expect(sectionPlan(page, copie)).toBeVisible();
     page.off('request', suivre);
     expect(requetes, 'copie : une seule écriture, la création d’un plan').toEqual(['POST /api/plans-commerciaux']);

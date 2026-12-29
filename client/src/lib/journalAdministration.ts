@@ -4,7 +4,7 @@
 import { libelleJourSemaine, libelleJoursFeries, libelleJoursOuvres } from './calendrier';
 import { roleLabel } from './droits';
 import { LIBELLES_MODE_ENVOI } from './envoiMicrosoft365';
-import { CHAMPS_MONTANTS_VERSION, LIBELLES_FAIT_GENERATEUR, baremeLisible, montantLisible } from './plansCommerciaux';
+import { CHAMPS_MONTANTS_VERSION, LIBELLES_FAIT_GENERATEUR, LIBELLES_MODE_RECURRENT, baremeLisible, montantLisible, type ModeRecurrent } from './plansCommerciaux';
 
 import { formatCompanyDateTime, jourFrancais } from './dateFormatting';
 import { libelleCategorieEntreprise, libelleMoyenPaiementAttendu, libelleRegimeTva } from './identiteFiscale';
@@ -139,6 +139,10 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   objectifMargeMensuel: 'Objectif de marge mensuel',
   primeObjectifMarge: 'Prime d’objectif de marge',
   primeSuiviAdministratif: 'Prime de suivi administratif (montant)',
+  recurrentAbonnementMode: 'Commissions sur abonnements (mode)',
+  recurrentAbonnementValeur: 'Commissions sur abonnements (pourcentage)',
+  recurrentLocationMode: 'Commissions sur locations financées (mode)',
+  recurrentLocationValeur: 'Commissions sur locations financées (pourcentage)',
   libelleBaremeReduit: 'Libellé du barème réduit',
   journalConservationJours: 'Conservation (jours)',
   conservationSansLienComptableAns: 'Conservation des entrées de journal sans lien comptable (années)',
@@ -235,7 +239,9 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
 // l'exercice » : les dates de l'exercice en JJ-MM-AAAA, et sa règle de fin février par « Dernier jour de février » ou
 // « 28 février ». Lot FE-2b-2 : la catégorie de TVA d'un cas se lit « libellé (code) », comme à l'écran. Lot FE-2c-1 : le jour
 // de première publication d'une version des mentions légales en JJ-MM-AAAA.
-const CHAMPS_TAUX_DECIMAUX = new Set(['tauxRemiseTrimestrielle', 'tauxRemiseSemestrielle', 'tauxRemiseAnnuelle', 'tauxAugmentationAbonnements']);
+// Valeurs des commissions sur contrats d'une version de plan (sous-lot I-4a) : pourcentages, écrits avec la virgule.
+const CHAMPS_TAUX_DECIMAUX = new Set(['tauxRemiseTrimestrielle', 'tauxRemiseSemestrielle', 'tauxRemiseAnnuelle', 'tauxAugmentationAbonnements',
+  'recurrentAbonnementValeur', 'recurrentLocationValeur']);
 export function lisible(valeur: unknown, champ?: string, fuseau?: string): string {
   // Date de pose d'un gel (lot C-b) : instant enregistré, affiché en JJ-MM-AAAA au fuseau de la société.
   if (champ === 'poseLe' && fuseau && typeof valeur === 'string' && !Number.isNaN(Date.parse(valeur))) {
@@ -260,6 +266,10 @@ export function lisible(valeur: unknown, champ?: string, fuseau?: string): strin
   if ((champ === 'exerciceDebut' || champ === 'exerciceCloture' || champ === 'publieeLe' || champ === 'facturationAutomatiqueDepuis' || champ === 'dateEffet' || champ === 'dateFinContrat') && typeof valeur === 'string' && /^\d{4}-\d{2}-\d{2}/.test(valeur)) return jourFrancais(valeur);
   // Plans commerciaux (lot (i), I-1a) : fait générateur en clair, attributions annulées « JJ-MM-AAAA : plan ».
   if (champ === 'commissionFaitGenerateur' && typeof valeur === 'string') return Object.hasOwn(LIBELLES_FAIT_GENERATEUR, valeur) ? LIBELLES_FAIT_GENERATEUR[valeur] : valeur;
+  // Mode des commissions sur contrats (sous-lot I-4a) : en clair, jamais sous son code.
+  if ((champ === 'recurrentAbonnementMode' || champ === 'recurrentLocationMode') && typeof valeur === 'string') {
+    return Object.hasOwn(LIBELLES_MODE_RECURRENT, valeur) ? LIBELLES_MODE_RECURRENT[valeur as ModeRecurrent] : valeur;
+  }
   if (champ === 'attributionsAVenir' && Array.isArray(valeur)) {
     return valeur.map((a) => {
       const { dateEffet, plan } = (a ?? {}) as { dateEffet?: unknown; plan?: unknown };

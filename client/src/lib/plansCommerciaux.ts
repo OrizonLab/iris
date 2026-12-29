@@ -16,11 +16,41 @@ export type VersionPlan = {
   id: string; dateEffet: string; planId?: string;
   baremeStandard: Tranche[]; baremeReduit: Tranche[];
   objectifCaMensuel: number; primeObjectifCa: number; objectifMargeMensuel: number; primeObjectifMarge: number; primeSuiviAdministratif: number;
+  // Commissions sur contrats récurrents (sous-lot I-4a) : absentes d'une réponse antérieure, lues « Aucune ».
+  recurrentAbonnementMode?: ModeRecurrent; recurrentAbonnementValeur?: number | null;
+  recurrentLocationMode?: ModeRecurrent; recurrentLocationValeur?: number | null;
 };
 export type PlanCommercial = { id: string; nom: string; actif: boolean; versions: VersionPlan[] };
 export type AttributionPlan = { id: string; dateEffet: string; commercial: { id: string; name: string; actif: boolean }; plan: { id: string; nom: string } | null };
 // `commercialObligatoireDevis` : pas de signature d'un devis sans commercial (sous-lot I-1c ; activé par défaut).
 export type ReglagesCommissions = { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean };
+
+// Commissions sur contrats récurrents d'une version (sous-lot I-4a ; cadrage d'I-4, version 2, #1080, commentaire 8185095911 ;
+// réponse de Nelson du 27-12-2026 à Q-I-7, « Dans le plan, hors maintenance ») : un réglage pour l'abonnement (location de matériel
+// en propre comprise), un pour la location financée ; « Aucune » par défaut. Valeur : taux en pourcentage des paiements prévus (en
+// développé) ou pourcentage du montant mensuel (à la prise de commande ; 150 % = 1,5 mois).
+export const MODES_RECURRENTS = ['AUCUNE', 'DEVELOPPE', 'PRISE_COMMANDE'] as const;
+export type ModeRecurrent = typeof MODES_RECURRENTS[number];
+export const LIBELLES_MODE_RECURRENT: Record<ModeRecurrent, string> = { AUCUNE: 'Aucune', DEVELOPPE: 'En développé', PRISE_COMMANDE: 'À la prise de commande' };
+export const TYPES_RECURRENTS = [
+  ['recurrentAbonnement', 'Abonnements (location de matériel en propre comprise)'],
+  ['recurrentLocation', 'Locations financées'],
+] as const;
+export type TypeRecurrent = typeof TYPES_RECURRENTS[number][0];
+// Textes de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), repris mot pour mot : T16
+// (en développé), T17 (à la prise de commande), T18 (commun aux deux modes). Ils supposent les options recommandées des cartes posées
+// à Nelson le 29-12-2026 (C-1, lignes retenues) et les lectures retenues du cadrage v2 (C-2 à C-4).
+export const TEXTE_RECURRENT_DEVELOPPE = 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise ; location financée : loyer HT multiplié par le nombre de loyers. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.';
+export const TEXTE_RECURRENT_PRISE_COMMANDE = 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois (location financée : loyer HT divisé par ses mois). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.';
+export const TEXTE_RECURRENT_COMMUN = 'La commission d’un contrat est due à sa signature, pour son montant entier, dans le mois de commission de cette date, quel que soit le fait générateur réglé pour les affaires. Elle s’ajoute au montant dû du mois, hors barème et hors objectifs. Une résiliation, avant ou après l’arrêté, ne la change pas : rien n’est repris. Ce réglage doit figurer dans le plan écrit remis au commercial.';
+// Réglage lisible d'un type de contrat : « Aucune », « En développé : 5 % des paiements prévus » ou « À la prise de commande :
+// 150 % du montant mensuel (1,5 mois) ».
+export function reglageRecurrentLisible(mode: ModeRecurrent | undefined, valeur: number | null | undefined): string {
+  if (!mode || mode === 'AUCUNE' || valeur === null || valeur === undefined) return LIBELLES_MODE_RECURRENT.AUCUNE;
+  if (mode === 'DEVELOPPE') return `${LIBELLES_MODE_RECURRENT.DEVELOPPE} : ${fmtPourcentage(valeur, 2)} des paiements prévus`;
+  const mois = (valeur / 100).toLocaleString('fr-FR', { maximumFractionDigits: 4 });
+  return `${LIBELLES_MODE_RECURRENT.PRISE_COMMANDE} : ${fmtPourcentage(valeur, 2)} du montant mensuel (${mois} mois)`;
+}
 
 // Objectifs et primes d'une version, dans l'ordre des anciennes règles générales qu'ils reprennent (retirées de la base).
 export const CHAMPS_MONTANTS_VERSION = [

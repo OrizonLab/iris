@@ -91,7 +91,7 @@ if (!process.env.TEST_DATABASE_URL) {
     const modifierLocation = (id, corps, auth = b.par('SA')) => b.appeler('patch', `/contrats-recurrents/${id}`, { motif: 'TEST site de livraison de la location', ...corps }, auth);
     const fiche = (id, auth = b.par('SA')) => b.ok(b.appeler('get', `/contrats-recurrents/${id}`, undefined, auth));
     // Contrat tel que le journal le garde : la fiche sans ses lignes, sa date de fin ni ses factures au financeur (calculées à la lecture).
-    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation', 'facturesFinanceur']);
+    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete']);
 
     // --- Factures au financeur ---
     const ARTICLE = () => ({ designation: `TEST matériel loué, clôture ${b.suffixe()}`, nature: 'ARTICLE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 });

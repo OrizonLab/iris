@@ -72,7 +72,8 @@ const ACTION = 'MODIFICATION_TAUX_AUGMENTATION';
 // La fiche porte aussi ses factures au financeur (`facturesFinanceur`, null hors location), calculées à la lecture.
 // Lot K-6c : la location de matériel en propre d'un abonnement (`locationMateriel`, faux pour un autre type), éprouvée par
 // contrats-recurrents-location-materiel.test.mjs.
-const CLES_CONTRAT = ['client', 'clientId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier',
+// Sous-lot I-4a (cadrage d'I-4, version 2, règle 3) : commercial du contrat, identifiant et { id, name }, rendus par chaque réponse.
+const CLES_CONTRAT = ['client', 'clientId', 'commercial', 'commercialId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier',
   'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme',
   'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 const CLES_REMISES = ['tauxAugmentationAbonnements', 'tauxRemiseAnnuelle', 'tauxRemiseSemestrielle', 'tauxRemiseTrimestrielle'];
@@ -109,7 +110,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(fiche.dateFinLocation, null, 'fiche : aucune date de fin de location');
       // Lot K-6d-1 : les factures au financeur d'une location (null pour un abonnement), calculées à la lecture, hors du journal.
       assert.equal(fiche.facturesFinanceur, null, 'fiche : aucune facture au financeur');
-      return sans(fiche, ['lignes', 'dateFinLocation', 'facturesFinanceur']);
+      return sans(fiche, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete']);
     };
 
     // --- Lecture directe en base (texte décimal : aucun flottant) ---
