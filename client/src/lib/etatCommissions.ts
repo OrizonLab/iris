@@ -62,16 +62,28 @@ export const TEXTE_PAIE = 'Iris ne connaît pas la paie : un mois arrêté avant
 export const TEXTE_ARRONDI = 'Chaque part est arrondie au centime ; le montant de chaque commercial pour chaque mois est arrondi une seule fois, comme au relevé : la somme des parts affichées peut en différer de quelques centimes.';
 export const texteRegularisation = (moisDu: string): string =>
   `Régularisation rattachée à son mois d’origine, ou à défaut à sa date ; due au mois ${libelleMois(moisDu)}.`;
+// Veille d'une date civile AAAA-MM-JJ (calcul en UTC, sans fuseau : la date reste civile).
+export const veille = (jour: string): string => {
+  const d = new Date(`${jour}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+};
+// T12 corrigé par l'avis de l'expert-comptable sur #1127 (R-1127-1) : la première date est le début de l'exercice, la seconde sa
+// veille, clôture de l'exercice précédent (les exercices d'Iris se suivent).
 export const texteAChevalSurDebut = (debut: string): string =>
-  `Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au ${jourFrancais(debut)} relevaient de la clôture précédente : l’état à cette date en donne l’estimation.`;
+  `Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au ${jourFrancais(debut)} relevaient de la clôture précédente, au ${jourFrancais(veille(debut))} : l’état à cette date en donne l’estimation.`;
 export const TEXTE_COMPLEMENT_A_CHEVAL = 'Complément dont des affaires suivent la date : son montant n’est pas scindé et compte entier dans les deux estimations ; le cabinet de la société apprécie la part qui revient à l’exercice.';
 export const TEXTE_FAIT_GENERATEUR_CHANGE = 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.';
+// Marques proposées par l'avis de l'expert-comptable sur #1127 (N2, N3), reprises mot pour mot.
+export const TEXTE_MOIS_A_CHEVAL_DATE = 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.';
+export const TEXTE_ORIGINE_A_CHEVAL_DATE = 'Mois d’origine à cheval sur la date : comptée entière.';
+export const TEXTE_PRIMES_LUES = 'mois non arrêté, données lues';
 
 // Textes de Claude Code (libellés de l'écran), soumis à l'avis de l'expert-comptable sur la PR.
 export const TEXTE_ETAT = 'Pour une date, les commissions acquises à cette date, figées ou indicatives, pour aider à estimer les charges à payer à la clôture d’un exercice. Sans date saisie, la clôture du dernier exercice clos, sinon aujourd’hui.';
 export const LIBELLES_UNITE: Record<UniteEtat['type'], string> = { MOIS: 'Commission du mois', COMPLEMENT: 'Complément', REGULARISATION: 'Régularisation' };
 export const TEXTE_ESTIMATIONS_EGALES = 'La part du mois et la part à la date donnent les mêmes totaux.';
-export const TEXTE_ETAT_VIDE = 'Aucune commission acquise à cette date.';
+export const TEXTE_ETAT_VIDE = 'Aucune commission retenue à cette date.';
 export const TEXTE_AVANT_EXERCICE = 'antérieure au début de l’exercice';
 export const TEXTE_APRES_LA_DATE = 'fait générateur après la date';
 

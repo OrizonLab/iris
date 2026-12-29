@@ -5,7 +5,7 @@ import { LIBELLES_FAIT_GENERATEUR } from '../../lib/plansCommerciaux';
 import { LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT, TEXTE_SANS_PLAN, bornesLisibles, libelleMois } from '../../lib/commissions';
 import {
   AIDE_PART_DATE, AIDE_PART_MOIS, GROUPES_ETAT, LIBELLES_UNITE, TEXTE_APRES_LA_DATE, TEXTE_AVANT_EXERCICE, TEXTE_COMPLEMENT_A_CHEVAL,
-  TEXTE_PRIMES_A_CHEVAL, libelleGroupe, rattachementUnite, statutUnite, texteAChevalSurDebut, texteBase, texteRegularisation, texteTardive,
+  TEXTE_MOIS_A_CHEVAL_DATE, TEXTE_ORIGINE_A_CHEVAL_DATE, TEXTE_PRIMES_A_CHEVAL, TEXTE_PRIMES_LUES, libelleGroupe, rattachementUnite, statutUnite, texteAChevalSurDebut, texteBase, texteRegularisation, texteTardive,
   type EtatCommissions, type LigneEtat, type TotauxEtat, type UniteEtat,
 } from '../../lib/etatCommissions';
 
@@ -74,7 +74,9 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
                 {u.type === 'REGULARISATION' && <div className="text-xs text-gray-500">{texteRegularisation(u.moisDu)}</div>}
                 {u.exerciceAnterieur && <Marque>Exercice antérieur</Marque>}
                 {u.type === 'MOIS' && u.aChevalSurDebut && debut && <Marque>{texteAChevalSurDebut(debut)}</Marque>}
+                {u.type === 'MOIS' && u.aChevalSurLaDate && <Marque>{TEXTE_MOIS_A_CHEVAL_DATE}</Marque>}
                 {u.type === 'COMPLEMENT' && u.aChevalSurLaDate && <Marque>{TEXTE_COMPLEMENT_A_CHEVAL}</Marque>}
+                {u.type === 'REGULARISATION' && u.aChevalSurLaDate && <Marque>{TEXTE_ORIGINE_A_CHEVAL_DATE}</Marque>}
               </td>
               <td className={cellule}>{rattachementUnite(u)}</td>
               <td className={cellule}>{libelleMois(u.moisDu)}<div className="text-xs text-gray-500">{statutUnite(u)}</div></td>
@@ -155,7 +157,7 @@ export function PrimesEtat({ etat }: { etat: EtatCommissions }) {
           <tbody>
             {etat.primes.map((p) => (
               <tr key={`${p.commercialId}-${p.mois}`} className="border-b border-gray-100">
-                <td className={cellule}>{p.commercial}<div className="text-xs text-gray-500">{p.figees ? 'données figées par l’arrêté' : 'mois en cours, données lues'}</div></td>
+                <td className={cellule}>{p.commercial}<div className="text-xs text-gray-500">{p.figees ? 'données figées par l’arrêté' : TEXTE_PRIMES_LUES}</div></td>
                 <td className={cellule}>
                   Objectif {montant(p.objectifCa)}, prime {montant(p.primeObjectifCa)}
                   <div className="text-xs text-gray-500">Atteint à la date : {fmtEuroCentime(p.caALaDate)} ; sur le mois : {fmtEuroCentime(p.caDuMois)}</div>
