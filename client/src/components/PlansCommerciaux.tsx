@@ -11,7 +11,8 @@ import {
 
 // Onglet « Plans commerciaux » d'Administration (lot (i), sous-lot I-1b ; cadrage sur #1080, version 2). Ouvert à
 // l'administration (super administrateur, administrateur, directeur : lecture de GET /api/plans-commerciaux) ; toutes les
-// actions sont réservées au super administrateur, comme l'API (I-1a, #1081). Aucun montant n'est encore calculé (I-2).
+// actions sont réservées au super administrateur, comme l'API (I-1a, #1081). Les commissions se calculent selon ces plans depuis I-2
+// (page « Commissions »).
 type Donnees = {
   jour: string; reglages: ReglagesCommissions; dernierArrete?: DernierArrete; plans: PlanCommercial[]; attributions: AttributionPlan[];
   commerciaux: { id: string; name: string; actif: boolean }[];
