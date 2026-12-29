@@ -53,7 +53,7 @@ export function EtatCommissions({ fuseau }: { fuseau: string }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted print:hidden">{TEXTE_ETAT}</p>
-      <form className="flex flex-wrap items-end gap-2 print:hidden" onSubmit={(ev) => { ev.preventDefault(); void lire(saisie.trim()); }}>
+      <form className="flex flex-wrap items-end gap-2 print:hidden" onSubmit={(ev) => { ev.preventDefault(); void lire(saisie.trim() || null); }}>
         <div className="form-group min-w-0">
           <label className="form-label" htmlFor={`${id}-date`}>Date de l’état</label>
           <input id={`${id}-date`} className="form-input" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" placeholder="JJ-MM-AAAA" value={saisie} onChange={(e) => setSaisie(e.target.value)} />

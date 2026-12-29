@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { jourFrancais } from '../../lib/dateFormatting';
 import { fmtEuroCentime } from '../../lib/formats';
 import { LIBELLES_FAIT_GENERATEUR } from '../../lib/plansCommerciaux';
-import { LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_PERTE, TEXTE_SANS_PLAN, bornesLisibles, libelleMois } from '../../lib/commissions';
+import { LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT, TEXTE_SANS_PLAN, bornesLisibles, libelleMois } from '../../lib/commissions';
 import {
   AIDE_PART_DATE, AIDE_PART_MOIS, GROUPES_ETAT, LIBELLES_UNITE, TEXTE_APRES_LA_DATE, TEXTE_AVANT_EXERCICE, TEXTE_COMPLEMENT_A_CHEVAL,
   TEXTE_PRIMES_A_CHEVAL, libelleGroupe, rattachementUnite, statutUnite, texteAChevalSurDebut, texteBase, texteRegularisation, texteTardive,
@@ -62,7 +62,7 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
       <table className="w-full text-sm border-collapse">
         <thead><tr className="border-b border-gray-200">
           <th className={entete}>Commercial</th><th className={entete}>Montant dû</th><th className={entete}>Rattaché à</th>
-          <th className={entete}>Dû au mois</th><th className={`${entete} text-right`}>Part du mois</th><th className={`${entete} text-right`}>Part à la date</th>
+          <th className={entete}>Dû au mois</th><th className={`${entete} text-right`}>Selon la part du mois</th><th className={`${entete} text-right`}>Selon la part à la date</th>
         </tr></thead>
         <tbody>
           {etat.unites.map((u: UniteEtat, i) => (
@@ -78,8 +78,8 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
               </td>
               <td className={cellule}>{rattachementUnite(u)}</td>
               <td className={cellule}>{libelleMois(u.moisDu)}<div className="text-xs text-gray-500">{statutUnite(u)}</div></td>
-              <td className={`${cellule} text-right whitespace-nowrap ${u.annulee ? 'text-gray-400 line-through' : ''}`}>{fmtEuroCentime(u.montantMois)}</td>
-              <td className={`${cellule} text-right whitespace-nowrap ${u.annulee ? 'text-gray-400 line-through' : ''}`}>{fmtEuroCentime(u.montantDate)}</td>
+              <td className={`${cellule} text-right whitespace-nowrap ${u.annulee ? 'text-gray-400' : ''}`}>{fmtEuroCentime(u.montantMois)}</td>
+              <td className={`${cellule} text-right whitespace-nowrap ${u.annulee ? 'text-gray-400' : ''}`}>{fmtEuroCentime(u.montantDate)}</td>
             </tr>
           ))}
         </tbody>
@@ -91,7 +91,7 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
 function NoteLigne({ l }: { l: LigneEtat }) {
   if (l.motifSansMontant === 'SANS_PLAN') return <div className="text-xs text-gray-500">{TEXTE_SANS_PLAN}</div>;
   if (l.motifSansMontant === 'APRES_FIN_CONTRAT') return <div className="text-xs text-gray-500">{TEXTE_APRES_FIN_CONTRAT}</div>;
-  if (l.base < 0 && l.partMois === 0) return <div className="text-xs text-gray-500">{TEXTE_PERTE}</div>;
+  if (l.base < 0 && l.partMois === 0) return <div className="text-xs text-gray-500">{l.tardive ? TEXTE_PERTE_COMPLEMENT : TEXTE_PERTE}</div>;
   return null;
 }
 
@@ -118,7 +118,7 @@ export function LignesEtat({ etat, fuseau }: { etat: EtatCommissions; fuseau: st
               <td className={cellule}>
                 <span className="font-semibold text-gray-800">{l.chantier}</span>
                 <NoteLigne l={l} />
-                {l.tardive && <div className="text-xs text-gray-500">{texteTardive(l.mois, l.moisDu)}</div>}
+                {l.tardive && !(l.base < 0 && l.partMois === 0) && <div className="text-xs text-gray-500">{texteTardive(l.mois, l.moisDu)}</div>}
                 {l.exerciceAnterieur && <Marque>Exercice antérieur</Marque>}
               </td>
               <td className={cellule}>{libelleMois(l.mois)}<div className="text-xs text-gray-500">{LIBELLES_STATUT_MOIS[l.statutMois]}</div></td>

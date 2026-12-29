@@ -36,9 +36,9 @@ export type EtatCommissions = {
 // GET /api/commissions/arretes : seuls les champs lus par l'avertissement T15.
 export type ArreteLu = { mois: string; dernierJour: string; faitGenerateur: string };
 
-// Textes de l'avis de l'expert-comptable sur le cadrage d'I-3c-3 (#1080, commentaire 8177035121, § 5 : T1 à T11) et sur #1125
-// (commentaires 8180601693 et 8181294884 : T12, T13, T15), repris mot pour mot ; JJ-MM-AAAA et MM-AAAA y sont remplacés par les
-// dates de l'état.
+// Textes de l'avis de l'expert-comptable sur le cadrage d'I-3c-3 (§ 5 : T1 à T11, publié en entier sur #1080, commentaire
+// 8182735048 ; note de l'avis : commentaire 8177035121) et sur #1125 (T12, T13, T15, publiés en entier sur #1125, commentaire
+// 8182740779), repris mot pour mot ; JJ-MM-AAAA et MM-AAAA y sont remplacés par les dates de l'état.
 export const texteIntitule = (date: string): string =>
   `État des commissions acquises au ${jourFrancais(date)} : état préparatoire à la clôture des comptes ; il ne vaut ni écriture comptable ni bulletin de paie.`;
 export const texteLecture = (lectureLe: string, fuseau: string): string =>
@@ -70,7 +70,7 @@ export const TEXTE_FAIT_GENERATEUR_CHANGE = 'Le fait générateur des commission
 // Textes de Claude Code (libellés de l'écran), soumis à l'avis de l'expert-comptable sur la PR.
 export const TEXTE_ETAT = 'Pour une date, les commissions acquises à cette date, figées ou indicatives, pour aider à estimer les charges à payer à la clôture d’un exercice. Sans date saisie, la clôture du dernier exercice clos, sinon aujourd’hui.';
 export const LIBELLES_UNITE: Record<UniteEtat['type'], string> = { MOIS: 'Commission du mois', COMPLEMENT: 'Complément', REGULARISATION: 'Régularisation' };
-export const TEXTE_ESTIMATIONS_EGALES = 'Aucun mois n’est à cheval sur la date : la part du mois et la part à la date donnent les mêmes totaux.';
+export const TEXTE_ESTIMATIONS_EGALES = 'La part du mois et la part à la date donnent les mêmes totaux.';
 export const TEXTE_ETAT_VIDE = 'Aucune commission acquise à cette date.';
 export const TEXTE_AVANT_EXERCICE = 'antérieure au début de l’exercice';
 export const TEXTE_APRES_LA_DATE = 'fait générateur après la date';

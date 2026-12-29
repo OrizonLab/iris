@@ -148,7 +148,7 @@ const Commissions = () => {
     <div>
       <div className="mb-4">
         <h1 className="text-primary font-bold m-0 flex items-center gap-2"><Wallet size={24} /> Commissions</h1>
-        <p className="text-sm text-muted mt-1">Relevés des commissions par mois de commission, calculés selon les plans commerciaux.</p>
+        {onglet === 'releves' && <p className="text-sm text-muted mt-1">Relevés des commissions par mois de commission, calculés selon les plans commerciaux.</p>}
       </div>
       <div className="flex flex-wrap gap-2 mb-4 print:hidden">
         <button type="button" aria-pressed={onglet === 'releves'} className={`btn ${onglet === 'releves' ? 'btn-primary' : 'bg-white'}`} onClick={() => setOnglet('releves')}>Relevés du mois</button>
