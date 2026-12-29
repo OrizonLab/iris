@@ -1,6 +1,7 @@
 import type { Express, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma, transactionVerifiee } from '../../db';
+import { dateSeuleEnJourCivil } from '../../commun/dates';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin, requireSuperAdmin } from '../../http/gardes';
 import { changementsJournal, journaliserAdministration, verrouillerReglage } from '../../commun/journal-administration';
@@ -123,14 +124,18 @@ async function planDuCompte(tx: Prisma.TransactionClient, planId: string, compte
 export function enregistrerRoutesPlansCommerciaux(app: Express): void {
   // Plans (versions comprises), attributions de tous les commerciaux, réglages du fait générateur et du jour de coupure, et liste
   // des commerciaux (comptes commerciaux, et administrateurs « aussi commercial »), actifs ou non, pour l'écran d'attribution.
+  // Dernier mois arrêté (clé et dernier jour, sans montant) : durée du premier mois ouvert donnée par l'alerte au changement du
+  // jour de coupure (sous-lot I-3d ; Q-I-19 ; R-1102-4 (d) de l'avis de l'expert-comptable sur #1102).
   app.get('/api/plans-commerciaux', ...lecture, async (_req, res) => {
     try {
-      const [plans, attributions, reglages, commerciaux, jour] = await Promise.all([
+      const [plans, attributions, reglages, commerciaux, jour, arrete] = await Promise.all([
         lirePlans(), lireAttributions(), lireReglages(),
         prisma.user.findMany({ where: { OR: COMMERCIAL_OR_FILTER }, select: { id: true, name: true, actif: true }, orderBy: { name: 'asc' } }),
         jourSociete(),
+        prisma.arreteCommission.findFirst({ orderBy: { mois: 'desc' }, select: { mois: true, dernierJour: true } }),
       ]);
-      res.json({ jour, reglages, plans, attributions, commerciaux });
+      const dernierArrete = arrete ? { mois: arrete.mois, dernierJour: dateSeuleEnJourCivil(arrete.dernierJour) } : null;
+      res.json({ jour, reglages, dernierArrete, plans, attributions, commerciaux });
     } catch {
       res.status(500).json({ error: 'Lecture des plans commerciaux impossible.' });
     }
@@ -142,7 +147,7 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const authUser = (req as AuthRequest).user!;
       const compte = await prisma.user.findUnique({ where: { id: authUser.id }, select: { role: true, estCommercial: true } });
       if (!compte || !isCommercialLike(compte)) return res.status(403).json({ error: REFUS_PAS_COMMERCIAL });
-      const [attributions, jour] = await Promise.all([lireAttributions({ commercialId: authUser.id }), jourSociete()]);
+      const [attributions, jour, reglages] = await Promise.all([lireAttributions({ commercialId: authUser.id }), jourSociete(), lireReglages()]);
       const attribution = enVigueur(attributions, jour);
       const planIds = [...new Set(attributions.filter((a) => a.dateEffet >= (attribution?.dateEffet ?? '')).map((a) => a.plan?.id).filter((id): id is string => !!id))];
       const versions = (await prisma.versionPlanCommercial.findMany({ where: { planId: { in: planIds } }, select: SELECT_VERSION, orderBy: { dateEffet: 'asc' } }))
@@ -150,6 +155,9 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
       const versionEnVigueur = attribution?.plan ? enVigueur(versions.filter((v) => v.planId === attribution.plan!.id), jour) : null;
       res.json({
         jour,
+        // Fait générateur et jour de coupure, réglages de la société qui valent pour tous les commerciaux (sous-lot I-3d ;
+        // recommandation de l'avis de l'expert-comptable sur I-1a et I-1b, M12) ; le réglage du commercial obligatoire n'est pas rendu.
+        reglages: { faitGenerateur: reglages.faitGenerateur, jourCoupure: reglages.jourCoupure },
         attribution: attribution ? { dateEffet: attribution.dateEffet, plan: attribution.plan } : null,
         version: versionEnVigueur,
         attributionsAVenir: attributions.filter((a) => a.dateEffet > jour).map((a) => ({ dateEffet: a.dateEffet, plan: a.plan })),

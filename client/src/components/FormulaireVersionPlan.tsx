@@ -3,7 +3,7 @@ import { EditeurBareme } from './EditeurBareme';
 import { MOTIF_PRIX_DEVIS, TITRE_PRIX_DEVIS } from '../lib/catalogueDevis';
 import { affichageSaisie } from '../lib/saisiesDecimales';
 import { toDateFrancaise } from '../lib/formats';
-import { AIDE_DATE_EFFET, CHAMPS_MONTANTS_VERSION, lendemain, type ChampMontantVersion, type Tranche, type VersionPlan } from '../lib/plansCommerciaux';
+import { AIDE_DATE_EFFET_VERSION, CHAMPS_MONTANTS_VERSION, lendemain, type ChampMontantVersion, type Tranche, type VersionPlan } from '../lib/plansCommerciaux';
 
 // Saisie d'une version de plan commercial (lot (i), I-1b) : date d'effet (au plus tôt le lendemain, Q-I-15, contrôlée par le
 // serveur), barèmes standard et réduit, objectifs et primes mensuels. Sert à la création d'un plan (avec son nom), à sa
@@ -62,7 +62,7 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
           <label className="form-label" htmlFor="plan-date-effet">En vigueur à partir du (JJ-MM-AAAA)</label>
           <input id="plan-date-effet" className="form-input" required type="text" inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}"
             placeholder="JJ-MM-AAAA" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)} />
-          <p className="text-xs text-muted mt-1">{AIDE_DATE_EFFET}</p>
+          <p className="text-xs text-muted mt-1">{AIDE_DATE_EFFET_VERSION}</p>
         </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

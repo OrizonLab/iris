@@ -1,8 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  AIDE_DATE_EFFET, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION, MENTION_VERSION, TEXTE_SANS_CALCUL, alertesFaitGenerateur,
-  baremeLisible, enVigueur, etatVersion, lendemain, montantLisible, tauxLisible, versionDeReference, versionsAVenirUtiles, type MonPlan, type VersionPlan,
+  AIDE_DATE_EFFET_ATTRIBUTION, AIDE_DATE_EFFET_VERSION, ALERTE_COUPURE_SANS_ARRETE, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION,
+  MENTION_REGLAGES, MENTION_VERSION, TEXTE_BASE_FIGEE, TEXTE_COMMISSION_DU_MOIS, TEXTE_SANS_CALCUL, alerteChangementCoupure, alertesFaitGenerateur,
+  alertesJourCoupure, alertesReglages, baremeLisible, baseDesBaremes, enVigueur, etatVersion, jourCoupureSaisi, lendemain, moisDeCommissionLisible,
+  montantLisible, premierMoisOuvert, tauxLisible, versionDeReference, versionsAVenirUtiles, type DernierArrete, type MonPlan, type ReglagesCommissions,
+  type VersionPlan,
 } from '../src/lib/plansCommerciaux.ts';
 
 // Lot (i), sous-lot I-1b (écrans des plans commerciaux) : cadrage sur #1080, commentaire 8119647535 (version 1) et commentaire
@@ -29,24 +32,56 @@ const plan = (id: string) => ({ id, nom: `TEST ${id}` });
 // disponible. » (apostrophe typographique de l'écran). Lecture écartée : le texte d'avant le lot, « Aucune commission : aucun plan
 // commercial attribué. », faux dès qu'un plan est attribué (#1082).
 // Cadrage v2, B4 : mention de la règle 14 au formulaire d'attribution, et son extension au formulaire de nouvelle version.
-// Cadrage v2, M8 (avis de l'expert-comptable, § 5.3) : aide sur la date d'effet, remplacée au sous-lot I-2a-1 par le texte de la
-// réserve A de l'avis de l'expert-comptable du 27-12-2026 (cadrage d'I-2a, version 1, #1080 commentaire 8133709552, règle 1 :
-// « Une date au premier jour d'un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure)
-// évite de changer les objectifs et les primes d'un mois déjà commencé. », apostrophes typographiques à l'écran). Lecture écartée :
-// le texte d'I-1b, « … évite deux versions dans un même mois. ».
-test('textes des plans commerciaux : texte transitoire sans calcul, mentions de la règle 14 (attribution et version) et aide de la date d’effet, mot pour mot du cadrage v2', () => {
+// Aide de la date d'effet : cadrage v2, M8 (avis de l'expert-comptable, § 5.3), remplacée au sous-lot I-2a-1 par le texte de la
+// réserve A de l'avis de l'expert-comptable du 27-12-2026, puis réécrite au sous-lot I-3d (cadrage d'I-3, version 2, #1080
+// commentaire 8157037985, § 2 : « aide de la date d'effet réécrite (réserve A) »), en deux textes : un pour le formulaire de version,
+// un pour celui d'attribution, qui parle de plans. Réponses de Nelson du 27-12-2026 : Q-I-20, « Ceux du premier jour du mois »
+// (objectifs et primes du premier jour du mois de commission) ; Q-I-2 (jour du plan : signature du devis, à défaut création du
+// chantier). Textes du commit de code 68a0f357 : ceux que propose R-1118-1 de l'avis de l'expert-comptable sur #1118 (§ 3.1, mois de
+// transition : « après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté »),
+// avec deux écarts voulus par le code : « Ses barèmes valent » au lieu de « Son barème vaut » pour la version, qui a deux barèmes
+// (N7 du contrôle de cohérence de #1118), et, pour l'attribution, la règle de Q-I-17 en fin de texte (réponse de Nelson du
+// 27-12-2026, « Oui, si elle se conclut sous un plan » : « Elle compte avec le plan en vigueur à son fait générateur » ;
+// recommandation facultative du même avis). Recopiés au caractère près : le texte de l'avis est rebâti ici avec ces deux écarts.
+// Lectures écartées : l'ancien conseil d'I-2a-1 (« … évite de changer les objectifs et les primes d'un mois déjà commencé. »), qui
+// n'est plus vrai depuis Q-I-20 ; les textes de 8fd901ff, sans le mois de transition (R-1118-1) ; un seul texte pour les deux
+// formulaires (le formulaire d'attribution parle de versions) ; les objectifs du dernier jour du mois (option écartée de Q-I-20).
+const AIDE_VERSION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+const AIDE_ATTRIBUTION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+const ANCIENNE_AIDE = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
+test('textes des plans commerciaux : texte transitoire sans calcul, mentions de la règle 14 (attribution et version) et aides de la date d’effet de la version et de l’attribution (I-3d, Q-I-20), au caractère près', () => {
   assert.equal(TEXTE_SANS_CALCUL, 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.');
   assert.equal(MENTION_ATTRIBUTION, 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.');
   assert.equal(MENTION_VERSION, 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.');
-  assert.equal(AIDE_DATE_EFFET, 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.');
-  for (const texte of [TEXTE_SANS_CALCUL, MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET]) {
+  assert.equal(AIDE_DATE_EFFET_VERSION, 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.');
+  assert.equal(AIDE_DATE_EFFET_ATTRIBUTION, 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.');
+  // Textes de R-1118-1 (avis sur #1118, § 3.1), avec les deux écarts voulus (voir plus haut).
+  assert.equal(AIDE_DATE_EFFET_VERSION, AIDE_VERSION_AVIS_1118.replace('Son barème vaut', 'Ses barèmes valent'));
+  assert.equal(AIDE_DATE_EFFET_ATTRIBUTION, AIDE_ATTRIBUTION_AVIS_1118.replace(/\.$/, ' ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.'));
+  assert.notEqual(AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION, 'une aide par formulaire');
+  assert.ok(!/version/.test(AIDE_DATE_EFFET_ATTRIBUTION), 'le formulaire d’attribution parle de plans, et non de versions');
+  for (const aide of [AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
+    assert.notEqual(aide, ANCIENNE_AIDE, 'ancien conseil de la réserve A retiré');
+    assert.ok(!aide.includes('évite de changer'), `${aide} : plus l’ancien conseil`);
+    assert.ok(!/dernier jour du mois/.test(aide), `${aide} : objectifs du premier jour (Q-I-20), et non du dernier jour du mois`);
+    assert.ok(aide.includes('le premier mois ouvert commence le lendemain du dernier jour arrêté'), `${aide} : mois de transition (R-1118-1)`);
+  }
+  for (const texte of [TEXTE_SANS_CALCUL, MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
     assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
     assert.ok(!/aucun plan commercial attribué/i.test(texte), `${texte} : plus « aucun plan commercial attribué »`);
   }
   // Libellés des états d'une version (cadrage v1, point 3 : « en vigueur, à venir, passée »).
   assert.deepEqual(LIBELLES_ETAT_VERSION, { EN_VIGUEUR: 'En vigueur', A_VENIR: 'À venir', PASSEE: 'Passée' });
-  // Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent (Q-I-1 : « Règles actuelles »).
-  assert.deepEqual(CHAMPS_MONTANTS_VERSION.map(([cle]) => cle), ['objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif']);
+  // Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent (Q-I-1 : « Règles actuelles »). Sous-lot
+  // I-3d (recommandation M12 du contrôle d'I-1, « primes brutes ») : les trois primes sont dites brutes, les objectifs ne changent
+  // pas. Lectures écartées : les libellés d'avant I-3d (« Prime si objectif CA atteint »…) ; « brut » ajouté aux objectifs.
+  assert.deepEqual(CHAMPS_MONTANTS_VERSION, [
+    ['objectifCaMensuel', 'Objectif de CA mensuel'],
+    ['primeObjectifCa', 'Prime brute si objectif CA atteint'],
+    ['objectifMargeMensuel', 'Objectif de marge mensuel'],
+    ['primeObjectifMarge', 'Prime brute si objectif marge atteint'],
+    ['primeSuiviAdministratif', 'Prime brute de suivi administratif'],
+  ]);
 });
 
 // --- Date d'effet proposée : le lendemain (sous-lot I-2a-1) ---
@@ -98,6 +133,180 @@ test('alerte de la règle 2 : aucune au premier réglage ni sans changement ; la
   assert.deepEqual(alertesFaitGenerateur('FIN_TRAVAUX', null), [GENERALE]);
   assert.deepEqual(alertesFaitGenerateur('COMMANDE', null), [GENERALE, NATURE]);
   for (const texte of [GENERALE, NATURE]) assert.ok(!texte.includes('\''), texte);
+});
+
+// --- Réglages des commissions : jour de coupure, alertes et règles du calcul (sous-lot I-3d) ---
+
+// Sous-lot I-3d (cadrage d'I-3, version 2, #1080 commentaire 8157037985, § 2) : « Alerte au changement du jour de coupure (réponse
+// de Nelson à Q-I-19 : « une alerte le signale au changement ») ; […] recommandations M12 du contrôle d'I-1 (fait générateur et
+// coupure dans « Mon plan », primes brutes, mention d'accord) ». Réponse de Nelson du 27-12-2026 à Q-I-19, « Mois ajusté, objectifs
+// entiers » : « Le mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement. » R-1102-4 (d) de l'avis de
+// l'expert-comptable sur #1102 : « L'alerte au changement doit donner la durée » (commit de code 32be7488 : dates et nombre de jours
+// du premier mois ouvert, avec un mois arrêté ; sinon le texte sans arrêté), complétée par le commit 68a0f357 de la phrase « Les
+// mois suivants suivront la nouvelle coupure » (recommandation facultative de l'avis sur #1118, § 3.2). Textes des commits 8fd901ff,
+// 32be7488 et 68a0f357, recopiés au caractère près : un changement de texte se voit ici.
+const ALERTE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
+const SUITE_ALERTE = ' ; ses objectifs restent entiers. Les mois suivants suivront la nouvelle coupure ; les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.';
+// Alerte attendue avec un mois arrêté : premier mois ouvert (MM-AAAA), ses bornes (JJ-MM-AAAA) et sa durée en jours.
+const alerteAvecArrete = (mois: string, du: string, au: string, duree: string) => `Avec ce réglage, le premier mois ouvert, ${mois}, ira du ${du} au ${au}, soit ${duree}${SUITE_ALERTE}`;
+const MENTION_ACCORD = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
+// Dernier mois arrêté (rendu par GET /api/plans-commerciaux) : janvier 2027, mois civil.
+const JANVIER: DernierArrete = { mois: '2027-01', dernierJour: '2027-01-31' };
+// Phrase du plan écrit : texte de R-1106-2 (d) de l'avis de l'expert-comptable sur #1106, précisé par l'avis sur #1118 (§ 3.3,
+// « Variante proposée » : « La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois,
+// y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à
+// la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ;
+// les régularisations restent à part. »), apostrophes typographiques. Lecture écartée : la fin de R-1106-2 (d), « ce qui a déjà été
+// versé pour ce mois », qui se lisait régularisations comprises (le complément les exclut, complements.ts). Base figée : phrase
+// recommandée par l'avis sur #1102, § 4.1 (« La base de chaque affaire est prise au moment de l'arrêté : les avoirs et coûts saisis
+// ensuite ne la changent plus. »), relu sur GitHub le 28-12-2026. Sources indépendantes du code : les avis.
+test('textes des réglages (I-3d) : alerte de coupure sans mois arrêté, mention d’accord, phrase du plan écrit (R-1106-2 d, précisée par l’avis sur #1118) et base figée (avis sur #1102, § 4.1), au caractère près', () => {
+  assert.equal(ALERTE_COUPURE_SANS_ARRETE, ALERTE_SANS_ARRETE);
+  assert.equal(MENTION_REGLAGES, MENTION_ACCORD);
+  assert.equal(TEXTE_COMMISSION_DU_MOIS, 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ; les régularisations restent à part.');
+  assert.ok(!TEXTE_COMMISSION_DU_MOIS.includes('ce qui a déjà été versé'), 'fin ambiguë de R-1106-2 (d) retirée');
+  assert.equal(TEXTE_BASE_FIGEE, 'La base de chaque affaire est prise au moment de l’arrêté : les avoirs et coûts saisis ensuite ne la changent plus.');
+  for (const texte of [ALERTE_COUPURE_SANS_ARRETE, MENTION_REGLAGES, TEXTE_COMMISSION_DU_MOIS, TEXTE_BASE_FIGEE, alerteChangementCoupure(JANVIER, 20)]) {
+    assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
+  }
+});
+
+// Premier mois ouvert après le dernier arrêté, avec la coupure saisie (Q-I-19 ; bornesMoisOuvert côté serveur) : clé qui suit celle
+// du dernier arrêté ; du lendemain de son dernier jour au jour de coupure de cette clé, ou au dernier jour de son mois sans coupure ;
+// durée en jours, bornes comprises. Cas de la consigne de Claude Code du 29-12-2026. Lectures écartées :
+//  - premier jour au 1er du mois ou au lendemain de la coupure précédente (et non au lendemain du dernier jour arrêté : 29-01, cas 2) ;
+//  - durée sans l'une des bornes (19 au lieu de 20, 7 au lieu de 8) ou comptée en mois ;
+//  - sans coupure, fin de mois fixe à 30 ou 31, ou février de 28 jours en 2028, de 29 en 2027 ;
+//  - clé « 2027-13 » ou année inchangée au passage de décembre à janvier ;
+//  - coupure le jour même du lendemain du dernier jour arrêté : un jour, et non zéro ni deux.
+test('premierMoisOuvert : clé suivante, du lendemain du dernier jour arrêté à la nouvelle coupure (ou à la fin du mois sans coupure), durée bornes comprises ; février bissextile, passage d’année, un seul jour', () => {
+  assert.deepEqual(premierMoisOuvert(JANVIER, 20), { mois: '2027-02', premierJour: '2027-02-01', dernierJour: '2027-02-20', jours: 20 }, 'arrêté 2027-01 au 31-01, coupure 20');
+  assert.deepEqual(premierMoisOuvert({ mois: '2027-01', dernierJour: '2027-01-28' }, 5), { mois: '2027-02', premierJour: '2027-01-29', dernierJour: '2027-02-05', jours: 8 }, 'arrêté 2027-01 au 28-01, coupure 5');
+  assert.deepEqual(premierMoisOuvert({ mois: '2028-01', dernierJour: '2028-01-20' }, null), { mois: '2028-02', premierJour: '2028-01-21', dernierJour: '2028-02-29', jours: 40 }, 'coupure vide, février 2028 bissextile');
+  assert.deepEqual(premierMoisOuvert({ mois: '2027-01', dernierJour: '2027-01-20' }, null), { mois: '2027-02', premierJour: '2027-01-21', dernierJour: '2027-02-28', jours: 39 }, 'coupure vide, février 2027 de 28 jours');
+  assert.deepEqual(premierMoisOuvert(JANVIER, null), { mois: '2027-02', premierJour: '2027-02-01', dernierJour: '2027-02-28', jours: 28 }, 'mois civil après un mois civil');
+  assert.deepEqual(premierMoisOuvert({ mois: '2027-12', dernierJour: '2027-12-20' }, 10), { mois: '2028-01', premierJour: '2027-12-21', dernierJour: '2028-01-10', jours: 21 }, 'décembre → janvier');
+  assert.deepEqual(premierMoisOuvert({ mois: '2027-12', dernierJour: '2027-12-31' }, null), { mois: '2028-01', premierJour: '2028-01-01', dernierJour: '2028-01-31', jours: 31 }, 'décembre civil → janvier civil');
+  assert.deepEqual(premierMoisOuvert(JANVIER, 1), { mois: '2027-02', premierJour: '2027-02-01', dernierJour: '2027-02-01', jours: 1 }, 'un seul jour');
+});
+
+// Alerte au changement de coupure (alerteChangementCoupure) : sans mois arrêté, le texte sans arrêté, quelle que soit la coupure ;
+// avec un mois arrêté, la clé en MM-AAAA, les bornes en JJ-MM-AAAA et la durée, « jour » au singulier pour un seul jour. Lectures
+// écartées : dates en AAAA-MM-JJ ; clé en AAAA-MM ; « 1 jours » ; le texte sans arrêté quand un mois est arrêté, ou l'inverse.
+test('alerteChangementCoupure : sans arrêté, le texte sans arrêté ; avec un arrêté, premier mois ouvert en MM-AAAA, bornes en JJ-MM-AAAA et durée, « soit 1 jour » au singulier', () => {
+  for (const coupure of [20, 1, null]) assert.equal(alerteChangementCoupure(null, coupure), ALERTE_SANS_ARRETE, `sans arrêté, coupure ${coupure}`);
+  assert.equal(alerteChangementCoupure(JANVIER, 20), alerteAvecArrete('02-2027', '01-02-2027', '20-02-2027', '20 jours'));
+  assert.equal(alerteChangementCoupure({ mois: '2027-01', dernierJour: '2027-01-28' }, 5), alerteAvecArrete('02-2027', '29-01-2027', '05-02-2027', '8 jours'));
+  assert.equal(alerteChangementCoupure({ mois: '2028-01', dernierJour: '2028-01-20' }, null), alerteAvecArrete('02-2028', '21-01-2028', '29-02-2028', '40 jours'));
+  assert.equal(alerteChangementCoupure({ mois: '2027-12', dernierJour: '2027-12-20' }, 10), alerteAvecArrete('01-2028', '21-12-2027', '10-01-2028', '21 jours'));
+  assert.equal(alerteChangementCoupure(JANVIER, 1), alerteAvecArrete('02-2027', '01-02-2027', '01-02-2027', '1 jour'));
+});
+
+// Jour de coupure saisi (champ texte du formulaire des réglages) : nombre de 1 à 28, vide pour le mois civil (Q-I-3, « Un seul jour
+// pour la société » : jour de 1 à 28, ou vide), indéfini pour une saisie que le serveur refuse (« Le jour de coupure est un jour du
+// mois de 1 à 28, ou vide. »). Le formulaire envoie la saisie sans ses espaces de bord, vide → null (PlansCommerciaux.tsx) ; le
+// serveur lit « 07 » comme 7 (plans-commerciaux.test.mjs). Lectures écartées : 0 ou 29 admis (bornes) ; les bornes 1 et 28
+// refusées ; une saisie d'espaces lue invalide (le formulaire l'envoie vide) ; « abc », « 1,5 », « -1 », « 1e1 » ou « 100 » lus
+// comme un nombre (Number(« 1e1 ») vaut 10, parseInt(« 1,5 ») vaut 1) ; « 07 » refusé ou lu autrement que 7.
+test('jourCoupureSaisi : vide ou espaces pour le mois civil (null), 1 à 28 lus en nombre, toute autre saisie indéfinie (refusée par le serveur)', () => {
+  assert.equal(jourCoupureSaisi(''), null, 'vide');
+  assert.equal(jourCoupureSaisi('   '), null, 'espaces seules');
+  assert.equal(jourCoupureSaisi('1'), 1);
+  assert.equal(jourCoupureSaisi('28'), 28);
+  assert.equal(jourCoupureSaisi(' 20 '), 20, 'espaces de bord');
+  assert.equal(jourCoupureSaisi('07'), 7, 'zéro de tête, comme le serveur');
+  for (const refusee of ['0', '29', '31', 'abc', '1,5', '1.5', '-1', '1e1', '100', '2 0', '00']) {
+    assert.equal(jourCoupureSaisi(refusee), undefined, refusee);
+  }
+});
+
+// Q-I-19 (« une alerte le signale au changement ») et lecture du code (alertesJourCoupure) : vide compris, passer du mois civil à une
+// coupure ou l'inverse déplace les bornes des mois. Aucune alerte pour une valeur inchangée, ni pour une saisie invalide, que le
+// serveur refuse. Avec un mois arrêté, l'alerte donne le premier mois ouvert selon la coupure SAISIE. Lectures écartées : la saisie
+// comparée en texte au réglage (« 07 » contre 7, « 20 » entouré d'espaces contre 20 : alerte à tort) ; l'alerte omise au premier
+// réglage (vide vers 20) ou au retrait (20 vers vide), qui changent pourtant les bornes ; une alerte pour « 29 » ou « abc » (le
+// serveur refusera) ; l'alerte deux fois ; le premier mois ouvert calculé avec l'ancienne coupure (20 → 15 : 20 jours au lieu de 15).
+test('alertesJourCoupure : rien pour la même valeur ni pour une saisie invalide ; l’alerte, une seule fois, de vide vers 20, de 20 vers vide et de 20 vers 15, selon la coupure saisie, avec ou sans mois arrêté', () => {
+  for (const dernier of [null, JANVIER]) {
+    assert.deepEqual(alertesJourCoupure(20, '20', dernier), [], 'même valeur');
+    assert.deepEqual(alertesJourCoupure(20, ' 20 ', dernier), [], 'même valeur, espaces de bord');
+    assert.deepEqual(alertesJourCoupure(7, '07', dernier), [], 'même valeur, zéro de tête');
+    assert.deepEqual(alertesJourCoupure(null, '', dernier), [], 'vide inchangé');
+    assert.deepEqual(alertesJourCoupure(null, '  ', dernier), [], 'vide inchangé, espaces');
+    for (const invalide of ['29', '0', 'abc', '1,5']) {
+      assert.deepEqual(alertesJourCoupure(20, invalide, dernier), [], `20 → ${invalide}`);
+      assert.deepEqual(alertesJourCoupure(null, invalide, dernier), [], `vide → ${invalide}`);
+    }
+  }
+  // Sans mois arrêté : le texte sans arrêté.
+  assert.deepEqual(alertesJourCoupure(null, '20', null), [ALERTE_SANS_ARRETE], 'vide → 20');
+  assert.deepEqual(alertesJourCoupure(20, '', null), [ALERTE_SANS_ARRETE], '20 → vide');
+  assert.deepEqual(alertesJourCoupure(20, '15', null), [ALERTE_SANS_ARRETE], '20 → 15');
+  // Janvier 2027 arrêté (mois civil) : février selon la coupure saisie.
+  assert.deepEqual(alertesJourCoupure(null, '20', JANVIER), [alerteAvecArrete('02-2027', '01-02-2027', '20-02-2027', '20 jours')], 'vide → 20');
+  assert.deepEqual(alertesJourCoupure(20, '', JANVIER), [alerteAvecArrete('02-2027', '01-02-2027', '28-02-2027', '28 jours')], '20 → vide');
+  assert.deepEqual(alertesJourCoupure(20, '15', JANVIER), [alerteAvecArrete('02-2027', '01-02-2027', '15-02-2027', '15 jours')], '20 → 15');
+  assert.deepEqual(alertesJourCoupure(1, ' 28 ', JANVIER), [alerteAvecArrete('02-2027', '01-02-2027', '28-02-2027', '28 jours')], '1 → 28, espaces de bord');
+});
+
+// Alertes du formulaire des réglages : celles du fait générateur (règle 2, cadrage I-1b v2, B3), puis celle du jour de coupure
+// (Q-I-19, avec la durée du premier mois ouvert s'il existe un mois arrêté), puis la mention d'accord (M12 du contrôle d'I-1), une
+// seule fois, dès qu'une alerte s'affiche. Lectures écartées : la mention au premier réglage du fait générateur seul (aucune alerte
+// de la règle 2 : B3, « Au premier réglage, aucune alerte ») ; la mention sans aucun changement ; la mention répétée après chaque
+// alerte ; l'alerte de coupure avant celles du fait générateur ; la mention ailleurs qu'en dernier ; le réglage du commercial
+// obligatoire, qui ne touche aucun montant, compté comme un changement ; le dernier arrêté ignoré (texte sans arrêté avec un arrêté).
+test('alertesReglages : rien sans changement ni au premier réglage du fait générateur seul ; fait générateur puis jour de coupure (avec ou sans mois arrêté), et la mention d’accord une seule fois, en dernier', () => {
+  const GENERALE = 'Ce changement vaut à partir du premier mois ouvert ; une affaire n’est comptée qu’une fois.';
+  const NATURE = 'La base des commissions change de nature (CA HT à la commande, marge sinon) : revoyez les plans.';
+  const reglages = (faitGenerateur: string | null, jourCoupure: number | null, commercialObligatoireDevis = true): ReglagesCommissions => ({ faitGenerateur, jourCoupure, commercialObligatoireDevis });
+  for (const dernier of [null, JANVIER]) {
+    // Aucun changement.
+    assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', 20), 'FIN_TRAVAUX', '20', dernier), []);
+    assert.deepEqual(alertesReglages(reglages(null, null), null, '', dernier), []);
+    assert.deepEqual(alertesReglages(reglages('COMMANDE', 20, false), 'COMMANDE', '20', dernier), [], 'réglage du commercial obligatoire désactivé : sans effet');
+    // Premier réglage du fait générateur seul : aucune alerte, donc aucune mention.
+    for (const premier of ['COMMANDE', 'FIN_TRAVAUX', 'PAIEMENT_COMPLET']) assert.deepEqual(alertesReglages(reglages(null, null), premier, '', dernier), [], `vide → ${premier}`);
+    assert.deepEqual(alertesReglages(reglages(null, 20), 'COMMANDE', '20', dernier), [], 'vide → COMMANDE, coupure inchangée');
+    // Fait générateur seul changé : son alerte, puis la mention.
+    assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', 20), 'PAIEMENT_COMPLET', '20', dernier), [GENERALE, MENTION_ACCORD]);
+    // Fait générateur changé, jour de coupure invalide (refusé par le serveur) : pas d'alerte de coupure.
+    assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', 20), 'COMMANDE', '29', dernier), [GENERALE, NATURE, MENTION_ACCORD]);
+  }
+  // Sans mois arrêté.
+  assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', 20), 'FIN_TRAVAUX', '15', null), [ALERTE_SANS_ARRETE, MENTION_ACCORD]);
+  assert.deepEqual(alertesReglages(reglages(null, null), 'COMMANDE', '20', null), [ALERTE_SANS_ARRETE, MENTION_ACCORD], 'premier réglage avec une coupure');
+  assert.deepEqual(alertesReglages(reglages('COMMANDE', 20), 'FIN_TRAVAUX', '15', null), [GENERALE, NATURE, ALERTE_SANS_ARRETE, MENTION_ACCORD]);
+  assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', null), 'PAIEMENT_COMPLET', '5', null), [GENERALE, ALERTE_SANS_ARRETE, MENTION_ACCORD]);
+  // Janvier 2027 arrêté : l'alerte de coupure donne février selon la coupure saisie.
+  const fevrier15 = alerteAvecArrete('02-2027', '01-02-2027', '15-02-2027', '15 jours');
+  assert.deepEqual(alertesReglages(reglages('FIN_TRAVAUX', 20), 'FIN_TRAVAUX', '15', JANVIER), [fevrier15, MENTION_ACCORD]);
+  assert.deepEqual(alertesReglages(reglages(null, null), 'COMMANDE', '20', JANVIER), [alerteAvecArrete('02-2027', '01-02-2027', '20-02-2027', '20 jours'), MENTION_ACCORD], 'premier réglage avec une coupure');
+  assert.deepEqual(alertesReglages(reglages('COMMANDE', 20), 'FIN_TRAVAUX', '15', JANVIER), [GENERALE, NATURE, fevrier15, MENTION_ACCORD]);
+});
+
+// Mois de commission lisible (règle 12 du corps de #1080, Q-I-3 ; aide du champ : « Jusqu'à ce jour inclus, le fait générateur compte
+// dans le mois ; après, dans le mois suivant. ») : vide, le mois civil ; sinon, du lendemain du jour de coupure du mois précédent au
+// jour de coupure du mois. Lectures écartées : « du 21 du mois précédent au 20 du mois » (lendemain calculé, faux pour une coupure au
+// 28 après un février de 28 jours, où le mois commence le 1er) ; « du 20 au 19 » (coupure exclue du mois) ; « 1 » sans « er » ; le
+// mois civil pour une coupure au 1er ; une coupure au 28 lue comme le mois civil.
+test('moisDeCommissionLisible : mois civil sans jour de coupure ; sinon du lendemain du jour de coupure du mois précédent à ce jour du mois (1er, 20, 28)', () => {
+  assert.equal(moisDeCommissionLisible(null), 'mois civil, du 1er au dernier jour du mois');
+  assert.equal(moisDeCommissionLisible(1), 'du lendemain du 1er du mois précédent au 1er du mois');
+  assert.equal(moisDeCommissionLisible(20), 'du lendemain du 20 du mois précédent au 20 du mois');
+  assert.equal(moisDeCommissionLisible(28), 'du lendemain du 28 du mois précédent au 28 du mois');
+});
+
+// Base, et donc plafonds des barèmes (réponse de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon ») : CA HT du mois
+// pour un fait générateur « commande », marge du mois pour la fin des travaux et le paiement complet ; fait générateur non réglé :
+// les deux cas dits. Commit 68a0f357 : « avoirs partiels déduits » à chaque valeur (réponse à Q-I-18 ; précision recommandée par
+// l'avis sur #1118, § 3.4). Lectures écartées : le CA pour la fin des travaux ou le paiement complet ; la marge à la commande ;
+// « CA TTC » ; un texte vide ou la seule marge quand le fait générateur n'est pas réglé ; la précision des avoirs omise sur l'une
+// des valeurs.
+test('baseDesBaremes : CA HT du mois à la commande, marge du mois à la fin des travaux et au paiement complet, les deux cas sans fait générateur, avoirs partiels déduits', () => {
+  assert.equal(baseDesBaremes(null), 'marge du mois, ou CA HT du mois si le fait générateur est la commande, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('COMMANDE'), 'CA HT du mois, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('FIN_TRAVAUX'), 'marge du mois, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('PAIEMENT_COMPLET'), 'marge du mois, avoirs partiels déduits');
 });
 
 // --- Versions datées : en vigueur, à venir, passée ---

@@ -1,3 +1,5 @@
+import { jourFrancais } from './dateFormatting';
+import { libelleMois } from './commissions';
 import { fmtMontantDocument, fmtPourcentage } from './formats';
 
 // Plans commerciaux (lot (i) ; cadrage #1080). Libellés du fait générateur des commissions, réglage général (décision A5 du
@@ -23,10 +25,10 @@ export type ReglagesCommissions = { faitGenerateur: string | null; jourCoupure: 
 // Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent.
 export const CHAMPS_MONTANTS_VERSION = [
   ['objectifCaMensuel', 'Objectif de CA mensuel'],
-  ['primeObjectifCa', 'Prime si objectif CA atteint'],
+  ['primeObjectifCa', 'Prime brute si objectif CA atteint'],
   ['objectifMargeMensuel', 'Objectif de marge mensuel'],
-  ['primeObjectifMarge', 'Prime si objectif marge atteint'],
-  ['primeSuiviAdministratif', 'Prime de suivi administratif'],
+  ['primeObjectifMarge', 'Prime brute si objectif marge atteint'],
+  ['primeSuiviAdministratif', 'Prime brute de suivi administratif'],
 ] as const;
 export type ChampMontantVersion = typeof CHAMPS_MONTANTS_VERSION[number][0];
 
@@ -37,10 +39,66 @@ export const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant :
 // Règle 14 du cadrage (avis de l'expert-comptable), étendue aux versions datées (choix par défaut, à confirmer).
 export const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 export const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-// Réserve A de l'avis de l'expert-comptable du 27-12-2026 sur I-1a et I-1b (texte de l'avis, repris tel quel ; sous-lot I-2a-1).
-// L'avis le justifiait par les objectifs du dernier jour du mois ; Q-I-20 (objectifs du premier jour) a remplacé cette règle
-// depuis : le texte est à revoir par le nouvel avis qui lèvera la réserve (#1084).
-export const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
+// Réserve A de l'avis de l'expert-comptable du 27-12-2026 sur I-1a et I-1b : aide de la date d'effet, réécrite par le sous-lot I-3d
+// depuis la réponse de Nelson à Q-I-20 (« Ceux du premier jour du mois ») ; l'ancien conseil (« évite de changer les objectifs et
+// les primes d'un mois déjà commencé ») n'était plus vrai. Le plan et la version d'une affaire suivent le jour du plan (signature
+// du devis, à défaut création du chantier ; Q-I-2), les objectifs ceux du premier jour du mois de commission (Q-I-20). Le
+// formulaire d'attribution parle de plans, et non de versions (même avis). Textes de R-1118-1 de l'avis sur #1118 (mois de
+// transition), avec « Ses barèmes valent » pour la version, qui en a deux (N7 du contrôle de cohérence de #1118), et, pour
+// l'attribution, la règle de Q-I-17 (« Elle compte avec le plan en vigueur à son fait générateur » ; recommandation du même avis).
+export const AIDE_DATE_EFFET_VERSION = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+export const AIDE_DATE_EFFET_ATTRIBUTION = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.';
+
+// Réglages des commissions (sous-lot I-3d). Mention d'accord ajoutée aux alertes d'un changement, qui touche la base de tous les
+// commerciaux (recommandation de l'avis de l'expert-comptable sur I-1a et I-1b).
+export const MENTION_REGLAGES = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
+// Alerte au changement du jour de coupure (réponse de Nelson du 27-12-2026 à Q-I-19, « Mois ajusté, objectifs entiers » : « Le
+// mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement »), avec la durée du premier mois ouvert (R-1102-4 (d)
+// de l'avis de l'expert-comptable sur #1102, qui renvoie au § 4.2, V-2 : « L'alerte au changement doit donner la durée »). Ce mois va du lendemain du dernier
+// jour arrêté au jour de coupure de la clé qui suit le dernier arrêté, ou au dernier jour de son mois sans coupure
+// (bornesMoisOuvert, côté serveur) ; les mois arrêtés et ceux qui précèdent le premier arrêté gardent leurs dates figées.
+export type DernierArrete = { mois: string; dernierJour: string } | null;
+const deuxChiffres = (n: number): string => String(n).padStart(2, '0');
+function cleSuivante(cle: string): string {
+  const annee = Number(cle.slice(0, 4)), mois = Number(cle.slice(5, 7));
+  return mois === 12 ? `${annee + 1}-01` : `${annee}-${deuxChiffres(mois + 1)}`;
+}
+export function premierMoisOuvert(dernier: { mois: string; dernierJour: string }, jourCoupure: number | null): { mois: string; premierJour: string; dernierJour: string; jours: number } {
+  const mois = cleSuivante(dernier.mois);
+  const finDuMois = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)), 0)).getUTCDate();
+  const premierJour = lendemain(dernier.dernierJour);
+  const dernierJour = `${mois}-${deuxChiffres(jourCoupure ?? finDuMois)}`;
+  const jours = Math.round((Date.parse(`${dernierJour}T00:00:00.000Z`) - Date.parse(`${premierJour}T00:00:00.000Z`)) / 86_400_000) + 1;
+  return { mois, premierJour, dernierJour, jours };
+}
+export const ALERTE_COUPURE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
+export function alerteChangementCoupure(dernier: DernierArrete, jourCoupure: number | null): string {
+  if (!dernier) return ALERTE_COUPURE_SANS_ARRETE;
+  const m = premierMoisOuvert(dernier, jourCoupure);
+  return `Avec ce réglage, le premier mois ouvert, ${libelleMois(m.mois)}, ira du ${jourFrancais(m.premierJour)} au ${jourFrancais(m.dernierJour)}, soit ${m.jours} jour${m.jours > 1 ? 's' : ''} ; ses objectifs restent entiers. Les mois suivants suivront la nouvelle coupure ; les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.`;
+}
+
+// Phrases à reprendre dans le plan écrit remis au commercial, montrées dans « Mon plan » et dans l'onglet des plans :
+// - R-1106-2 (d) de l'avis de l'expert-comptable sur #1106, précisé par l'avis sur #1118 (« ce qui a déjà été versé » était ambigu :
+//   les régularisations sont hors du complément) ; texte proposé, repris tel quel, apostrophes typographiques ;
+// - base figée à l'arrêté (avis sur #1102, § 4.1 : « licite si le plan l'écrit » ; phrase de l'aide de l'arrêté).
+export const TEXTE_COMMISSION_DU_MOIS = 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ; les régularisations restent à part.';
+export const TEXTE_BASE_FIGEE = 'La base de chaque affaire est prise au moment de l’arrêté : les avoirs et coûts saisis ensuite ne la changent plus.';
+
+// Mois de commission lisible d'après le jour de coupure (règle 12 du corps de #1080 ; vide : mois civil). « Le lendemain » couvre
+// la coupure au 28 après un février de 28 jours, où le mois commence le 1er (bornesMois, côté serveur).
+export function moisDeCommissionLisible(jourCoupure: number | null): string {
+  if (!jourCoupure) return 'mois civil, du 1er au dernier jour du mois';
+  const jour = jourCoupure === 1 ? '1er' : String(jourCoupure);
+  return `du lendemain du ${jour} du mois précédent au ${jour} du mois`;
+}
+
+// Nature de la base, et donc des plafonds des barèmes (réponses de Nelson à Q-I-5 : CA HT à la commande, marge sinon ; et à
+// Q-I-18 : avoirs partiels seulement, déduits de l'une comme de l'autre, affaires.ts ; recommandation de l'avis sur #1118).
+export function baseDesBaremes(faitGenerateur: string | null): string {
+  if (!faitGenerateur) return 'marge du mois, ou CA HT du mois si le fait générateur est la commande, avoirs partiels déduits';
+  return `${faitGenerateur === 'COMMANDE' ? 'CA HT du mois' : 'marge du mois'}, avoirs partiels déduits`;
+}
 
 // Lendemain d'un jour AAAA-MM-JJ : date d'effet proposée, et la plus proche admise (réponse de Nelson du 27-12-2026 à Q-I-15,
 // « Non, au plus tôt le lendemain »).
@@ -59,6 +117,30 @@ export function alertesFaitGenerateur(avant: string | null, apres: string | null
     alertes.push('La base des commissions change de nature (CA HT à la commande, marge sinon) : revoyez les plans.');
   }
   return alertes;
+}
+
+// Jour de coupure saisi : nombre de 1 à 28, null pour « vide » (mois civil), undefined pour une saisie que le serveur refusera.
+export function jourCoupureSaisi(saisie: string): number | null | undefined {
+  const t = saisie.trim();
+  if (t === '') return null;
+  if (!/^\d{1,2}$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= 1 && n <= 28 ? n : undefined;
+}
+
+// Alerte au changement du jour de coupure (Q-I-19), vide compris : passer du mois civil à une coupure, ou l'inverse, déplace aussi
+// les bornes des mois. Aucune alerte pour une saisie invalide, que le serveur refuse.
+export function alertesJourCoupure(avant: number | null, saisie: string, dernier: DernierArrete): string[] {
+  const apres = jourCoupureSaisi(saisie);
+  return apres === undefined || apres === avant ? [] : [alerteChangementCoupure(dernier, apres)];
+}
+
+// Alertes du formulaire des réglages : celles du fait générateur, puis celle du jour de coupure, puis la mention d'accord, une
+// seule fois, dès qu'une alerte s'affiche ; aucune au premier réglage du fait générateur seul (règle 2), choix par défaut, à
+// confirmer (règle 5 de la méthode).
+export function alertesReglages(avant: ReglagesCommissions, faitGenerateur: string | null, saisieCoupure: string, dernier: DernierArrete): string[] {
+  const alertes = [...alertesFaitGenerateur(avant.faitGenerateur, faitGenerateur), ...alertesJourCoupure(avant.jourCoupure, saisieCoupure, dernier)];
+  return alertes.length ? [...alertes, MENTION_REGLAGES] : [];
 }
 
 // Élément en vigueur à un jour : le plus récent dont la date d'effet est passée ou du jour.
@@ -114,6 +196,7 @@ export function baremeLisible(tranches: unknown): string {
 // version déjà en vigueur à sa date comprise, si elle est encore à venir aujourd'hui) ; les autres ne le concernent pas.
 export type MonPlan = {
   jour: string;
+  reglages?: { faitGenerateur: string | null; jourCoupure: number | null };
   attribution: { dateEffet: string; plan: { id: string; nom: string } | null } | null;
   version: VersionPlan | null;
   attributionsAVenir: { dateEffet: string; plan: { id: string; nom: string } | null }[];

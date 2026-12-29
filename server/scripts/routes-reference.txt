@@ -346,8 +346,8 @@ POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122
 GET /api/commissions/regularisations requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#922587ff7174
 POST /api/commissions/regularisations requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#831c0aa09cdf
 POST /api/commissions/regularisations/:id/annulation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e4a3c758df9c
-GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#a05acaf58ee8
-GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#a89ee9a667bd
+GET /api/plans-commerciaux requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#115254a23334
+GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#ccf2bef69fe9
 POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#14320b56a36f
 PATCH /api/plans-commerciaux/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#075ae98fac7d
 POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#91d72ad837eb

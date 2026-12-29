@@ -3,7 +3,7 @@ import { apiFetch } from '../api';
 import { messageRefus } from '../lib/appelServeur';
 import { jourFrancais } from '../lib/dateFormatting';
 import { toDateFrancaise } from '../lib/formats';
-import { AIDE_DATE_EFFET, MENTION_ATTRIBUTION, enVigueur, lendemain, type AttributionPlan, type PlanCommercial } from '../lib/plansCommerciaux';
+import { AIDE_DATE_EFFET_ATTRIBUTION, MENTION_ATTRIBUTION, enVigueur, lendemain, type AttributionPlan, type PlanCommercial } from '../lib/plansCommerciaux';
 
 // Attributions datées des plans aux commerciaux (lot (i), I-1b ; API d'I-1a, #1081) : plan en vigueur et changements à venir
 // de chaque commercial ; attribution d'un plan, ou « Sans plan », à partir d'une date (au plus tôt le lendemain, Q-I-15), et
@@ -123,7 +123,7 @@ export function PlansCommerciauxAttributions({ attributions, commerciaux, plans,
                 placeholder="JJ-MM-AAAA" value={dateEffet} onChange={(e) => setDateEffet(e.target.value)} />
             </div>
           </div>
-          <p className="text-xs text-muted">{AIDE_DATE_EFFET}</p>
+          <p className="text-xs text-muted">{AIDE_DATE_EFFET_ATTRIBUTION}</p>
           {moiId && commerciaux.some((c) => c.id === moiId) && (
             <p className="text-xs text-muted">Votre propre plan s’attribue ou se change par un autre super administrateur.</p>
           )}

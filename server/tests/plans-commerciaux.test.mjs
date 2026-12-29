@@ -414,7 +414,9 @@ if (!TEST_DATABASE_URL) {
       // jour de coupure.
       assert.deepEqual(await reglagesEnBase(), { f: null, j: null }, 'fait générateur et jour de coupure vides à l’installation');
       const liste = await ok(appeler('get', '/plans-commerciaux'));
-      assert.deepEqual(Object.keys(liste).sort(), ['attributions', 'commerciaux', 'jour', 'plans', 'reglages']);
+      // Sous-lot I-3d (commit de code 32be7488) : la réponse rend aussi le dernier mois arrêté, nul sans arrêté.
+      assert.deepEqual(Object.keys(liste).sort(), ['attributions', 'commerciaux', 'dernierArrete', 'jour', 'plans', 'reglages']);
+      assert.equal(liste.dernierArrete, null, 'aucun mois arrêté à l’installation');
       assert.equal(liste.jour, J(0), 'jour civil de la société (Europe/Paris)');
       // Sous-lot I-1c (#1080) : les réglages rendent aussi « commercial obligatoire pour signer un devis », activé à l'installation
       // (commercial-devis.test.mjs).
@@ -510,7 +512,8 @@ if (!TEST_DATABASE_URL) {
     test('« mon plan » (GET /api/plans-commerciaux/mon-plan) : commercial, administrateur et super administrateur « aussi commercial » admis ; 403 « Accès réservé aux commerciaux. » aux autres types, super administrateur et directeur compris ; 401 sans session ou par clé ; sans écriture', async () => {
       for (const cle of ['COM', 'AD-COM', 'SA-COM']) {
         const res = await sansEcriture(() => appeler('get', '/plans-commerciaux/mon-plan', undefined, auth(cle)), 200, undefined, cle);
-        assert.deepEqual(Object.keys(res.body).sort(), ['attribution', 'attributionsAVenir', 'jour', 'version', 'versionsAVenir'], `${cle} : clés de la réponse`);
+        // Sous-lot I-3d : la réponse rend aussi les réglages de la société (fait générateur et jour de coupure).
+        assert.deepEqual(Object.keys(res.body).sort(), ['attribution', 'attributionsAVenir', 'jour', 'reglages', 'version', 'versionsAVenir'], `${cle} : clés de la réponse`);
       }
       for (const cle of ['SA', 'SA2', 'AD', 'DIR', 'DC', 'AC', 'AT', 'CT', 'RESP', 'TECH', 'CPT', 'CPT-FINANCE']) {
         await sansEcriture(() => appeler('get', '/plans-commerciaux/mon-plan', undefined, auth(cle)), 403, REFUS.pasCommercial, cle);
@@ -551,7 +554,8 @@ if (!TEST_DATABASE_URL) {
       const retire = await nouveauCommercial('COM retiré');
       await poserAttributionPassee(retire.id, P.id, J(-1));
       await poserAttributionPassee(retire.id, null, J(0));
-      assert.deepEqual(await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, retire.auth)), { jour: J(0), attribution: { dateEffet: J(0), plan: null }, version: null, attributionsAVenir: [], versionsAVenir: [] });
+      // Sous-lot I-3d : réglages de la société rendus tels qu'enregistrés, vides à ce point du fichier (installation).
+      assert.deepEqual(await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, retire.auth)), { jour: J(0), reglages: { faitGenerateur: null, jourCoupure: null }, attribution: { dateEffet: J(0), plan: null }, version: null, attributionsAVenir: [], versionsAVenir: [] });
       // Attribution de la veille, version de l'avant-veille remplacée aujourd'hui : la version d'aujourd'hui est en vigueur.
       const veille = await nouveauCommercial('COM veille');
       const S = await creerPlanDuJour({ nom: nomPlan('S'), corps: contenu({ primeObjectifCa: '31' }) });
@@ -560,7 +564,7 @@ if (!TEST_DATABASE_URL) {
       const lu = await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, veille.auth));
       assert.deepEqual([lu.attribution, lu.version?.dateEffet, lu.version?.primeObjectifCa], [{ dateEffet: J(-1), plan: { id: S.id, nom: S.nom } }, J(0), 31]);
       // Sans attribution.
-      assert.deepEqual(await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, (await nouveauCommercial('COM sans plan')).auth)), { jour: J(0), attribution: null, version: null, attributionsAVenir: [], versionsAVenir: [] });
+      assert.deepEqual(await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, (await nouveauCommercial('COM sans plan')).auth)), { jour: J(0), reglages: { faitGenerateur: null, jourCoupure: null }, attribution: null, version: null, attributionsAVenir: [], versionsAVenir: [] });
     });
 
     // Montants lus par le commercial (audit des montants de #1081) : la version en vigueur rendue est celle de son plan en vigueur,
@@ -1079,6 +1083,50 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.avant, e.apres]), [[{ commissionFaitGenerateur: 'PAIEMENT_COMPLET', commissionJourCoupure: 28 }, { commissionFaitGenerateur: null, commissionJourCoupure: null }]]);
     });
 
+    // Sous-lot I-3d (cadrage d'I-3, version 2, #1080 commentaire 8157037985, § 2 : « recommandations M12 du contrôle d'I-1 (fait
+    // générateur et coupure dans « Mon plan », […]) » ; consigne de Claude Code du 28-12-2026, commit de code 8fd901ff) : « mon plan »
+    // rend les réglages de la société qui valent pour tous les commerciaux, fait générateur et jour de coupure, et non le réglage du
+    // commercial obligatoire pour signer un devis. Les mêmes valeurs pour le commercial, l'administrateur et le super administrateur
+    // « aussi commercial », avec ou sans plan. Écarte : des réglages figés à la lecture précédente ou lus ailleurs que dans les
+    // réglages enregistrés ; le jour de coupure rendu en texte (« 07 ») ; le réglage du commercial obligatoire rendu (clé de plus,
+    // même après son changement) ; des réglages propres au plan ou au compte ; une écriture à la lecture.
+    test('« mon plan » rend les réglages enregistrés de la société (fait générateur et jour de coupure), avant et après un changement des réglages, sans le réglage du commercial obligatoire ; mêmes valeurs pour chaque compte commercial, avec ou sans plan ; sans écriture', async () => {
+      await horsDuPassageDeMinuit();
+      const regler = async (corps) => ok(appeler('put', '/plans-commerciaux/reglages', corps));
+      const sansPlan = await nouveauCommercial('COM réglages sans plan');
+      const avecPlan = await nouveauCommercial('COM réglages avec plan');
+      const P = await creerPlanDuJour({ nom: nomPlan('Réglages') });
+      await attribuerDuJour(avecPlan.id, P.id);
+      const lecteurs = [['COM sans plan', sansPlan.auth], ['COM avec plan', avecPlan.auth], ['AD-COM', auth('AD-COM')], ['SA-COM', auth('SA-COM')]];
+      const reglagesLus = async (attendus, quoi) => {
+        for (const [qui, en] of lecteurs) {
+          const { body } = await sansEcriture(() => appeler('get', '/plans-commerciaux/mon-plan', undefined, en), 200, undefined, `${qui}, ${quoi}`);
+          assert.deepEqual(body.reglages, attendus, `${qui}, ${quoi} : réglages`);
+          assert.ok(!('commercialObligatoireDevis' in body) && !('commercialObligatoireDevis' in body.reglages), `${qui}, ${quoi} : pas de réglage du commercial obligatoire`);
+        }
+      };
+      try {
+        // Avant : réglages vides (installation, ou vidés par le test précédent).
+        await regler({ faitGenerateur: null, jourCoupure: null });
+        assert.deepEqual(await reglagesEnBase(), { f: null, j: null });
+        await reglagesLus({ faitGenerateur: null, jourCoupure: null }, 'réglages vides');
+        // Après un PUT : les valeurs enregistrées, le jour de coupure en nombre (« 07 » saisi, 7 rendu).
+        await regler({ faitGenerateur: 'COMMANDE', jourCoupure: '07' });
+        assert.deepEqual(await reglagesEnBase(), { f: 'COMMANDE', j: 7 });
+        await reglagesLus({ faitGenerateur: 'COMMANDE', jourCoupure: 7 }, 'commande, coupure au 7');
+        // Nouveau changement, réglage du commercial obligatoire désactivé dans le même enregistrement : il n'est toujours pas rendu.
+        await regler({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28, commercialObligatoireDevis: false });
+        assert.equal((await ok(appeler('get', '/plans-commerciaux', undefined, auth('SA')))).reglages.commercialObligatoireDevis, false, 'réglage du commercial obligatoire désactivé');
+        await reglagesLus({ faitGenerateur: 'PAIEMENT_COMPLET', jourCoupure: 28 }, 'paiement complet, coupure au 28');
+        // Fait générateur retiré, jour de coupure gardé : chacun est rendu pour lui-même.
+        await regler({ faitGenerateur: null, jourCoupure: 28 });
+        await reglagesLus({ faitGenerateur: null, jourCoupure: 28 }, 'fait générateur retiré');
+      } finally {
+        await regler({ faitGenerateur: null, jourCoupure: null, commercialObligatoireDevis: true });
+      }
+      assert.deepEqual((await ok(appeler('get', '/plans-commerciaux', undefined, auth('SA')))).reglages, { faitGenerateur: null, jourCoupure: null, commercialObligatoireDevis: true }, 'réglages rétablis');
+    });
+
     // Écarte : une contrainte absente ou trop lâche (valeur hors liste, jour 0 ou 29) ; à l'inverse, trop stricte (bornes, vide).
     test('contrainte ParametresRemuneration_commission_reglages_check en SQL direct : refuse un fait générateur hors liste et un jour hors de 1 à 28 ; admet les trois valeurs, les bornes et le vide', async () => {
       await ok(appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: null, jourCoupure: null }));
@@ -1575,6 +1623,49 @@ if (!TEST_DATABASE_URL) {
       } finally {
         await verrou.query('ROLLBACK').catch(() => {});
         await verrou.end().catch(() => {});
+      }
+    });
+
+    // Sous-lot I-3d (commit de code 32be7488 ; consigne de Claude Code du 29-12-2026) : GET /api/plans-commerciaux rend le dernier
+    // mois arrêté, clé et dernier jour, sans montant, pour que l'alerte au changement du jour de coupure donne les dates et la durée
+    // du premier mois ouvert (réponse de Nelson du 27-12-2026 à Q-I-19 ; R-1102-4 (d) de l'avis de l'expert-comptable sur #1102 :
+    // « L'alerte au changement doit donner la durée »). Arrêtés posés par l'API (POST /api/commissions/arretes, super administrateur)
+    // sur des mois sans affaire, avant tout le reste de la base : avril 2025 en mois civil, puis mai 2025 avec une coupure au 20.
+    // Dernier test du fichier : un arrêté ne s'annule pas, et les tests qui précèdent supposent qu'aucun mois n'est arrêté.
+    // Écarte : le premier arrêté rendu au lieu du plus récent ; un dernier jour recalculé avec la coupure actuelle (le 10, et non le
+    // 20 figé) ou rendu en instant ISO ; un montant, un relevé ou d'autres champs de l'arrêté rendus ; une valeur propre au lecteur ;
+    // la clé ajoutée à « mon plan ».
+    test('GET /api/plans-commerciaux rend le dernier mois arrêté (clé et dernier jour figé, sans montant) : null sans arrêté ; le plus récent après deux arrêtés, inchangé par un nouveau jour de coupure ; mêmes valeurs pour chaque lecteur ; « mon plan » ne le rend pas', async () => {
+      await horsDuPassageDeMinuit();
+      const regler = async (faitGenerateur, jourCoupure) => ok(appeler('put', '/plans-commerciaux/reglages', { faitGenerateur, jourCoupure }));
+      const enBase = async () => (await sql.query(`SELECT "mois", "dernierJour"::text AS "dernierJour" FROM "ArreteCommission" ORDER BY "mois"`)).rows;
+      const dernierLu = async (attendu, quoi) => {
+        for (const qui of LECTEURS) {
+          const corps = await ok(appeler('get', '/plans-commerciaux', undefined, auth(qui)));
+          assert.deepEqual(corps.dernierArrete, attendu, `${qui}, ${quoi}`);
+          if (attendu) assert.ok(Object.values(corps.dernierArrete).every((v) => typeof v === 'string'), `${qui}, ${quoi} : aucun montant`);
+        }
+      };
+      try {
+        assert.deepEqual(await enBase(), [], 'aucun arrêté avant ce test');
+        await dernierLu(null, 'sans arrêté');
+        // Avril 2025, mois civil : du 01-04-2025 au 30-04-2025.
+        await regler('COMMANDE', null);
+        assert.equal((await ok(appeler('post', '/commissions/arretes', { mois: '2025-04' }), 201)).mois, '2025-04');
+        await dernierLu({ mois: '2025-04', dernierJour: '2025-04-30' }, 'après l’arrêté d’avril 2025');
+        // Mai 2025, coupure au 20 : du 01-05-2025 au 20-05-2025 (premier mois ouvert après avril).
+        await regler('COMMANDE', 20);
+        assert.equal((await ok(appeler('post', '/commissions/arretes', { mois: '2025-05' }), 201)).mois, '2025-05');
+        assert.deepEqual(await enBase(), [{ mois: '2025-04', dernierJour: '2025-04-30' }, { mois: '2025-05', dernierJour: '2025-05-20' }]);
+        await dernierLu({ mois: '2025-05', dernierJour: '2025-05-20' }, 'après l’arrêté de mai 2025');
+        // Nouveau jour de coupure : le dernier jour arrêté reste celui figé par l'arrêté.
+        await regler('COMMANDE', 10);
+        await dernierLu({ mois: '2025-05', dernierJour: '2025-05-20' }, 'coupure changée après l’arrêté');
+        // « Mon plan » ne rend pas le dernier arrêté (clés inchangées).
+        const monPlan = await ok(appeler('get', '/plans-commerciaux/mon-plan', undefined, auth('AD-COM')));
+        assert.deepEqual(Object.keys(monPlan).sort(), ['attribution', 'attributionsAVenir', 'jour', 'reglages', 'version', 'versionsAVenir']);
+      } finally {
+        await regler(null, null);
       }
     });
   });

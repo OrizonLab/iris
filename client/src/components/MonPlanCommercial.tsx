@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { jourFrancais } from '../lib/dateFormatting';
 import { ContenuVersion } from './PlansCommerciauxListe';
+import { ReglesCalculCommissions } from './ReglesCalculCommissions';
 import { versionsAVenirUtiles, type MonPlan } from '../lib/plansCommerciaux';
 
 // « Mon plan » du commercial (lot (i), I-1b ; GET /api/plans-commerciaux/mon-plan d'I-1a) : plan en vigueur et sa version,
@@ -9,7 +10,7 @@ import { versionsAVenirUtiles, type MonPlan } from '../lib/plansCommerciaux';
 // vigueur jusqu'à son prochain changement de plan, et celles du plan d'une attribution à venir qui vaudront pendant cette
 // attribution (la version déjà en vigueur à sa date comprise, si elle est encore à venir aujourd'hui). Pour une
 // attribution à venir dont la version est déjà en vigueur, l'API ne rend pas le contenu : seuls le nom et la date sont
-// montrés (#1082, N7).
+// montrés (#1082, N7). En fin de carte, les règles du calcul communes à tous les commerciaux (sous-lot I-3d).
 export function MonPlanCommercial() {
   const [donnees, setDonnees] = useState<MonPlan | null>(null);
   const [erreur, setErreur] = useState(false);
@@ -53,6 +54,10 @@ export function MonPlanCommercial() {
             ))}
           </ul>
         </div>
+      )}
+      {donnees.reglages && (
+        <ReglesCalculCommissions faitGenerateur={donnees.reglages.faitGenerateur} jourCoupure={donnees.reglages.jourCoupure} titre="Règles du calcul"
+          introduction="Réglages de la société, communs à tous les commerciaux." />
       )}
     </section>
   );
