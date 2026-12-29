@@ -1243,7 +1243,7 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([septembre.totaux.baseStandard, septembre.versions[0].baremeStandardDuTotal, septembre.montantDu], [13196.5, 723.755, 723.76]);
     });
 
-    // Objectifs atteints à l'égalité (comportement actuel : commissions/metier.ts compare par ≥). Vendu 10 000,00 €, achats
+    // Objectifs atteints à l'égalité (comparaison par ≥, comme l'ancien calcul, commissions/metier.ts, retiré). Vendu 10 000,00 €, achats
     // 4 000,00 € : CA 10 000 = objectif de CA, marge 6 000 = objectif de marge ; 600 + 300 + 200 = 1 100,00 €. Écarte : un objectif
     // « dépassé » (>) : 600,00 €, 800,00 € ou 900,00 €.
     test('audit : objectifs atteints à l’égalité, CA égal à l’objectif de CA et marge égale à l’objectif de marge (1 100,00 €)', async () => {

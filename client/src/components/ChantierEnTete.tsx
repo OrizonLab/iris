@@ -43,7 +43,7 @@ export function ChantierEnTete({ chantier, isTermine, libelleBaremeReduit, userR
                   type="button"
                   onClick={handleToggleEncaisse}
                   disabled={savingEncaisse}
-                  title="Réservé aux admins : conditionne le résultat commercial du mois de clôture"
+                  title="Réservé aux admins : suivi au tableau de bord (Terminés non encaissés) ; sans effet sur les statistiques et les commissions des commerciaux"
                   className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full transition-colors ${chantier.encaisse ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
                 >
                   {chantier.encaisse ? '✓ Encaissé' : 'Non encaissé'}
@@ -119,16 +119,15 @@ export function ChantierEnTete({ chantier, isTermine, libelleBaremeReduit, userR
             )}
           </div>
 
-          {/* Bannière de rappel : un chantier Terminé mais Non encaissé ne compte pas dans
-              le résultat commercial du mois (CA et marge validés).
-              Le badge ci-dessus permet déjà de basculer ce statut, mais reste discret parmi
-              les autres badges — cette bannière rend l'action impossible à manquer. */}
+          {/* Bannière de rappel : un chantier Terminé mais Non encaissé reste à suivre (tableau de bord, « Terminés non encaissés »).
+              Depuis I-3c-2 (lot (i)), l'encaissement ne compte plus dans les statistiques ni les commissions des commerciaux, qui
+              suivent le fait générateur réglé (règle 11 du cadrage du lot (i)). Le badge ci-dessus bascule aussi ce statut. */}
           {chantier.statut === 'TERMINE' && !chantier.encaisse && isAdminRole(userRole) && (
             <div className="mb-6 p-4 rounded-xl border-l-8 border-amber-500 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="font-bold text-amber-800">Chantier terminé, en attente d'encaissement</div>
                 <div className="text-sm text-amber-700">
-                  Tant que l'encaissement n'est pas validé, ce chantier ne compte pas dans le CA et la marge validés du commercial.
+                  Marquez l’encaissement une fois le règlement reçu. Cette case ne change ni les statistiques ni les commissions des commerciaux ; avec le fait générateur « paiement complet », ce sont les règlements saisis sur les factures qui comptent.
                 </div>
               </div>
               <button

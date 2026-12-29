@@ -24,8 +24,9 @@
 // l'administration ; une demande qui ne change rien n'écrit rien ; un refus (404, 403, 409, 400) n'écrit rien ; un compte
 // qui a clôturé un chantier ne peut plus être supprimé (409 « auteur de données tracées »), seulement désactivé.
 //
-// La date de fin fixe le mois du chiffre d'affaires validé (commissions/metier.ts, dateClotureChantier) : sa trace touche
-// un montant (règle 2). Chaque refus et chaque demande sans changement sont prouvés sans aucune écriture : empreinte de
+// La date de fin fixe le mois du chiffre d'affaires (repli du fait « fin des travaux » sans première clôture,
+// commissions/affaires.ts, jourClotureCalcul ; autrefois commissions/metier.ts, dateClotureChantier, retiré) : sa trace
+// touche un montant (règle 2). Chaque refus et chaque demande sans changement sont prouvés sans aucune écriture : empreinte de
 // toute la base (chaque table du schéma public, contenu compris, `updatedAt` du chantier compris), relue après l'appel ;
 // chaque écriture admise, par la liste exacte des tables changées (Chantier et JournalSaisieChantier, rien d'autre) et
 // par le contenu exact de l'entrée. Les dates de fin saisies (15-10-2026, 15-12-2025, 20-06-2025) sont distinctes entre

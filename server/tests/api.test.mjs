@@ -841,6 +841,9 @@ if (!TEST_DATABASE_URL) {
       { nom: 'pointage', chemin: '/api/heures', cible: 'HEURE', cout: 80,
         corps: (chantierId, _categorieId, _fournisseurId, intervenantId) => ({ chantierId, intervenantId, date: '2026-09-05', nbrHeures: 2 }) },
     ]) {
+      // Sous-lot I-3c-2 (cadrage v2, réponse de Nelson du 29-12-2026, option (A) « Ceux des affaires du mois ») : les
+      // statistiques des commerciaux lisent les affaires du mois de commission de leur fait générateur (ici, fin des travaux :
+      // la première clôture), sans exiger l'encaissement ; sans plan commercial, la commission reste nulle.
       test(`${scenario.nom} : avant, archive et restauration rétablissent la marge sans toucher au journal, toujours sans commission`, async () => {
         const login = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
         assert.equal(login.status, 200);
@@ -848,6 +851,8 @@ if (!TEST_DATABASE_URL) {
         const ancienParametres = await prisma.parametres.findUnique({ where: { id: 'singleton' } });
         const anciennesRegles = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
         try {
+          const fait = await request(app).put('/api/plans-commerciaux/reglages').set(auth).send({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
+          assert.equal(fait.status, 200, JSON.stringify(fait.body));
           const activation = await request(app).put('/api/parametres').set(auth).send({ margeCommercialeActive: true });
           assert.equal(activation.status, 200);
           const bareme = await request(app).put('/api/parametres/remuneration').set(auth).send({
@@ -871,9 +876,8 @@ if (!TEST_DATABASE_URL) {
           assert.equal(affectation.status, 200, JSON.stringify(affectation.body));
           const cloture = await request(app).patch(`/api/chantiers/${chantier.id}/statut`).set(auth).send({ statut: 'TERMINE' });
           assert.equal(cloture.status, 200, JSON.stringify(cloture.body));
-          const encaisse = await request(app).patch(`/api/chantiers/${chantier.id}/encaisse`).set(auth).send({ encaisse: true });
-          assert.equal(encaisse.status, 200, JSON.stringify(encaisse.body));
-          const ref = cloture.body.dateFin.slice(0, 7);
+          // Jour du fait générateur « fin des travaux » : la première clôture, posée par la base ; aucun encaissement.
+          const ref = (await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).premiereClotureLe.toISOString().slice(0, 10);
           const categorie = await prisma.categorie.create({ data: { nom: `TEST Finances catégorie ${scenario.nom}` } });
           const fournisseur = await prisma.fournisseur.create({ data: { nom: `TEST Finances fournisseur ${scenario.nom}` } });
           const intervenant = await prisma.intervenant.create({ data: { nom: `TEST Finances intervenant ${scenario.nom}`, role: 'Technicien', tauxHoraireCharge: 40 } });
@@ -921,15 +925,13 @@ if (!TEST_DATABASE_URL) {
             assert.equal(stats.status, 200, JSON.stringify(stats.body));
             const resultat = stats.body.commerciaux.find(ligne => ligne.id === commercial.id);
             assert.ok(resultat, 'commercial isolé présent');
-            assert.equal(resultat.caTotal, 1000, 'affaire terminée et encaissée comptabilisée');
-            assert.equal(resultat.margeTotal, 1000 - cout);
-            assert.equal(resultat.sansPlanCommercial, true);
-            assert.equal(resultat.commissionBareme, 0, 'barème global non appliqué sans plan commercial');
-            assert.equal(resultat.commissionTotal, 0);
-            const ligne = resultat.chantiers.find(c => c.id === chantier.id);
-            assert.equal(ligne.comptabiliseDansPeriode, true);
-            assert.equal(ligne.margeCommerciale, 1000 - cout);
-            assert.equal(ligne.commissionEstimee, 0);
+            assert.deepEqual([resultat.nbAffaires, resultat.caTotal, resultat.margeTotal], [1, 1000, 1000 - cout],
+              'affaire du mois de sa première clôture comptée, sans encaissement, marge relue');
+            assert.equal(resultat.commissionTotal, 0, 'sans plan commercial, aucune commission');
+            assert.ok(!('sansPlanCommercial' in resultat) && !('chantiers' in resultat), 'champs de l’ancien calcul retirés');
+            const ligne = resultat.affaires.find(a => a.chantierId === chantier.id);
+            assert.ok(ligne, 'affaire de la période');
+            assert.deepEqual([ligne.chiffreAffaires, ligne.marge, ligne.faitGenerateur, ligne.jourFaitGenerateur], [1000, 1000 - cout, 'FIN_TRAVAUX', ref]);
           };
           await verifier(scenario.cout, true);
           const archive = await request(app).delete(`${scenario.chemin}/${id}`).set(auth).send({ motifArchivage: 'Saisie en double' });
@@ -953,6 +955,7 @@ if (!TEST_DATABASE_URL) {
             objectifCaMensuel: anciennesRegles.objectifCaMensuel, primeObjectifCa: anciennesRegles.primeObjectifCa,
             objectifMargeMensuel: anciennesRegles.objectifMargeMensuel, primeObjectifMarge: anciennesRegles.primeObjectifMarge,
             primeSuiviAdministratif: anciennesRegles.primeSuiviAdministratif,
+            commissionFaitGenerateur: anciennesRegles.commissionFaitGenerateur, commissionJourCoupure: anciennesRegles.commissionJourCoupure,
           } });
         }
       });
@@ -963,6 +966,10 @@ if (!TEST_DATABASE_URL) {
   // commission ni prime, jusqu'à l'attribution d'un plan à date. Aucun plan n'existe encore :
   // le barème global, les objectifs et la prime de suivi administratif, même réglés et
   // atteints, ne produisent rien, ni pour l'administrateur ni pour le commercial.
+  // Sous-lot I-3c-2 (cadrage v2, réponse de Nelson du 29-12-2026, option (A) « Ceux des affaires du mois ») : les statistiques
+  // lisent les affaires du mois de commission de leur fait générateur (fin des travaux : première clôture), sans encaissement ;
+  // la commission d'un mois ouvert est celle du calcul des plans, nulle sans plan ; les champs de l'ancien calcul (marges
+  // standard et réduite, primes, suivi, sansPlanCommercial, chantiers) sont retirés.
   test('sans plan commercial : ni commission ni prime, malgré un barème, des objectifs atteints et un suivi administratif validé', async () => {
     const login = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
     assert.equal(login.status, 200);
@@ -979,6 +986,8 @@ if (!TEST_DATABASE_URL) {
         primeObjectifMarge: 50, primeSuiviAdministratif: 30,
       });
       assert.equal(regles.status, 200, JSON.stringify(regles.body));
+      const fait = await request(app).put('/api/plans-commerciaux/reglages').set(auth).send({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
+      assert.equal(fait.status, 200, JSON.stringify(fait.body));
       // Adresse fixe, purgée par le nettoyage du harnais avec ses chantiers « TEST ».
       commercial = await prisma.user.create({ data: {
         email: 'sans.plan.commercial@iris.test', name: `TEST Commercial sans plan ${suffixe}`, role: 'COMMERCIAL',
@@ -991,8 +1000,8 @@ if (!TEST_DATABASE_URL) {
         } });
         const cloture = await request(app).patch(`/api/chantiers/${chantier.id}/statut`).set(auth).send({ statut: 'TERMINE' });
         assert.equal(cloture.status, 200, JSON.stringify(cloture.body));
-        assert.equal((await request(app).patch(`/api/chantiers/${chantier.id}/encaisse`).set(auth).send({ encaisse: true })).status, 200);
-        clotures.push(cloture.body.dateFin);
+        // Jour du fait générateur : la première clôture, posée par la base ; aucun encaissement.
+        clotures.push((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).premiereClotureLe.toISOString().slice(0, 10));
       }
       const ref = clotures[0].slice(0, 7);
       assert.equal(clotures[1].slice(0, 7), ref, 'les deux chantiers sont clôturés le même mois');
@@ -1007,29 +1016,33 @@ if (!TEST_DATABASE_URL) {
         assert.ok(!('bareme' in stats.body) && !('objectifs' in stats.body), `${qui} : ni barème ni objectifs exposés`);
         const resultat = stats.body.commerciaux.find((ligne) => ligne.id === commercial.id);
         assert.ok(resultat, `${qui} : commercial présent`);
+        assert.deepEqual([resultat.nbAffaires, resultat.caTotal, resultat.margeTotal], [2, 1600, 1600], `${qui} : CA et marge des affaires du mois restent calculés`);
+        assert.equal(resultat.commissionTotal, 0, `${qui} : aucune commission ni prime`);
+        for (const ancien of ['margeStandard', 'margeReduite', 'suiviAdministratif', 'commissionStandard', 'commissionReduite', 'commissionBareme', 'primeCA', 'primeMarge', 'primeAdmin', 'sansPlanCommercial', 'chantiers']) {
+          assert.ok(!(ancien in resultat), `${qui} : ${ancien} (ancien calcul) retiré`);
+        }
         assert.deepEqual(
-          [resultat.caTotal, resultat.margeTotal, resultat.margeStandard, resultat.margeReduite, resultat.suiviAdministratif],
-          [1600, 1600, 1000, 600, true],
-          `${qui} : CA et marge validés restent calculés`,
+          resultat.affaires.map((a) => [a.chiffreAffaires, a.baremeReduit, a.faitGenerateur, a.jourFaitGenerateur]),
+          [[1000, false, 'FIN_TRAVAUX', clotures[0]], [600, true, 'FIN_TRAVAUX', clotures[1]]],
+          `${qui} : affaires de la période, CA décroissant`,
         );
-        assert.deepEqual(
-          [resultat.commissionStandard, resultat.commissionReduite, resultat.commissionBareme, resultat.primeCA, resultat.primeMarge, resultat.primeAdmin, resultat.commissionTotal],
-          [0, 0, 0, 0, 0, 0, 0],
-          `${qui} : aucune commission ni prime`,
-        );
-        assert.equal(resultat.sansPlanCommercial, true);
-        assert.equal(resultat.chantiers.length, 2);
-        for (const ligne of resultat.chantiers) assert.deepEqual([ligne.comptabiliseDansPeriode, ligne.commissionEstimee], [true, 0], ligne.nom);
       }
 
       const globalAdmin = await request(app).get('/api/stats/global').query({ period: 'month', ref: clotures[0] }).set(auth);
       assert.equal(globalAdmin.status, 200, JSON.stringify(globalAdmin.body));
-      assert.deepEqual([globalAdmin.body.commissionCommercialeTotal, globalAdmin.body.sansPlanCommercial], [0, true]);
+      // Le tableau de bord de l'administration reprend la somme des lignes des statistiques des commerciaux du même mois de
+      // commission (dont la commission nulle du commercial sans plan) : les autres commerciaux de la base partagée y comptent.
+      const toutes = await request(app).get('/api/stats/commerciaux').query({ period: 'month', ref: clotures[0] }).set(auth);
+      assert.equal(toutes.status, 200, JSON.stringify(toutes.body));
+      const somme = (cle) => Math.round(toutes.body.commerciaux.reduce((s, l) => s + l[cle], 0) * 100) / 100;
+      assert.deepEqual([globalAdmin.body.caTotal, globalAdmin.body.commissionCommercialeTotal], [somme('caTotal'), somme('commissionTotal')]);
+      assert.ok(!('sansPlanCommercial' in globalAdmin.body), 'sansPlanCommercial retiré');
+      assert.equal(globalAdmin.body.periodeCommerciale.mois, ref);
       const globalCommercial = await request(app).get('/api/stats/global').query({ period: 'month', ref: clotures[0] }).set(authCommercial);
       assert.equal(globalCommercial.status, 200, JSON.stringify(globalCommercial.body));
       assert.deepEqual(
-        [globalCommercial.body.margeTotal, globalCommercial.body.commissionTotal, globalCommercial.body.sansPlanCommercial],
-        [1600, 0, true],
+        [globalCommercial.body.margeTotal, globalCommercial.body.commissionTotal, 'sansPlanCommercial' in globalCommercial.body, globalCommercial.body.periodeCommerciale.mois],
+        [1600, 0, false, ref],
       );
     } finally {
       if (ancienParametres) await prisma.parametres.update({ where: { id: 'singleton' }, data: { margeCommercialeActive: ancienParametres.margeCommercialeActive } });
@@ -1039,6 +1052,7 @@ if (!TEST_DATABASE_URL) {
         objectifCaMensuel: anciennesRegles.objectifCaMensuel, primeObjectifCa: anciennesRegles.primeObjectifCa,
         objectifMargeMensuel: anciennesRegles.objectifMargeMensuel, primeObjectifMarge: anciennesRegles.primeObjectifMarge,
         primeSuiviAdministratif: anciennesRegles.primeSuiviAdministratif,
+        commissionFaitGenerateur: anciennesRegles.commissionFaitGenerateur, commissionJourCoupure: anciennesRegles.commissionJourCoupure,
       } });
       if (commercial) {
         const chantierIds = (await prisma.chantier.findMany({ where: { commercialId: commercial.id }, select: { id: true } })).map((c) => c.id);
@@ -8081,8 +8095,8 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([entrees[0].action, entrees[0].auteurId, entrees[0].auteurNom, entrees[0].avant, entrees[0].apres], [
         'CHANGEMENT_ENCAISSEMENT', adminId, adminNom, { encaisse: false, dateEncaissement: null }, { encaisse: true, dateEncaissement: new Date(date).toISOString() },
       ]);
-      // À l'identique, la ligne n'est pas réécrite : ni la date d'encaissement, ni updatedAt (date de
-      // clôture de repli du résultat commercial, cf. dateClotureChantier) ne bougent.
+      // À l'identique, la ligne n'est pas réécrite : ni la date d'encaissement, ni updatedAt ne bougent (updatedAt servait de
+      // date de clôture de repli à l'ancien calcul du résultat commercial, retiré par le sous-lot I-3c-2).
       const misAJour = (await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).updatedAt.toISOString();
       const encore = await encaisser(true);
       assert.equal(encore.status, 200);
@@ -22998,19 +23012,35 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([body.margeDevis.coutsInterventionHT, body.margeDevis.coutsSuitesHT, body.margeDevis.margeHT], [16.66, 16.66, 366.68]);
     });
 
+    // Sous-lot I-3c-2 (cadrage v2, M10 : marge commerciale réelle à la lecture pour toutes les affaires) : la marge d'une affaire
+    // de la période des statistiques des commerciaux (fait générateur fin des travaux, première clôture du jour) compte les coûts
+    // de ses suites, comme sur la fiche du chantier.
     test('résultat commercial : la marge d’un chantier y compte les coûts de ses suites, comme sur sa fiche', async () => {
-      const email = 'marge-suites.commercial@iris.test';
-      const commercial = await prisma.user.upsert({ where: { email }, update: { role: 'COMMERCIAL', actif: true, permissions: [] }, create: { email, name: 'TEST Marge suites commercial', role: 'COMMERCIAL' } });
-      const chantier = await creerChantier('commercial', comptes.conducteur.id);
-      await prisma.chantier.update({ where: { id: chantier.id }, data: { commercialId: commercial.id } });
-      const suite = await suiteDe((await interventionSur('initiale du résultat commercial', chantier.id)).id);
-      await heure(suite.id, 2, 40); // 80 €
-      await achat(suite.id, 20);
-      const res = await request(app).get('/api/stats/commerciaux').set(admin);
-      assert.equal(res.status, 200, JSON.stringify(res.body));
-      const ligne = res.body.commerciaux.find((c) => c.id === commercial.id).chantiers.find((c) => c.id === chantier.id);
-      assert.equal(ligne.margeCommerciale, 900);
-      assert.equal(ligne.margeCommerciale, (await ficheChantier(chantier.id)).metrics.margeCommerciale);
+      const reglagesAvant = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
+      const fait = await request(app).put('/api/plans-commerciaux/reglages').set(admin).send({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
+      assert.equal(fait.status, 200, JSON.stringify(fait.body));
+      try {
+        const email = 'marge-suites.commercial@iris.test';
+        const commercial = await prisma.user.upsert({ where: { email }, update: { role: 'COMMERCIAL', actif: true, permissions: [] }, create: { email, name: 'TEST Marge suites commercial', role: 'COMMERCIAL' } });
+        const chantier = await creerChantier('commercial', comptes.conducteur.id);
+        await prisma.chantier.update({ where: { id: chantier.id }, data: { commercialId: commercial.id } });
+        const suite = await suiteDe((await interventionSur('initiale du résultat commercial', chantier.id)).id);
+        await heure(suite.id, 2, 40); // 80 €
+        await achat(suite.id, 20);
+        // Première clôture posée par la base au passage à Terminé : l'affaire entre dans le mois de commission du jour.
+        await prisma.chantier.update({ where: { id: chantier.id }, data: { statut: 'TERMINE' } });
+        const ref = (await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).premiereClotureLe.toISOString().slice(0, 10);
+        const res = await request(app).get('/api/stats/commerciaux').query({ period: 'month', ref }).set(admin);
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        const ligne = res.body.commerciaux.find((c) => c.id === commercial.id).affaires.find((a) => a.chantierId === chantier.id);
+        assert.ok(ligne, 'affaire de la période');
+        assert.equal(ligne.marge, 900);
+        assert.equal(ligne.marge, (await ficheChantier(chantier.id)).metrics.margeCommerciale);
+      } finally {
+        await prisma.parametresRemuneration.update({ where: { id: 'singleton' }, data: {
+          commissionFaitGenerateur: reglagesAvant?.commissionFaitGenerateur ?? null, commissionJourCoupure: reglagesAvant?.commissionJourCoupure ?? null,
+        } });
+      }
     });
 
     test('répartition des chantiers terminés : le matériel d’une suite compte dans le dépassement', async () => {
@@ -29047,7 +29077,9 @@ if (!TEST_DATABASE_URL) {
 
     // Montants hors chantiers : tableau de bord, Mes commerciaux et prix d'achat ligne par ligne, comme l'administrateur quel
     // que soit le réglage (réponse « Chantiers seulement » ; lecture écartée : « Toute la vue financière »). Une affaire terminée
-    // et encaissée ce mois-ci, de 1 000 € vendus et 250,30 € d'achats, porte le CA et la marge du mois.
+    // ce mois-ci, de 1 000 € vendus et 250,30 € d'achats, porte le CA et la marge du mois : depuis le sous-lot I-3c-2 (cadrage v2,
+    // réponse de Nelson du 29-12-2026, option (A)), celles du mois de commission de son fait générateur (fin des travaux, réglé
+    // pour le test : première clôture du jour), encaissée ou non.
     test('tableau de bord, Mes commerciaux, prix d’achat du devis, du catalogue et du parc : ceux de l’administrateur, réglage de la rentabilité coché ou non', async () => {
       const chantier = await prisma.chantier.create({ data: { nom: `TEST Directeur affaire encaissée ${suffixe}`, client: client.raisonSociale, clientId: client.id, dateDebut: new Date(), budgetGlobalVendu: 1000, budgetMaterielVendu: 400, budgetMainOeuvreVendu: 600, responsableId: comptes.conducteur.id, commercialId: comptes.commercial.id } });
       const achat = await envoyer('post', '/api/achats', sa, { chantierId: chantier.id, categorieId: categorie.id, fournisseurId: fournisseur.id, date: await aujourdhui(), description: 'TEST achat affaire encaissée', montantHT: 250.3 });
@@ -29081,7 +29113,10 @@ if (!TEST_DATABASE_URL) {
           prixRecherche: recherche.body.map((f) => f.prixAchatHt ?? 'absent'),
         };
       };
+      const reglagesAvant = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
       try {
+        const fait = await envoyer('put', '/api/plans-commerciaux/reglages', sa, { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
+        assert.equal(fait.status, 200, JSON.stringify(fait.body));
         for (const rentabiliteDirecteurs of [true, false]) {
           await regler({ rentabiliteDirecteurs });
           const deAdmin = await lectures(jeton('admin'));
@@ -29094,15 +29129,19 @@ if (!TEST_DATABASE_URL) {
           assert.equal(typeof deDirecteur.global.commissionCommercialeTotal, 'number', contexte);
           assert.equal(typeof deDirecteur.global.nbTerminesNonEncaisses, 'number', contexte);
           assert.equal('heuresTotal' in deDirecteur.global, false, `${contexte} : pas la carte « Heures enregistrées »`);
-          // Mes commerciaux : la ligne du commercial et le vendu de l'affaire (1 000 €), sa marge (749,70 €).
+          // Mes commerciaux : la ligne du commercial et le CA de l'affaire (1 000 €), sa marge (749,70 €).
           const ligne = deDirecteur.commerciaux.commerciaux.find((c) => c.id === comptes.commercial.id);
-          const affaire = ligne.chantiers.find((c) => c.id === chantier.id);
-          assert.deepEqual([affaire.budgetGlobalVendu, affaire.margeCommerciale, affaire.comptabiliseDansPeriode], [1000, 749.7, true], contexte);
+          const affaire = ligne.affaires.find((a) => a.chantierId === chantier.id);
+          assert.ok(affaire, `${contexte} : affaire de la période`);
+          assert.deepEqual([affaire.chiffreAffaires, affaire.marge, affaire.faitGenerateur], [1000, 749.7, 'FIN_TRAVAUX'], contexte);
           // Le parc rend le prix du modèle en décimal sérialisé (chaîne) : lu en nombre.
           assert.deepEqual([deDirecteur.prixDevis, deDirecteur.prixArticle, Number(deDirecteur.prixParc), deDirecteur.prixRecherche], [[12.35, 'absent'], 31.7, 64.2, [31.7]], contexte);
         }
       } finally {
         await regler({ rentabiliteDirecteurs: true });
+        await prisma.parametresRemuneration.update({ where: { id: 'singleton' }, data: {
+          commissionFaitGenerateur: reglagesAvant?.commissionFaitGenerateur ?? null, commissionJourCoupure: reglagesAvant?.commissionJourCoupure ?? null,
+        } });
       }
     });
 

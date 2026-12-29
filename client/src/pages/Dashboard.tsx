@@ -5,7 +5,7 @@ import { apiFetch } from '../api';
 import { ProgressMeter } from '../components/ProgressMeter';
 import { SectionRepliable } from '../components/SectionRepliable';
 import { AlertesChantier } from '../components/AlertesChantier';
-import { MESSAGE_SANS_PLAN_COMMERCIAL } from '../components/AvisSansPlanCommercial';
+import { bornesPeriode, libellePeriode, type PeriodeCommerciale } from '../lib/statistiquesCommerciales';
 import { isAdminRole, peutAccederAuxDevis, roleDuCompte, roleLabel, useCurrentUser } from '../roles';
 import { estASurveiller, trierChantiers } from '../lib/suiviChantiers';
 import { useCompanyTimezone } from '../companyTimezoneContext';
@@ -20,9 +20,9 @@ const Dashboard = () => {
   const [chantiers, setChantiers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [globalStats, setGlobalStats] = useState<any>(null);
-  // Résultats du mois civil ou de l'année civile EN COURS uniquement — pas de navigation
-  // vers une période passée ici (contrairement aux pages Résultat Commercial / Mes
-  // Commerciaux). Les listes de chantiers ci-dessous ne suivent pas ce choix.
+  // Résultats de la période EN COURS uniquement (achats et heures en mois, trimestre ou année civils ; résultats commerciaux en
+  // mois de commission, I-3c-2) : pas de navigation vers une période passée ici (contrairement aux pages Résultat Commercial /
+  // Mes Commerciaux). Les listes de chantiers ci-dessous ne suivent pas ce choix.
   const [period, setPeriod] = useState<Period>('month');
   const navigate = useNavigate();
   const utilisateur = useCurrentUser();
@@ -102,6 +102,13 @@ const Dashboard = () => {
   })();
 
   const commissionCommerciale = globalStats?.commissionCommercialeTotal ?? globalStats?.commissionTotal;
+  // CA, marge et commission des commerciaux suivent les mois de commission (lot (i), I-3c-2 ; #1117 N5) : leur libellé dit la
+  // période commerciale et si elle est indicative (un mois non arrêté), ses bornes en infobulle.
+  const periodeCommerciale: PeriodeCommerciale | undefined = globalStats?.periodeCommerciale;
+  const libelleCommercial = periodeCommerciale
+    ? `${libellePeriode(periodeCommerciale.period, periodeCommerciale.mois)} (mois de commission)${periodeCommerciale.indicatif ? ' · indicatif' : ''}`
+    : periodLabel;
+  const bornesCommerciales = periodeCommerciale ? `Mois de commission ${bornesPeriode(periodeCommerciale.periodStart, periodeCommerciale.periodEnd)}` : undefined;
 
   return (
     <div className="flex flex-col h-full overflow-x-hidden">
@@ -162,8 +169,8 @@ const Dashboard = () => {
           </div>
 
           {/* Réservé aux admins : ce sont eux qui valident l'encaissement (cf. bouton sur
-              la fiche chantier), clause de sécurisation qui conditionne le résultat
-              commercial du mois de clôture. */}
+              la fiche chantier) ; sans effet sur les statistiques et les commissions des
+              commerciaux depuis I-3c-2 (règle 11 du cadrage du lot (i)). */}
           {globalStats.nbTerminesNonEncaisses != null && (
             <div className={`bg-white p-4 rounded-xl shadow-sm border flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3 ${globalStats.nbTerminesNonEncaisses > 0 ? 'border-amber-200' : 'border-gray-100'}`}>
               <div className={`p-2 rounded-lg ${globalStats.nbTerminesNonEncaisses > 0 ? 'bg-amber-50 text-amber-600' : 'bg-gray-100 text-gray-400'}`}><AlertTriangle size={18} /></div>
@@ -204,7 +211,7 @@ const Dashboard = () => {
               <div>
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">CA Vendu</div>
                 <div className="text-2xl font-black text-primary-dark mt-0.5">{fmtEuro(globalStats.caTotal)}</div>
-                <div className="text-xs text-gray-400">{periodLabel}</div>
+                <div className="text-xs text-gray-400" title={bornesCommerciales}>{libelleCommercial}</div>
               </div>
             </div>
           )}
@@ -218,7 +225,7 @@ const Dashboard = () => {
                   {fmtEuro(globalStats.margeTotal)}
                 </div>
                 <div className="text-xs text-gray-400">
-                  {globalStats.margePct != null ? `${fmtPourcentage(globalStats.margePct, 1)} · ` : ''}{periodLabel}
+                  <span title={bornesCommerciales}>{globalStats.margePct != null ? `${fmtPourcentage(globalStats.margePct, 1)} · ` : ''}{libelleCommercial}</span>
                 </div>
               </div>
             </div>
@@ -228,13 +235,14 @@ const Dashboard = () => {
             <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
               <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600"><Award size={18} /></div>
               <div>
-                {/* Sans plan commercial, aucune commission (décision du 17-10-2026) : ni « versée »
-                    ni « gagnée », et le message de l'absence de plan. */}
+                {/* Somme des montants dus des mois de commission de la période (I-3c-2) : ni « versée » ni « gagnée ». */}
                 <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                   {isAdminRole(userRole) ? 'Commission commerciale' : 'Ma commission'}
                 </div>
                 <div className="text-2xl font-black text-emerald-600 mt-0.5">{fmtEuro(commissionCommerciale)}</div>
-                <div className="text-xs text-gray-400">{globalStats.sansPlanCommercial ? MESSAGE_SANS_PLAN_COMMERCIAL : periodLabel}</div>
+                <div className="text-xs text-gray-400" title={bornesCommerciales}>{libelleCommercial}</div>
+                {/* Sans fait générateur réglé, aucune affaire ni commission : l'avertissement du calcul le dit. */}
+                {periodeCommerciale?.avertissements.map((a) => <div key={a} role="alert" className="text-xs text-amber-700 mt-1">{a}</div>)}
               </div>
             </div>
           )}

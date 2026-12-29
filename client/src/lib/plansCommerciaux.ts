@@ -33,9 +33,6 @@ export const CHAMPS_MONTANTS_VERSION = [
 export type ChampMontantVersion = typeof CHAMPS_MONTANTS_VERSION[number][0];
 
 // Textes des écrans (cadrage I-1b, version 2, sur #1080).
-// Tant que le calcul selon les plans (I-2) n'existe pas, le serveur rend des commissions nulles : ce texte remplace
-// « aucun plan commercial attribué », faux dès qu'un plan est attribué.
-export const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.';
 // Règle 14 du cadrage (avis de l'expert-comptable), étendue aux versions datées (choix par défaut, à confirmer).
 export const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 export const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';

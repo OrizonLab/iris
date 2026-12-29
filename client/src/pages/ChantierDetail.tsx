@@ -120,8 +120,8 @@ const ChantierDetail = () => {
     } catch (e) { console.error(e); }
   };
 
-  // Bascule la clause de sécurisation "Encaissé" (réservée aux admins) : un chantier ne
-  // compte dans le CA et la marge validés du commercial que s'il est Terminé ET Encaissé.
+  // Bascule la case « Encaissé » (réservée aux admins) : suivie au tableau de bord ; sans effet sur les statistiques et les
+  // commissions des commerciaux depuis I-3c-2 (règle 11 du cadrage du lot (i)).
   const [savingEncaisse, setSavingEncaisse] = useState(false);
   const handleToggleEncaisse = async () => {
     if (!id || !chantier) return;

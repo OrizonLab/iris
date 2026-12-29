@@ -12,7 +12,8 @@
 //    intervention issue du devis et suites (chantiers/suivi.ts, cadrage v2, point 2) ;
 //  - donc dans tout ce qui en dérive (point 5) : fiche (GET /api/chantiers/:id), liste (GET /api/chantiers), API
 //    d'intégration (GET /api/v1/chantiers), statistiques des conducteurs, détail des commerciaux et tableau de bord
-//    (GET /api/stats/commerciaux, /api/stats/global), répartition des chantiers terminés, alertes et marges ;
+//    (GET /api/stats/commerciaux, /api/stats/global, rebranchés sur le calcul des plans par le sous-lot I-3c-2), répartition des
+//    chantiers terminés, alertes et marges ;
 //  - le coût par intervenant (GET /api/stats/intervenants, point 4) ;
 //  - le coût horaire moyen de la société, somme des coûts arrondis par ligne rapportée aux heures (point 3, lecture L4) ;
 //  - la main-d'œuvre cumulée d'une intervention, déjà arrondie ligne par ligne, ne change pas : elle devient égale à la part de
@@ -443,13 +444,18 @@ if (!TEST_DATABASE_URL) {
 
     // Cadrage v2, point 5 (/api/stats/commerciaux, « commission nulle sans plan commercial », /api/stats/global) et « Tests »
     // (le jeu « sert […] pour le détail des commerciaux »). Une affaire vendue par le commercial du fichier reçoit le jeu en
-    // pointages, puis l'administration la clôture et l'encaisse (elle compte alors au mois de sa clôture).
-    //  - /api/stats/commerciaux (administration, et le commercial pour sa ligne) : CA 1 000 € ; marge 860,00 € ; détail de
-    //    l'affaire : marge 860,00 €, comptabilisée dans la période, commission estimée 0 (aucun plan commercial). Lectures
-    //    écartées : 860,01 € (somme exacte, avant le lot), 860,03 €, 859,98 €.
+    // pointages, puis l'administration la clôture. Depuis le sous-lot I-3c-2 (lot (i), cadrage d'I-3c-2 sur #1080, versions 1 et
+    // 2 ; réponse de Nelson du 29-12-2026, « Ceux des affaires du mois »), les statistiques suivent le calcul des plans : avec le
+    // fait générateur « fin des travaux », l'affaire compte au mois de commission de sa première clôture (et non plus au mois
+    // civil de sa clôture une fois encaissée), et la case « Encaissé » n'y change rien (règle 11 du cadrage du lot (i)).
+    //  - /api/stats/commerciaux (administration, et le commercial pour sa ligne) : CA 1 000 € ; marge 860,00 € ; affaire de la
+    //    période : CA 1 000,00 €, marge 860,00 €, fin des travaux au jour de la clôture ; commission 0 (aucun plan commercial).
+    //    Lectures écartées : 860,01 € (somme exacte, avant le lot AB), 860,03 €, 859,98 €.
     //  - /api/stats/global du mois : marge du commercial 860,00 €, commission 0 ; pour l'administration, la marge du mois
-    //    augmente de 860,00 € à la clôture et à l'encaissement (relevé avant et après).
-    test('détail des commerciaux et tableau de bord : l’affaire close et encaissée au jeu de pointages compte 860,00 € de marge, commission nulle sans plan commercial', async () => {
+    //    augmente de 860,00 € à la clôture (relevé avant et après), et pas à l'encaissement (lecture écartée : l'ancien calcul,
+    //    Terminés et Encaissés seuls).
+    test('détail des commerciaux et tableau de bord : l’affaire close au jeu de pointages compte 860,00 € de marge au mois de commission de sa clôture, commission nulle sans plan commercial, encaissement sans effet', async () => {
+      await ok(appeler('put', '/api/plans-commerciaux/reglages', SA(), { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null }));
       const conducteur = await creerConducteur('CTC');
       const ficheCommerciale = await creerFiche('commerciaux');
       const chantier = await creerChantier('commerciaux', conducteur.id, { commercialId: comptes.COM.id });
@@ -457,23 +463,38 @@ if (!TEST_DATABASE_URL) {
       const moisDuJour = `period=month&ref=${jourIso()}`;
       const margeDuMoisAvant = (await ok(appeler('get', `/api/stats/global?${moisDuJour}`, SA()))).margeTotal;
       await ok(appeler('patch', `/api/chantiers/${chantier.id}/statut`, SA(), { statut: 'TERMINE' }));
-      await ok(appeler('patch', `/api/chantiers/${chantier.id}/encaisse`, SA(), { encaisse: true }));
       const clos = await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } });
-      assert.deepEqual([clos.statut, clos.encaisse], ['TERMINE', true]);
-      const moisDeCloture = `period=month&ref=${clos.dateFin.toISOString().slice(0, 10)}`;
+      assert.deepEqual([clos.statut, clos.encaisse], ['TERMINE', false]);
+      assert.ok(clos.premiereClotureLe, 'première clôture posée par la base');
+      const jourCloture = clos.premiereClotureLe.toISOString().slice(0, 10);
+      const moisDeCloture = `period=month&ref=${jourCloture}`;
 
-      for (const [auth, quoi] of [[SA(), 'administration'], [comptes.COM.auth, 'commercial']]) {
-        const { commerciaux } = await ok(appeler('get', `/api/stats/commerciaux?${moisDeCloture}`, auth));
-        const ligne = commerciaux.find((c) => c.id === comptes.COM.id);
-        assert.deepEqual([ligne.caTotal, ligne.margeTotal, ligne.margeStandard, ligne.commissionTotal, ligne.sansPlanCommercial], [1000, 860, 860, 0, true], `${quoi} : totaux`);
-        const detail = ligne.chantiers.find((c) => c.id === chantier.id);
-        assert.deepEqual([detail.budgetGlobalVendu, detail.margeCommerciale, detail.comptabiliseDansPeriode, detail.commissionEstimee], [1000, 860, true, 0], `${quoi} : détail de l’affaire`);
-      }
-      const tableauCommercial = await ok(appeler('get', `/api/stats/global?${moisDeCloture}`, comptes.COM.auth));
-      assert.deepEqual([tableauCommercial.margeTotal, tableauCommercial.commissionTotal, tableauCommercial.sansPlanCommercial], [860, 0, true], 'tableau de bord du commercial');
+      const lignes = async () => {
+        const vues = [];
+        for (const [auth, quoi] of [[SA(), 'administration'], [comptes.COM.auth, 'commercial']]) {
+          const corps = await ok(appeler('get', `/api/stats/commerciaux?${moisDeCloture}`, auth));
+          const ligne = corps.commerciaux.find((c) => c.id === comptes.COM.id);
+          assert.ok(ligne, `${quoi} : ligne du commercial`);
+          assert.deepEqual([ligne.caTotal, ligne.margeTotal, ligne.commissionTotal, ligne.nbAffaires], [1000, 860, 0, 1], `${quoi} : totaux`);
+          const affaire = ligne.affaires.find((a) => a.chantierId === chantier.id);
+          assert.deepEqual([affaire?.chiffreAffaires, affaire?.marge, affaire?.faitGenerateur, affaire?.jourFaitGenerateur], [1000, 860, 'FIN_TRAVAUX', jourCloture], `${quoi} : affaire de la période`);
+          for (const ancien of ['sansPlanCommercial', 'chantiers', 'margeStandard', 'nbChantiers']) assert.equal(ancien in ligne, false, `${quoi} : plus de « ${ancien} »`);
+          vues.push(ligne);
+        }
+        const tableauCommercial = await ok(appeler('get', `/api/stats/global?${moisDeCloture}`, comptes.COM.auth));
+        assert.deepEqual([tableauCommercial.margeTotal, tableauCommercial.commissionTotal, 'sansPlanCommercial' in tableauCommercial], [860, 0, false], 'tableau de bord du commercial');
+        return vues;
+      };
+      const avantEncaissement = await lignes();
+      const margeDuMoisClos = moisDeCloture === moisDuJour ? (await ok(appeler('get', `/api/stats/global?${moisDuJour}`, SA()))).margeTotal : null;
       if (moisDeCloture === moisDuJour) {
-        const margeDuMoisApres = (await ok(appeler('get', `/api/stats/global?${moisDuJour}`, SA()))).margeTotal;
-        assert.equal(ecart(margeDuMoisApres, margeDuMoisAvant), 860, 'tableau de bord de l’administration : la marge du mois augmente de 860,00 €');
+        assert.equal(ecart(margeDuMoisClos, margeDuMoisAvant), 860, 'tableau de bord de l’administration : la marge du mois augmente de 860,00 € à la clôture');
+      }
+      await ok(appeler('patch', `/api/chantiers/${chantier.id}/encaisse`, SA(), { encaisse: true }));
+      assert.equal((await prisma.chantier.findUniqueOrThrow({ where: { id: chantier.id } })).encaisse, true);
+      assert.deepEqual(await lignes(), avantEncaissement, 'encaissement sans effet sur les statistiques (règle 11)');
+      if (moisDeCloture === moisDuJour) {
+        assert.equal((await ok(appeler('get', `/api/stats/global?${moisDuJour}`, SA()))).margeTotal, margeDuMoisClos, 'tableau de bord de l’administration : l’encaissement ne change pas la marge du mois');
       }
     });
 

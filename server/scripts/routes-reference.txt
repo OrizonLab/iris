@@ -171,10 +171,10 @@ GET /api/chantiers/:id/document.pdf requireAuth#a7a161b93d66 > requireAdmin#7244
 GET /api/chantiers/:id/envois requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > lireEnvoisRapportChantier#686d69fd2e44
 POST /api/chantiers/:id/envois requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > envoyerRapportChantier#b8c79c1eee9b
 POST /api/chantiers requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#5a2a6ae542c5
-PATCH /api/chantiers/:id requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#4b5c02aa8b0a
+PATCH /api/chantiers/:id requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#6bbdea09e934
 DELETE /api/chantiers/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#c4bcd35fe13f
-PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulement#2fab96740f32 > refuserAssistanteTechniqueStatut#ba5a861bf52f > <anonymous>#4c774a678acb
-PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#ae40e20352f1
+PATCH /api/chantiers/:id/statut requireAuth#a7a161b93d66 > blockCommercialSeulement#2fab96740f32 > refuserAssistanteTechniqueStatut#ba5a861bf52f > <anonymous>#31e95fda1d39
+PATCH /api/chantiers/:id/commercial requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#30d090c2fe99
 GET /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#98e9e7bf7a4e
 POST /api/users requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#40406bb0940f
 DELETE /api/users/:id requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#e367283e8750
@@ -330,14 +330,14 @@ PUT /api/journal-administration/conservation-comptes-rendus requireAuth#a7a161b9
 GET /api/journal-administration/gels-conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#89be01d68f70
 POST /api/journal-administration/gels-conservation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#bb7d9800f29c
 DELETE /api/journal-administration/gels-conservation/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#703af019a5b4
-GET /api/stats/global requireAuth#a7a161b93d66 > <anonymous>#be3f6782d19f
+GET /api/stats/global requireAuth#a7a161b93d66 > <anonymous>#b53420e201a7
 GET /api/stats/conducteurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#9eec3c6614df
 GET /api/stats/conducteurs/assiduite requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#eac170aab1b9
 GET /api/stats/chantiers-repartition requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#5035bd31be51
 GET /api/stats/intervenants requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#9c4716fe3fcf
 GET /api/stats/fournisseurs requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#2351afb0b53d
 GET /api/stats/types-chantiers requireAuth#a7a161b93d66 > requireTravauxRead#7ee74c0efa19 > <anonymous>#fd822165f6fc
-GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#846c464ffdac
+GET /api/stats/commerciaux requireAuth#a7a161b93d66 > <anonymous>#964e9417d74f
 GET /api/commissions requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#1e18c09d98b6
 GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#7469f0d17e44
 GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
@@ -368,7 +368,6 @@ EXPORT catalogueFamily
 EXPORT cataloguePayload
 EXPORT centimesTtcLigne
 EXPORT clientPayload
-EXPORT commissionBaremeProgressif
 EXPORT companySettingsPayload
 EXPORT computeChantierMetrics
 EXPORT contactPayload

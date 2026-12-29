@@ -156,11 +156,11 @@ model Chantier {
   coutMaterielPrevu     Decimal? @db.Decimal(12, 2)
 
   // Rémunération commerciale : bascule vers le barème réduit au lieu du barème standard
-  // (cf. ParametresRemuneration.baremeReduit et son libellé configurable). Sans effet sur
-  // un montant tant qu'aucun plan commercial n'est attribué (décision du 17-10-2026).
+  // de la version du plan commercial (lot (i)) ; libellé configurable (ParametresRemuneration.libelleBaremeReduit).
+  // Sans plan commercial, aucune commission (décision du 17-10-2026).
   baremeReduit     Boolean   @default(false)
-  // Clause de sécurisation : un chantier ne compte dans le CA et la marge validés du
-  // commercial que s'il est Terminé ET Encaissé.
+  // Case « Encaissé », suivie au tableau de bord (Terminés non encaissés) ; sans effet sur les statistiques et les
+  // commissions des commerciaux depuis I-3c-2 (règle 11 du cadrage du lot (i), #1080).
   encaisse         Boolean   @default(false)
   dateEncaissement DateTime?
 

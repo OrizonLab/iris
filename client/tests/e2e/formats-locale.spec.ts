@@ -9,7 +9,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // de bord, Résultat commercial, Mes commerciaux, Marges & Commissions (éditeur de barème ; depuis le lot (i), I-1b, Plans
 // commerciaux), Performances et Statistiques.
 // Chacun doit écrire « 1 235 € » au format français (milliers en espace fine insécable U+202F, espace ordinaire avant
-// « € »), et non « 1,235 € », que la tête de A4 (e39f005) affiche dans ce navigateur.
+// « € »), et non « 1,235 € », que la tête de A4 (e39f005) affiche dans ce navigateur ; depuis le sous-lot I-3c-2, Résultat
+// commercial et Mes commerciaux écrivent leurs montants au centime en devise (plus bas).
 // Les montants sont injectés dans les réponses du serveur (comme commissions-sans-plan.spec.ts) : seul leur affichage
 // est en cause, et non leur calcul. Ils sont choisis pour que d'autres lectures donnent un autre texte : 1 234,5 €
 // donne « 1 235 € » (moitié vers l'extérieur, #198) ; -2 345,5 € donne « -2 346 € » (Math.round donnerait -2 345).
@@ -61,20 +62,25 @@ async function creerCommercial(request: APIRequestContext, token: string) {
   return creation.json() as Promise<{ id: string; name: string; email: string }>;
 }
 
-const chantierCommercial = (suffixe: string) => ({
-  id: `e2e-format-${suffixe}`, nom: `TEST Chantier format ${suffixe}`, client: 'TEST Client format', dateDebut: new Date().toISOString(),
-  statut: 'TERMINE', encaisse: true, valide: true, baremeReduit: false, comptabiliseDansPeriode: true,
-  // 1 234,5 € : « 1 235 € » ; 999,5 € : « 1 000 € », le millier atteint par l'arrondi.
-  budgetGlobalVendu: 1234.5, margeCommerciale: 999.5, commissionEstimee: 0,
+// Sous-lot I-3c-2 (cadrage d'I-3c-2, version 2, M2 : « tous les montants de ces écrans au centime (fmtEuroCentime) » ; Q3, M4 et
+// M6 : détail « Affaires de la période ») : Résultat commercial et Mes commerciaux écrivent CA, marge et commission au centime en
+// devise (format monétaire fr-FR d'Intl : milliers en espace fine insécable U+202F, espace insécable U+00A0 avant « € »), et non
+// plus à l'euro près. Une affaire de la période injectée : CA 1 234,5 € (« 1 234,50 € »), marge 999,5 € (« 999,50 € »).
+// Lectures écartées : l'euro près d'avant le lot (« 12 346 € », « 1 235 € », « 1 000 € ») ; « 12,345.50 € » (toLocaleString()
+// sans locale, en anglais) ; « 12 345,5 € » (sans les deux décimales).
+const INSECABLE = '\u00a0';
+const affairePeriode = (suffixe: string) => ({
+  chantierId: `e2e-format-${suffixe}`, chantier: `TEST Chantier format ${suffixe}`, client: 'TEST Client format', baremeReduit: false,
+  faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2026-03-21', chiffreAffaires: 1234.5, marge: 999.5,
 });
 
-test('Résultat commercial, navigateur en anglais : CA, marge, rémunération et chantiers au format français', async ({ page, request, session }) => {
+test('Résultat commercial, navigateur en anglais : CA, marge, commission et affaires de la période au centime, au format français', async ({ page, request, session }) => {
   const commercial = await creerCommercial(request, session.token);
-  const chantier = chantierCommercial(commercial.id);
+  const affaire = affairePeriode(commercial.id);
   await remplacerReponse(page, '**/api/stats/commerciaux?*', (donnees) => ({
-    ...donnees,
+    ...donnees, margeVisible: true,
     commerciaux: (donnees.commerciaux ?? []).map((c: { id: string }) => (c.id === commercial.id
-      ? { ...c, caTotal: 12345.5, margeTotal: -2345.5, commissionTotal: 1234.5, nbChantiers: 1, chantiers: [chantier] }
+      ? { ...c, caTotal: 12345.5, margeTotal: -2345.5, commissionTotal: 1234.5, nbAffaires: 1, affaires: [affaire] }
       : c)),
   }));
   await page.addInitScript(([jeton, utilisateur]) => {
@@ -84,34 +90,38 @@ test('Résultat commercial, navigateur en anglais : CA, marge, rémunération et
   await page.goto('/resultat-commercial', { waitUntil: 'networkidle' });
   await navigateurEnAnglais(page);
   const carte = (libelle: string) => page.locator('div.bg-gray-50.rounded-xl', { hasText: libelle }).locator('div.text-2xl');
-  await expect(carte('CA vendu (validé, période)')).toHaveText(exactement(`12${FINE}346 €`));
-  await expect(carte('Marge commerciale (validée, période)')).toHaveText(exactement(`-2${FINE}346 €`));
-  await expect(carte('Rémunération variable (période)')).toHaveText(exactement(`1${FINE}235 €`));
-  const ligne = page.locator('tr', { hasText: chantier.nom });
-  await expect(ligne.locator('td').nth(3)).toHaveText(exactement(`1${FINE}235 €`));
-  await expect(ligne.locator('td').nth(4)).toHaveText(exactement(`1${FINE}000 €`));
+  await expect(carte('Chiffre d\'affaires (période)')).toHaveText(exactement(`12${FINE}345,50${INSECABLE}€`));
+  // Signe « - » ou « − » selon la version d'ICU du navigateur.
+  await expect(carte('Marge commerciale (période)')).toHaveText(new RegExp(`^[-\u2212]2${FINE}345,50${INSECABLE}€$`));
+  await expect(carte('Commission (période)')).toHaveText(exactement(`1${FINE}234,50${INSECABLE}€`));
+  const ligne = page.getByRole('region', { name: 'Affaires de la période' }).locator('tr', { hasText: affaire.chantier });
+  await expect(ligne.locator('td').nth(0)).toContainText('21-03-2026');
+  await expect(ligne.locator('td').nth(2)).toHaveText(exactement(`1${FINE}234,50${INSECABLE}€`));
+  await expect(ligne.locator('td').nth(3)).toHaveText(exactement(`999,50${INSECABLE}€`));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
-test('Mes commerciaux, navigateur en anglais : CA, marge, rémunération et marge par chantier au format français', async ({ page, allerSurPageAdmin }) => {
+test('Mes commerciaux, navigateur en anglais : CA, marge, commission et affaires de la période au centime, au format français', async ({ page, allerSurPageAdmin }) => {
   const nom = `TEST Commercial format ${Date.now()}`;
-  const chantier = chantierCommercial(String(Date.now()));
+  const affaire = affairePeriode(String(Date.now()));
   await remplacerReponse(page, '**/api/stats/commerciaux?*', (donnees) => ({
-    ...donnees,
+    ...donnees, margeVisible: true,
     commerciaux: [{
-      id: 'e2e-format-commercial', name: nom, email: 'test.format.commercial@iris.test', nbChantiers: 1, sansPlanCommercial: true,
-      caTotal: 12345.5, margeTotal: -2345.5, commissionTotal: 1234.5, chantiers: [chantier],
+      id: 'e2e-format-commercial', name: nom, email: 'test.format.commercial@iris.test', actif: true, nbAffaires: 1,
+      caTotal: 12345.5, margeTotal: -2345.5, commissionTotal: 1234.5, affaires: [affaire],
     }],
   }));
   await allerSurPageAdmin('/commerciaux');
   await navigateurEnAnglais(page);
   const carte = page.locator('div.bg-white.rounded-xl', { hasText: nom });
-  const montant = (libelle: string) => carte.locator('div.text-right', { hasText: libelle }).locator('div.font-bold').last();
-  await expect(montant('CA validé')).toHaveText(exactement(`12${FINE}346 €`));
-  await expect(montant('Marge validée')).toHaveText(exactement(`-2${FINE}346 €`));
-  await expect(montant('Rémunération variable')).toHaveText(exactement(`1${FINE}235 €`));
+  const montant = (libelle: string) => carte.locator('div.text-right', { has: page.getByText(libelle, { exact: true }) }).locator('div.font-bold').last();
+  await expect(montant('CA')).toHaveText(exactement(`12${FINE}345,50${INSECABLE}€`));
+  await expect(montant('Marge')).toHaveText(new RegExp(`^[-\u2212]2${FINE}345,50${INSECABLE}€$`));
+  await expect(montant('Commission')).toHaveText(exactement(`1${FINE}234,50${INSECABLE}€`));
   await carte.getByText(nom, { exact: true }).click();
-  await expect(carte.locator('tr', { hasText: chantier.nom }).locator('td').nth(2)).toHaveText(exactement(`1${FINE}000 €`));
+  const ligne = carte.getByRole('region', { name: 'Affaires de la période' }).locator('tr', { hasText: affaire.chantier });
+  await expect(ligne.locator('td').nth(2)).toHaveText(exactement(`1${FINE}234,50${INSECABLE}€`));
+  await expect(ligne.locator('td').nth(3)).toHaveText(exactement(`999,50${INSECABLE}€`));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 

@@ -1,6 +1,7 @@
 import type { Express } from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../db';
-import { ROLE_RESPONSABLE, isAdminRole, COMMERCIAL_OR_FILTER } from '../../droits/roles';
+import { ROLE_RESPONSABLE, isAdminRole } from '../../droits/roles';
 import { AFFAIRE_NON_ANNULEE, perimetreChantiers } from '../../droits/perimetres';
 import { voitMontantsChantier, voitCoutMainOeuvre } from '../../droits/visibilite';
 import { type AuthRequest, requireAuth } from '../../http/auth';
@@ -13,7 +14,7 @@ import { TYPES_CHANTIER } from '../chantiers/metier';
 import { voitRentabilite } from '../chantiers/droits';
 import { jourCivilDeDebut, computeChantierMetrics } from '../chantiers/suivi';
 import { avecCoutsSuites } from '../chantiers/coutsSuites';
-import { computeCommissionsParCommercial } from '../commissions/metier';
+import { lirePeriode, statistiquesCommerciaux } from './commerciaux';
 import { weekBoundsFrom, periodBounds } from './metier';
 
 const JOURS_OUVRES = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi'];
@@ -22,8 +23,8 @@ export function enregistrerRoutesStatistiques(app: Express): void {
   // Statistiques globales (agrégées côté serveur, périmètre selon le rôle)
   // Statistiques du tableau de bord : compteurs de statut (instantanés, jamais filtrés par
   // période — comme les listes "chantiers en cours/archivés" du dashboard qu'ils
-  // accompagnent) + résultats chiffrés du mois civil ou de l'année civile EN COURS
-  // (pas de navigation vers une période passée, contrairement aux autres pages stats).
+  // accompagnent) + résultats chiffrés de la période : achats et heures en mois, trimestre ou
+  // année civils, résultats commerciaux en mois de commission (I-3c-2, plus bas).
   // Le périmètre (tous / mes chantiers / mes ventes) suit le rôle comme partout ailleurs.
   app.get('/api/stats/global', requireAuth, async (req, res) => {
     try {
@@ -75,8 +76,8 @@ export function enregistrerRoutesStatistiques(app: Express): void {
       };
 
       if (isAdmin) {
-        // Chantiers Terminés mais pas encore Encaissés (clause de sécurisation des
-        // commissions) : réservé aux admins, ce sont eux qui valident l'encaissement.
+        // Chantiers Terminés mais pas encore Encaissés (suivi de l'encaissement, sans effet sur les
+        // commissions depuis I-3c-2) : réservé aux admins, ce sont eux qui valident l'encaissement.
         result.nbTerminesNonEncaisses = nbTerminesNonEncaisses;
       }
 
@@ -91,32 +92,30 @@ export function enregistrerRoutesStatistiques(app: Express): void {
         result.heuresTotal = heuresTotal;
       }
 
-      if (params.margeCommercialeActive) {
+      // Résultats commerciaux de la période (sous-lot I-3c-2, statistiques/commerciaux.ts) : CA et marge des affaires dont le fait
+      // générateur tombe dans les mois de commission de la période, commission = somme des montants dus de ces mois ; période en
+      // mois de commission (`periodeCommerciale`), et non en mois civil comme les achats et les heures ci-dessus. CA et commission
+      // ne dépendent pas du réglage de la marge (M1 du cadrage d'I-3c-2) ; la marge n'est rendue que si la société l'affiche.
+      if (isAdmin || isCommercial) {
+        const stats = await statistiquesCommerciaux({ period: lirePeriode(req.query.period), ref: req.query.ref, commercialId: isAdmin ? undefined : user.id });
+        result.periodeCommerciale = {
+          period: stats.period, mois: stats.mois, periodStart: stats.periodStart, periodEnd: stats.periodEnd, moisDeCommission: stats.moisDeCommission,
+          indicatif: stats.indicatif, avertissements: stats.avertissements,
+        };
+        const somme = (valeurs: number[]) => valeurs.reduce((t, v) => t.plus(String(v)), new Prisma.Decimal(0));
+        const ca = somme(stats.commerciaux.map((c) => c.caTotal));
+        const marge = somme(stats.commerciaux.map((c) => c.margeTotal ?? 0));
+        const commission = somme(stats.commerciaux.map((c) => c.commissionTotal)).toNumber();
         if (isAdmin) {
-          // CA vendu / marge / commission commerciale de la période, tous commerciaux
-          // confondus (chantiers Terminés ET Encaissés, rattachés au mois de leur clôture) :
-          // ce sont des résultats FINALISÉS du mois, pas un cumul de portefeuille en cours.
-          // Sans plan commercial, la commission est nulle.
-          const commerciaux = await prisma.user.findMany({ where: { OR: COMMERCIAL_OR_FILTER }, select: { id: true } });
-          const { byCommercial } = await computeCommissionsParCommercial(commerciaux.map((c) => c.id), start, endExclusive, params);
-          let caTotal = 0, margeTotal = 0, commissionCommercialeTotal = 0;
-          for (const agg of Object.values(byCommercial) as any[]) {
-            caTotal = sommeExacte(caTotal, agg.caTotal);
-            margeTotal = sommeExacte(margeTotal, agg.margeTotal);
-            commissionCommercialeTotal = sommeExacte(commissionCommercialeTotal, agg.commissionTotal);
+          result.caTotal = ca.toNumber();
+          result.commissionCommercialeTotal = commission;
+          if (params.margeCommercialeActive) {
+            result.margeTotal = marge.toNumber();
+            result.margePct = ca.gt(0) ? marge.div(ca).times(100).toNumber() : 0;
           }
-          result.caTotal = caTotal;
-          result.margeTotal = margeTotal;
-          result.margePct = caTotal > 0 ? (margeTotal / caTotal) * 100 : 0;
-          result.commissionCommercialeTotal = commissionCommercialeTotal;
-          // Aucun commercial n'a de plan commercial : la carte du tableau de bord le dit.
-          result.sansPlanCommercial = (Object.values(byCommercial) as any[]).every((agg) => agg.sansPlanCommercial);
-        } else if (isCommercial) {
-          const { byCommercial } = await computeCommissionsParCommercial([user.id], start, endExclusive, params);
-          const mine = byCommercial[user.id];
-          result.margeTotal = mine?.margeTotal ?? 0;
-          result.commissionTotal = mine?.commissionTotal ?? 0;
-          result.sansPlanCommercial = mine?.sansPlanCommercial ?? true;
+        } else {
+          result.commissionTotal = commission;
+          if (params.margeCommercialeActive) result.margeTotal = marge.toNumber();
         }
       }
 

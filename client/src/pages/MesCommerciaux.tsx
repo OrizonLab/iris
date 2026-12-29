@@ -1,77 +1,42 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Award } from 'lucide-react';
 import { apiFetch } from '../api';
 import { decalerReference } from '../lib/dateFormatting';
 import { useReferencePeriode } from '../lib/referencePeriode';
-import { AvisSansPlanCommercial } from '../components/AvisSansPlanCommercial';
-import { useModules } from '../modules';
-import { arrondiEuro } from '../lib/montants';
-import { fmtEuro } from '../lib/formats';
+import { AffairesPeriode } from '../components/AffairesPeriode';
+import { NotesPeriode } from '../components/NotesPeriode';
+import { arrondiCentime } from '../lib/montants';
+import { fmtEuroCentime } from '../lib/formats';
+import {
+  TEXTE_PARTS_ADMINISTRATION, bornesPeriode, libellePeriode, type LigneStatistiques, type PeriodeStatistiques, type StatistiquesCommerciaux,
+} from '../lib/statistiquesCommerciales';
 
-const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
-const STATUT_LABELS: Record<string, string> = { EN_COURS: 'En cours', TERMINE: 'Terminé' };
-
-type CommPeriod = 'month' | 'quarter' | 'year';
-
-const periodLabelComm = (period: CommPeriod, periodStart: string) => {
-  const [y, m] = periodStart.split('-').map(Number);
-  if (period === 'year') return `Année ${y}`;
-  if (period === 'quarter') return `T${Math.ceil(m / 3)} ${y}`;
-  return `${MOIS[m - 1]} ${y}`;
-};
-
-// Suivi des commerciaux (CA vendu, marge, commission) — page réservée aux administrateurs
-// (extraite de l'onglet « Mes Commerciaux » d'Administration pour être son propre menu,
-// cf. Sidebar.tsx). Route protégée côté client (PrivateRoute requiredRole) et données
-// servies protégées côté serveur (requireAdmin / requireAuth selon la route).
-//
-// Sans plan commercial, un commercial ne touche aucune commission ni prime (décision du
-// 17-10-2026) ; les plans s'attribuent depuis le lot (i), mais le calcul selon les plans n'existe pas
-// encore (I-2) : la page n'affiche ni barème ni primes. L'admin y
-// valide le statut "Encaissé" par chantier, qui conditionne le CA et la marge validés.
+// Suivi des commerciaux, réservé à l'administration (PrivateRoute requiredRole ; serveur : GET /api/stats/commerciaux rend toutes
+// les lignes à l'administration seule). Depuis I-3c-2 (lot (i)) : CA et marge des affaires dont le fait générateur tombe dans les
+// mois de commission de la période (réponse de Nelson du 29-12-2026, « Ceux des affaires du mois »), lus à la date de lecture ;
+// commission = somme des montants dus de ces mois (arrêtés : relevé figé ; ouvert : calcul indicatif ; réputé arrêté : 0,00 €).
+// La case « Encaissé » ne compte plus dans ces chiffres (règle 11 du cadrage du lot (i)) : elle quitte cette page (choix 6 du
+// cadrage d'I-3c-2) et reste sur la fiche du chantier. Le détail des parts est dans le relevé de l'écran « Commissions ».
 const MesCommerciaux = () => {
-  // Libellé du barème de commission réduit, configuré dans Administration : aucun nom
-  // de société n'est écrit dans l'interface.
-  const { libelleBaremeReduit } = useModules();
-  const [commerciaux, setCommerciaux] = useState<any[]>([]);
-  const [commerciauxMeta, setCommerciauxMeta] = useState<any>(null);
-  const [commerciauxPeriod, setCommerciauxPeriod] = useState<CommPeriod>('month');
-  const [commerciauxRef, setCommerciauxRef] = useReferencePeriode();
-  // Seule la dernière demande s'affiche : une réponse dépassée (période changée, ou fuseau de la
-  // société lu entre-temps) est ignorée.
-  const requeteCommerciaux = useRef(0);
-  const [expandedCommercialId, setExpandedCommercialId] = useState<string | null>(null);
+  const [stats, setStats] = useState<StatistiquesCommerciaux | null>(null);
+  const [erreur, setErreur] = useState(false);
+  const [period, setPeriod] = useState<PeriodeStatistiques>('month');
+  const [ref, setRef] = useReferencePeriode();
+  // Seule la dernière demande s'affiche : une réponse dépassée (période changée, ou fuseau de la société lu entre-temps) est ignorée.
+  const requete = useRef(0);
+  const [ouvert, setOuvert] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchCommerciaux();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [commerciauxPeriod, commerciauxRef]);
+    const numero = ++requete.current;
+    apiFetch(`/stats/commerciaux?period=${period}&ref=${ref}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('refus'))))
+      .then((donnees) => { if (numero === requete.current) { setStats(donnees); setErreur(false); } })
+      .catch(() => { if (numero === requete.current) { setStats(null); setErreur(true); } });
+  }, [period, ref]);
 
-  const fetchCommerciaux = async () => {
-    const requete = ++requeteCommerciaux.current;
-    try {
-      const res = await apiFetch(`/stats/commerciaux?period=${commerciauxPeriod}&ref=${commerciauxRef}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (requete !== requeteCommerciaux.current) return;
-        setCommerciaux(data.commerciaux || []);
-        setCommerciauxMeta(data);
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  // Clause de sécurisation : un chantier ne compte dans le CA et la marge validés du mois
-  // que s'il est Terminé ET Encaissé.
-  const handleToggleEncaisse = async (chantierId: string, current: boolean) => {
-    try {
-      await apiFetch(`/chantiers/${chantierId}/encaisse`, { method: 'PATCH', body: JSON.stringify({ encaisse: !current }) });
-      fetchCommerciaux();
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  const commerciaux: LigneStatistiques[] = stats?.commerciaux ?? [];
+  const decaler = (sens: 1 | -1) => stats && setRef(decalerReference(`${stats.mois}-01`, period, sens));
 
   return (
     <div>
@@ -79,7 +44,7 @@ const MesCommerciaux = () => {
         <div>
           <h1 className="text-2xl font-bold text-primary-dark m-0 flex items-center gap-2"><Award size={22} /> Mes Commerciaux</h1>
           <p className="text-sm text-muted mt-1">
-            Classés par chiffre d'affaires vendu (mois ou année civile en cours, navigable). Visible uniquement par les administrateurs.
+            Classés par chiffre d'affaires de la période (mois de commission, trimestre ou année, navigable). Visible uniquement par les administrateurs.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 xl:shrink-0">
@@ -88,8 +53,8 @@ const MesCommerciaux = () => {
               <button
                 key={g}
                 type="button"
-                onClick={() => setCommerciauxPeriod(g)}
-                className={`text-sm font-semibold px-3 py-1.5 rounded-md transition-colors ${commerciauxPeriod === g ? 'bg-white shadow-sm text-primary-dark' : 'text-gray-500 hover:text-gray-700'}`}
+                onClick={() => setPeriod(g)}
+                className={`text-sm font-semibold px-3 py-1.5 rounded-md transition-colors ${period === g ? 'bg-white shadow-sm text-primary-dark' : 'text-gray-500 hover:text-gray-700'}`}
               >
                 {g === 'month' ? 'Mois' : g === 'quarter' ? 'Trimestre' : 'Année'}
               </button>
@@ -97,117 +62,78 @@ const MesCommerciaux = () => {
           </div>
           {/* Sur un téléphone étroit, le libellé se replie pour garder ‹ › sur la même ligne. */}
           <div className="flex max-w-full items-center gap-2 bg-white border border-gray-200 rounded-lg p-1.5">
-            <button type="button" onClick={() => setCommerciauxRef(decalerReference(commerciauxRef, commerciauxPeriod, -1))} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-500 font-bold" title="Période précédente">‹</button>
+            <button type="button" disabled={!stats} onClick={() => decaler(-1)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-500 font-bold" title="Période précédente">‹</button>
             <span className="min-w-0 flex-1 text-center text-sm font-semibold text-gray-700 px-2 sm:flex-none sm:whitespace-nowrap">
-              {commerciauxMeta ? periodLabelComm(commerciauxPeriod, commerciauxMeta.periodStart) : '…'}
+              {stats ? libellePeriode(period, stats.mois) : '…'}
             </span>
-            <button type="button" onClick={() => setCommerciauxRef(decalerReference(commerciauxRef, commerciauxPeriod, 1))} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-500 font-bold" title="Période suivante">›</button>
-            <button type="button" onClick={() => setCommerciauxRef(null)} className="ml-1 text-xs font-semibold px-2 py-1.5 rounded-md hover:bg-gray-100 text-accent">Aujourd'hui</button>
+            <button type="button" disabled={!stats} onClick={() => decaler(1)} className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-gray-100 text-gray-500 font-bold" title="Période suivante">›</button>
+            <button type="button" onClick={() => setRef(null)} className="ml-1 text-xs font-semibold px-2 py-1.5 rounded-md hover:bg-gray-100 text-accent">Aujourd'hui</button>
           </div>
         </div>
       </div>
 
-      {commerciaux.length === 0 ? (
-        <div className="card text-center py-12 text-gray-400 italic">
-          Aucun commercial enregistré (menu Administration &gt; Utilisateurs pour en autoriser un).
-        </div>
+      {erreur ? (
+        <div role="alert" className="card text-center py-12 text-red-600">Lecture des statistiques impossible.</div>
+      ) : !stats ? (
+        <div className="card text-center py-12 text-gray-400 italic">Chargement...</div>
       ) : (
-        <div className="flex flex-col gap-4">
-          {commerciaux.some((c) => c.sansPlanCommercial) && (
-            <AvisSansPlanCommercial>
-              Le barème général et les primes ne s'appliquent plus ; les commissions suivront le plan commercial de chacun,
-              à partir de sa date d'attribution. Le CA et la marge validés restent suivis.
-            </AvisSansPlanCommercial>
-          )}
-          {commerciaux.map((c, i) => {
-            const isExpanded = expandedCommercialId === c.id;
-            return (
-              <div key={c.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
-                <div
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
-                  onClick={() => setExpandedCommercialId(isExpanded ? null : c.id)}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold text-sm flex items-center justify-center shrink-0">#{i + 1}</div>
-                    <div className="min-w-0">
-                      <div className="font-bold text-gray-800 break-words">{c.name}</div>
-                      <div className="text-xs text-muted break-all">{c.email} · {c.nbChantiers} chantier{c.nbChantiers > 1 ? 's' : ''}</div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="text-right">
-                      <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">CA validé</div>
-                      <div className="font-bold text-gray-800">{fmtEuro(c.caTotal)}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Marge validée</div>
-                      <div className={`font-bold ${arrondiEuro(c.margeTotal) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmtEuro(c.margeTotal)}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Rémunération variable</div>
-                      <div className="font-bold text-purple-600">{fmtEuro(c.commissionTotal)}</div>
-                    </div>
-                    <span className="text-gray-400 text-xs">{isExpanded ? '▲' : '▼'}</span>
-                  </div>
-                </div>
+        <>
+          <p className="text-xs text-gray-500 mb-1">Mois de commission {bornesPeriode(stats.periodStart, stats.periodEnd)}.</p>
+          <NotesPeriode stats={stats} />
+          {commerciaux.length === 0 ? (
+            <div className="card text-center py-12 text-gray-400 italic">
+              Aucun commercial enregistré (menu Administration &gt; Utilisateurs pour en autoriser un).
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {commerciaux.map((c, i) => {
+                const deplie = ouvert === c.id;
+                return (
+                  <div key={c.id} className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
+                    <button
+                      type="button"
+                      aria-expanded={deplie}
+                      className="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer"
+                      onClick={() => setOuvert(deplie ? null : c.id)}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold text-sm flex items-center justify-center shrink-0">#{i + 1}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-gray-800 break-words">{c.name}{!c.actif && <span className="ml-2 text-xs font-normal text-gray-400">(désactivé)</span>}</div>
+                          <div className="text-xs text-muted break-all">{c.email ? `${c.email} · ` : ''}{c.nbAffaires} affaire{c.nbAffaires > 1 ? 's' : ''}</div>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-4">
+                        <div className="text-right">
+                          <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">CA</div>
+                          <div className="font-bold text-gray-800">{fmtEuroCentime(c.caTotal)}</div>
+                        </div>
+                        {stats.margeVisible && c.margeTotal != null && (
+                          <div className="text-right">
+                            <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Marge</div>
+                            <div className={`font-bold ${arrondiCentime(c.margeTotal) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmtEuroCentime(c.margeTotal)}</div>
+                          </div>
+                        )}
+                        <div className="text-right">
+                          <div className="text-[11px] font-bold text-gray-500 uppercase tracking-wide">Commission</div>
+                          <div className="font-bold text-purple-600">{fmtEuroCentime(c.commissionTotal)}</div>
+                        </div>
+                        <span className="text-gray-400 text-xs" aria-hidden="true">{deplie ? '▲' : '▼'}</span>
+                      </div>
+                    </button>
 
-                {isExpanded && (
-                  <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col gap-5">
-                    {/* Détail des chantiers rattachés */}
-                    {c.chantiers.length === 0 ? (
-                      <div className="text-sm text-gray-400 italic">Aucun chantier rattaché.</div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-sm">
-                          <thead>
-                            <tr className="text-[11px] uppercase text-gray-500 border-b border-gray-100">
-                              <th className="py-2 pr-3 font-semibold">Chantier</th>
-                              <th className="py-2 pr-3 font-semibold">Statut</th>
-                              <th className="py-2 pr-3 font-semibold text-right">Marge</th>
-                              <th className="py-2 pr-3 font-semibold text-center">Encaissement</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-50">
-                            {c.chantiers.map((ch: any) => (
-                              <tr key={ch.id}>
-                                <td className="py-2 pr-3">
-                                  <strong className="text-gray-800">{ch.nom}</strong>
-                                  <span className="text-gray-400"> ({ch.client})</span>
-                                  {ch.baremeReduit && <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded-full">{libelleBaremeReduit}</span>}
-                                </td>
-                                <td className="py-2 pr-3">
-                                  <span className={`text-[11px] font-bold uppercase px-2 py-0.5 rounded-full ${ch.statut === 'TERMINE' ? 'bg-gray-100 text-gray-500' : 'bg-blue-100 text-accent'}`}>
-                                    {STATUT_LABELS[ch.statut] || ch.statut}
-                                  </span>
-                                </td>
-                                <td className={`py-2 pr-3 text-right font-bold ${arrondiEuro(ch.margeCommerciale ?? 0) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                                  {ch.margeCommerciale != null ? fmtEuro(ch.margeCommerciale) : '—'}
-                                </td>
-                                <td className="py-2 pr-3 text-center">
-                                  {ch.statut === 'TERMINE' ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleEncaisse(ch.id, !!ch.encaisse)}
-                                      className={`text-[11px] font-bold uppercase px-2 py-1 rounded-full transition-colors ${ch.encaisse ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
-                                    >
-                                      {ch.encaisse ? '✓ Encaissé' : 'Non encaissé'}
-                                    </button>
-                                  ) : (
-                                    <span className="text-gray-300">—</span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                    {deplie && (
+                      <div className="mt-4 pt-4 border-t border-gray-100">
+                        <AffairesPeriode affaires={c.affaires} margeVisible={stats.margeVisible} libelleBaremeReduit={stats.libelleBaremeReduit} renvoi={TEXTE_PARTS_ADMINISTRATION} />
+                        <Link to="/commissions" className="text-xs font-semibold text-accent hover:underline">Ouvrir l’écran « Commissions »</Link>
                       </div>
                     )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

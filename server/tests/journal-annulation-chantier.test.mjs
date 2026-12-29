@@ -26,8 +26,9 @@
 // fin X ») ; exactement une entrée au journal du chantier quand le devis a aussi créé une intervention ou un contrat ;
 // clôture et annulation concurrentes (« avant » lu sous le verrou).
 //
-// L'annulation retire au chantier son chiffre d'affaires, et sa date de fin fixe le mois du CA validé
-// (commissions/metier.ts) : la trace touche un montant (règle 2). Chaque refus est prouvé sans aucune écriture : empreinte
+// L'annulation retire au chantier son chiffre d'affaires, et sa date de fin fixe le mois de son CA (repli du fait « fin des
+// travaux » sans première clôture, commissions/affaires.ts ; autrefois commissions/metier.ts, retiré) : la trace touche un
+// montant (règle 2). Chaque refus est prouvé sans aucune écriture : empreinte
 // de toute la base (chaque table du schéma public, contenu compris), relue après l'appel, et journal du chantier relu.
 // Chaque annulation admise, par la liste exacte des tables changées et le contenu exact de l'entrée. Les dates de fin
 // saisies (15-10-2026, 15-12-2025) sont distinctes entre elles et antérieures au jour de tout passage (28-11-2026 au plus

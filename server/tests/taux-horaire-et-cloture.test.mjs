@@ -611,32 +611,49 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual([(await ligne(temoin.id)).nom, (await ligne(temoin.id)).dateFin], ['TEST nom changé pendant l’attente', null]);
     });
 
-    // Montant (classé C) : l'effet de la décision du 16-11-2026, « le mois de commission ne glisse plus ». Un chantier terminé
-    // et encaissé de 1 234,56 € HT, daté du 15-03-2025, porte son CA validé dans le mois de mars 2025
-    // (GET /api/stats/commerciaux, commissions/metier.ts) ; le vidage refusé l'y laisse, et le mois courant reste à 0 ; la date
-    // changée au 10-04-2025 le porte en avril. Lecture écartée : vidage admis, le chantier prend sa date de dernière
-    // modification (`updatedAt`, le mois courant) : mars à 0, mois courant à 1 234,56 €. Dates de 2025, jamais le mois courant.
-    test('mois du CA validé : un chantier terminé et encaissé reste dans le mois de sa date de fin après un vidage refusé (1 234,56 € en mars 2025, 0 dans le mois courant) ; sa date changée le porte dans le nouveau mois', async () => {
-      const commercial = await creerCompte('COMMERCIAL', 'COM-CA');
-      const chantier = await creerChantier({
-        statut: 'TERMINE', dateFin: new Date('2025-03-15T00:00:00.000Z'), encaisse: true, dateEncaissement: new Date('2025-03-20T09:00:00.000Z'),
-        budgetGlobalVendu: '1234.56', commercialId: commercial.id,
-      });
-      const caDuMois = async (ref) => {
-        const stats = await ok(appeler('get', `/stats/commerciaux?period=month&ref=${ref}`));
-        const ligneCommercial = stats.commerciaux.find((c) => c.id === commercial.id);
-        assert.ok(ligneCommercial, `commercial présent (${ref})`);
-        return [ligneCommercial.caTotal, ligneCommercial.chantiers.find((c) => c.id === chantier.id)?.comptabiliseDansPeriode];
-      };
-      const moisCourant = await aujourdhui();
-      assert.ok(!moisCourant.startsWith('2025-03') && !moisCourant.startsWith('2025-04'), 'mois courant distinct des mois du test');
-      assert.deepEqual(await caDuMois('2025-03-15'), [1234.56, true], 'mars 2025, avant le vidage');
-      await refuse(() => modifierChantier(chantier.id, { dateFin: '' }), 400, REFUS.dateFinVidee, 'vidage');
-      assert.deepEqual(await caDuMois('2025-03-15'), [1234.56, true], 'mars 2025, après le vidage refusé');
-      assert.deepEqual(await caDuMois(moisCourant), [0, false], 'mois courant, après le vidage refusé');
-      await ok(modifierChantier(chantier.id, { dateFin: '10-04-2025' }));
-      assert.deepEqual(await caDuMois('2025-03-15'), [0, false], 'mars 2025, après le changement de date');
-      assert.deepEqual(await caDuMois('2025-04-15'), [1234.56, true], 'avril 2025, après le changement de date');
+    // Montant (classé C) : l'effet de la décision du 16-11-2026, « le mois de commission ne glisse plus », relu par le calcul
+    // des plans commerciaux (sous-lot I-3c-2, cadrage v2 et réponse de Nelson du 29-12-2026, option (A) « Ceux des affaires du
+    // mois ») : fait générateur « fin des travaux », une affaire terminée sans première clôture (clôturée avant que la première
+    // clôture ne soit relevée) compte au jour de sa date de fin (commissions/affaires.ts, jourClotureCalcul). Le chantier de
+    // 1 234,56 € HT, daté du 15-03-2025, porte son CA dans le mois de commission de mars 2025 (GET /api/stats/commerciaux) ; le
+    // vidage refusé l'y laisse, et le mois courant reste à 0 ; la date changée au 10-04-2025 le porte en avril. Il n'est pas
+    // encaissé : la case « Encaissé » ne compte plus (l'ancien calcul exigeait Terminé et Encaissé). Lectures écartées : vidage
+    // admis, le chantier prend sa date de dernière modification (`updatedAt`, le mois courant) : mars à 0, mois courant à
+    // 1 234,56 € ; ancien calcul (encaissement exigé) : mars à 0. Dates de 2025, jamais le mois courant.
+    test('mois du CA des statistiques : un chantier terminé sans première clôture reste dans le mois de commission de sa date de fin après un vidage refusé (1 234,56 € en mars 2025, 0 dans le mois courant, sans encaissement) ; sa date changée le porte dans le nouveau mois', async () => {
+      const avantReglages = (await ok(appeler('get', '/plans-commerciaux'))).reglages;
+      await ok(appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null }));
+      try {
+        const commercial = await creerCompte('COMMERCIAL', 'COM-CA');
+        const chantier = await creerChantier({
+          statut: 'TERMINE', dateFin: new Date('2025-03-15T00:00:00.000Z'), encaisse: false, budgetGlobalVendu: '1234.56', commercialId: commercial.id,
+        });
+        // La première clôture, posée par le déclencheur à l'insertion d'un chantier terminé, est retirée hors déclencheurs : le
+        // chantier figure une affaire terminée avant le relevé de la première clôture, dont la date de fin fait foi.
+        await prisma.$transaction([
+          prisma.$executeRawUnsafe('SET LOCAL session_replication_role = replica'),
+          prisma.$executeRaw`UPDATE "Chantier" SET "premiereClotureLe" = NULL WHERE "id" = ${chantier.id}`,
+        ]);
+        assert.equal((await ligne(chantier.id)).premiereClotureLe, null, 'aucune première clôture');
+        const caDuMois = async (ref) => {
+          const stats = await ok(appeler('get', `/stats/commerciaux?period=month&ref=${ref}`));
+          const ligneCommercial = stats.commerciaux.find((c) => c.id === commercial.id);
+          assert.ok(ligneCommercial, `commercial présent (${ref})`);
+          const affaire = ligneCommercial.affaires.find((a) => a.chantierId === chantier.id);
+          return [ligneCommercial.caTotal, affaire ? [affaire.chiffreAffaires, affaire.faitGenerateur, affaire.jourFaitGenerateur] : null];
+        };
+        const moisCourant = await aujourdhui();
+        assert.ok(!moisCourant.startsWith('2025-03') && !moisCourant.startsWith('2025-04'), 'mois courant distinct des mois du test');
+        assert.deepEqual(await caDuMois('2025-03-15'), [1234.56, [1234.56, 'FIN_TRAVAUX', '2025-03-15']], 'mars 2025, avant le vidage');
+        await refuse(() => modifierChantier(chantier.id, { dateFin: '' }), 400, REFUS.dateFinVidee, 'vidage');
+        assert.deepEqual(await caDuMois('2025-03-15'), [1234.56, [1234.56, 'FIN_TRAVAUX', '2025-03-15']], 'mars 2025, après le vidage refusé');
+        assert.deepEqual(await caDuMois(moisCourant), [0, null], 'mois courant, après le vidage refusé');
+        await ok(modifierChantier(chantier.id, { dateFin: '10-04-2025' }));
+        assert.deepEqual(await caDuMois('2025-03-15'), [0, null], 'mars 2025, après le changement de date');
+        assert.deepEqual(await caDuMois('2025-04-15'), [1234.56, [1234.56, 'FIN_TRAVAUX', '2025-04-10']], 'avril 2025, après le changement de date');
+      } finally {
+        await ok(appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: avantReglages.faitGenerateur, jourCoupure: avantReglages.jourCoupure }));
+      }
     });
   });
 }

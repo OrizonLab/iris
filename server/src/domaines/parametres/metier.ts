@@ -112,7 +112,8 @@ export function montantPositif(valeur: unknown, champ: string): number {
 // Les inscrire dans le code revenait à livrer à chaque client les règles de rémunération
 // d'une autre société, et à exiger un redéploiement pour changer un taux. Depuis la
 // décision du 17-10-2026, ces règles générales ne sont plus appliquées : sans plan
-// commercial, aucune commission ni prime (cf. computeCommissionsParCommercial).
+// commercial, aucune commission ni prime ; les commissions suivent les plans commerciaux (lot (i)).
+// Seul le libellé du barème réduit sert encore ; le retrait des autres colonnes est annoncé (I-3d).
 interface TrancheBareme { plafond: number; taux: number }
 
 interface ReglesRemuneration {
@@ -128,7 +129,7 @@ interface ReglesRemuneration {
 
 // Valeurs NEUTRES : aucune commission, aucune prime. Repli de lecture si la ligne de
 // paramètres n'existe pas encore (base créée avant la migration, ou vidée à la main), et
-// règles appliquées à un commercial sans plan commercial (cf. computeCommissionsParCommercial).
+// valeurs rendues par GET /api/parametres/remuneration.
 // Mieux vaut un montant nul, visible, qu'un barème arbitraire qui ferait calculer de
 // fausses rémunérations sans que personne ne s'en aperçoive. Un objet neuf à chaque appel :
 // aucun appelant ne peut, en le modifiant, rouvrir les commissions des autres.

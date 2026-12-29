@@ -1308,15 +1308,15 @@ AD | GET /api/reglements | — | défaut | éléments .items[] | client client-a
 AD | GET /api/reglements | — | défaut | éléments .items[].affectations[] | facture facture-at-emise, facture facture-emise
 AD | GET /api/stats/chantiers-repartition | — | défaut | clés . | categories, total
 AD | GET /api/stats/chantiers-repartition | — | défaut | clés .categories[] | count, key, label, pct
-AD | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
-AD | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
-AD | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
-AD | GET /api/stats/commerciaux | — | défaut | montants AD-COM | chantiers[].margeCommerciale=présent
-AD | GET /api/stats/commerciaux | — | défaut | montants COM | chantiers[].margeCommerciale=présent
+AD | GET /api/stats/commerciaux | — | défaut | clés . | avertissements, commerciaux, indicatif, libelleBaremeReduit, margeVisible, mention, mois, moisDeCommission, period, periodEnd, periodStart, reglages
+AD | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | actif, affaires, caTotal, commissionTotal, email, id, margeTotal, name, nbAffaires
+AD | GET /api/stats/commerciaux | — | défaut | clés .moisDeCommission[] | dernierJour, mois, premierJour, statut
+AD | GET /api/stats/commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD | GET /api/stats/commerciaux | — | défaut | montants AD-COM | margeTotal=présent
+AD | GET /api/stats/commerciaux | — | défaut | montants COM | margeTotal=présent
 AD | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
-AD | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[].chantiers[] | chantier-ad, chantier-com
-AD | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | chantiers[].margeCommerciale=null
-AD | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | chantiers[].margeCommerciale=null
+AD | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | margeTotal=null
+AD | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | margeTotal=null
 AD | GET /api/stats/conducteurs | — | défaut | clés [] | caTotal, depensesTotal, email, heuresRealiseesTermineTotal, heuresVenduesTermineTotal, id, manqueAGagnerMainOeuvre, margePct, margeTotal, name, nbChantiers, nbChantiersEnCours, nbChantiersTermines, nbEnAvanceHeures, nbEnRetardHeures, nbMaterielDansBudget, nbMaterielDepasse, nbObjectifsRespectes, nbTermineEnAvanceHeures, nbTermineEnRetardHeures, nbTermineMaterielDansBudget, nbTermineMaterielDepasse, tauxDepassementHeures, tauxObjectifsRespectes
 AD | GET /api/stats/conducteurs | — | défaut | montants CT | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
 AD | GET /api/stats/conducteurs | — | défaut | montants CT-BRANCHE | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
@@ -1344,10 +1344,12 @@ AD | GET /api/stats/conducteurs/assiduite | — | défaut | éléments .conducte
 AD | GET /api/stats/fournisseurs | — | défaut | clés . | fournisseurs, period, periodEnd, periodStart
 AD | GET /api/stats/fournisseurs | — | défaut | clés .fournisseurs[] | id, nbAchats, nom, total
 AD | GET /api/stats/fournisseurs | — | défaut | éléments .fournisseurs[] | fournisseur
-AD | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, sansPlanCommercial
+AD | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+AD | GET /api/stats/global | — | défaut | clés .periodeCommerciale | avertissements, indicatif, mois, moisDeCommission, period, periodEnd, periodStart
+AD | GET /api/stats/global | — | défaut | clés .periodeCommerciale.moisDeCommission[] | dernierJour, mois, premierJour, statut
 AD | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=présent, margeTotal=présent, margePct=présent, commissionCommercialeTotal=présent, commissionTotal=absent
-AD | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart
-AD | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
+AD | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, caTotal, commissionCommercialeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+AD | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=présent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=présent, commissionTotal=absent
 AD | GET /api/stats/intervenants | — | défaut | clés . | intervenants, period, periodEnd, periodStart
 AD | GET /api/stats/intervenants | — | défaut | clés .intervenants[] | cout, heures, id, nom, role
 AD | GET /api/stats/intervenants | — | défaut | montants fiche-libre | cout=présent
@@ -2556,15 +2558,15 @@ AD-COM | GET /api/reglements | — | défaut | éléments .items[] | client clie
 AD-COM | GET /api/reglements | — | défaut | éléments .items[].affectations[] | facture facture-at-emise, facture facture-emise
 AD-COM | GET /api/stats/chantiers-repartition | — | défaut | clés . | categories, total
 AD-COM | GET /api/stats/chantiers-repartition | — | défaut | clés .categories[] | count, key, label, pct
-AD-COM | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
-AD-COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
-AD-COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
-AD-COM | GET /api/stats/commerciaux | — | défaut | montants AD-COM | chantiers[].margeCommerciale=présent
-AD-COM | GET /api/stats/commerciaux | — | défaut | montants COM | chantiers[].margeCommerciale=présent
+AD-COM | GET /api/stats/commerciaux | — | défaut | clés . | avertissements, commerciaux, indicatif, libelleBaremeReduit, margeVisible, mention, mois, moisDeCommission, period, periodEnd, periodStart, reglages
+AD-COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | actif, affaires, caTotal, commissionTotal, email, id, margeTotal, name, nbAffaires
+AD-COM | GET /api/stats/commerciaux | — | défaut | clés .moisDeCommission[] | dernierJour, mois, premierJour, statut
+AD-COM | GET /api/stats/commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+AD-COM | GET /api/stats/commerciaux | — | défaut | montants AD-COM | margeTotal=présent
+AD-COM | GET /api/stats/commerciaux | — | défaut | montants COM | margeTotal=présent
 AD-COM | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
-AD-COM | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[].chantiers[] | chantier-ad, chantier-com
-AD-COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | chantiers[].margeCommerciale=null
-AD-COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | chantiers[].margeCommerciale=null
+AD-COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | margeTotal=null
+AD-COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | margeTotal=null
 AD-COM | GET /api/stats/conducteurs | — | défaut | clés [] | caTotal, depensesTotal, email, heuresRealiseesTermineTotal, heuresVenduesTermineTotal, id, manqueAGagnerMainOeuvre, margePct, margeTotal, name, nbChantiers, nbChantiersEnCours, nbChantiersTermines, nbEnAvanceHeures, nbEnRetardHeures, nbMaterielDansBudget, nbMaterielDepasse, nbObjectifsRespectes, nbTermineEnAvanceHeures, nbTermineEnRetardHeures, nbTermineMaterielDansBudget, nbTermineMaterielDepasse, tauxDepassementHeures, tauxObjectifsRespectes
 AD-COM | GET /api/stats/conducteurs | — | défaut | montants CT | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
 AD-COM | GET /api/stats/conducteurs | — | défaut | montants CT-BRANCHE | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
@@ -2592,10 +2594,12 @@ AD-COM | GET /api/stats/conducteurs/assiduite | — | défaut | éléments .cond
 AD-COM | GET /api/stats/fournisseurs | — | défaut | clés . | fournisseurs, period, periodEnd, periodStart
 AD-COM | GET /api/stats/fournisseurs | — | défaut | clés .fournisseurs[] | id, nbAchats, nom, total
 AD-COM | GET /api/stats/fournisseurs | — | défaut | éléments .fournisseurs[] | fournisseur
-AD-COM | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, sansPlanCommercial
+AD-COM | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+AD-COM | GET /api/stats/global | — | défaut | clés .periodeCommerciale | avertissements, indicatif, mois, moisDeCommission, period, periodEnd, periodStart
+AD-COM | GET /api/stats/global | — | défaut | clés .periodeCommerciale.moisDeCommission[] | dernierJour, mois, premierJour, statut
 AD-COM | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=présent, margeTotal=présent, margePct=présent, commissionCommercialeTotal=présent, commissionTotal=absent
-AD-COM | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart
-AD-COM | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
+AD-COM | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, caTotal, commissionCommercialeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+AD-COM | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=présent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=présent, commissionTotal=absent
 AD-COM | GET /api/stats/intervenants | — | défaut | clés . | intervenants, period, periodEnd, periodStart
 AD-COM | GET /api/stats/intervenants | — | défaut | clés .intervenants[] | cout, heures, id, nom, role
 AD-COM | GET /api/stats/intervenants | — | défaut | montants fiche-libre | cout=présent
@@ -3996,17 +4000,19 @@ COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés . | attributio
 COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .reglages | faitGenerateur, jourCoupure
 COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .attributionsAVenir[] | (aucun)
 COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .versionsAVenir[] | (aucun)
-COM | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
-COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
-COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
-COM | GET /api/stats/commerciaux | — | défaut | montants COM | chantiers[].margeCommerciale=présent
+COM | GET /api/stats/commerciaux | — | défaut | clés . | avertissements, commerciaux, indicatif, libelleBaremeReduit, margeVisible, mention, mois, moisDeCommission, period, periodEnd, periodStart, reglages
+COM | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | actif, affaires, caTotal, commissionTotal, email, id, margeTotal, name, nbAffaires
+COM | GET /api/stats/commerciaux | — | défaut | clés .moisDeCommission[] | dernierJour, mois, premierJour, statut
+COM | GET /api/stats/commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+COM | GET /api/stats/commerciaux | — | défaut | montants COM | margeTotal=présent
 COM | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[] | COM
-COM | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[].chantiers[] | chantier-com
-COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | chantiers[].margeCommerciale=null
-COM | GET /api/stats/global | — | défaut | clés . | commissionTotal, margeTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart, sansPlanCommercial
+COM | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | margeTotal=null
+COM | GET /api/stats/global | — | défaut | clés . | commissionTotal, margeTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart, periodeCommerciale
+COM | GET /api/stats/global | — | défaut | clés .periodeCommerciale | avertissements, indicatif, mois, moisDeCommission, period, periodEnd, periodStart
+COM | GET /api/stats/global | — | défaut | clés .periodeCommerciale.moisDeCommission[] | dernierJour, mois, premierJour, statut
 COM | GET /api/stats/global | — | défaut | montants | achatsTotal=absent, caTotal=absent, margeTotal=présent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=présent
-COM | GET /api/stats/global | — | margeCommercialeActive=non | clés . | nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart
-COM | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=absent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
+COM | GET /api/stats/global | — | margeCommercialeActive=non | clés . | commissionTotal, nbChantiers, nbEnCours, nbTermines, period, periodEnd, periodStart, periodeCommerciale
+COM | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=absent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=présent
 CPT | GET /api/achats | — | défaut | éléments [] | (aucun)
 CPT | GET /api/categories | — | défaut | clés [] | description, id, nom
 CPT | GET /api/categories | — | défaut | éléments [] | categorie
@@ -5986,15 +5992,15 @@ DIR | GET /api/reglements | — | défaut | éléments .items[] | client client-
 DIR | GET /api/reglements | — | défaut | éléments .items[].affectations[] | facture facture-at-emise, facture facture-emise
 DIR | GET /api/stats/chantiers-repartition | — | défaut | clés . | categories, total
 DIR | GET /api/stats/chantiers-repartition | — | défaut | clés .categories[] | count, key, label, pct
-DIR | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
-DIR | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
-DIR | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
-DIR | GET /api/stats/commerciaux | — | défaut | montants AD-COM | chantiers[].margeCommerciale=présent
-DIR | GET /api/stats/commerciaux | — | défaut | montants COM | chantiers[].margeCommerciale=présent
+DIR | GET /api/stats/commerciaux | — | défaut | clés . | avertissements, commerciaux, indicatif, libelleBaremeReduit, margeVisible, mention, mois, moisDeCommission, period, periodEnd, periodStart, reglages
+DIR | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | actif, affaires, caTotal, commissionTotal, email, id, margeTotal, name, nbAffaires
+DIR | GET /api/stats/commerciaux | — | défaut | clés .moisDeCommission[] | dernierJour, mois, premierJour, statut
+DIR | GET /api/stats/commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+DIR | GET /api/stats/commerciaux | — | défaut | montants AD-COM | margeTotal=présent
+DIR | GET /api/stats/commerciaux | — | défaut | montants COM | margeTotal=présent
 DIR | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
-DIR | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[].chantiers[] | chantier-ad, chantier-com
-DIR | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | chantiers[].margeCommerciale=null
-DIR | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | chantiers[].margeCommerciale=null
+DIR | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | margeTotal=null
+DIR | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | margeTotal=null
 DIR | GET /api/stats/conducteurs | — | défaut | clés [] | caTotal, depensesTotal, email, heuresRealiseesTermineTotal, heuresVenduesTermineTotal, id, manqueAGagnerMainOeuvre, margePct, margeTotal, name, nbChantiers, nbChantiersEnCours, nbChantiersTermines, nbEnAvanceHeures, nbEnRetardHeures, nbMaterielDansBudget, nbMaterielDepasse, nbObjectifsRespectes, nbTermineEnAvanceHeures, nbTermineEnRetardHeures, nbTermineMaterielDansBudget, nbTermineMaterielDepasse, tauxDepassementHeures, tauxObjectifsRespectes
 DIR | GET /api/stats/conducteurs | — | défaut | montants CT | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
 DIR | GET /api/stats/conducteurs | — | défaut | montants CT-BRANCHE | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
@@ -6022,10 +6028,12 @@ DIR | GET /api/stats/conducteurs/assiduite | — | défaut | éléments .conduct
 DIR | GET /api/stats/fournisseurs | — | défaut | clés . | fournisseurs, period, periodEnd, periodStart
 DIR | GET /api/stats/fournisseurs | — | défaut | clés .fournisseurs[] | id, nbAchats, nom, total
 DIR | GET /api/stats/fournisseurs | — | défaut | éléments .fournisseurs[] | fournisseur
-DIR | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, sansPlanCommercial
+DIR | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+DIR | GET /api/stats/global | — | défaut | clés .periodeCommerciale | avertissements, indicatif, mois, moisDeCommission, period, periodEnd, periodStart
+DIR | GET /api/stats/global | — | défaut | clés .periodeCommerciale.moisDeCommission[] | dernierJour, mois, premierJour, statut
 DIR | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=présent, margeTotal=présent, margePct=présent, commissionCommercialeTotal=présent, commissionTotal=absent
-DIR | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart
-DIR | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
+DIR | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, caTotal, commissionCommercialeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+DIR | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=présent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=présent, commissionTotal=absent
 DIR | GET /api/stats/intervenants | — | défaut | clés . | intervenants, period, periodEnd, periodStart
 DIR | GET /api/stats/intervenants | — | défaut | clés .intervenants[] | cout, heures, id, nom, role
 DIR | GET /api/stats/intervenants | — | défaut | montants fiche-libre | cout=présent
@@ -7544,15 +7552,15 @@ SA | GET /api/reglements | — | défaut | éléments .items[] | client client-a
 SA | GET /api/reglements | — | défaut | éléments .items[].affectations[] | facture facture-at-emise, facture facture-emise
 SA | GET /api/stats/chantiers-repartition | — | défaut | clés . | categories, total
 SA | GET /api/stats/chantiers-repartition | — | défaut | clés .categories[] | count, key, label, pct
-SA | GET /api/stats/commerciaux | — | défaut | clés . | commerciaux, libelleBaremeReduit, period, periodEnd, periodStart
-SA | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | caTotal, chantiers, commissionBareme, commissionReduite, commissionStandard, commissionTotal, email, id, margeReduite, margeStandard, margeTotal, name, nbChantiers, primeAdmin, primeCA, primeMarge, sansPlanCommercial, suiviAdministratif
-SA | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[].chantiers[] | baremeReduit, budgetGlobalVendu, client, commissionEstimee, comptabiliseDansPeriode, dateDebut, dateEncaissement, dateFin, encaisse, id, margeCommerciale, nom, statut, valide
-SA | GET /api/stats/commerciaux | — | défaut | montants AD-COM | chantiers[].margeCommerciale=présent
-SA | GET /api/stats/commerciaux | — | défaut | montants COM | chantiers[].margeCommerciale=présent
+SA | GET /api/stats/commerciaux | — | défaut | clés . | avertissements, commerciaux, indicatif, libelleBaremeReduit, margeVisible, mention, mois, moisDeCommission, period, periodEnd, periodStart, reglages
+SA | GET /api/stats/commerciaux | — | défaut | clés .commerciaux[] | actif, affaires, caTotal, commissionTotal, email, id, margeTotal, name, nbAffaires
+SA | GET /api/stats/commerciaux | — | défaut | clés .moisDeCommission[] | dernierJour, mois, premierJour, statut
+SA | GET /api/stats/commerciaux | — | défaut | clés .reglages | faitGenerateur, jourCoupure
+SA | GET /api/stats/commerciaux | — | défaut | montants AD-COM | margeTotal=présent
+SA | GET /api/stats/commerciaux | — | défaut | montants COM | margeTotal=présent
 SA | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[] | AD-COM, COM
-SA | GET /api/stats/commerciaux | — | défaut | éléments .commerciaux[].chantiers[] | chantier-ad, chantier-com
-SA | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | chantiers[].margeCommerciale=null
-SA | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | chantiers[].margeCommerciale=null
+SA | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants AD-COM | margeTotal=null
+SA | GET /api/stats/commerciaux | — | margeCommercialeActive=non | montants COM | margeTotal=null
 SA | GET /api/stats/conducteurs | — | défaut | clés [] | caTotal, depensesTotal, email, heuresRealiseesTermineTotal, heuresVenduesTermineTotal, id, manqueAGagnerMainOeuvre, margePct, margeTotal, name, nbChantiers, nbChantiersEnCours, nbChantiersTermines, nbEnAvanceHeures, nbEnRetardHeures, nbMaterielDansBudget, nbMaterielDepasse, nbObjectifsRespectes, nbTermineEnAvanceHeures, nbTermineEnRetardHeures, nbTermineMaterielDansBudget, nbTermineMaterielDepasse, tauxDepassementHeures, tauxObjectifsRespectes
 SA | GET /api/stats/conducteurs | — | défaut | montants CT | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
 SA | GET /api/stats/conducteurs | — | défaut | montants CT-BRANCHE | depensesTotal=présent, manqueAGagnerMainOeuvre=présent, caTotal=présent, margeTotal=présent, margePct=présent
@@ -7580,10 +7588,12 @@ SA | GET /api/stats/conducteurs/assiduite | — | défaut | éléments .conducte
 SA | GET /api/stats/fournisseurs | — | défaut | clés . | fournisseurs, period, periodEnd, periodStart
 SA | GET /api/stats/fournisseurs | — | défaut | clés .fournisseurs[] | id, nbAchats, nom, total
 SA | GET /api/stats/fournisseurs | — | défaut | éléments .fournisseurs[] | fournisseur
-SA | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, sansPlanCommercial
+SA | GET /api/stats/global | — | défaut | clés . | achatsTotal, caTotal, commissionCommercialeTotal, margePct, margeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+SA | GET /api/stats/global | — | défaut | clés .periodeCommerciale | avertissements, indicatif, mois, moisDeCommission, period, periodEnd, periodStart
+SA | GET /api/stats/global | — | défaut | clés .periodeCommerciale.moisDeCommission[] | dernierJour, mois, premierJour, statut
 SA | GET /api/stats/global | — | défaut | montants | achatsTotal=présent, caTotal=présent, margeTotal=présent, margePct=présent, commissionCommercialeTotal=présent, commissionTotal=absent
-SA | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart
-SA | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=absent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=absent, commissionTotal=absent
+SA | GET /api/stats/global | — | margeCommercialeActive=non | clés . | achatsTotal, caTotal, commissionCommercialeTotal, nbChantiers, nbEnCours, nbTermines, nbTerminesNonEncaisses, period, periodEnd, periodStart, periodeCommerciale
+SA | GET /api/stats/global | — | margeCommercialeActive=non | montants | achatsTotal=présent, caTotal=présent, margeTotal=absent, margePct=absent, commissionCommercialeTotal=présent, commissionTotal=absent
 SA | GET /api/stats/intervenants | — | défaut | clés . | intervenants, period, periodEnd, periodStart
 SA | GET /api/stats/intervenants | — | défaut | clés .intervenants[] | cout, heures, id, nom, role
 SA | GET /api/stats/intervenants | — | défaut | montants fiche-libre | cout=présent

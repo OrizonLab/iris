@@ -41,7 +41,7 @@ import {
 import { COMPTES_JOUES, COMPTE_SYSTEME_ID, creerComptes } from './matrice-droits/comptes.mjs';
 import { FAMILLES, INEXISTANT, attenteAvantMinuit, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_CLES, ROUTES_SESSION } from './matrice-droits/routes.mjs';
-import { CHAMPS_MASQUES_HORS_MONTANTS, MONTANTS_MASQUES, MONTANTS_MIS_A_ZERO, RENTABILITE_ASSISTANTES_TECHNIQUES, TYPES_MONTANTS, VALEURS_DERIVEES } from './matrice-droits/montants-masques.mjs';
+import { CHAMPS_MASQUES_HORS_MONTANTS, MONTANTS_HORS_JEU, MONTANTS_MASQUES, RENTABILITE_ASSISTANTES_TECHNIQUES, TYPES_MONTANTS, VALEURS_DERIVEES } from './matrice-droits/montants-masques.mjs';
 import {
   ABSENT, NUL, PRESENT, afficherChemin, cheminGenerique, clesDecrites, comparer, creerRegistre, listeDeNoms, listePremierNiveau, nommer,
   objetsAuChemin, parcourir, parentDe, presences, statut, valeurDecrite,
@@ -121,7 +121,7 @@ const VALEURS = {
 //  - margeCommercialeActive : la liste et la fiche des chantiers, et la jumelle /api/v1/chantiers
 //    (chantiers/routes.ts:77 et :166, suivi.ts:139) ; le tableau de bord (statistiques/routes.ts:94) ; les
 //    statistiques des conducteurs (:172 et :187) et la répartition des chantiers (:346, computeChantierMetrics) ; le résultat
-//    commercial (commissions/routes.ts:66, commissions/metier.ts:71) ; les paramètres eux-mêmes ;
+//    commercial (commissions/routes.ts, statistiques/commerciaux.ts : sansMarge, depuis le sous-lot I-3c-2) ; les paramètres eux-mêmes ;
 //  - rentabiliteConducteur, rentabiliteHierarchie, rentabiliteDirecteurs (voitRentabilite) : la liste et la fiche des
 //    chantiers (chantiers/routes.ts:76 et :161), les statistiques des conducteurs (statistiques/routes.ts:184) ; les
 //    paramètres eux-mêmes. La jumelle /api/v1/chantiers lit les paramètres, mais voitRentabilite décide d'une clé par
@@ -738,50 +738,63 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(obtenues, attendues, 'lectures du comptable avec l’accès financier');
     });
 
-    // Cadrage §6 : un montant masqué par une MISE À ZÉRO, et non par null ou absent, échappe aux statuts de la matrice
-    // (un zéro est « présent ») et au test « aucun champ masqué hors de la liste » (un zéro est un nombre). Ces montants
-    // sont listés à part (MONTANTS_MIS_A_ZERO) et observés ici, APRÈS la matrice, qu'ils ne changent pas : deux affaires
-    // du commercial COM, l'une au barème standard, l'autre au barème réduit, ouvertes, clôturées et encaissées par
-    // l'administration, donnent à chaque total une valeur non nulle par défaut, que le réglage remet à zéro. Aucune
-    // valeur n'est écrite ni comparée : seulement « non nul », « zéro », « null » ou « absent ».
-    test('montants mis à zéro par un réglage (MONTANTS_MIS_A_ZERO) : non nuls par défaut pour chaque compte qui les lit, zéro sous le réglage, jamais null ni absent', async () => {
+    // Cadrage §6 : un montant masqué que le jeu de données ne porte pas échappe à la matrice et au test « aucun champ masqué hors
+    // de la liste ». Ces montants sont listés à part (MONTANTS_HORS_JEU) et observés ici, APRÈS la matrice, qu'ils ne changent pas.
+    // Sous-lot I-3c-2 (lot (i) ; cadrage d'I-3c-2 sur #1080, versions 1 et 2) : la marge de chaque affaire de la période des
+    // statistiques des commerciaux, mise à null pour tous quand la société n'affiche pas la marge (sansMarge). Le fait générateur
+    // est réglé à la fin des travaux le temps du test (aucun n'est réglé dans le jeu de données) ; deux affaires du commercial COM,
+    // l'une au barème standard, l'autre au barème réduit, ouvertes et clôturées par l'administration, sont des affaires du mois de
+    // commission de leur clôture. Ce test remplace celui des montants mis à zéro (MONTANTS_MIS_A_ZERO) : l'ancien calcul, retiré par
+    // I-3c-2, comptait la marge zéro sous le réglage ; elle est maintenant null. Aucune valeur n'est écrite ni comparée : seulement
+    // « présent », « null » ou « absent ».
+    test('montants hors du jeu de données (MONTANTS_HORS_JEU) : marge des affaires de la période présente par défaut pour chaque compte qui la lit, null sous le réglage, jamais absente', async () => {
       const id = (famille, nom) => cibleDe(famille, nom).ids.id;
-      const clotures = [];
-      for (const baremeReduit of [false, true]) {
-        const devis = await api(SA, 'POST', '/api/devis', { clientId: id('client', 'client-actif'), objet: `TEST Affaire encaissée de COM${baremeReduit ? ', barème réduit' : ''}`, lignes: [{ designation: 'TEST Ligne de l’affaire encaissée', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 }] }, 201);
-        await api(SA, 'PUT', `/api/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
-        await api(SA, 'POST', `/api/devis/${devis.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
-        const conversion = await api(SA, 'POST', `/api/devis/${devis.id}/convertir`, { cible: 'CHANTIER', responsableId: comptes.CT.id, commercialId: comptes.COM.id, dateDebut: jourSociete(-1) }, 201);
-        const chantierId = conversion.chantier?.id ?? conversion.chantierId ?? conversion.id;
-        assert.ok(chantierId, JSON.stringify(conversion).slice(0, 300));
-        if (baremeReduit) await api(SA, 'PATCH', `/api/chantiers/${chantierId}`, { baremeReduit: true });
-        clotures.push((await api(SA, 'PATCH', `/api/chantiers/${chantierId}/statut`, { statut: 'TERMINE' })).dateFin);
-        await api(SA, 'PATCH', `/api/chantiers/${chantierId}/encaisse`, { encaisse: true });
-      }
-      // Mois de la clôture (jour AAAA-MM-JJ de la première), et non le mois en cours : la lecture ne dépend pas de
-      // l'heure d'exécution.
-      const ref = String(clotures[0]).slice(0, 10);
-      assert.equal(String(clotures[1]).slice(0, 7), ref.slice(0, 7), 'les deux affaires sont clôturées le même mois');
-      const decrire = (valeur, present) => (!present ? ABSENT : valeur === null ? NUL : typeof valeur !== 'number' ? `${typeof valeur}` : valeur === 0 ? 'zéro' : 'non nul');
-      for (const entree of MONTANTS_MIS_A_ZERO) {
-        assert.ok(lecturesSession.includes(entree.route), `${entree.route} : lecture de session de la matrice`);
-        const reglage = CONTEXTES_REGLAGE.find((c) => c.contexte === entree.reglage);
-        assert.ok(reglage, `${entree.reglage} : contexte de réglage connu`);
-        const lire = async (compte) => {
-          const res = await appeler(appli.adresse, 'GET', entree.route.split(' ')[1], { ...authDe(compte), requete: { period: 'month', ref } });
-          assert.equal(res.status, 200, `${compte} : ${res.status} ${JSON.stringify(res.body)?.slice(0, 300)}`);
-          const ligne = res.body.commerciaux.find((c) => c.id === comptes.COM.id);
-          assert.ok(ligne, `${compte} : ligne du commercial COM`);
-          return Object.fromEntries(entree.champs.map((champ) => [champ, decrire(ligne[champ], champ in ligne)]));
-        };
-        const attendu = (statut) => Object.fromEntries(entree.champs.map((champ) => [champ, statut]));
-        for (const compte of entree.voit) assert.deepEqual(await lire(compte), attendu('non nul'), `${compte}, réglages par défaut`);
-        await regler(reglage.route, reglage.corps);
-        try {
-          for (const compte of entree.voit) assert.deepEqual(await lire(compte), attendu('zéro'), `${compte}, ${entree.reglage}`);
-        } finally {
-          await regler(reglage.route, reglage.retour);
+      const reglagesInitiaux = (await api(SA, 'GET', '/api/plans-commerciaux')).reglages;
+      assert.equal(reglagesInitiaux.faitGenerateur, null, 'aucun fait générateur réglé dans le jeu de données');
+      await regler('/api/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
+      try {
+        const clotures = [];
+        const chantiers = [];
+        for (const baremeReduit of [false, true]) {
+          const devis = await api(SA, 'POST', '/api/devis', { clientId: id('client', 'client-actif'), objet: `TEST Affaire close de COM${baremeReduit ? ', barème réduit' : ''}`, lignes: [{ designation: 'TEST Ligne de l’affaire close', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 }] }, 201);
+          await api(SA, 'PUT', `/api/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
+          await api(SA, 'POST', `/api/devis/${devis.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
+          const conversion = await api(SA, 'POST', `/api/devis/${devis.id}/convertir`, { cible: 'CHANTIER', responsableId: comptes.CT.id, commercialId: comptes.COM.id, dateDebut: jourSociete(-1) }, 201);
+          const chantierId = conversion.chantier?.id ?? conversion.chantierId ?? conversion.id;
+          assert.ok(chantierId, JSON.stringify(conversion).slice(0, 300));
+          if (baremeReduit) await api(SA, 'PATCH', `/api/chantiers/${chantierId}`, { baremeReduit: true });
+          clotures.push((await api(SA, 'PATCH', `/api/chantiers/${chantierId}/statut`, { statut: 'TERMINE' })).dateFin);
+          chantiers.push(chantierId);
         }
+        // Mois de la clôture (jour AAAA-MM-JJ de la première), et non le mois en cours : la lecture ne dépend pas de l'heure
+        // d'exécution.
+        const ref = String(clotures[0]).slice(0, 10);
+        assert.equal(String(clotures[1]).slice(0, 7), ref.slice(0, 7), 'les deux affaires sont clôturées le même mois');
+        const decrire = (valeur, present) => (!present ? ABSENT : valeur === null ? NUL : typeof valeur === 'number' ? PRESENT : `${typeof valeur}`);
+        for (const entree of MONTANTS_HORS_JEU) {
+          assert.ok(lecturesSession.includes(entree.route), `${entree.route} : lecture de session de la matrice`);
+          const reglage = CONTEXTES_REGLAGE.find((c) => c.contexte === entree.reglage);
+          assert.ok(reglage, `${entree.reglage} : contexte de réglage connu`);
+          const lire = async (compte) => {
+            const res = await appeler(appli.adresse, 'GET', entree.route.split(' ')[1], { ...authDe(compte), requete: { period: 'month', ref } });
+            assert.equal(res.status, 200, `${compte} : ${res.status} ${JSON.stringify(res.body)?.slice(0, 300)}`);
+            const ligne = res.body.commerciaux.find((c) => c.id === comptes.COM.id);
+            assert.ok(ligne, `${compte} : ligne du commercial COM`);
+            const affaires = ligne.affaires.filter((a) => chantiers.includes(a.chantierId));
+            assert.equal(affaires.length, 2, `${compte} : les deux affaires closes du commercial COM`);
+            return affaires.map((a) => Object.fromEntries(entree.champs.map((champ) => [champ, decrire(a[champ], champ in a)])));
+          };
+          const attendu = (statut) => chantiers.map(() => Object.fromEntries(entree.champs.map((champ) => [champ, statut])));
+          for (const compte of entree.voit) assert.deepEqual(await lire(compte), attendu(PRESENT), `${compte}, réglages par défaut`);
+          await regler(reglage.route, reglage.corps);
+          try {
+            for (const compte of entree.voit) assert.deepEqual(await lire(compte), attendu(NUL), `${compte}, ${entree.reglage}`);
+          } finally {
+            await regler(reglage.route, reglage.retour);
+          }
+        }
+      } finally {
+        await regler('/api/plans-commerciaux/reglages', { faitGenerateur: reglagesInitiaux.faitGenerateur, jourCoupure: reglagesInitiaux.jourCoupure });
       }
     });
 

@@ -175,11 +175,13 @@ export const MONTANTS_MASQUES = [
   // Tableau de bord : le directeur lit les chiffres de l'administration, quel que soit le réglage de la rentabilité (réponse
   // de Nelson du 06-11-2026, « Chantiers seulement »), et non plus ceux d'un compte hors administration.
   M('stats-global', 'achatsTotal', `non commercial, et ${MONTANTS_CHANTIER}`, 'statistiques/routes.ts:83-88', { voit: [...ADMIN, 'CT', 'AT'], masque: ['COM', 'TECH'] }),
-  M('stats-global', 'caTotal', 'administration, et margeCommercialeActive', 'statistiques/routes.ts:94-108', { voit: ADMIN, masque: ['CT', 'AT', 'COM'], reglages: ['margeCommercialeActive=non'] }),
-  M('stats-global', 'margeTotal', 'administration ou commercial, et margeCommercialeActive', 'statistiques/routes.ts:109 et :117', { voit: [...ADMIN, 'COM'], masque: ['CT', 'AT', 'TECH'], reglages: ['margeCommercialeActive=non'] }),
-  M('stats-global', 'margePct', 'administration, et margeCommercialeActive', 'statistiques/routes.ts:110', { voit: ADMIN, masque: ['CT', 'AT', 'COM'], reglages: ['margeCommercialeActive=non'] }),
-  M('stats-global', 'commissionCommercialeTotal', 'administration, et margeCommercialeActive', 'statistiques/routes.ts:111', { voit: ADMIN, masque: ['CT', 'AT', 'COM'], reglages: ['margeCommercialeActive=non'] }),
-  M('stats-global', 'commissionTotal', 'commercial, et margeCommercialeActive', 'statistiques/routes.ts:118', { voit: ['COM'], masque: [...ADMIN, 'CT', 'AT'], reglages: ['margeCommercialeActive=non'] }),
+  // Résultats commerciaux du tableau de bord (sous-lot I-3c-2, lot (i) ; cadrage d'I-3c-2 sur #1080, version 2, M1) : le CA et la
+  // commission ne dépendent plus du réglage de la marge ; seules la marge et sa part en pourcentage suivent margeCommercialeActive.
+  M('stats-global', 'caTotal', 'administration (I-3c-2 : sans condition de margeCommercialeActive, M1)', 'statistiques/routes.ts, GET /api/stats/global, résultats commerciaux', { voit: ADMIN, masque: ['CT', 'AT', 'COM'] }),
+  M('stats-global', 'margeTotal', 'administration ou commercial, et margeCommercialeActive', 'statistiques/routes.ts, GET /api/stats/global, résultats commerciaux', { voit: [...ADMIN, 'COM'], masque: ['CT', 'AT', 'TECH'], reglages: ['margeCommercialeActive=non'] }),
+  M('stats-global', 'margePct', 'administration, et margeCommercialeActive', 'statistiques/routes.ts, GET /api/stats/global, résultats commerciaux', { voit: ADMIN, masque: ['CT', 'AT', 'COM'], reglages: ['margeCommercialeActive=non'] }),
+  M('stats-global', 'commissionCommercialeTotal', 'administration (I-3c-2 : sans condition de margeCommercialeActive, M1)', 'statistiques/routes.ts, GET /api/stats/global, résultats commerciaux', { voit: ADMIN, masque: ['CT', 'AT', 'COM'] }),
+  M('stats-global', 'commissionTotal', 'commercial (I-3c-2 : sans condition de margeCommercialeActive, M1)', 'statistiques/routes.ts, GET /api/stats/global, résultats commerciaux', { voit: ['COM'], masque: [...ADMIN, 'CT', 'AT'] }),
   M('stats-conducteur', 'depensesTotal', 'administration', 'statistiques/routes.ts:226', { voit: ADMIN, masque: ['RESP'] }),
   M('stats-conducteur', 'manqueAGagnerMainOeuvre', 'administration', 'statistiques/routes.ts:227', { voit: ADMIN, masque: ['RESP'] }),
   // Performances : le CA et la marge suivent voitRentabilite seule (statistiques/routes.ts, réponse du 06-11-2026) ; le
@@ -188,8 +190,11 @@ export const MONTANTS_MASQUES = [
   M('stats-conducteur', 'margeTotal', `administration, ou ${MARGE}`, 'statistiques/routes.ts:187-190 et :229', { voit: [...ADMIN, 'RESP'], reglages: ['margeCommercialeActive=non', 'rentabiliteDirecteurs=non', 'rentabiliteHierarchie=non'] }),
   M('stats-conducteur', 'margePct', `administration, ou ${MARGE}`, 'statistiques/routes.ts:230', { voit: [...ADMIN, 'RESP'], reglages: ['margeCommercialeActive=non', 'rentabiliteDirecteurs=non', 'rentabiliteHierarchie=non'] }),
   M('stats-intervenant', 'cout', COUT_MO, 'statistiques/routes.ts:394-398', { voit: ADMIN, masque: ['CT', 'RESP'] }),
-  // Masquée par le seul réglage : un commercial ne lit que sa ligne, l'administration toutes (liste, et non champ).
-  M('stats-commercial', 'chantiers[].margeCommerciale', 'margeCommercialeActive', 'commissions/routes.ts:66 et :95 ; chantiers/suivi.ts:139-141', { voit: [...ADMIN, 'COM'], reglages: ['margeCommercialeActive=non'] }),
+  // Masquée par le seul réglage : un commercial ne lit que sa ligne, l'administration toutes (liste, et non champ). Depuis le
+  // sous-lot I-3c-2, la marge des statistiques des commerciaux est mise à null (sansMarge), et non plus comptée zéro : la marge de
+  // chaque ligne ici ; celle de chaque affaire de la période dans MONTANTS_HORS_JEU, plus bas (le jeu de données n'a aucune
+  // affaire de la période : aucun fait générateur n'y est réglé).
+  M('stats-commercial', 'margeTotal', 'margeCommercialeActive (I-3c-2 : marge mise à null pour tous, CA et commission rendus)', 'statistiques/commerciaux.ts (sansMarge) ; commissions/routes.ts, GET /api/stats/commerciaux', { voit: [...ADMIN, 'COM'], reglages: ['margeCommercialeActive=non'] }),
 ];
 
 // Lot « Assistante technique », PR AT-2b (cadrage v4 : R1 de la v3, C5 (c) et N4 du contrôle de cohérence) : ce que le réglage
@@ -217,6 +222,9 @@ export const RENTABILITE_ASSISTANTES_TECHNIQUES = {
 export const CHAMPS_MASQUES_HORS_MONTANTS = {
   'GET /api/stats/global . nbTerminesNonEncaisses': 'compteur de chantiers, réservé à l’administration (statistiques/routes.ts:77-81)',
   'GET /api/stats/global . heuresTotal': 'heures, et non montant : ni l’administration ni le commercial ne le reçoivent (statistiques/routes.ts:89-92)',
+  // Sous-lot I-3c-2 (lot (i)) : la période en mois de commission des résultats commerciaux, rendue avec eux à l'administration et
+  // au commercial seuls ; elle porte des clés de mois, des jours, des statuts et des avertissements, aucun montant.
+  'GET /api/stats/global . periodeCommerciale': 'période en mois de commission des résultats commerciaux (clé, bornes, statut de chaque mois, mention indicative, avertissements), et non montant : rendue avec ces résultats à l’administration et au commercial seuls (statistiques/routes.ts, GET /api/stats/global ; sous-lot I-3c-2)',
   // Lot I-1a (plans commerciaux, #1080) : « mon plan » est une réponse propre au demandeur, et non un objet commun lu par
   // plusieurs comptes. Le code ne retire ni ne met à null aucun champ selon le type de compte : l'attribution et la version en
   // vigueur sont celles du commercial qui lit, nulles quand aucun plan ne lui est attribué ce jour. Le jeu de données n'attribue
@@ -227,20 +235,23 @@ export const CHAMPS_MASQUES_HORS_MONTANTS = {
   'GET /api/plans-commerciaux/mon-plan . version': 'réponse propre au demandeur : la version en vigueur de son propre plan, nulle sans plan attribué ce jour (COM dans le jeu de données), aucun masquage selon le type de compte (plansCommerciaux/routes.ts, GET /api/plans-commerciaux/mon-plan)',
 };
 
-// Montants masqués par une MISE À ZÉRO, et non par null ou absent, selon un réglage : un zéro est un nombre
-// « présent », que ni le statut de la matrice ni le test « aucun champ masqué hors de la liste » ne distinguent d'une
-// valeur visible. Ils sont observés par le test « montants mis à zéro » de matrice-droits-donnees.test.mjs : non nuls
-// par défaut pour chaque compte de `voit`, zéro sous le réglage, jamais null ni absent. Résultat commercial : la marge
-// de chaque chantier est nulle quand la marge commerciale est coupée (chantiers/suivi.ts:139-141), et chaque total du
-// commercial la compte pour zéro (commissions/metier.ts:78-79 et :93-96). Les commissions et primes du même résultat
-// (commissionBareme, commissionStandard, commissionReduite, primeCA, primeMarge, primeAdmin, commissionTotal, et
-// chantiers[].commissionEstimee) suivent la même marge, mais valent zéro avec ou sans le réglage tant qu'aucun plan
-// commercial n'existe (commissions/metier.ts:46-52, décision du 17-10-2026) : rien à observer aujourd'hui.
-export const MONTANTS_MIS_A_ZERO = [
+// Montants masqués selon un réglage que le jeu de données ne porte pas : ils ne peuvent être observés ni par la matrice ni par le
+// test « aucun champ masqué hors de la liste ». Ils sont observés par le test « montants hors du jeu de données » de
+// matrice-droits-donnees.test.mjs (présents par défaut pour chaque compte de `voit`, null sous le réglage), et par celui de
+// matrice-droits-individuels.test.mjs (aucun droit individuel ne les rend présents sous le réglage), APRÈS les comparaisons aux
+// références, qu'ils ne changent pas.
+// Sous-lot I-3c-2 (lot (i) ; cadrage d'I-3c-2 sur #1080, versions 1 et 2 ; réponse de Nelson du 29-12-2026, « Ceux des affaires du
+// mois ») : la marge de chaque affaire de la période (GET /api/stats/commerciaux, commerciaux[].affaires[]) est mise à null pour
+// tous quand la société n'affiche pas la marge commerciale (sansMarge). Le jeu de données n'a aucune affaire de la période : aucun
+// fait générateur n'y est réglé, et le régler changerait les lignes des routes des commissions des autres fichiers de la matrice.
+// Les deux tests le règlent (fin des travaux), clôturent deux affaires du commercial COM, puis le remettent à vide.
+// Ce tableau remplace MONTANTS_MIS_A_ZERO : la marge des statistiques des commerciaux n'est plus comptée zéro sous le réglage
+// (ancien calcul, commissions/metier.ts, retiré par I-3c-2), elle est mise à null, comme celle de chaque ligne (MONTANTS_MASQUES).
+export const MONTANTS_HORS_JEU = [
   {
-    route: 'GET /api/stats/commerciaux', element: 'ligne du commercial COM (commerciaux[])', champs: ['margeTotal', 'margeStandard', 'margeReduite'],
-    regle: 'margeCommercialeActive : la marge de chaque chantier est nulle et comptée zéro dans les totaux du commercial',
-    source: 'commissions/metier.ts:78-79 et :93-96 ; commissions/routes.ts:47-54', voit: ['SA', 'AD', 'AD-COM', 'DIR', 'COM'], reglage: 'margeCommercialeActive=non',
+    route: 'GET /api/stats/commerciaux', element: 'affaires de la période du commercial COM (commerciaux[].affaires[])', champs: ['marge'],
+    regle: 'margeCommercialeActive : marge de chaque affaire mise à null pour tous, chiffre d’affaires rendu',
+    source: 'statistiques/commerciaux.ts (sansMarge) ; commissions/routes.ts, GET /api/stats/commerciaux', voit: ['SA', 'AD', 'AD-COM', 'DIR', 'COM'], reglage: 'margeCommercialeActive=non',
   },
 ];
 

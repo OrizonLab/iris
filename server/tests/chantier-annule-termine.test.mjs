@@ -24,9 +24,10 @@
 // journal de la fiche chantier ; ici, l'entrée de l'annulation qui passe dans la course réelle contre l'encaissement. Un
 // refus d'annulation n'y écrit toujours rien. Le contenu des entrées est prouvé par journal-annulation-chantier.test.mjs.
 //
-// Ces règles touchent un montant (cadrage, « Ordre ») : le CA et la marge validés d'un commercial exigent un chantier
-// terminé et encaissé (commissions/metier.ts) ; la fiche (dates, barème réduit, budgets) et le commercial d'un chantier
-// terminé les déplacent. Chaque refus est donc prouvé sans aucune écriture : empreinte de toute la base (chaque table du
+// Ces règles touchent un montant (cadrage, « Ordre ») : la fiche (dates, barème réduit, budgets) et le commercial d'un
+// chantier terminé portent le CA, la marge et la commission de son commercial (calcul des plans commerciaux,
+// commissions/affaires.ts et calcul.ts : depuis le sous-lot I-3c-2, statistiques comprises, l'encaissement n'y compte plus).
+// Écrit quand l'ancien calcul (commissions/metier.ts, retiré) exigeait un chantier terminé et encaissé. Chaque refus est donc prouvé sans aucune écriture : empreinte de toute la base (chaque table du
 // schéma public, contenu compris) et journal des saisies du chantier (JournalSaisieChantier) relus après l'appel.
 //
 // Fichier propre au correctif, avec sa base jetable : `node --test` exécute les fichiers en parallèle, et api.test.mjs,
@@ -603,8 +604,9 @@ if (!TEST_DATABASE_URL) {
 
     // Note N2 du contrôle de cohérence de #440 : « À garder : un corps « dateFin seul » et un corps « baremeReduit seul »
     // sur chantier-termine, pour qu'un futur filtrage par champ ne rouvre pas ces deux montants » : `dateFin` fixe le mois
-    // de la commission (commissions/metier.ts), `baremeReduit` choisit son barème. Un chantier terminé ET encaissé, seul
-    // état qui porte un CA validé, puis un chantier terminé non encaissé. Écarte un refus limité aux budgets.
+    // de la commission d'un chantier terminé sans première clôture (fait « fin des travaux », commissions/affaires.ts,
+    // jourClotureCalcul), `baremeReduit` choisit son barème (commissions/calcul.ts). Un chantier terminé et encaissé (seul
+    // état qui portait un CA validé dans l'ancien calcul, commissions/metier.ts, retiré), puis un chantier terminé non encaissé. Écarte un refus limité aux budgets.
     test('chantier terminé, encaissé ou non : « date de fin seule » et « barème réduit seul » refusés au titulaire (403), sans écriture : ni le mois ni le barème de la commission ne bougent', async () => {
       for (const encaisse of [true, false]) {
         const chantier = await creerTermine({ encaisse, dateEncaissement: encaisse ? new Date('2026-10-16T10:00:00.000Z') : null });
@@ -854,7 +856,8 @@ if (!TEST_DATABASE_URL) {
       assert.ok(relu.dateFin);
     });
 
-    // Mois du CA et de la marge validés (commissions/metier.ts, dateClotureChantier) : la clôture date le chantier du jour
+    // Mois du CA et de la marge (date de fin, repli du fait « fin des travaux » sans première clôture, commissions/affaires.ts,
+    // jourClotureCalcul ; autrefois commissions/metier.ts, dateClotureChantier, retiré) : la clôture date le chantier du jour
     // de la société, « si elle n'a pas déjà été saisie à la main » (PATCH /api/chantiers/:id/statut). Le correctif relit
     // cette date sous le verrou de la ligne, avec le statut : une date de fin saisie avant la clôture, ou pendant son
     // attente (fiche modifiée par le titulaire ou l'administration), est gardée. Écarte une clôture qui écrase toujours
@@ -1050,7 +1053,7 @@ if (!TEST_DATABASE_URL) {
     });
 
     // #451 : quand le titulaire change pendant l'attente, le droit de clôturer, donc de poser la date de fin (mois du CA
-    // validé, commissions/metier.ts), est refait « avec le rôle du nouveau titulaire » (corps de la PR #453). Le
+    // et de la commission, commissions/affaires.ts), est refait « avec le rôle du nouveau titulaire » (corps de la PR #453). Le
     // responsable de la branche d'un technicien clôture l'affaire confiée pendant l'attente à un autre technicien de sa
     // branche (200, date de fin posée), mais plus celle confiée à un conducteur de sa branche, que seul ce conducteur
     // clôture (404, sans écriture ni journal). Écarte un droit refait sans les tiers hors directeur (mutant B3 de l'audit

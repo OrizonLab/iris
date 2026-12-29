@@ -65,7 +65,6 @@ import { enregistrerRoutesReglements } from './src/domaines/reglements/routes';
 import { enregistrerRoutesComptabilite } from './src/domaines/comptabilite/routes';
 import { weekBoundsFrom, periodBounds } from './src/domaines/statistiques/metier';
 import { enregistrerRoutesStatistiques } from './src/domaines/statistiques/routes';
-import { commissionBaremeProgressif } from './src/domaines/commissions/metier';
 import { enregistrerRoutesCommissions } from './src/domaines/commissions/routes';
 import { enregistrerRoutesCalculCommissions } from './src/domaines/commissions/calculRoutes';
 import { enregistrerRoutesArretesCommissions } from './src/domaines/commissions/arreteRoutes';
@@ -275,7 +274,6 @@ export {
   catalogueFamily,
   apiKeyHash,
   secretIdentique,
-  commissionBaremeProgressif,
   computeChantierMetrics,
   voitRentabilite,
   decimalToNumber,
