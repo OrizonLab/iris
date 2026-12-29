@@ -770,69 +770,14 @@ if (!TEST_DATABASE_URL) {
   });
 
   // Chaque scénario possède son commercial et son chantier : les autres coûts du harnais ne
-  // peuvent pas masquer une régression financière. Le barème global réglé à 10 % ne produit
-  // aucune commission : sans plan commercial, il n'y en a pas (décision du 17-10-2026).
-  // Lot P0 (décision de Nelson du 21-10-2026) : les barèmes et les primes d'une société, insérés par
-  // la migration 20260904210000, sont vidés ; une valeur déjà saisie par un super administrateur reste.
-  describe('Lot P0 : règles de rémunération sans valeurs de société', () => {
-    const MIGRATION = readFileSync(new URL('../prisma/migrations/20261021090000_remuneration_sans_valeurs_societe/migration.sql', import.meta.url), 'utf8');
-    const INSEREES = {
-      baremeStandard: [{ plafond: 20000, taux: 16 }, { plafond: 30000, taux: 20 }, { plafond: null, taux: 25 }],
-      baremeReduit: [{ plafond: 20000, taux: 8 }, { plafond: 30000, taux: 10 }, { plafond: null, taux: 12.5 }],
-      objectifCaMensuel: 70000, primeObjectifCa: 450, objectifMargeMensuel: 17000, primeObjectifMarge: 450, primeSuiviAdministratif: 250,
-    };
-    const lire = async (client) => {
-      const ligne = await client.parametresRemuneration.findUniqueOrThrow({ where: { id: 'singleton' } });
-      return {
-        baremeStandard: ligne.baremeStandard, baremeReduit: ligne.baremeReduit, libelleBaremeReduit: ligne.libelleBaremeReduit,
-        objectifCaMensuel: Number(ligne.objectifCaMensuel), primeObjectifCa: Number(ligne.primeObjectifCa),
-        objectifMargeMensuel: Number(ligne.objectifMargeMensuel), primeObjectifMarge: Number(ligne.primeObjectifMarge),
-        primeSuiviAdministratif: Number(ligne.primeSuiviAdministratif),
-      };
-    };
-
-    test('la base migrée ne garde aucune des valeurs insérées', async () => {
-      const ligne = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
-      assert.ok(ligne, 'la migration 20260904210000 insère toujours la ligne singleton');
-      const actuelles = await lire(prisma);
-      for (const [champ, valeur] of Object.entries(INSEREES)) assert.notDeepEqual(actuelles[champ], valeur, champ);
-    });
-
-    test('la migration vide chaque valeur insérée et garde une valeur déjà saisie', async () => {
-      const avant = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
-      const ANNULATION = new Error('annulation volontaire du test');
-      await assert.rejects(prisma.$transaction(async (tx) => {
-        const donnees = { ...INSEREES, libelleBaremeReduit: 'TEST Libellé conservé' };
-        await tx.parametresRemuneration.upsert({ where: { id: 'singleton' }, update: donnees, create: { id: 'singleton', ...donnees } });
-        assert.equal(await tx.$executeRawUnsafe(MIGRATION), 1);
-        assert.deepEqual(await lire(tx), {
-          baremeStandard: [], baremeReduit: [], libelleBaremeReduit: 'TEST Libellé conservé',
-          objectifCaMensuel: 0, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
-        });
-        // Une valeur saisie depuis, colonne par colonne, au-dessus puis au-dessous de la valeur
-        // insérée : elle reste ; chaque autre colonne, restée identique à l'insertion, est vidée.
-        const VIDE = { baremeStandard: [], baremeReduit: [], objectifCaMensuel: 0, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0 };
-        const SAISIES = [
-          ['baremeStandard', [{ plafond: null, taux: 10 }]], ['baremeReduit', [{ plafond: 50000, taux: 5 }, { plafond: null, taux: 7 }]],
-          ['objectifCaMensuel', 80000], ['objectifCaMensuel', 60000], ['primeObjectifCa', 600], ['primeObjectifCa', 99],
-          ['objectifMargeMensuel', 18000], ['objectifMargeMensuel', 16000], ['primeObjectifMarge', 600], ['primeObjectifMarge', 300],
-          ['primeSuiviAdministratif', 300], ['primeSuiviAdministratif', 100],
-        ];
-        for (const [champ, valeur] of SAISIES) {
-          await tx.parametresRemuneration.update({ where: { id: 'singleton' }, data: { ...INSEREES, [champ]: valeur } });
-          assert.equal(await tx.$executeRawUnsafe(MIGRATION), 1, `${champ} = ${JSON.stringify(valeur)}`);
-          const { libelleBaremeReduit, ...apres } = await lire(tx);
-          assert.equal(libelleBaremeReduit, 'TEST Libellé conservé');
-          assert.deepEqual(apres, { ...VIDE, [champ]: valeur }, `${champ} = ${JSON.stringify(valeur)}`);
-        }
-        // Rejouée sur des valeurs déjà vidées ou saisies, elle ne touche plus rien.
-        assert.equal(await tx.$executeRawUnsafe(MIGRATION), 0);
-        throw ANNULATION;
-      }), (erreur) => erreur === ANNULATION);
-      // La transaction annulée laisse la ligne telle qu'elle était.
-      assert.deepEqual(await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } }), avant);
-    });
-  });
+  // peuvent pas masquer une régression financière. Un ancien barème global envoyé à 10 % est ignoré (lot (i), retrait des
+  // anciennes règles générales de rémunération, migration 20261229080000) et ne produit aucune commission : sans plan
+  // commercial, il n'y en a pas (décision du 17-10-2026).
+  // Lot P0 (décision de Nelson du 21-10-2026) : ses deux tests (valeurs de société de la migration 20260904210000 vidées par
+  // la migration 20261021090000) rejouaient cette migration sur la base courante ; les colonnes qu'elle vidait sont retirées
+  // par la migration 20261229080000 (lot (i), M8 du cadrage d'I-2). Ils sont remplacés par
+  // retrait-regles-generales-migration.test.mjs (colonnes retirées, libellé et réglages des commissions conservés, rien
+  // d'autre réécrit) et par le bloc « Lot (i), retrait des anciennes règles générales de rémunération », à la fin de ce fichier.
 
   describe('Archivage Travaux : coûts, marge, et aucune commission sans plan commercial', () => {
     for (const scenario of [
@@ -855,12 +800,13 @@ if (!TEST_DATABASE_URL) {
           assert.equal(fait.status, 200, JSON.stringify(fait.body));
           const activation = await request(app).put('/api/parametres').set(auth).send({ margeCommercialeActive: true });
           assert.equal(activation.status, 200);
+          // Ancien barème global envoyé : ignoré (lot (i), migration 20261229080000), seul le libellé est enregistré et rendu.
           const bareme = await request(app).put('/api/parametres/remuneration').set(auth).send({
             baremeStandard: [{ plafond: null, taux: 10 }], baremeReduit: [], libelleBaremeReduit: 'Réduit',
             objectifCaMensuel: 0, primeObjectifCa: 0, objectifMargeMensuel: 0,
             primeObjectifMarge: 0, primeSuiviAdministratif: 0,
           });
-          assert.equal(bareme.status, 200);
+          assert.deepEqual([bareme.status, bareme.body], [200, { libelleBaremeReduit: 'Réduit' }]);
           const commercial = await prisma.user.create({ data: {
             email: `finances.archive.${scenario.nom}@iris.test`, name: `TEST Commercial ${scenario.nom}`, role: 'COMMERCIAL',
           } });
@@ -950,11 +896,7 @@ if (!TEST_DATABASE_URL) {
         } finally {
           if (ancienParametres) await prisma.parametres.update({ where: { id: 'singleton' }, data: { margeCommercialeActive: ancienParametres.margeCommercialeActive } });
           if (anciennesRegles) await prisma.parametresRemuneration.update({ where: { id: 'singleton' }, data: {
-            baremeStandard: anciennesRegles.baremeStandard, baremeReduit: anciennesRegles.baremeReduit,
             libelleBaremeReduit: anciennesRegles.libelleBaremeReduit,
-            objectifCaMensuel: anciennesRegles.objectifCaMensuel, primeObjectifCa: anciennesRegles.primeObjectifCa,
-            objectifMargeMensuel: anciennesRegles.objectifMargeMensuel, primeObjectifMarge: anciennesRegles.primeObjectifMarge,
-            primeSuiviAdministratif: anciennesRegles.primeSuiviAdministratif,
             commissionFaitGenerateur: anciennesRegles.commissionFaitGenerateur, commissionJourCoupure: anciennesRegles.commissionJourCoupure,
           } });
         }
@@ -964,13 +906,14 @@ if (!TEST_DATABASE_URL) {
 
   // Décision de Nelson du 17-10-2026 : sans plan commercial, un commercial ne touche aucune
   // commission ni prime, jusqu'à l'attribution d'un plan à date. Aucun plan n'existe encore :
-  // le barème global, les objectifs et la prime de suivi administratif, même réglés et
-  // atteints, ne produisent rien, ni pour l'administrateur ni pour le commercial.
+  // un ancien barème global, des objectifs et une prime de suivi administratif envoyés à l'ancienne route (ignorés depuis le
+  // retrait des anciennes règles générales, lot (i), migration 20261229080000), même atteints, et le suivi administratif
+  // validé ne produisent rien, ni pour l'administrateur ni pour le commercial.
   // Sous-lot I-3c-2 (cadrage v2, réponse de Nelson du 29-12-2026, option (A) « Ceux des affaires du mois ») : les statistiques
   // lisent les affaires du mois de commission de leur fait générateur (fin des travaux : première clôture), sans encaissement ;
   // la commission d'un mois ouvert est celle du calcul des plans, nulle sans plan ; les champs de l'ancien calcul (marges
   // standard et réduite, primes, suivi, sansPlanCommercial, chantiers) sont retirés.
-  test('sans plan commercial : ni commission ni prime, malgré un barème, des objectifs atteints et un suivi administratif validé', async () => {
+  test('sans plan commercial : ni commission ni prime, malgré un ancien barème et des objectifs envoyés (ignorés) et un suivi administratif validé', async () => {
     const login = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
     assert.equal(login.status, 200);
     const auth = { Authorization: `Bearer ${login.body.token}` };
@@ -985,7 +928,7 @@ if (!TEST_DATABASE_URL) {
         objectifCaMensuel: 500, primeObjectifCa: 100, objectifMargeMensuel: 100,
         primeObjectifMarge: 50, primeSuiviAdministratif: 30,
       });
-      assert.equal(regles.status, 200, JSON.stringify(regles.body));
+      assert.deepEqual([regles.status, regles.body], [200, { libelleBaremeReduit: 'Réduit sans plan' }], 'seul le libellé est enregistré et rendu');
       const fait = await request(app).put('/api/plans-commerciaux/reglages').set(auth).send({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
       assert.equal(fait.status, 200, JSON.stringify(fait.body));
       // Adresse fixe, purgée par le nettoyage du harnais avec ses chantiers « TEST ».
@@ -1047,11 +990,7 @@ if (!TEST_DATABASE_URL) {
     } finally {
       if (ancienParametres) await prisma.parametres.update({ where: { id: 'singleton' }, data: { margeCommercialeActive: ancienParametres.margeCommercialeActive } });
       if (anciennesRegles) await prisma.parametresRemuneration.update({ where: { id: 'singleton' }, data: {
-        baremeStandard: anciennesRegles.baremeStandard, baremeReduit: anciennesRegles.baremeReduit,
         libelleBaremeReduit: anciennesRegles.libelleBaremeReduit,
-        objectifCaMensuel: anciennesRegles.objectifCaMensuel, primeObjectifCa: anciennesRegles.primeObjectifCa,
-        objectifMargeMensuel: anciennesRegles.objectifMargeMensuel, primeObjectifMarge: anciennesRegles.primeObjectifMarge,
-        primeSuiviAdministratif: anciennesRegles.primeSuiviAdministratif,
         commissionFaitGenerateur: anciennesRegles.commissionFaitGenerateur, commissionJourCoupure: anciennesRegles.commissionJourCoupure,
       } });
       if (commercial) {
@@ -16126,10 +16065,15 @@ if (!TEST_DATABASE_URL) {
         const module = await derniere('MODULES');
         assert.deepEqual([module.avant, module.apres], [{ planningActif: parametres.planningActif }, { planningActif: !parametres.planningActif }]);
 
-        const prime = Number(remuneration.primeSuiviAdministratif) + 7;
-        const majRemuneration = await request(app).put('/api/parametres/remuneration').set(superAuth).send({ ...remuneration, primeSuiviAdministratif: prime });
-        assert.equal(majRemuneration.status, 200, JSON.stringify(majRemuneration.body));
-        assert.deepEqual((await derniere('REMUNERATION')).apres, { primeSuiviAdministratif: prime });
+        // Seul le libellé du barème réduit reste réglé par cette route (lot (i), retrait des anciennes règles générales,
+        // migration 20261229080000) : l'entrée porte le libellé d'avant et le nouveau, et rien sans changement.
+        const libelle = `TEST Journal libellé ${suffixe}`.slice(0, 80);
+        const majRemuneration = await request(app).put('/api/parametres/remuneration').set(superAuth).send({ libelleBaremeReduit: libelle });
+        assert.deepEqual([majRemuneration.status, majRemuneration.body], [200, { libelleBaremeReduit: libelle }]);
+        const entreeRemuneration = await derniere('REMUNERATION');
+        assert.deepEqual([entreeRemuneration.avant, entreeRemuneration.apres], [{ libelleBaremeReduit: remuneration.libelleBaremeReduit }, { libelleBaremeReduit: libelle }]);
+        assert.equal((await request(app).put('/api/parametres/remuneration').set(superAuth).send({ libelleBaremeReduit: libelle })).status, 200);
+        assert.equal((await derniere('REMUNERATION')).id, entreeRemuneration.id, 'aucune entrée sans changement');
 
         const telephone = `01 02 03 ${String(suffixe).slice(-4, -2)} ${String(suffixe).slice(-2)}`;
         assert.equal((await request(app).put('/api/company').set(superAuth).send({ telephone })).status, 200);
@@ -35782,9 +35726,12 @@ if (!TEST_DATABASE_URL) {
     // T1 : « aucun renvoi de error.message sur un 500 ». Avant le lot, PUT /api/parametres/remuneration triait, comme PUT /api/company,
     // les refus de saisie sur des mots du message de l'exception (« Barème », « montant », « libellé ») et renvoyait ce message brut :
     // en 500 pour une erreur de la base (texte de Prisma, chemin du serveur et lignes de son code), et même en 400 si ce texte
-    // contenait l'un de ces mots. Depuis le lot, seuls les refus de saisie typés (SaisieRemunerationInvalide, levée par validerBareme et
-    // montantPositif, mêmes messages) et le libellé contrôlé avant répondent 400 avec leur message ; toute autre erreur répond 500
-    // « Modification des réglages de rémunération impossible. ». Échec provoqué par un déclencheur posé le temps de l'appel sur la ligne
+    // contenait l'un de ces mots. Depuis le lot, seul le refus de saisie du libellé, contrôlé avant l'écriture, répond 400 avec son
+    // message ; toute autre erreur répond 500 « Modification des réglages de rémunération impossible. ». Depuis le retrait des
+    // anciennes règles générales (lot (i), migration 20261229080000), la route ne lit plus barèmes, objectifs ni primes : leurs
+    // refus (validerBareme, montantPositif) sont éprouvés sur les versions des plans commerciaux (plans-commerciaux.test.mjs,
+    // saisies-decimales.test.mjs), et ces champs, envoyés ici, sont ignorés (bloc « Lot (i), retrait des anciennes règles générales
+    // de rémunération », à la fin de ce fichier). Échec provoqué par un déclencheur posé le temps de l'appel sur la ligne
     // des règles de rémunération, pour les deux seules valeurs du test : un message neutre, puis un message qui porte les trois mots
     // du tri d'avant le lot. Lectures écartées, chacune distincte : message brut renvoyé en 500 (code d'avant le lot, premier appel) ;
     // tri sur les mots du message (400 et le texte de Prisma, second appel) ; tout échec rendu en 500 générique (les refus de saisie
@@ -35795,18 +35742,13 @@ if (!TEST_DATABASE_URL) {
       assert.equal(regles.status, 200, JSON.stringify(regles.body));
       const corps = regles.body;
       // Refus de saisie, au message exact, rien d'écrit ; l'administrateur, qui n'est pas super administrateur, est refusé avant (403).
+      // Les refus des barèmes et des montants de cette liste (barème qui n'est pas un tableau, taux hors de [0, 100], plafonds non
+      // croissants, deux tranches sans plafond, plus de 20 tranches, montant à trois décimales ou non numérique) sont passés aux
+      // versions des plans (« 20 tranches au maximum » : plans-commerciaux.test.mjs, création refusée).
       for (const [quoi, envoye, message] of [
         ['libellé vide', { ...corps, libelleBaremeReduit: '' }, 'Le libellé du barème réduit est obligatoire (80 caractères au plus).'],
-        ['barème qui n’est pas un tableau', { ...corps, baremeStandard: 'rien' }, 'Barème standard : un tableau de tranches est attendu.'],
-        ['taux d’une tranche hors de [0, 100]', { ...corps, baremeReduit: [{ plafond: null, taux: 150 }] }, 'Barème réduit, tranche 1 : le taux doit être compris entre 0 et 100, deux décimales au plus.'],
-        ['plafonds non croissants', { ...corps, baremeStandard: [{ plafond: 30000, taux: 10 }, { plafond: 20000, taux: 20 }] }, 'Barème standard : les plafonds doivent être strictement croissants.'],
-        ['deux tranches sans plafond', { ...corps, baremeReduit: [{ plafond: null, taux: 10 }, { plafond: null, taux: 20 }] }, 'Barème réduit : une seule tranche peut être sans plafond, et ce doit être la dernière.'],
-        // Audit des montants de #739 : le refus « 20 tranches au maximum » (validerBareme) n'était éprouvé nulle part. 21 tranches aux
-        // plafonds croissants, la dernière sans plafond : seule la limite du nombre de tranches refuse (400, message exact, rien d'écrit).
-        // Lecture écartée : refus resté une erreur ordinaire, qui répondrait 500 « Modification des réglages de rémunération impossible. ».
-        ['plus de 20 tranches', { ...corps, baremeStandard: Array.from({ length: 21 }, (_, i) => ({ plafond: i === 20 ? null : (i + 1) * 1000, taux: 10 })) }, 'Barème standard : 20 tranches au maximum.'],
-        ['montant à trois décimales', { ...corps, objectifCaMensuel: '12,345' }, 'Objectif de CA mensuel : montant invalide.'],
-        ['montant non numérique', { ...corps, primeObjectifMarge: 'abc' }, "Prime d'objectif de marge : montant invalide."],
+        ['libellé en blancs', { ...corps, libelleBaremeReduit: '   ' }, 'Le libellé du barème réduit est obligatoire (80 caractères au plus).'],
+        ['libellé de 81 caractères', { ...corps, libelleBaremeReduit: `TEST ${'x'.repeat(76)}` }, 'Le libellé du barème réduit est obligatoire (80 caractères au plus).'],
       ]) attendu(await sansEcriture(quoi, () => request(app).put('/api/parametres/remuneration').set(sa).send(envoye), TABLES), 400, { error: message }, quoi);
       attendu(await sansEcriture('administrateur', () => request(app).put('/api/parametres/remuneration').set(auth('AD')).send(corps), TABLES), 403, { error: 'Accès réservé au super administrateur' }, 'administrateur');
       const libelleNeutre = `TEST Lot 5 neutre ${suffixe}`.slice(0, 80);
@@ -36824,6 +36766,246 @@ if (!TEST_DATABASE_URL) {
       }
       assert.deepEqual(await prisma.parametres.findUniqueOrThrow({ where: { id: 'singleton' } }), avant, 'durée inchangée');
       assert.equal(await prisma.journalAdministration.count({ where: { type: 'CONSERVATION_JOURNAL', createdAt: { gte: debut } } }), 0, 'aucune entrée écrite');
+    });
+  });
+
+  // Lot (i), retrait en base des anciennes règles générales de rémunération (M8 du cadrage d'I-2, version 2, sur #1080 ; annoncé
+  // à l'écran par le sous-lot I-3d, #1118 ; migration 20261229080000_retrait_regles_generales_remuneration). Barèmes, objectifs et
+  // primes de ParametresRemuneration, sans effet sur un montant depuis la décision du 17-10-2026, sont retirés de la base : ils se
+  // règlent par plan commercial (VersionPlanCommercial). Règles prouvées ici, par des requêtes HTTP réelles :
+  //  - colonnes : les sept colonnes retirées n'existent plus ; restent le libellé du barème réduit, le fait générateur, le jour de
+  //    coupure et le commercial obligatoire pour signer (information_schema.columns) ;
+  //  - GET /api/parametres/remuneration (requireAdmin) ne rend que { libelleBaremeReduit } ;
+  //  - PUT (requireSuperAdmin) n'enregistre que le libellé (obligatoire, 80 caractères au plus, 400 sinon) ; un ancien champ
+  //    envoyé (barème, objectif, prime), même invalide, est ignoré, sans erreur ni écriture (choix par défaut, à confirmer :
+  //    « le plus simple ») ; journal REMUNERATION (domaine REGLAGES) sur le seul libellé ; un enregistrement à l'identique
+  //    n'écrit aucune entrée ;
+  //  - droits : SA, AD, AD-COM et DIR lisent, SA seul modifie ; 403 aux autres types de compte, 401 sans session, jeton invalide
+  //    ou clé d'intégration (route de session, fermée aux clés : matrice-droits/entrees.txt et cles.txt).
+  // La ligne absente (libellé par défaut, ligne recréée avec ses valeurs par défaut par les plans) est éprouvée sur sa propre
+  // base par plans-commerciaux.test.mjs ; la migration elle-même par retrait-regles-generales-migration.test.mjs.
+  // Lectures écartées, chacune par un attendu distinct : une ancienne clé encore rendue (GET, ou la réponse du PUT) ; un ancien
+  // champ invalide refusé en 400 (comportement d'avant le lot, validerBareme et montantPositif) ; un ancien champ valide écrit
+  // quelque part (plan commercial, version, réglages) ou journalisé ; une entrée écrite sans changement ; le libellé non nettoyé
+  // de ses espaces de bord ; un droit élargi à l'administrateur pour l'écriture, ou à un compte hors administration pour la lecture.
+  describe('Lot (i), retrait des anciennes règles générales de rémunération (M8 du cadrage d’I-2, migration 20261229080000) : colonnes retirées, GET ne rend que le libellé du barème réduit, PUT n’enregistre et ne journalise que lui et ignore tout ancien champ, droits inchangés', () => {
+    const suffixe = `${Date.now()}-${randomInt(1_000_000)}`;
+    const PREFIXE = 'retrait-regles.';
+    const email = (cle) => `${PREFIXE}${cle}.${suffixe}@iris.test`;
+    const COLONNES_RETIREES = ['baremeStandard', 'baremeReduit', 'objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif'];
+    const REFUS_LIBELLE = 'Le libellé du barème réduit est obligatoire (80 caractères au plus).';
+    const REFUS_ADMINISTRATEURS = 'Accès réservé aux administrateurs';
+    const REFUS_SUPERADMIN = 'Accès réservé au super administrateur';
+    // Anciens champs, valides : un barème à 50 % et des montants non nuls, qu'une écriture, même partielle, ferait voir.
+    const ANCIENS_VALIDES = {
+      baremeStandard: [{ plafond: 1000, taux: 50 }, { plafond: null, taux: 60 }], baremeReduit: [{ plafond: null, taux: 25 }],
+      objectifCaMensuel: '1250,50', primeObjectifCa: 450, objectifMargeMensuel: 17000, primeObjectifMarge: '0,01', primeSuiviAdministratif: 250,
+    };
+    // Anciens champs, invalides selon les anciennes règles (validerBareme, montantPositif) : refusés en 400 avant le lot.
+    const ANCIENS_INVALIDES = {
+      baremeStandard: 'rien', baremeReduit: [{ plafond: null, taux: 150 }, { plafond: null, taux: 20 }],
+      objectifCaMensuel: '1e3', primeObjectifCa: '12,345', objectifMargeMensuel: '12345678901', primeObjectifMarge: 'abc', primeSuiviAdministratif: -5,
+    };
+    let sa = {};
+    let secoursId = '';
+    let cleIntegration = '';
+    let ligneAvant = null;
+    const comptes = {};
+    const TYPES = {
+      AD: ['ADMIN'], 'AD-COM': ['ADMIN', { estCommercial: true }], DIR: ['DIRECTEUR'], RESP: ['RESPONSABLE'], CT: ['CONDUCTEUR_TRAVAUX'], AT: ['ASSISTANTE_TECHNIQUE'],
+      TECH: ['TECHNICIEN'], COM: ['COMMERCIAL'], DC: ['DIRECTEUR_COMMERCIAL'], AC: ['ASSISTANTE_COMMERCIALE'], CPT: ['COMPTABLE'],
+    };
+    const LECTEURS = ['SA', 'AD', 'AD-COM', 'DIR'];
+    const HORS_ADMINISTRATION = ['RESP', 'CT', 'AT', 'TECH', 'COM', 'DC', 'AC', 'CPT'];
+    const auth = (cle) => (cle === 'SA' ? sa : { Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
+    // Sans session, jeton invalide, clé d'intégration (Bearer de session refusé) : 401 au message exact.
+    const NON_AUTHENTIFIES = () => [
+      ['sans session', null, 'Authentification requise'],
+      ['jeton invalide', { Authorization: 'Bearer jeton-invalide' }, 'Session expirée ou invalide'],
+      ['clé d’intégration', { Authorization: `Bearer ${cleIntegration}` }, 'Session expirée ou invalide'],
+    ];
+    const appeler = (methode, enTete, corps) => {
+      const requete = request(app)[methode]('/api/parametres/remuneration');
+      if (enTete) requete.set(enTete);
+      return corps === undefined ? requete : requete.send(corps);
+    };
+    // Tables que la route ou un ancien champ pourrait écrire : la ligne des réglages, le journal, les plans et leurs versions (où
+    // vivent désormais barèmes, objectifs et primes), les autres réglages singletons. `sansHorodatage` écarte la date de mise à
+    // jour de la ligne des réglages (Prisma la réécrit à chaque enregistrement, même identique ; lecture du cadrage : « n'écrit
+    // rien » vaut pour les valeurs et le journal, comme les autres réglages, voir le rapport du rédacteur des tests).
+    const TABLES = ['ParametresRemuneration', 'JournalAdministration', 'PlanCommercial', 'VersionPlanCommercial', 'AttributionPlanCommercial', 'Parametres', 'CompanySettings'];
+    const empreinte = async ({ sansHorodatage = false } = {}) => Object.fromEntries(await Promise.all(TABLES.map(async (table) => {
+      const ligne = table === 'ParametresRemuneration' && sansHorodatage ? `(to_jsonb(t) - 'updatedAt')` : 'to_jsonb(t)';
+      return [table, (await prisma.$queryRawUnsafe(`SELECT count(*)::text || ':' || coalesce(md5(string_agg(${ligne}::text, '|' ORDER BY ${ligne}::text)), '') AS e FROM "${table}" t`))[0].e];
+    })));
+    const changees = (avant, apres) => TABLES.filter((table) => avant[table] !== apres[table]);
+    const ligneReglages = async () => (await prisma.$queryRaw`SELECT to_jsonb(t) AS l FROM "ParametresRemuneration" t WHERE "id" = 'singleton'`)[0]?.l ?? null;
+    const instantBase = async () => (await prisma.$queryRaw`SELECT (clock_timestamp() AT TIME ZONE 'UTC') AS instant`)[0].instant;
+    const entreesDepuis = async (instant) => (await prisma.journalAdministration.findMany({ where: { type: 'REMUNERATION', createdAt: { gte: instant } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }))
+      .map(({ domaine, type, action, cibleId, auteurId, avant, apres }) => ({ domaine, type, action, cibleId, auteurId, avant, apres }));
+    const poserLibelle = async (libelle) => {
+      const res = await appeler('put', sa, { libelleBaremeReduit: libelle });
+      assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: libelle }], `libellé de départ « ${libelle} »`);
+    };
+
+    before(async () => {
+      const secours = await request(app).post('/api/auth/secours').send({ token: process.env.BREAK_GLASS_TOKEN });
+      assert.equal(secours.status, 200, JSON.stringify(secours.body));
+      sa = { Authorization: `Bearer ${secours.body.token}` };
+      secoursId = (await prisma.user.findUniqueOrThrow({ where: { email: 'secours@iris.test' } })).id;
+      for (const [cle, [role, extra]] of Object.entries(TYPES)) {
+        comptes[cle] = await prisma.user.create({ data: { email: email(cle), name: `TEST Retrait règles ${cle} ${suffixe}`, role, ...(extra ?? {}) } });
+      }
+      // Clé d'intégration valide (scope clients:read) : une route de session lui reste fermée (401), quel que soit son scope.
+      const cle = await request(app).post('/api/admin/api-keys').set(sa).send({ nom: `TEST Retrait règles clé ${suffixe}`, scopes: ['clients:read'] });
+      assert.equal(cle.status, 201, JSON.stringify(cle.body));
+      cleIntegration = cle.body.apiKey;
+      ligneAvant = await ligneReglages();
+      assert.ok(ligneAvant, 'ligne des réglages posée par la migration 20260904210000');
+    });
+
+    after(async () => {
+      if (ligneAvant) await prisma.parametresRemuneration.update({ where: { id: 'singleton' }, data: { libelleBaremeReduit: ligneAvant.libelleBaremeReduit } });
+      await prisma.user.deleteMany({ where: { email: { startsWith: PREFIXE } } });
+    });
+
+    // Migration du lot (M8) : sept colonnes retirées, quatre réglages gardés avec leurs types et valeurs par défaut (libellé
+    // « Barème réduit », réglages des commissions vides, commercial obligatoire activé : valeurs inchangées par le lot). Écarte :
+    // une colonne oubliée par la migration (DROP partiel) ; une colonne gardée retirée par erreur ; un défaut changé.
+    test('installation : les sept colonnes des anciennes règles générales n’existent plus dans ParametresRemuneration ; restent le libellé du barème réduit, le fait générateur, le jour de coupure et le commercial obligatoire, types et valeurs par défaut inchangés', async () => {
+      const colonnes = await prisma.$queryRaw`SELECT column_name AS c, data_type AS t, is_nullable AS n, column_default AS d FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'ParametresRemuneration' ORDER BY column_name`;
+      assert.deepEqual(colonnes.map((l) => l.c).filter((c) => COLONNES_RETIREES.includes(c)), [], 'anciennes colonnes retirées');
+      assert.deepEqual(colonnes, [
+        { c: 'commercialObligatoireDevis', t: 'boolean', n: 'NO', d: 'true' },
+        { c: 'commissionFaitGenerateur', t: 'text', n: 'YES', d: null },
+        { c: 'commissionJourCoupure', t: 'integer', n: 'YES', d: null },
+        { c: 'createdAt', t: 'timestamp without time zone', n: 'NO', d: 'CURRENT_TIMESTAMP' },
+        { c: 'id', t: 'text', n: 'NO', d: '\'singleton\'::text' },
+        { c: 'libelleBaremeReduit', t: 'text', n: 'NO', d: '\'Barème réduit\'::text' },
+        { c: 'updatedAt', t: 'timestamp without time zone', n: 'NO', d: null },
+      ], 'colonnes restantes');
+      assert.deepEqual(Object.keys(await ligneReglages()).sort(), colonnes.map((l) => l.c), 'ligne singleton lue sans ancienne colonne');
+    });
+
+    // Règle : « GET ne rend que { libelleBaremeReduit } », à chaque compte de l'administration (requireAdmin), égal au libellé en
+    // base. Écarte : une ancienne clé encore rendue (barèmes vides, montants à 0, comme remunerationNeutre d'avant le lot) ; un
+    // libellé lu ailleurs qu'en base ; une lecture ouverte hors de l'administration, ou à une clé.
+    test('GET /api/parametres/remuneration ne rend que le libellé du barème réduit, lu en base, au super administrateur, à l’administrateur, à l’administrateur « aussi commercial » et au directeur ; 403 « Accès réservé aux administrateurs » aux huit autres types de compte ; 401 sans session, jeton invalide ou clé d’intégration', async () => {
+      const libelle = `TEST Libellé lu ${suffixe}`.slice(0, 80);
+      await poserLibelle(libelle);
+      for (const cle of LECTEURS) {
+        const res = await appeler('get', auth(cle));
+        assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: libelle }], `${cle} : seul le libellé`);
+      }
+      assert.equal((await ligneReglages()).libelleBaremeReduit, libelle, 'libellé en base');
+      for (const cle of HORS_ADMINISTRATION) {
+        const res = await appeler('get', auth(cle));
+        assert.deepEqual([res.status, res.body], [403, { error: REFUS_ADMINISTRATEURS }], cle);
+      }
+      for (const [quoi, enTete, message] of NON_AUTHENTIFIES()) {
+        const res = await appeler('get', enTete);
+        assert.deepEqual([res.status, res.body], [401, { error: message }], quoi);
+      }
+    });
+
+    // Règle : « PUT n'enregistre que le libellé » ; « tout autre champ envoyé est ignoré, sans erreur ni écriture » ; « journal
+    // REMUNERATION sur le seul libellé ». Anciens champs valides puis invalides, envoyés avec un nouveau libellé (aux espaces de bord
+    // retirés). Écarte : un ancien champ invalide refusé en 400 (code d'avant le lot) ; un ancien champ valide écrit dans un plan,
+    // une version ou un réglage, ou cité au journal ; une ancienne clé rendue ; le libellé enregistré avec ses espaces.
+    test('PUT par le super administrateur : le libellé, aux espaces de bord retirés, est enregistré, rendu seul et journalisé seul (REGLAGES, REMUNERATION, MODIFICATION, avant et après du libellé) ; un ancien barème, des objectifs et des primes envoyés avec lui, valides comme invalides, sont ignorés : 200, rien d’écrit ailleurs ni journalisé', async () => {
+      const depart = `TEST Libellé de départ ${suffixe}`.slice(0, 80);
+      await poserLibelle(depart);
+      let precedent = depart;
+      for (const [quoi, anciens] of [['anciens champs valides', ANCIENS_VALIDES], ['anciens champs invalides', ANCIENS_INVALIDES]]) {
+        const libelle = `TEST Libellé ${quoi} ${suffixe}`.slice(0, 80);
+        const avant = await empreinte();
+        const ligne = await ligneReglages();
+        const debut = await instantBase();
+        const res = await appeler('put', sa, { ...anciens, libelleBaremeReduit: `   ${libelle}  ` });
+        assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: libelle }], `${quoi} : 200, seul le libellé rendu`);
+        const apres = await empreinte();
+        assert.deepEqual(changees(avant, apres), ['ParametresRemuneration', 'JournalAdministration'], `${quoi} : seules la ligne des réglages et le journal changent`);
+        const { updatedAt: _u1, libelleBaremeReduit: libelleEnBase, ...resteApres } = await ligneReglages();
+        const { updatedAt: _u0, libelleBaremeReduit: _l0, ...resteAvant } = ligne;
+        assert.equal(libelleEnBase, libelle, `${quoi} : libellé enregistré sans ses espaces de bord`);
+        assert.deepEqual(resteApres, resteAvant, `${quoi} : fait générateur, jour de coupure et commercial obligatoire inchangés`);
+        assert.deepEqual(await entreesDepuis(debut), [{
+          domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', cibleId: null, auteurId: secoursId,
+          avant: { libelleBaremeReduit: precedent }, apres: { libelleBaremeReduit: libelle },
+        }], `${quoi} : une entrée, sur le seul libellé`);
+        assert.deepEqual((await appeler('get', auth('AD'))).body, { libelleBaremeReduit: libelle }, `${quoi} : relu par l’administrateur`);
+        precedent = libelle;
+      }
+    });
+
+    // Règle : « un enregistrement à l'identique n'écrit rien » ; anciens champs ignorés « sans écriture ». Même libellé, seul puis avec
+    // les anciens champs valides et invalides. Écarte : une entrée écrite sans changement ; un ancien champ qui, seul changé,
+    // écrirait une entrée ou une valeur (la ligne est relue sans sa date de mise à jour, que Prisma réécrit à tout enregistrement).
+    test('PUT à l’identique : le même libellé, seul ou avec d’anciens champs valides ou invalides, répond 200 avec le libellé seul, sans entrée au journal ni autre valeur écrite', async () => {
+      const libelle = `TEST Libellé identique ${suffixe}`.slice(0, 80);
+      await poserLibelle(libelle);
+      for (const [quoi, corps] of [
+        ['libellé seul', { libelleBaremeReduit: libelle }],
+        ['anciens champs valides', { ...ANCIENS_VALIDES, libelleBaremeReduit: libelle }],
+        ['anciens champs invalides', { ...ANCIENS_INVALIDES, libelleBaremeReduit: ` ${libelle} ` }],
+      ]) {
+        const avant = await empreinte({ sansHorodatage: true });
+        const debut = await instantBase();
+        const res = await appeler('put', sa, corps);
+        assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: libelle }], quoi);
+        assert.deepEqual(changees(avant, await empreinte({ sansHorodatage: true })), [], `${quoi} : aucune valeur écrite`);
+        assert.deepEqual(await entreesDepuis(debut), [], `${quoi} : aucune entrée au journal`);
+      }
+    });
+
+    // Règle : « libellé obligatoire, 80 caractères au plus, 400 sinon », avec ou sans anciens champs ; 80 caractères admis (borne).
+    // Écarte : une borne à 79 ou à 81 ; un libellé en blancs admis (trim manquant) ; un refus qui écrirait les anciens champs ou le
+    // journal ; un libellé absent lu comme « inchangé ».
+    test('PUT refusé en 400 au message exact, sans aucune écriture : libellé absent, vide, en blancs ou de 81 caractères, avec ou sans anciens champs ; 80 caractères admis', async () => {
+      const libelle = `TEST Libellé refus ${suffixe}`.slice(0, 80);
+      await poserLibelle(libelle);
+      const LONG = `TEST ${'é'.repeat(76)}`;
+      assert.equal(LONG.length, 81);
+      for (const [quoi, corps] of [
+        ['corps vide', {}],
+        ['libellé absent, anciens champs valides', { ...ANCIENS_VALIDES }],
+        ['libellé vide', { libelleBaremeReduit: '' }],
+        ['libellé en blancs', { libelleBaremeReduit: '   ' }],
+        ['libellé null, anciens champs invalides', { ...ANCIENS_INVALIDES, libelleBaremeReduit: null }],
+        ['libellé de 81 caractères', { libelleBaremeReduit: LONG }],
+        ['libellé de 81 caractères, anciens champs valides', { ...ANCIENS_VALIDES, libelleBaremeReduit: LONG }],
+      ]) {
+        const avant = await empreinte();
+        const res = await appeler('put', sa, corps);
+        assert.deepEqual([res.status, res.body], [400, { error: REFUS_LIBELLE }], quoi);
+        assert.deepEqual(changees(avant, await empreinte()), [], `${quoi} : rien ne doit être écrit`);
+      }
+      const borne = LONG.slice(0, 80);
+      const res = await appeler('put', sa, { libelleBaremeReduit: borne });
+      assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: borne }], '80 caractères admis');
+    });
+
+    // Règle : « PUT (super administrateur) » : requireSuperAdmin contrôlé avant le corps. L'administrateur, l'administrateur « aussi
+    // commercial » et le directeur (qui lisent) comme les huit autres types sont refusés en 403, et les requêtes sans session, au
+    // jeton invalide ou par clé en 401, avec un corps valide comme avec un corps refusé ; rien n'est écrit (horodatage compris).
+    // Écarte : l'écriture ouverte à requireAdmin ; le corps lu avant le droit (400 au lieu de 403) ; une écriture partielle.
+    test('PUT réservé au super administrateur : 403 « Accès réservé au super administrateur » à l’administrateur, à l’administrateur « aussi commercial », au directeur et aux huit autres types ; 401 sans session, jeton invalide ou clé d’intégration ; avec un corps valide comme invalide, rien d’écrit', async () => {
+      const libelle = `TEST Libellé droits ${suffixe}`.slice(0, 80);
+      await poserLibelle(libelle);
+      for (const corps of [{ ...ANCIENS_VALIDES, libelleBaremeReduit: `TEST Libellé refusé ${suffixe}`.slice(0, 80) }, { ...ANCIENS_INVALIDES, libelleBaremeReduit: '' }]) {
+        const avant = await empreinte();
+        for (const cle of ['AD', 'AD-COM', 'DIR', ...HORS_ADMINISTRATION]) {
+          const res = await appeler('put', auth(cle), corps);
+          assert.deepEqual([res.status, res.body], [403, { error: REFUS_SUPERADMIN }], `${cle}, libellé « ${corps.libelleBaremeReduit} »`);
+        }
+        for (const [quoi, enTete, message] of NON_AUTHENTIFIES()) {
+          const res = await appeler('put', enTete, corps);
+          assert.deepEqual([res.status, res.body], [401, { error: message }], `${quoi}, libellé « ${corps.libelleBaremeReduit} »`);
+        }
+        assert.deepEqual(changees(avant, await empreinte()), [], 'aucun refus n’écrit');
+      }
+      assert.deepEqual((await appeler('get', sa)).body, { libelleBaremeReduit: libelle }, 'libellé inchangé');
     });
   });
 }

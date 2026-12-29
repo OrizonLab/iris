@@ -658,6 +658,12 @@ if (!TEST_DATABASE_URL) {
         [{ baremeStandard: [{ plafond: 1000, taux: '' }] }, 'Barème standard, tranche 1 : le taux doit être compris entre 0 et 100, deux décimales au plus.'],
         [{ baremeReduit: [{ plafond: null, taux: 1 }, { plafond: null, taux: 2 }] }, 'Barème réduit : une seule tranche peut être sans plafond, et ce doit être la dernière.'],
         [{ baremeStandard: [{ plafond: 5000, taux: 1 }, { plafond: 5000, taux: 2 }] }, 'Barème standard : les plafonds doivent être strictement croissants.'],
+        // Audit des montants de #739, repris du test T1 d'api.test.mjs : depuis le retrait des anciennes règles générales (lot (i),
+        // migration 20261229080000), le refus « 20 tranches au maximum » (validerBareme) n'est plus éprouvé que sur les versions des
+        // plans. 21 tranches aux plafonds croissants, la dernière sans plafond, taux valides : seule la limite du nombre refuse ;
+        // 20 tranches de même forme sont admises (témoin, plus bas). Lectures écartées : aucune limite ; une limite à 21 ; le refus
+        // resté une erreur ordinaire (500 « Création du plan commercial impossible. »).
+        [{ baremeReduit: Array.from({ length: 21 }, (_, i) => ({ plafond: i === 20 ? null : (i + 1) * 1000, taux: 10 })) }, 'Barème réduit : 20 tranches au maximum.'],
         [{ objectifCaMensuel: '-1' }, 'Objectif de CA mensuel : montant invalide.'],
         [{ primeObjectifCa: '1,005' }, 'Prime d’objectif de CA : montant invalide.'],
         [{ objectifMargeMensuel: '12345678901' }, 'Objectif de marge mensuel : montant invalide.'],
@@ -667,6 +673,10 @@ if (!TEST_DATABASE_URL) {
       for (const [extra, message] of contenus) {
         await sansEcriture(() => creer(valide({ version: { dateEffet: F(1), ...contenu(), ...extra } })), 400, message, `contenu ${JSON.stringify(extra)}`);
       }
+      // Témoin de la limite : 20 tranches de même forme admises, relues telles quelles.
+      const vingt = Array.from({ length: 20 }, (_, i) => ({ plafond: i === 19 ? null : (i + 1) * 1000, taux: 10 }));
+      const admis = await creerPlan({ corps: contenu({ baremeReduit: vingt }) });
+      assert.deepEqual(admis.versions.map((v) => v.baremeReduit), [vingt], '20 tranches admises');
       const existant = await creerPlan({ nom: `TEST Plan Été ${suffixe()}` });
       for (const homonyme of [existant.nom, `  ${existant.nom.toLowerCase()} `, existant.nom.toUpperCase()]) {
         await sansEcriture(() => creer(valide({ nom: homonyme })), 409, REFUS.nomPris, `homonyme « ${homonyme} »`);
@@ -794,9 +804,11 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Copie figée : une version déjà créée ne bouge plus quand le plan change de nom ou d'état, qu'une autre version s'y ajoute
-    // ou que les réglages de rémunération généraux (sans effet depuis #159) changent. Écarte : une version qui relirait les
-    // réglages généraux ou serait réécrite par une écriture du plan.
-    test('une version déjà créée reste telle quelle : renommage, nouvelle version, désactivation puis réactivation du plan, réglages de rémunération généraux changés ne modifient aucun de ses champs', async () => {
+    // ou que le libellé du barème réduit change (seul réglage restant de PUT /api/parametres/remuneration depuis le retrait des
+    // anciennes règles générales, lot (i), migration 20261229080000), d'anciens barèmes, objectifs et primes envoyés avec lui
+    // étant ignorés. Écarte : une version qui relirait les réglages généraux ou serait réécrite par une écriture du plan ou des
+    // réglages ; un ancien champ envoyé aux réglages qui atteindrait une version.
+    test('une version déjà créée reste telle quelle : renommage, nouvelle version, désactivation puis réactivation du plan, libellé du barème réduit changé avec d’anciens barèmes et montants envoyés (ignorés) ne modifient aucun de ses champs', async () => {
       await horsDuPassageDeMinuit();
       const plan = await creerPlanDuJour();
       const id = plan.versions[0].id;
@@ -805,7 +817,8 @@ if (!TEST_DATABASE_URL) {
       await nouvelleVersion(plan.id, F(2), contenu({ objectifCaMensuel: 1, primeObjectifCa: 2 }));
       await ok(appeler('patch', `/plans-commerciaux/${plan.id}`, { actif: false }));
       await ok(appeler('patch', `/plans-commerciaux/${plan.id}`, { actif: true }));
-      await ok(appeler('put', '/parametres/remuneration', { libelleBaremeReduit: 'TEST Réduit', baremeStandard: [{ plafond: null, taux: 50 }], baremeReduit: [], objectifCaMensuel: 1, primeObjectifCa: 1, objectifMargeMensuel: 1, primeObjectifMarge: 1, primeSuiviAdministratif: 1 }));
+      const libelle = `TEST Réduit ${suffixe()}`;
+      assert.deepEqual(await ok(appeler('put', '/parametres/remuneration', { libelleBaremeReduit: libelle, baremeStandard: [{ plafond: null, taux: 50 }], baremeReduit: [], objectifCaMensuel: 1, primeObjectifCa: 1, objectifMargeMensuel: 1, primeObjectifMarge: 1, primeSuiviAdministratif: 1 })), { libelleBaremeReduit: libelle });
       assert.deepEqual(await ligneVersion(id), figee);
       const lu = (await ok(appeler('get', '/plans-commerciaux'))).plans.find((p) => p.id === plan.id);
       assert.deepEqual({ ...versionDe(lu, J(0)), id: undefined, createdAt: undefined }, { ...CONTENU_LU, dateEffet: J(0), id: undefined, createdAt: undefined });
@@ -1081,6 +1094,38 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(await ok(regler({ faitGenerateur: null, jourCoupure: '' })), { faitGenerateur: null, jourCoupure: null, commercialObligatoireDevis: true });
       assert.deepEqual(await reglagesEnBase(), { f: null, j: null });
       assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.avant, e.apres]), [[{ commissionFaitGenerateur: 'PAIEMENT_COMPLET', commissionJourCoupure: 28 }, { commissionFaitGenerateur: null, commissionJourCoupure: null }]]);
+    });
+
+    // Lot (i), retrait des anciennes règles générales de rémunération (M8 du cadrage d'I-2, version 2 ; migration
+    // 20261229080000) : la ligne des réglages de rémunération absente (base vidée à la main, ou créée avant la migration
+    // 20260904210000) se lit avec le seul libellé par défaut (remunerationNeutre) et se recrée avec ses valeurs par défaut à la
+    // première écriture des plans (assurerReglagesRemuneration), sans ancienne colonne. Ligne enregistrée rétablie à la fin.
+    // Lectures écartées : un repli qui rendrait encore barèmes vides et montants nuls ; une recréation qui écrirait les anciens
+    // barèmes (colonnes absentes : 500 « Modification des réglages des commissions impossible. ») ; une valeur par défaut changée
+    // (libellé, commercial obligatoire activé) ; une lecture qui recréerait la ligne.
+    test('ligne des réglages de rémunération absente : GET /api/parametres/remuneration rend le seul libellé par défaut « Barème réduit », sans recréer la ligne ; la première écriture des plans (PUT /api/plans-commerciaux/reglages) la recrée avec ses valeurs par défaut et journalise le seul réglage changé', async () => {
+      const lireLigne = async () => (await sql.query(`SELECT * FROM "ParametresRemuneration" WHERE "id" = 'singleton'`)).rows;
+      const [ligneAvant] = await lireLigne();
+      assert.ok(ligneAvant, 'ligne posée par la migration');
+      await sql.query(`DELETE FROM "ParametresRemuneration" WHERE "id" = 'singleton'`);
+      try {
+        for (const cle of ['SA', 'AD', 'DIR']) {
+          assert.deepEqual(await ok(appeler('get', '/parametres/remuneration', undefined, auth(cle))), { libelleBaremeReduit: 'Barème réduit' }, `${cle} : libellé par défaut seul`);
+        }
+        assert.deepEqual(await lireLigne(), [], 'la lecture ne recrée pas la ligne');
+        const avant = await idsJournal();
+        assert.deepEqual(await ok(appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: 5 })), { faitGenerateur: 'COMMANDE', jourCoupure: 5, commercialObligatoireDevis: true });
+        const [recreee] = await lireLigne();
+        const { createdAt: _c, updatedAt: _u, ...valeurs } = recreee;
+        assert.deepEqual(valeurs, { id: 'singleton', libelleBaremeReduit: 'Barème réduit', commissionFaitGenerateur: 'COMMANDE', commissionJourCoupure: 5, commercialObligatoireDevis: true }, 'ligne recréée avec ses valeurs par défaut, sans ancienne colonne');
+        assert.deepEqual((await nouvellesEntrees(avant)).map((e) => [e.type, e.action, e.avant, e.apres]), [['REMUNERATION', 'MODIFICATION', { commissionFaitGenerateur: null, commissionJourCoupure: null }, { commissionFaitGenerateur: 'COMMANDE', commissionJourCoupure: 5 }]]);
+        assert.deepEqual(await ok(appeler('get', '/parametres/remuneration', undefined, auth('AD'))), { libelleBaremeReduit: 'Barème réduit' }, 'libellé par défaut relu sur la ligne recréée');
+      } finally {
+        const colonnes = Object.keys(ligneAvant);
+        await sql.query(`DELETE FROM "ParametresRemuneration" WHERE "id" = 'singleton'`);
+        await sql.query(`INSERT INTO "ParametresRemuneration" (${colonnes.map((c) => `"${c}"`).join(', ')}) VALUES (${colonnes.map((_, i) => `$${i + 1}`).join(', ')})`, colonnes.map((c) => ligneAvant[c]));
+      }
+      assert.deepEqual(await lireLigne(), [ligneAvant], 'ligne enregistrée rétablie');
     });
 
     // Sous-lot I-3d (cadrage d'I-3, version 2, #1080 commentaire 8157037985, § 2 : « recommandations M12 du contrôle d'I-1 (fait

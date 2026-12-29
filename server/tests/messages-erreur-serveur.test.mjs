@@ -360,7 +360,9 @@ describe('Messages des erreurs serveur (lot 5, #414 ; cadrage, C2 et T1) : en fr
       if (message.startsWith('Champ société invalide') || message.startsWith('Couleur invalide') || message.startsWith('Fuseau horaire invalide')) return res.status(400).json({ error: message });
       res.status(500).json({ error: 'Modification des réglages de la société impossible.' });
     } });`, 'PUT /api/company du lot', ['Modification des réglages de la société impossible.']);
-    // PUT /api/parametres/remuneration du lot : refus de saisie typé en 400 avec son message, tout autre échec en 500 au message fixé.
+    // PUT /api/parametres/remuneration du lot (forme de #414, jusqu'au retrait des anciennes règles générales, lot (i), qui ne
+    // laisse que le refus du libellé, contrôlé avant l'écriture) : refus de saisie typé en 400 avec son message, tout autre échec
+    // en 500 au message fixé. La forme reste admise par l'analyseur (catalogueApiError l'emploie aussi).
     admis(`app.put('/api/parametres/remuneration', async (req, res) => { try { f(); } catch (error) {
       if (error instanceof SaisieRemunerationInvalide) return res.status(400).json({ error: error.message });
       res.status(500).json({ error: 'Modification des réglages de rémunération impossible.' });

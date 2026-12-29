@@ -483,8 +483,7 @@ AD | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
-AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
-AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps libellé changé | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/plans-commerciaux/reglages sur — | défaut, corps fait générateur et jour de coupure | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/:id/versions/:versionId sur version-plan-a-venir | défaut | 200 visible
 AD | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/attributions/:id sur attribution-plan-a-venir | défaut | 200 visible
@@ -629,8 +628,7 @@ AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERA
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
-AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
-AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps libellé changé | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/plans-commerciaux/reglages sur — | défaut, corps fait générateur et jour de coupure | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/:id/versions/:versionId sur version-plan-a-venir | défaut | 200 visible
 AD | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/attributions/:id sur attribution-plan-a-venir | défaut | 200 visible
@@ -1389,8 +1387,7 @@ CT | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 403 « Accès réservé aux administrateurs »
-CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 403 « Accès réservé aux administrateurs »
-CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 403 « Accès réservé aux administrateurs »
+CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps libellé changé | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/plans-commerciaux/reglages sur — | défaut, corps fait générateur et jour de coupure | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/:id/versions/:versionId sur version-plan-a-venir | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/attributions/:id sur attribution-plan-a-venir | défaut | 403 « Accès réservé aux administrateurs »
@@ -2043,8 +2040,7 @@ SA | GET /api/journal-administration | JournalAdministration REMUNERATION ARRETE
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
-SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
-SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps libellé changé | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/plans-commerciaux/reglages sur — | défaut, corps fait générateur et jour de coupure | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/:id/versions/:versionId sur version-plan-a-venir | défaut | 200 visible
 SA | GET /api/journal-administration | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/attributions/:id sur attribution-plan-a-venir | défaut | 200 visible
@@ -2189,8 +2185,7 @@ SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERA
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION ATTRIBUTION_PLAN par SA ← SA POST /api/plans-commerciaux/attributions sur — | défaut, corps plan du jeu à AD-COM, à venir | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION CREATION par SA ← SA POST /api/plans-commerciaux sur — | défaut, corps nom et première version du lendemain | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PATCH /api/plans-commerciaux/:id sur plan-commercial | défaut, corps nom | 200 visible
-SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barème standard changé | 200 visible
-SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps barèmes relus, libellé changé | 200 visible
+SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/parametres/remuneration sur — | défaut, corps libellé changé | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION MODIFICATION par SA ← SA PUT /api/plans-commerciaux/reglages sur — | défaut, corps fait générateur et jour de coupure | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/:id/versions/:versionId sur version-plan-a-venir | défaut | 200 visible
 SA | GET /api/journal-administration/export.csv | JournalAdministration REMUNERATION SUPPRESSION par SA ← SA DELETE /api/plans-commerciaux/attributions/:id sur attribution-plan-a-venir | défaut | 200 visible
@@ -2343,8 +2338,7 @@ SA | PUT /api/modules | — | défaut, corps modeEnvoi=MESSAGERIE | 200 écrit (
 SA | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par SA
 SA | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par SA
 SA | PUT /api/parametres | — | défaut, corps mention de régularisation changée | 200 écrit (JournalAdministration,Parametres) ; entrées : JournalAdministration PARAMETRES MODIFICATION par SA
-SA | PUT /api/parametres/remuneration | — | défaut, corps barème standard changé | 200 écrit (JournalAdministration,ParametresRemuneration) ; entrées : JournalAdministration REMUNERATION MODIFICATION par SA ; montant écrit relu en base ; montant journalisé identique
-SA | PUT /api/parametres/remuneration | — | défaut, corps barèmes relus, libellé changé | 200 écrit (JournalAdministration,ParametresRemuneration) ; entrées : JournalAdministration REMUNERATION MODIFICATION par SA ; montant écrit relu en base ; montant journalisé identique
+SA | PUT /api/parametres/remuneration | — | défaut, corps libellé changé | 200 écrit (JournalAdministration,ParametresRemuneration) ; entrées : JournalAdministration REMUNERATION MODIFICATION par SA
 SA | PUT /api/plans-commerciaux/reglages | — | défaut, corps fait générateur et jour de coupure | 200 écrit (JournalAdministration,ParametresRemuneration) ; entrées : JournalAdministration REMUNERATION MODIFICATION par SA
 SA | PUT /api/users/:id/permissions | compte-commercial | défaut, corps permissions=finances:read | 200 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE PERMISSIONS par SA
 SA | PUT /api/users/:id/permissions | compte-superadmin | défaut, corps permissions=clients:read | 200 écrit (JournalAdministration,User) ; entrées : JournalAdministration COMPTE PERMISSIONS par SA, concerne un SA

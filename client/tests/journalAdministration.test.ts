@@ -474,8 +474,10 @@ test('au journal, le fait générateur des commissions se lit « Commande », «
 // Lot (i), sous-lot I-1b, cadrage v1, point 8 (#1082) : « barèmes lus « jusqu'à 10 000,00 € : 5 % ; au-delà : 8 % » et montants
 // au format français, pour les entrées des plans et celles, existantes, de la rémunération » ; cadrage v2, M10 : « format français
 // limité aux entrées REMUNERATION (plans et règles générales) ». Les routes des plans (création, nouvelle version, suppression d'une
-// version à venir : plansCommerciaux/routes.ts) et celle des règles générales (PUT /api/parametres/remuneration, changementsJournal)
-// journalisent les barèmes en tranches { plafond, taux } (plafond null pour la dernière, sans plafond) et les montants en nombres.
+// version à venir : plansCommerciaux/routes.ts) et, avant le retrait des anciennes règles générales (lot (i), migration
+// 20261229080000, qui ne laisse à cette route que le libellé du barème réduit), celle des règles générales (PUT
+// /api/parametres/remuneration, changementsJournal) journalisent les barèmes en tranches { plafond, taux } (plafond null pour la
+// dernière, sans plafond) et les montants en nombres : les entrées existantes de ces règles se lisent toujours ainsi.
 // Exemple du cadrage recopié mot pour mot (apostrophe typographique, U+202F des milliers de fr-FR). Lectures écartées : le JSON
 // brut des tranches d'avant le lot (« {"plafond":10000,"taux":5}, {"plafond":null,"taux":8} ») ; « au-delà de 10 000,00 € : 8 % »
 // (borne répétée, absente de l'exemple) ; « 10000 » ou « 10 000 » sans centimes ; « 10 000 € » à l'euro près.

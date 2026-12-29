@@ -99,6 +99,12 @@ const COLONNES_POSTERIEURES = {
 // vérifiée à true sur la ligne des réglages d'avant (la valeur par défaut choisie par Nelson vaut aussi pour une installation
 // existante ; aucune autre colonne réécrite).
 const COLONNES_POSTERIEURES_DEFAUT = { Facture: ['engagementRestant'], ParametresRemuneration: ['commercialObligatoireDevis'] };
+// Colonnes retirées par une migration postérieure (20261229080000_retrait_regles_generales_remuneration : anciennes règles
+// générales de rémunération, lot (i), M8 du cadrage d'I-2 ; règle 4, valeurs non reprises) : présentes avant, absentes après,
+// écartées des deux empreintes ; le reste de la ligne des réglages (libellé du barème réduit) doit rester inchangé.
+const COLONNES_RETIREES = {
+  ParametresRemuneration: ['baremeStandard', 'baremeReduit', 'objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif'],
+};
 const COPIES_NULLES = Object.fromEntries(COPIES.map((c) => [c, null]));
 const PAIEMENT_NUL = { paiementMoyenAttendu: null, paiementIban: null, paiementBic: null };
 
@@ -203,6 +209,7 @@ if (!TEST_DATABASE_URL) {
     // Pièces et lignes d'avant le lot (identifiants posés en SQL), et l'état relevé juste après la migration du lot.
     const AVANT = { identite: randomUUID(), client: randomUUID(), site: randomUUID(), annuler: randomUUID(), regler: randomUUID(), partiel: randomUUID(), brouillon: randomUUID() };
     let etatAvantMigration = null;
+    let etatAvantColonnes = null;
     let etatApresMigration = null;
 
     let request; let app; let prisma; let appPrisma; let jwt;
@@ -410,7 +417,7 @@ if (!TEST_DATABASE_URL) {
     // Empreinte de toute la base par un client pg, les colonnes nouvelles écartées de Facture et de IdentiteEmetteur.
     const empreintePg = async (db, sansColonnesDuLot) => {
       const tables = (await db.query(`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations' ORDER BY tablename`)).rows.map((r) => r.tablename);
-      const sql = tables.map((t) => sqlEmpreinte(t, sansColonnesDuLot ? [...({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []), ...(COLONNES_POSTERIEURES[t] ?? []), ...(COLONNES_POSTERIEURES_DEFAUT[t] ?? [])] : [])).join(' UNION ALL ');
+      const sql = tables.map((t) => sqlEmpreinte(t, [...(COLONNES_RETIREES[t] ?? []), ...(sansColonnesDuLot ? [...({ Facture: COLONNES_FACTURE, IdentiteEmetteur: COLONNES_IDENTITE }[t] ?? []), ...(COLONNES_POSTERIEURES[t] ?? []), ...(COLONNES_POSTERIEURES_DEFAUT[t] ?? [])] : [])])).join(' UNION ALL ');
       return Object.fromEntries((await db.query(sql)).rows.map(({ t, n, h }) => [t, `${n}:${h}`]));
     };
 
@@ -445,6 +452,7 @@ if (!TEST_DATABASE_URL) {
         await factureAvantLot(db, AVANT.partiel, 'TESTAVANT-0003');
         await brouillonAvantLot(db, AVANT.brouillon);
         etatAvantMigration = await empreintePg(db, false);
+        etatAvantColonnes = Object.fromEntries((await db.query(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'ParametresRemuneration'`)).rows.map((r) => [r.column_name, true]));
         // 3. La migration du lot (et toute migration qui la suivrait), par le dossier du dépôt. L'état relevé juste après sert au
         // test de la migration (critère 11), avant que l'application n'écrive quoi que ce soit.
         deployer(join(dossierPrisma, 'schema.prisma'), cible.toString());
@@ -585,6 +593,10 @@ if (!TEST_DATABASE_URL) {
       // de ce fichier ne le désactive pour ses signatures.
       assert.deepEqual(etatApresMigration.commercialObligatoireDevis, [true], 'réglage « commercial obligatoire pour signer un devis » activé sur la ligne d’avant (I-1c)');
       assert.deepEqual((await colonnes('ParametresRemuneration')).commercialObligatoireDevis, ['boolean', 'NO', 'true'], 'ParametresRemuneration.commercialObligatoireDevis');
+      // Anciennes règles générales de rémunération (migration 20261229080000, lot (i)) : retirées de la ligne des réglages, dont
+      // l'empreinte, ces colonnes écartées, reste celle d'avant (libellé du barème réduit compris).
+      assert.deepEqual(COLONNES_RETIREES.ParametresRemuneration.filter((c) => c in (etatAvantColonnes ?? {})), COLONNES_RETIREES.ParametresRemuneration, 'colonnes présentes avant la migration');
+      assert.deepEqual(Object.keys(await colonnes('ParametresRemuneration')).filter((c) => COLONNES_RETIREES.ParametresRemuneration.includes(c)), [], 'anciennes règles générales retirées après la migration');
       // Dates du calcul des commissions (sous-lot I-2a-1) : aucune date de fin du contrat ni de première clôture posée sur les
       // lignes d'avant (aucune reprise, règle 4) ; colonnes en date seule, facultatives, sans valeur par défaut.
       assert.equal(etatApresMigration.datesCommissionsNonNulles, 0, 'aucune date de fin du contrat ni de première clôture posée sur les lignes d’avant (I-2a-1)');
