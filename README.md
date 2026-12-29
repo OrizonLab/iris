@@ -46,8 +46,9 @@ en dur dans `server/index.ts` : changer un taux imposait un redéploiement, et c
 livrée portait les règles de rémunération d'une autre société.
 
 Les anciennes règles générales (barèmes, objectifs et primes de `ParametresRemuneration`) sont
-retirées de la base depuis le lot (i) (#1123, migration `20261229080000`) ; seul le libellé du
-barème réduit y reste réglé. Sans plan commercial attribué, un commercial ne touche aucune
+retirées de la base depuis le lot (i) (#1123, migration `20261229080000`) ; ce modèle n'y garde
+que le libellé du barème réduit et les réglages des plans commerciaux (fait générateur, jour de
+coupure, commercial obligatoire pour signer un devis). Sans plan commercial attribué, un commercial ne touche aucune
 commission ni prime (décision du 17-10-2026, #159). Depuis le
 sous-lot I-2a-2 (#1096), les commissions se calculent selon les plans (`GET /api/commissions`) :
 montants indicatifs tant que le mois n'est pas arrêté. Depuis le sous-lot I-2b (#1102, #1104,
