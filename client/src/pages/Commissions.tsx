@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Wallet } from 'lucide-react';
 import { apiFetch } from '../api';
 import { useCompanyTimezone } from '../companyTimezoneContext';
 import { BandeauMois } from '../components/commissions/BandeauMois';
+import { EtatCommissions } from '../components/commissions/EtatCommissions';
 import { ReleveCommissions } from '../components/commissions/ReleveCommissions';
 import { messageRefus } from '../lib/appelServeur';
 import { jourFrancais } from '../lib/dateFormatting';
@@ -18,7 +19,8 @@ import { getCurrentUser } from '../roles';
 // Page « Commissions » de l'administration (lot (i), sous-lot I-3a ; cadrage d'I-3, version 2, #1080, commentaire 8157037985).
 // Ouverte au super administrateur, à l'administrateur et au directeur, comme GET /api/commissions (règle 10 du cadrage du lot) :
 // relevés du mois de commission (règle 12), prime de suivi au mois ouvert, arrêté du mois par le super administrateur seul.
-// Les refus du serveur s'affichent tels quels ; aucun montant n'est calculé ici.
+// Les refus du serveur s'affichent tels quels ; aucun montant n'est calculé ici. Onglets « Relevés du mois » et « État à une date »
+// (I-3c-3b, EtatCommissions.tsx).
 
 function CaseSuivi({ releve, mois, recharger }: { releve: ReleveCommercial; mois: string; recharger: () => Promise<void> }) {
   const [erreur, setErreur] = useState('');
@@ -67,6 +69,7 @@ const Commissions = () => {
   const [message, setMessage] = useState('');
   const [arretEnCours, setArretEnCours] = useState(false);
   const [aides, setAides] = useState<string[] | null>(null);
+  const [onglet, setOnglet] = useState<'releves' | 'etat'>('releves');
 
   // Aides de la saisie des régularisations (I-3b), rendues par le serveur (AIDES_REGULARISATION) : lues pour le super administrateur.
   useEffect(() => {
@@ -145,8 +148,13 @@ const Commissions = () => {
     <div>
       <div className="mb-4">
         <h1 className="text-primary font-bold m-0 flex items-center gap-2"><Wallet size={24} /> Commissions</h1>
-        <p className="text-sm text-muted mt-1">Relevés des commissions par mois de commission, calculés selon les plans commerciaux.</p>
+        {onglet === 'releves' && <p className="text-sm text-muted mt-1">Relevés des commissions par mois de commission, calculés selon les plans commerciaux.</p>}
       </div>
+      <div className="flex flex-wrap gap-2 mb-4 print:hidden">
+        <button type="button" aria-pressed={onglet === 'releves'} className={`btn ${onglet === 'releves' ? 'btn-primary' : 'bg-white'}`} onClick={() => setOnglet('releves')}>Relevés du mois</button>
+        <button type="button" aria-pressed={onglet === 'etat'} className={`btn ${onglet === 'etat' ? 'btn-primary' : 'bg-white'}`} onClick={() => setOnglet('etat')}>État à une date</button>
+      </div>
+      {onglet === 'etat' ? <div className="card"><EtatCommissions fuseau={fuseau} /></div> : (
       <div className="card">
         <div className="flex flex-wrap items-center gap-2 mb-4">
           <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg p-1.5">
@@ -212,6 +220,7 @@ const Commissions = () => {
           </>
         )}
       </div>
+      )}
     </div>
   );
 };

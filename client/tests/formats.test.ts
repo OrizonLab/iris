@@ -720,6 +720,11 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // « Commissions », ne met en forme aucun montant.
   ['components/commissions/MesCommissions.tsx', 'centime en devise'],
   ['lib/commissions.ts', 'centime en devise'],
+  // Sous-lot I-3c-3b (état des commissions acquises à une date ; cadrage d'I-3c-3, version 2, #1080, § 8 : « Formats existants :
+  // libelleMois, fmtEuroCentime, entrée de FAMILLE_PAR_FICHIER ») : totaux, montants dus, parts et bases des affaires, primes du
+  // mois à cheval, au centime en devise, comme les autres écrans des commissions. Lecture écartée : l'euro près (fmtEuro, « 1 235 € »
+  // pour 1 234,56 €). EtatCommissions.tsx et lib/etatCommissions.ts ne mettent en forme aucun montant.
+  ['components/commissions/TablesEtat.tsx', 'centime en devise'],
   // Sous-lot I-3c-2 (statistiques des commerciaux rebranchées sur le calcul des plans ; cadrage d'I-3c-2, version 2, M2 : « tous
   // les montants de ces écrans au centime (fmtEuroCentime), comme les écrans des commissions ») : CA, marge et commission de
   // Mes commerciaux et de Résultat commercial, et le détail « Affaires de la période » (AffairesPeriode.tsx), au centime en
