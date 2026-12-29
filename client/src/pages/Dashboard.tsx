@@ -20,9 +20,9 @@ const Dashboard = () => {
   const [chantiers, setChantiers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [globalStats, setGlobalStats] = useState<any>(null);
-  // Résultats du mois civil ou de l'année civile EN COURS uniquement — pas de navigation
-  // vers une période passée ici (contrairement aux pages Résultat Commercial / Mes
-  // Commerciaux). Les listes de chantiers ci-dessous ne suivent pas ce choix.
+  // Résultats de la période EN COURS uniquement (achats et heures en mois, trimestre ou année civils ; résultats commerciaux en
+  // mois de commission, I-3c-2) : pas de navigation vers une période passée ici (contrairement aux pages Résultat Commercial /
+  // Mes Commerciaux). Les listes de chantiers ci-dessous ne suivent pas ce choix.
   const [period, setPeriod] = useState<Period>('month');
   const navigate = useNavigate();
   const utilisateur = useCurrentUser();
@@ -169,8 +169,8 @@ const Dashboard = () => {
           </div>
 
           {/* Réservé aux admins : ce sont eux qui valident l'encaissement (cf. bouton sur
-              la fiche chantier), clause de sécurisation qui conditionne le résultat
-              commercial du mois de clôture. */}
+              la fiche chantier) ; sans effet sur les statistiques et les commissions des
+              commerciaux depuis I-3c-2 (règle 11 du cadrage du lot (i)). */}
           {globalStats.nbTerminesNonEncaisses != null && (
             <div className={`bg-white p-4 rounded-xl shadow-sm border flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3 ${globalStats.nbTerminesNonEncaisses > 0 ? 'border-amber-200' : 'border-gray-100'}`}>
               <div className={`p-2 rounded-lg ${globalStats.nbTerminesNonEncaisses > 0 ? 'bg-amber-50 text-amber-600' : 'bg-gray-100 text-gray-400'}`}><AlertTriangle size={18} /></div>

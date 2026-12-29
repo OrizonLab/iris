@@ -57,9 +57,9 @@ test('période réputée arrêtée : vrai dès qu’un mois de la période est a
 
 test('textes des statistiques des commerciaux, au caractère près, apostrophes typographiques ; constantes de l’ancien calcul retirées (TEXTE_SANS_CALCUL, TEXTE_ANCIEN_CALCUL, TEXTE_TUILE_ANCIEN_CALCUL)', () => {
   assert.equal(TEXTE_CA_MARGE_LECTURE, 'CA et marge des affaires dont le fait générateur tombe dans la période, à la date de lecture.');
-  assert.equal(TEXTE_COMMISSION_PERIODE, 'Somme des montants dus des mois de commission de la période : commissions, primes, compléments des affaires tardives et régularisations comprises.');
+  assert.equal(TEXTE_COMMISSION_PERIODE, 'Somme des montants dus (bruts) des mois de commission de la période, commissions, primes, compléments des affaires tardives et régularisations compris ; un complément compte au mois où il est dû, et non au mois de son affaire.');
   assert.equal(TEXTE_PERIODE_INDICATIVE, 'Indicatif : la période compte un mois qui n’est pas encore arrêté.');
-  assert.equal(TEXTE_MOIS_REPUTE_ARRETE, 'Un mois antérieur au premier arrêté n’a pas de relevé : il compte pour 0,00 € dans la commission ; ses affaires restent dans le CA et la marge.');
+  assert.equal(TEXTE_MOIS_REPUTE_ARRETE, 'Un mois antérieur au premier arrêté n’a pas de relevé : il compte pour 0,00 € dans la commission ; ses affaires restent dans le CA et la marge, et la commission d’une affaire tardive figure dans un complément du premier mois ouvert.');
   assert.equal(TEXTE_AUCUNE_AFFAIRE, 'Aucune affaire sur la période.');
   assert.equal(TEXTE_PARTS_ADMINISTRATION, 'Les parts de chaque affaire sont dans le relevé de l’écran « Commissions ».');
   assert.equal(TEXTE_PARTS_COMMERCIAL, 'Les parts de chaque affaire sont dans « Mes commissions », plus haut.');

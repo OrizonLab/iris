@@ -35,7 +35,7 @@ type Reglages = { faitGenerateur: string | null; jourCoupure: number | null; com
 const TEXTE_PARTS_ADMINISTRATION = 'Les parts de chaque affaire sont dans le relevé de l’écran « Commissions ».';
 const TEXTE_PARTS_COMMERCIAL = 'Les parts de chaque affaire sont dans « Mes commissions », plus haut.';
 const TEXTE_CA_MARGE_LECTURE = 'CA et marge des affaires dont le fait générateur tombe dans la période, à la date de lecture.';
-const TEXTE_COMMISSION_PERIODE = 'Somme des montants dus des mois de commission de la période : commissions, primes, compléments des affaires tardives et régularisations comprises.';
+const TEXTE_COMMISSION_PERIODE = 'Somme des montants dus (bruts) des mois de commission de la période, commissions, primes, compléments des affaires tardives et régularisations compris ; un complément compte au mois où il est dû, et non au mois de son affaire.';
 const TEXTE_PERIODE_INDICATIVE = 'Indicatif : la période compte un mois qui n’est pas encore arrêté.';
 
 const fr = (iso: string) => iso.split('-').reverse().join('-');

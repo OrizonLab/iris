@@ -611,6 +611,44 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(totaux(doitAvoir(await stats('month', '2026-08-15', g.auth), g, 'marge affichée')), [1, 432.1, 400, 43.21]);
     });
 
+    // Fenêtres 2026-04 et 2026-05, autre commercial. Affaire F : devis signé le 02-04 (total HT 1 500,00 €), vendu 1 600,00 €,
+    // achats 100,00 €, première clôture le 20-05. Fait « fin des travaux » : l'affaire compte au 20-05, CA = vendu 1 600,00 €, marge
+    // 1 500,00 € ; fait « commande » : au 02-04, CA = total HT du devis 1 500,00 €. Lecture écartée : total HT du devis signé dès
+    // qu'il existe, quel que soit le fait générateur (version 1 : « total HT du devis signé, ou vendu » ; 1 500,00 € en mai). Ajout
+    // de l'audit des montants de #1120 (mutant S2).
+    test('fait « fin des travaux » : le CA d’une affaire issue d’un devis signé est le vendu (1 600,00 €), et non le total HT du devis (1 500,00 €), qui reste celui du fait « commande »', async () => {
+      const k = await nouveauCommercial('Fin des travaux et devis');
+      const f = await poserAffaire({ commercial: k, signeLe: '2026-04-02T10:00:00.000Z', totalHt: '1500.00', vendu: '1600.00', achats: '100.00', statut: 'TERMINE', premiereCloture: '2026-05-20', dateFin: '2026-05-20T00:00:00.000Z' });
+      await regler('FIN_TRAVAUX', null);
+      try {
+        const ligne = doitAvoir(await stats('month', '2026-05-20'), k, 'fin des travaux');
+        assert.deepEqual(totaux(ligne), [1, 1600, 1500, 0]);
+        assert.deepEqual(affairesDe(ligne), [[f.id, 1600, 1500, 'FIN_TRAVAUX', '2026-05-20']]);
+        assert.deepEqual(totaux(doitAvoir(await stats('month', '2026-04-15'), k, 'avril, fin des travaux')), [0, 0, 0, 0]);
+      } finally {
+        await regler('COMMANDE', null);
+      }
+      assert.deepEqual(affairesDe(doitAvoir(await stats('month', '2026-04-15'), k, 'commande')), [[f.id, 1500, 1500, 'COMMANDE', '2026-04-02']]);
+    });
+
+    // Fenêtre 2027-03, réservée à ce test : aucune autre affaire n'y tombe (coupure nulle). H1 et H2, plan à 10 % : devis de
+    // 1 100,10 € et de 2 200,20 € HT, sans achats ; montants dus 110,01 € et 220,02 €. Tableau de bord de l'administration : CA et
+    // marge 3 300,30 €, taux 100 %, commission 330,03 €. Lecture écartée : lignes sommées en flottants (3 300,2999999999997 € et
+    // 330,03000000000003 €) au lieu du décimal exact des sommes des statistiques (#208). Ajout de l'audit des montants de #1120
+    // (mutants G1 et G2).
+    test('tableau de bord : CA, marge et commission de l’administration sommés en décimal exact sur les lignes (3 300,30 € et 330,03 €, et non 3 300,2999999999997 € ni 330,03000000000003 €)', async () => {
+      await regler('COMMANDE', null);
+      const h1 = await nouveauCommercial('Somme H1');
+      const h2 = await nouveauCommercial('Somme H2');
+      for (const h of [h1, h2]) await planDe(h, { baremeStandard: PLAT(10) });
+      await poserAffaire({ commercial: h1, signeLe: '2027-03-10T10:00:00.000Z', totalHt: '1100.10' });
+      await poserAffaire({ commercial: h2, signeLe: '2027-03-11T10:00:00.000Z', totalHt: '2200.20' });
+      const corps = await stats('month', '2027-03-15');
+      assert.deepEqual([totaux(doitAvoir(corps, h1, 'H1')), totaux(doitAvoir(corps, h2, 'H2'))], [[1, 1100.1, 1100.1, 110.01], [1, 2200.2, 2200.2, 220.02]]);
+      const tableau = await ok(lireGlobal('month', '2027-03-15'));
+      assert.deepEqual([tableau.caTotal, tableau.margeTotal, tableau.margePct, tableau.commissionCommercialeTotal], [3300.3, 3300.3, 100, 330.03]);
+    });
+
     // ------------------------------------------------------------------------------------------------------------------
     // Commerciaux listés (v2) et absence de fait générateur (v2, « Affaires d'une période »)
     // ------------------------------------------------------------------------------------------------------------------
@@ -799,6 +837,65 @@ if (!TEST_DATABASE_URL) {
       assert.ok(annee.moisDeCommission.slice(3).every((m) => m.statut === 'OUVERT'));
       for (let i = 1; i < 12; i += 1) assert.equal(annee.moisDeCommission[i].premierJour, lendemain(annee.moisDeCommission[i - 1].dernierJour), `mois ${i + 1} contigu`);
       assert.deepEqual(totaux(doitAvoir(annee, arretes.k, 'année 2025')), [3, 1600, 1476.55, 180]);
+    });
+
+    // Y (plan à 10 % depuis le 01-01-2024) : affaire signée le 20-01-2025 (400,00 €), posée après l'arrêté de février ; tardive, son
+    // complément de 40,00 € entre dans le montant dû du premier mois ouvert (03-2025), où Y n'a aucune affaire. Y est ensuite
+    // désactivé. Mars : Y listé (actif false, aucune affaire, CA 0, commission 40,00 €) ; le tableau de bord de l'administration
+    // reprend la somme des lignes, Y compris. Lecture écartée : inactifs listés seulement s'ils ont une affaire sur la période (la
+    // version 2 dit « les inactifs qui ont une affaire ou un montant dû sur la période ») : Y absent, ses 40,00 € perdus pour le
+    // tableau de bord. Ajout de l'audit des montants de #1120 (mutant S12).
+    test('commerciaux listés : un commercial désactivé sans affaire sur la période, mais avec un montant dû (complément de 40,00 €), est listé ; le tableau de bord compte sa commission', async () => {
+      assert.ok(arretes.a2, 'tests précédents joués');
+      const y = await nouveauCommercial('Parti avec complément');
+      await planDe(y, { baremeStandard: PLAT(10) }, '2024-01-01');
+      await poserAffaire({ commercial: y, signeLe: '2025-01-20T10:00:00.000Z', totalHt: '400.00', creeLe: '2025-01-05T09:00:00.000Z' });
+      await prisma.user.update({ where: { id: y.id }, data: { actif: false } });
+      const corps = await stats('month', '2025-03-20');
+      const ligne = doitAvoir(corps, y, 'désactivé avec un montant dû');
+      assert.deepEqual([ligne.actif, ...totaux(ligne), ligne.affaires], [false, 0, 0, 0, 40, []]);
+      const tableau = await ok(lireGlobal('month', '2025-03-20'));
+      const centimes = (cle) => corps.commerciaux.reduce((s, l) => s + Math.round(l[cle] * 100), 0) / 100;
+      assert.deepEqual([tableau.caTotal, tableau.commissionCommercialeTotal], [centimes('caTotal'), centimes('commissionTotal')]);
+    });
+
+    // Coupure changée après l'arrêté de février (nulle, puis 20 ; R-1102-1). Z (sans plan) : affaires signées le 25-01-2025
+    // (100,00 €) et le 25-02-2025 (200,00 €), posées après l'arrêté (tardives, comptées à leur jour). Attendus :
+    //  - janvier, réputé arrêté : bornes de la coupure figée du premier arrêté (nulle), du 01-01 au 31-01 ; Z : 100,00 € ;
+    //  - février, arrêté : bornes figées, du 01-02 au 28-02 ; une référence au 25-02 reste en 02-2025 ; Z : 200,00 € ; P : CA
+    //    800,00 €, commission du relevé 100,00 € ;
+    //  - mars, premier mois ouvert : du 01-03, lendemain du dernier jour arrêté, au 20-03 ; Z : 0 ; P : 300,00 € et 80,00 € ;
+    //  - premier trimestre du 01-01 au 20-03 ; année 2025 contiguë (avril du 21-03 au 20-04).
+    // Lectures écartées : mois réputé arrêté aux bornes de la coupure actuelle (lettre de la version 2, « bornes du mois ouvert
+    // sinon » : du 21-12-2024 au 20-01-2025, Z 0 en janvier) ; mois arrêté aux bornes de la coupure actuelle (du 21-01 au 20-02 :
+    // Z 100,00 € en février) ; jour de référence arrêté lu selon la coupure actuelle (25-02 en 03-2025) ; premier mois ouvert aux
+    // bornes de sa clé (du 21-02 au 20-03 : Z 200,00 € en mars). Ajout de l'audit des montants de #1120 (mutants S17 à S20).
+    test('coupure changée après l’arrêté : bornes figées du mois arrêté, coupure du premier arrêté pour le mois réputé arrêté, premier mois ouvert du lendemain du dernier jour arrêté ; affaires et montants de chaque mois en conséquence', async () => {
+      assert.ok(arretes.a2, 'tests précédents joués');
+      const z = await nouveauCommercial('Coupure après arrêté');
+      await poserAffaire({ commercial: z, signeLe: '2025-01-25T10:00:00.000Z', totalHt: '100.00', creeLe: '2025-01-05T09:00:00.000Z' });
+      await poserAffaire({ commercial: z, signeLe: '2025-02-25T10:00:00.000Z', totalHt: '200.00', creeLe: '2025-02-05T09:00:00.000Z' });
+      await regler('COMMANDE', 20);
+      try {
+        const janvier = await stats('month', '2025-01-10');
+        assert.deepEqual(janvier.moisDeCommission, [{ mois: '2025-01', premierJour: '2025-01-01', dernierJour: '2025-01-31', statut: 'REPUTE_ARRETE' }]);
+        assert.deepEqual(totaux(doitAvoir(janvier, z, 'janvier')), [1, 100, 100, 0]);
+        const fevrier = await stats('month', '2025-02-25');
+        assert.deepEqual(fevrier.moisDeCommission, [{ mois: '2025-02', premierJour: '2025-02-01', dernierJour: '2025-02-28', statut: 'ARRETE' }]);
+        assert.deepEqual(totaux(doitAvoir(fevrier, z, 'février')), [1, 200, 200, 0]);
+        assert.deepEqual(totaux(doitAvoir(fevrier, arretes.k, 'février, P')), [1, 800, 676.55, 100]);
+        const mars = await stats('month', '2025-03-05');
+        assert.deepEqual(mars.moisDeCommission, [{ mois: '2025-03', premierJour: '2025-03-01', dernierJour: '2025-03-20', statut: 'OUVERT' }]);
+        assert.deepEqual(totaux(doitAvoir(mars, z, 'mars')), [0, 0, 0, 0]);
+        assert.deepEqual(totaux(doitAvoir(mars, arretes.k, 'mars, P')), [1, 300, 300, 80]);
+        const trimestre = await stats('quarter', '2025-02-25');
+        assert.deepEqual([trimestre.periodStart, trimestre.periodEnd], ['2025-01-01', '2025-03-20']);
+        const annee = await stats('year', '2025-02-25');
+        assert.equal(annee.moisDeCommission[3].premierJour, '2025-03-21');
+        for (let i = 1; i < 12; i += 1) assert.equal(annee.moisDeCommission[i].premierJour, lendemain(annee.moisDeCommission[i - 1].dernierJour), `mois ${i + 1} contigu`);
+      } finally {
+        await regler('COMMANDE', null);
+      }
     });
   });
 }

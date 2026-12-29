@@ -123,9 +123,10 @@ server/
                               et natures, verrou, écritures d'une pièce, libellé d'un compte)
     domaines/statistiques/    routes.ts (tableau de bord, conducteurs, assiduité, répartition,
                               intervenants, fournisseurs, types de chantiers), metier.ts
-                              (bornes de semaine et de période)
-    domaines/commissions/     routes.ts (résultat commercial), metier.ts (barème progressif,
-                              calcul par commercial)
+                              (bornes de semaine et de période), commerciaux.ts
+                              (statistiques des commerciaux, I-3c-2)
+    domaines/commissions/     routes.ts (statistiques des commerciaux), calcul.ts, affaires.ts,
+                              bareme.ts, arretes.ts… (calcul des commissions selon les plans)
 ```
 
 Domaines :

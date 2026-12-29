@@ -43,7 +43,7 @@ export function ChantierEnTete({ chantier, isTermine, libelleBaremeReduit, userR
                   type="button"
                   onClick={handleToggleEncaisse}
                   disabled={savingEncaisse}
-                  title="Réservé aux admins : conditionne le résultat commercial du mois de clôture"
+                  title="Réservé aux admins : suivi au tableau de bord (Terminés non encaissés) ; sans effet sur les statistiques et les commissions des commerciaux"
                   className={`text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full transition-colors ${chantier.encaisse ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
                 >
                   {chantier.encaisse ? '✓ Encaissé' : 'Non encaissé'}
@@ -127,7 +127,7 @@ export function ChantierEnTete({ chantier, isTermine, libelleBaremeReduit, userR
               <div>
                 <div className="font-bold text-amber-800">Chantier terminé, en attente d'encaissement</div>
                 <div className="text-sm text-amber-700">
-                  Marquez l’encaissement une fois le règlement reçu ; il ne change ni les statistiques ni les commissions des commerciaux.
+                  Marquez l’encaissement une fois le règlement reçu. Cette case ne change ni les statistiques ni les commissions des commerciaux ; avec le fait générateur « paiement complet », ce sont les règlements saisis sur les factures qui comptent.
                 </div>
               </div>
               <button

@@ -23,9 +23,9 @@ export type StatistiquesCommerciaux = {
 export type PeriodeCommerciale = Pick<StatistiquesCommerciaux, 'period' | 'mois' | 'periodStart' | 'periodEnd' | 'moisDeCommission' | 'indicatif' | 'avertissements'>;
 
 export const TEXTE_CA_MARGE_LECTURE = 'CA et marge des affaires dont le fait générateur tombe dans la période, à la date de lecture.';
-export const TEXTE_COMMISSION_PERIODE = 'Somme des montants dus des mois de commission de la période : commissions, primes, compléments des affaires tardives et régularisations comprises.';
+export const TEXTE_COMMISSION_PERIODE = 'Somme des montants dus (bruts) des mois de commission de la période, commissions, primes, compléments des affaires tardives et régularisations compris ; un complément compte au mois où il est dû, et non au mois de son affaire.';
 export const TEXTE_PERIODE_INDICATIVE = 'Indicatif : la période compte un mois qui n’est pas encore arrêté.';
-export const TEXTE_MOIS_REPUTE_ARRETE = 'Un mois antérieur au premier arrêté n’a pas de relevé : il compte pour 0,00 € dans la commission ; ses affaires restent dans le CA et la marge.';
+export const TEXTE_MOIS_REPUTE_ARRETE = 'Un mois antérieur au premier arrêté n’a pas de relevé : il compte pour 0,00 € dans la commission ; ses affaires restent dans le CA et la marge, et la commission d’une affaire tardive figure dans un complément du premier mois ouvert.';
 export const TEXTE_AUCUNE_AFFAIRE = 'Aucune affaire sur la période.';
 export const TEXTE_PARTS_ADMINISTRATION = 'Les parts de chaque affaire sont dans le relevé de l’écran « Commissions ».';
 export const TEXTE_PARTS_COMMERCIAL = 'Les parts de chaque affaire sont dans « Mes commissions », plus haut.';

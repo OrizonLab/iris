@@ -92,7 +92,11 @@ export async function statistiquesCommerciaux(options: { period: PeriodeStatisti
   const fuseau = societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT;
   const faitGenerateur = (reglages?.commissionFaitGenerateur ?? null) as FaitGenerateur | null;
   const jourCoupure = reglages?.commissionJourCoupure ?? null;
-  const cle = cleDuJour(jourCivilDeReference(options.ref, fuseau), jourCoupure, arretes);
+  // Jour de référence : une date inexistante (« 2026-13-45 ») vaut le jour de la société, comme une référence illisible, au lieu
+  // de donner une clé de mois invalide (« 2026-13 »).
+  const lu = jourCivilDeReference(options.ref, fuseau);
+  const jourValide = !Number.isNaN(Date.parse(`${lu}T00:00:00.000Z`)) && new Date(`${lu}T00:00:00.000Z`).toISOString().slice(0, 10) === lu;
+  const cle = cleDuJour(jourValide ? lu : jourCivilDeReference(undefined, fuseau), jourCoupure, arretes);
   const mois = clesDeLaPeriode(options.period, cle).map((k) => moisLu(k, jourCoupure, arretes));
   const premierJour = mois[0].premierJour;
   const dernierJour = mois[mois.length - 1].dernierJour;

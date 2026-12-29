@@ -496,9 +496,8 @@ export function enregistrerRoutesChantiers(app: Express): void {
         }
         const refusSousVerrou = refusStatut(ligne.statut);
         if (refusSousVerrou) throw refusSousVerrou;
-        // La date de clôture sert de mois de rattachement au résultat commercial (CA et marge
-        // validés, cf. /api/stats/commerciaux) : on la renseigne automatiquement à la clôture
-        // si elle n'a pas déjà été saisie à la main.
+        // La date de clôture est renseignée automatiquement à la clôture si elle n'a pas déjà été saisie à la main ; elle date
+        // la fin des travaux d'un chantier clos sans première clôture (jourClotureCalcul, commissions/affaires.ts).
         const dateFin = societe && !ligne.dateFin
           ? new Date(`${aujourdHuiEntreprise(societe.fuseauHoraire || FUSEAU_HORAIRE_PAR_DEFAUT)}T00:00:00.000Z`)
           : ligne.dateFin;
@@ -549,8 +548,8 @@ export function enregistrerRoutesChantiers(app: Express): void {
 
       // Réattribution journalisée (#181), comparée sur la ligne verrouillée. Le titulaire et le statut y
       // sont relus (#285), après la validation du corps : le commercial d'une affaire annulée ne change
-      // plus, et celui d'un chantier clôturé ne se change que par l'administration, car il porte le CA
-      // et la marge validés une fois le chantier encaissé (cf. refusEcritureChantier).
+      // plus, et celui d'un chantier clôturé ne se change que par l'administration, car il porte le CA,
+      // la marge et les commissions de l'affaire (cf. refusEcritureChantier).
       const updated = await transactionVerifiee(async (tx) => {
         const [ligne] = await tx.$queryRaw<Array<{ commercialId: string | null; statut: string; responsableId: string | null }>>(Prisma.sql`SELECT "commercialId", "statut", "responsableId" FROM "Chantier" WHERE "id" = ${chantier.id} FOR UPDATE`);
         const refusSousVerrou = refusEcritureChantier(authUser, ligne, REFUS_COMMERCIAL);

@@ -76,8 +76,8 @@ export function enregistrerRoutesStatistiques(app: Express): void {
       };
 
       if (isAdmin) {
-        // Chantiers Terminés mais pas encore Encaissés (clause de sécurisation des
-        // commissions) : réservé aux admins, ce sont eux qui valident l'encaissement.
+        // Chantiers Terminés mais pas encore Encaissés (suivi de l'encaissement, sans effet sur les
+        // commissions depuis I-3c-2) : réservé aux admins, ce sont eux qui valident l'encaissement.
         result.nbTerminesNonEncaisses = nbTerminesNonEncaisses;
       }
 
