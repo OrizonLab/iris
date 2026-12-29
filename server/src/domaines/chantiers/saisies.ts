@@ -407,9 +407,9 @@ export function enregistrerRoutesSaisiesTravaux(app: Express): void {
     }
   });
 
-  // Clause de sécurisation : un chantier ne compte dans le CA et la marge validés du
-  // commercial que s'il est Terminé ET Encaissé. Sans plan commercial, aucune commission
-  // n'en découle (décision du 17-10-2026). Réservé aux admins ; togglable indépendamment
+  // Case « Encaissé » : suivie au tableau de bord (Terminés non encaissés) ; depuis I-3c-2, elle ne compte plus dans les
+  // statistiques ni les commissions des commerciaux, qui suivent le fait générateur réglé (règle 11 du cadrage du lot (i),
+  // #1080). Réservé aux admins ; togglable indépendamment
   // du statut Terminé/En cours. Chaque changement est journalisé (#181) ; un enregistrement à
   // l'identique ne change rien, pas même la date d'encaissement, et n'écrit aucune entrée.
   // Une affaire annulée ne peut pas être encaissée (décision de Nelson du 02-11-2026, #285) : refus

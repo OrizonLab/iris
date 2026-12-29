@@ -93,7 +93,8 @@ export const REFUS_TECHNICIEN_CLOTURE = 'Un compte technicien n’est pas autori
 
 // Une affaire annulée est close : sa fin est écrite, avec son motif, et rien ne la fait revivre. Elle ne
 // s'encaisse pas (décision de Nelson du 02-11-2026, #285 : « une affaire annulé ne peut etre encaissé ») :
-// la case « Encaissé » ouvre le CA et la marge validés du commercial (commissions/metier.ts).
+// la case « Encaissé » ouvrait le CA et la marge validés du commercial ; depuis I-3c-2, elle ne compte plus dans les
+// statistiques des commerciaux (règle 11 du cadrage du lot (i), #1080), et le refus reste.
 export const REFUS_AFFAIRE_ANNULEE_FICHE = 'Cette affaire est annulée : elle n’est plus modifiable.';
 export const REFUS_AFFAIRE_ANNULEE_COMMERCIAL = 'Cette affaire est annulée : son commercial ne change plus.';
 export const REFUS_AFFAIRE_ANNULEE_STATUT = 'Cette affaire est annulée : son statut ne change plus.';
@@ -101,7 +102,7 @@ export const REFUS_AFFAIRE_ANNULEE_ENCAISSEMENT = 'Cette affaire est annulée : 
 // Un chantier clôturé ne se modifie plus que par l'administration, qui seule le rouvre (décision de
 // Nelson du 02-11-2026 : « A. Non, admin seule » ; le directeur, qui a les droits de l'administration,
 // en fait partie : réponse de Nelson du 06-11-2026, « Oui, comme l'admin ») : sa fiche (nom, budgets, heures vendues, dates,
-// barème réduit, titulaire) et son commercial portent le CA et la marge validés une fois encaissé.
+// barème réduit, titulaire) et son commercial portent le CA, la marge et les commissions de l'affaire.
 // Même règle que les saisies après clôture (cf. assertChantierWritable).
 export const REFUS_CHANTIER_CLOTURE_FICHE = 'Ce chantier est clôturé : seul un administrateur peut encore le modifier.';
 export const REFUS_CHANTIER_CLOTURE_COMMERCIAL = 'Ce chantier est clôturé : seul un administrateur peut encore en changer le commercial.';

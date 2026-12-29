@@ -367,8 +367,8 @@ export function enregistrerRoutesChantiers(app: Express): void {
         const refusSousVerrou = refusEcritureChantier(authUser, verrouille, REFUS_FICHE);
         if (refusSousVerrou) throw refusSousVerrou;
         // Un chantier terminé garde sa date de fin (décision de Nelson du 16-11-2026, « Refuser le vidage
-        // (Recommandé) ») : sans elle, le mois de son chiffre d'affaires validé suit sa dernière modification
-        // (commissions/metier.ts). Relu sur la ligne verrouillée : une clôture validée pendant l'attente compte.
+        // (Recommandé) ») : un chantier clos sans première clôture date sa fin des travaux par elle (jourClotureCalcul,
+        // commissions/affaires.ts). Relu sur la ligne verrouillée : une clôture validée pendant l'attente compte.
         if (data.dateFin === null && verrouille.statut === 'TERMINE') throw new RefusChantier(400, REFUS_DATE_FIN_VIDEE);
         if (cibleClient) {
           if (verrouille.clientId !== cibleClient.id) {
@@ -509,7 +509,8 @@ export function enregistrerRoutesChantiers(app: Express): void {
         }
         // La clôture et la réouverture s'écrivent au journal de la fiche chantier, dans la transaction qui les enregistre :
         // sans la trace, le changement n'a pas lieu (décision de Nelson du 26-11-2026, « 1. A », lot AG-b ; même règle
-        // que les réattributions et l'encaissement, #181). La date de fin fixe le mois du CA validé.
+        // que les réattributions et l'encaissement, #181). La date de fin sert au calcul des commissions d'un chantier clos sans première
+        // clôture (jourClotureCalcul, commissions/affaires.ts).
         await journaliserChangementChantier(tx, chantier.id, authUser, 'CHANGEMENT_STATUT',
           { statut: ligne.statut, dateFin: ligne.dateFin?.toISOString() ?? null },
           { statut: nextStatut, dateFin: dateFin?.toISOString() ?? null });

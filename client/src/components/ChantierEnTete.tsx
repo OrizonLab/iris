@@ -119,16 +119,15 @@ export function ChantierEnTete({ chantier, isTermine, libelleBaremeReduit, userR
             )}
           </div>
 
-          {/* Bannière de rappel : un chantier Terminé mais Non encaissé ne compte pas dans
-              le résultat commercial du mois (CA et marge validés).
-              Le badge ci-dessus permet déjà de basculer ce statut, mais reste discret parmi
-              les autres badges — cette bannière rend l'action impossible à manquer. */}
+          {/* Bannière de rappel : un chantier Terminé mais Non encaissé reste à suivre (tableau de bord, « Terminés non encaissés »).
+              Depuis I-3c-2 (lot (i)), l'encaissement ne compte plus dans les statistiques ni les commissions des commerciaux, qui
+              suivent le fait générateur réglé (règle 11 du cadrage du lot (i)). Le badge ci-dessus bascule aussi ce statut. */}
           {chantier.statut === 'TERMINE' && !chantier.encaisse && isAdminRole(userRole) && (
             <div className="mb-6 p-4 rounded-xl border-l-8 border-amber-500 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="font-bold text-amber-800">Chantier terminé, en attente d'encaissement</div>
                 <div className="text-sm text-amber-700">
-                  Tant que l'encaissement n'est pas validé, ce chantier ne compte pas dans le CA et la marge validés du commercial.
+                  Marquez l’encaissement une fois le règlement reçu ; il ne change ni les statistiques ni les commissions des commerciaux.
                 </div>
               </div>
               <button

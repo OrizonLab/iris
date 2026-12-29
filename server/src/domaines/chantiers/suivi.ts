@@ -142,9 +142,9 @@ export function computeChantierMetrics(chantier: any, params: Parametres, canSee
   // Marge commerciale = budget vendu − dépenses réelles (matériel + main d'œuvre).
   // Il n'y a pas de variable sur cette marge pour les conducteurs de travaux (voir la
   // marge ne leur ouvre droit à rien) : seuls les commerciaux ont une rémunération
-  // variable, calculée à part par computeCommissionsParCommercial (utilisé par
-  // /api/stats/commerciaux) sur la marge cumulée du mois du commercial, pas chantier par
-  // chantier. Sans plan commercial, elle est nulle (décision du 17-10-2026).
+  // variable, calculée à part selon leur plan commercial (domaines/commissions, lot (i)) sur
+  // le mois de commission, pas chantier par chantier. Sans plan commercial, elle est nulle
+  // (décision du 17-10-2026).
   const margeBrute = differenceExacte(chantier.budgetGlobalVendu, totalDepenses);
   const margeCommerciale = margeBrute;
   const margePct = chantier.budgetGlobalVendu > 0 ? (margeCommerciale / chantier.budgetGlobalVendu) * 100 : 0;

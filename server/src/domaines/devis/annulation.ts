@@ -181,8 +181,8 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
     }
   }
   // Une affaire annulée ne peut pas être encaissée (décision de Nelson du 02-11-2026, #285) : un chantier
-  // encaissé ne s'annule donc pas, ce qui lui retirerait le CA et la marge validés de son commercial. Ce
-  // refus vient après tous les autres, dont les messages ne changent pas.
+  // encaissé ne s'annule donc pas (l'encaissement ne compte plus dans les statistiques des commerciaux depuis I-3c-2, et le
+  // refus reste). Ce refus vient après tous les autres, dont les messages ne changent pas.
   if (chantierEncaisse) {
     throw new DevisConflitError('Annulation impossible : ce chantier est déjà encaissé. Une affaire encaissée ne s’annule pas.');
   }

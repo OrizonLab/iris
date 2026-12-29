@@ -78,12 +78,18 @@ export function jourClotureCalcul(c: { premiereClotureLe: Date | null; statut: s
 
 export type AffaireTardiveDetaillee = AffaireDuMois & { moisOrigine: string };
 
-// Jour du fait générateur de chaque affaire jamais figée (règle 2) : chantiers non annulés qui ont un commercial.
-export async function joursDesAffaires(options: { faitGenerateur: FaitGenerateur; fuseau: string; commercialId?: string }) {
+// Jour du fait générateur de chaque affaire jamais figée (règle 2) : chantiers non annulés qui ont un commercial. Avec
+// `figeesComprises` (statistiques des commerciaux, I-3c-2), les affaires figées par un arrêté aussi, au jour que leur donne le
+// réglage actuel.
+export async function joursDesAffaires(options: { faitGenerateur: FaitGenerateur; fuseau: string; commercialId?: string; figeesComprises?: boolean }) {
   const { faitGenerateur, fuseau } = options;
   const chantiers = await prisma.chantier.findMany({
-    where: { ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null }, ligneArreteCommission: { is: null } },
-    select: { id: true, nom: true, commercialId: true, baremeReduit: true, statut: true, dateFin: true, premiereClotureLe: true, createdAt: true, budgetGlobalVendu: true },
+    where: {
+      ...AFFAIRE_NON_ANNULEE, commercialId: options.commercialId ?? { not: null }, ...(options.figeesComprises ? {} : { ligneArreteCommission: { is: null } }),
+    },
+    select: {
+      id: true, nom: true, client: true, commercialId: true, baremeReduit: true, statut: true, dateFin: true, premiereClotureLe: true, createdAt: true, budgetGlobalVendu: true,
+    },
   });
   const conversions = await prisma.devisConversion.findMany({
     where: { cibleType: 'CHANTIER', cibleId: { in: chantiers.map((c) => c.id) } },
@@ -131,47 +137,8 @@ export async function affairesDuMois(options: {
   if (!retenus.length) return { affaires: [], tardives, affairesTardives: [] };
 
   const ids = retenus.map((r) => r.c.id);
-  const interventionsDevis = await interventionsDuDevisDesChantiers(prisma, ids);
-  const avoirs = await prisma.facture.findMany({
-    where: {
-      type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' },
-      factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] }, intervention: { chantierId: { in: ids } } }] },
-    },
-    select: {
-      numero: true, dateEmission: true, totalHt: true,
-      factureOrigine: { select: { numero: true, chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } },
-    },
-    orderBy: [{ dateEmission: 'asc' }, { numero: 'asc' }],
-  });
-  const avoirsParChantier = new Map<string, Prisma.Decimal>();
-  const detailAvoirs = new Map<string, AvoirDeduit[]>();
-  for (const a of avoirs) {
-    const origine = a.factureOrigine!;
-    const duDevis = origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined;
-    const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (duDevis && origine.intervention?.chantierId === duDevis ? duDevis : undefined);
-    if (!id) continue;
-    avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
-    const liste = detailAvoirs.get(id) ?? [];
-    liste.push({
-      numero: a.numero, jour: jourMetier(a.dateEmission, fuseau), totalHt: new Prisma.Decimal(a.totalHt).toNumber(), factureOrigine: origine.numero,
-      origine: origine.chantierId === id ? 'CHANTIER' : 'INTERVENTION_DEVIS',
-    });
-    detailAvoirs.set(id, liste);
-  }
-  const aMarge = retenus.filter((r) => !(r.fait === 'COMMANDE')).map((r) => r.c.id);
-  const marges = new Map<string, Prisma.Decimal>();
-  const depenses = new Map<string, NonNullable<DetailBase['depenses']>>();
-  if (aMarge.length) {
-    const complets = await avecCoutsSuites(decimalToNumber(await prisma.chantier.findMany({
-      where: { id: { in: aMarge } },
-      include: { achats: { where: { archivedAt: null } }, pointages: { where: { archivedAt: null } } },
-    })) as Array<{ id: string }>);
-    for (const c of complets) {
-      const m = computeChantierMetrics(c, { ...parametres, margeCommercialeActive: true }, true);
-      marges.set(c.id, new Prisma.Decimal(String(m.margeCommerciale ?? 0)));
-      depenses.set(c.id, { materielReel: m.materielReel, mainOeuvreReelle: m.moReel, totalDepenses: m.totalDepenses, heuresRealisees: m.heuresRealisees });
-    }
-  }
+  const { avoirsParChantier, detailAvoirs } = await avoirsPartielsDesChantiers(ids, fuseau);
+  const { marges, depenses } = await margesReelles(retenus.filter((r) => !(r.fait === 'COMMANDE')).map((r) => r.c.id), parametres);
 
   const detaillees = retenus.map(({ c, fait, jour, origine }) => {
     const devis = devisDuChantier.get(c.id) ?? null;
@@ -195,4 +162,55 @@ export async function affairesDuMois(options: {
   const affaires: AffaireDuMois[] = detaillees.filter((a) => a.origine === null).map(({ origine: _o, ...a }) => a);
   const affairesTardives: AffaireTardiveDetaillee[] = detaillees.filter((a) => a.origine !== null).map(({ origine, ...a }) => ({ ...a, moisOrigine: origine! }));
   return { affaires, tardives, affairesTardives };
+}
+
+// Avoirs partiels émis déduits de la base de chaque chantier (Q-I-18, Q-I-23 ; règles en tête de fichier) : total HT et détail.
+export async function avoirsPartielsDesChantiers(ids: string[], fuseau: string) {
+  const avoirsParChantier = new Map<string, Prisma.Decimal>();
+  const detailAvoirs = new Map<string, AvoirDeduit[]>();
+  if (!ids.length) return { avoirsParChantier, detailAvoirs };
+  const interventionsDevis = await interventionsDuDevisDesChantiers(prisma, ids);
+  const avoirs = await prisma.facture.findMany({
+    where: {
+      type: 'AVOIR', estAvoirAnnulation: false, statut: { not: 'BROUILLON' },
+      factureOrigine: { OR: [{ chantierId: { in: ids } }, { interventionId: { in: [...interventionsDevis.keys()] }, intervention: { chantierId: { in: ids } } }] },
+    },
+    select: {
+      numero: true, dateEmission: true, totalHt: true,
+      factureOrigine: { select: { numero: true, chantierId: true, interventionId: true, intervention: { select: { chantierId: true } } } },
+    },
+    orderBy: [{ dateEmission: 'asc' }, { numero: 'asc' }],
+  });
+  for (const a of avoirs) {
+    const origine = a.factureOrigine!;
+    const duDevis = origine.interventionId ? interventionsDevis.get(origine.interventionId) : undefined;
+    const id = origine.chantierId && ids.includes(origine.chantierId) ? origine.chantierId : (duDevis && origine.intervention?.chantierId === duDevis ? duDevis : undefined);
+    if (!id) continue;
+    avoirsParChantier.set(id, (avoirsParChantier.get(id) ?? new Prisma.Decimal(0)).plus(a.totalHt));
+    const liste = detailAvoirs.get(id) ?? [];
+    liste.push({
+      numero: a.numero, jour: jourMetier(a.dateEmission, fuseau), totalHt: new Prisma.Decimal(a.totalHt).toNumber(), factureOrigine: origine.numero,
+      origine: origine.chantierId === id ? 'CHANTIER' : 'INTERVENTION_DEVIS',
+    });
+    detailAvoirs.set(id, liste);
+  }
+  return { avoirsParChantier, detailAvoirs };
+}
+
+// Marge commerciale réelle de chaque chantier (vendu moins dépenses, coûts des suites et de l'intervention du devis compris),
+// calculée sans la condition margeCommercialeActive (règle 13, M7), et ses dépenses par poste.
+export async function margesReelles(ids: string[], parametres: Parametres) {
+  const marges = new Map<string, Prisma.Decimal>();
+  const depenses = new Map<string, NonNullable<DetailBase['depenses']>>();
+  if (!ids.length) return { marges, depenses };
+  const complets = await avecCoutsSuites(decimalToNumber(await prisma.chantier.findMany({
+    where: { id: { in: ids } },
+    include: { achats: { where: { archivedAt: null } }, pointages: { where: { archivedAt: null } } },
+  })) as Array<{ id: string }>);
+  for (const c of complets) {
+    const m = computeChantierMetrics(c, { ...parametres, margeCommercialeActive: true }, true);
+    marges.set(c.id, new Prisma.Decimal(String(m.margeCommerciale ?? 0)));
+    depenses.set(c.id, { materielReel: m.materielReel, mainOeuvreReelle: m.moReel, totalDepenses: m.totalDepenses, heuresRealisees: m.heuresRealisees });
+  }
+  return { marges, depenses };
 }

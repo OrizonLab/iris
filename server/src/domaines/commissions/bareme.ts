@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 // Barème progressif en décimal exact (lot (i), sous-lot I-2a-2). Chaque tranche de la base du mois est commissionnée à son
 // propre taux, comme un barème d'impôt progressif. Calcul en décimal exact sur les plafonds et taux enregistrés (point 3 de
 // l'avis de l'expert-comptable du 27-12-2026, #1080 commentaire 8121940476), et non sur des nombres binaires : le barème de
-// commissions/metier.ts (commissionBaremeProgressif, flottants) n'est pas réutilisé (M11 du cadrage d'I-2a, version 2).
+// l'ancien calcul (commissionBaremeProgressif, en flottants, retiré par I-3c-2) n'était pas réutilisé (M11 du cadrage d'I-2a, v2).
 // Une base nulle ou négative ne donne rien (barème nul pour S ≤ 0 ou R ≤ 0, choix par défaut, à confirmer).
 // ---------------------------------------------------------------------------
 

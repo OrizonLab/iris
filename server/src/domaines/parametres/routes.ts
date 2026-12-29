@@ -86,7 +86,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
   // --- Règles de rémunération commerciale (singleton) ---
   // Lecture ouverte aux administrateurs, écriture réservée au superadmin. Ces règles
   // générales ne sont plus appliquées : sans plan commercial, aucune commission ni prime
-  // (cf. computeCommissionsParCommercial). Seul leur libellé du barème réduit sert encore.
+  // (les commissions suivent les plans commerciaux, lot (i)). Seul leur libellé du barème réduit sert encore.
   app.get('/api/parametres/remuneration', requireAuth, requireAdmin, async (_req, res) => {
     try {
       const regles = await getReglesRemuneration();
