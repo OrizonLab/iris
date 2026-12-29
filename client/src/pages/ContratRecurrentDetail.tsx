@@ -150,7 +150,7 @@ export default function ContratRecurrentDetail() {
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
         {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
-      {commercialPorte && contrat.signatureMoisArrete === true && contrat.commercial
+      {commercialPorte && contrat.statut !== 'ANNULE' && contrat.signatureMoisArrete === true && contrat.commercial
         && <p className="text-sm text-amber-800 m-0">{TEXTE_SIGNATURE_MOIS_ARRETE}</p>}
       {actif && commercialPorte && contrat.signatureMoisArrete === true && <p className="text-sm text-gray-600 m-0">{TEXTE_COMMERCIAL_FIGE}</p>}
       {location && <p className="text-sm text-gray-600 m-0">{MENTION_LOYERS_LOCATION}</p>}
