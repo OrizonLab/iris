@@ -1420,3 +1420,48 @@ test('commercial du contrat : texte T28 mot pour mot, libellé et aide de la fic
   assert.equal(commercialContrat.commercialLisible(null), 'Aucun');
   assert.equal(commercialContrat.commercialLisible(undefined), 'Aucun');
 });
+
+// --- #1130 (N1 de l'audit des droits de #1129) : date de signature figée dans un mois de commission arrêté ---
+// Le serveur refuse (409) de déplacer ou de vider la date d'un abonnement ou d'une location signé dans un mois arrêté ; la fiche
+// rend `signatureMoisArrete` (faux pour une maintenance). Les deux formulaires de modification (FormulaireContratRecurrent,
+// FormulaireLocation) verrouillent alors le champ et affichent TEXTE_DATE_SIGNATURE_FIGEE, sous la même condition ; à la création
+// (aucun contrat), le champ reste ouvert : saisir une date dans un mois arrêté est admis (contrat tardif). Les deux composants
+// importent api.ts (import.meta.env), qui ne se charge pas sous tsx : leur JSX est relevé par le parseur TypeScript, comme pour la
+// saisie d'une ligne ; le parcours commissions-contrats.spec.ts le prouve dans le navigateur. Écarte : un champ verrouillé sans texte
+// ou un texte sans verrou ; un verrou dans un seul des deux formulaires ; un verrou à la création ou pour tout contrat modifié ; un
+// texte qui contredit le refus du serveur (date qui « ne se change plus », mois de commission arrêté).
+test('date de signature figée (#1130) : texte exact, accordé au refus du serveur ; champ de la date verrouillé et texte affiché sous la seule condition « signé dans un mois arrêté », dans les formulaires d’un abonnement et d’une location', async () => {
+  const commercialContrat = await import('../src/lib/commercialContrat.ts');
+  assert.equal(commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE, 'Le mois de commission de la signature est arrêté : la date de signature ne se change plus.');
+  assert.ok(!commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE.includes('\''), 'apostrophe typographique');
+  assert.notEqual(commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE, commercialContrat.TEXTE_COMMERCIAL_FIGE);
+  const LIBELLE = 'Date de signature (facultative, JJ-MM-AAAA)';
+  for (const [fichier, valeur, saisie] of [
+    ['FormulaireContratRecurrent.tsx', 'options.dateSignature', "option('dateSignature', e.target.value)"],
+    ['FormulaireLocation.tsx', 'saisie.dateSignature', "champ('dateSignature', e.target.value)"],
+  ] as const) {
+    const texte = readFileSync(path.join(SOURCES_CLIENT, 'components', fichier), 'utf8');
+    const champ = champDuLibelle(texte, LIBELLE);
+    assert.equal(champ.disabled, 'dateSignatureFigee', `${fichier} : champ verrouillé par la condition`);
+    assert.equal(champ.value, valeur, `${fichier} : valeur du champ`);
+    assert.equal(champ.onChange, `(e) => ${saisie}`, `${fichier} : saisie du champ`);
+    const arbre = ts.createSourceFile(fichier, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const conditions: string[] = [];
+    const affichages: string[] = [];
+    const importe: string[] = [];
+    const visiter = (noeud: ts.Node): void => {
+      if (ts.isVariableDeclaration(noeud) && noeud.name.getText(arbre) === 'dateSignatureFigee') conditions.push(noeud.initializer?.getText(arbre) ?? '');
+      if (ts.isJsxElement(noeud) && noeud.openingElement.tagName.getText(arbre) === 'label'
+        && noeud.children.some((enfant) => ts.isJsxText(enfant) && enfant.text.trim() === LIBELLE)) {
+        for (const enfant of noeud.children) if (ts.isJsxExpression(enfant) && enfant.expression) affichages.push(enfant.expression.getText(arbre).replace(/\s+/g, ' '));
+      }
+      if (ts.isImportDeclaration(noeud) && noeud.moduleSpecifier.getText(arbre) === '\'../lib/commercialContrat\'') importe.push(noeud.importClause?.getText(arbre) ?? '');
+      ts.forEachChild(noeud, visiter);
+    };
+    visiter(arbre);
+    assert.deepEqual(conditions, ['contrat?.signatureMoisArrete === true'], `${fichier} : verrou du seul contrat modifié signé dans un mois arrêté`);
+    assert.equal(affichages.length, 1, `${fichier} : une seule expression dans le libellé du champ : ${affichages.join(' | ')}`);
+    assert.match(affichages[0], /^dateSignatureFigee && <span\b[^>]*>\{TEXTE_DATE_SIGNATURE_FIGEE\}<\/span>$/, `${fichier} : texte sous le champ, même condition`);
+    assert.ok(importe.some((clause) => /\bTEXTE_DATE_SIGNATURE_FIGEE\b/.test(clause)), `${fichier} : texte importé de lib/commercialContrat`);
+  }
+});
