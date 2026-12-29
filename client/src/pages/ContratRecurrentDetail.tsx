@@ -13,6 +13,8 @@ import { HistoriqueContratRecurrent } from '../components/HistoriqueContratRecur
 import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
+import { ChangerCommercialContrat } from '../components/CommercialContrat';
+import { avecCommercial, commercialLisible, LIBELLE_COMMERCIAL_CONTRAT, TEXTE_COMMERCIAL_FIGE, TEXTE_SIGNATURE_MOIS_ARRETE } from '../lib/commercialContrat';
 import { AnnulerResiliation, AvertissementsResiliation, CorrigerDateEffet, NoterResiliation } from '../components/ResiliationContrat';
 import { InformationReconduction } from '../components/InformationReconduction';
 import { ConfirmationResiliation } from '../components/ConfirmationResiliation';
@@ -58,6 +60,7 @@ export default function ContratRecurrentDetail() {
   const [chargement, setChargement] = useState(true);
   const [edition, setEdition] = useState(false);
   const [editionAugmentation, setEditionAugmentation] = useState(false);
+  const [editionCommercial, setEditionCommercial] = useState(false);
   const [formulaireResiliation, setFormulaireResiliation] = useState<'NOTER' | 'ANNULER' | 'CORRIGER' | null>(null);
   const [avertissements, setAvertissements] = useState<string[]>([]);
   const [titreAvertissements, setTitreAvertissements] = useState<string | undefined>(undefined);
@@ -106,10 +109,14 @@ export default function ContratRecurrentDetail() {
   const actif = contratActif(contrat);
   const location = contrat.type === 'LOCATION';
   const resilie = resiliationNotee(contrat);
-  const formulaireOuvert = edition || editionAugmentation || formulaireResiliation !== null;
+  const formulaireOuvert = edition || editionAugmentation || editionCommercial || formulaireResiliation !== null;
+  // Commercial du contrat (sous-lot I-4a) : jamais sur un contrat de maintenance ; changé tant que le mois de la signature n'est pas arrêté.
+  const commercialPorte = avecCommercial(contrat);
+  const commercialModifiable = actif && commercialPorte && contrat.signatureMoisArrete !== true;
   const notation = resilie ? notationResiliation(journal, fuseau) : null;
   const correction = resilie ? correctionNotee(journal, fuseau, contrat) : null;
-  const options: [string, string][] = location ? lignesFicheLocation(contrat) : [
+  const ligneCommercial: [string, string][] = commercialPorte ? [[LIBELLE_COMMERCIAL_CONTRAT, commercialLisible(contrat.commercial)]] : [];
+  const options: [string, string][] = location ? [...lignesFicheLocation(contrat), ...ligneCommercial] : [
     ['Client', contrat.client.raisonSociale], ['Type', LIBELLES_TYPE[contrat.type]], ['Statut', LIBELLES_STATUT[contrat.statut]],
     ['Date de début', jourDe(contrat.dateDebut)], ['Date de signature', jourDe(contrat.dateSignature) || '—'],
     ['Périodicité de facturation', libellePeriodicite(contrat.periodiciteFacturationMois)], ['Terme', LIBELLES_TERME[contrat.terme]],
@@ -122,6 +129,7 @@ export default function ContratRecurrentDetail() {
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_AUGMENTATION, augmentationLisible(contrat.tauxAugmentation)] as [string, string]] : []),
     // Location de matériel en propre (K-6c) : abonnement seulement.
     ...(contrat.type === 'ABONNEMENT' ? [[LIBELLE_LOCATION_MATERIEL, libelleLocationMateriel(contrat)] as [string, string]] : []),
+    ...ligneCommercial,
   ];
   const contexte = { type: contrat.type, terme: contrat.terme, periodiciteFacturationMois: contrat.periodiciteFacturationMois, tauxRemise: contrat.tauxRemise };
 
@@ -142,6 +150,9 @@ export default function ContratRecurrentDetail() {
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
         {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
+      {commercialPorte && contrat.signatureMoisArrete === true && contrat.commercial
+        && <p className="text-sm text-amber-800 m-0">{TEXTE_SIGNATURE_MOIS_ARRETE}</p>}
+      {actif && commercialPorte && contrat.signatureMoisArrete === true && <p className="text-sm text-gray-600 m-0">{TEXTE_COMMERCIAL_FIGE}</p>}
       {location && <p className="text-sm text-gray-600 m-0">{MENTION_LOYERS_LOCATION}</p>}
       {/* Lot K-6d-2 (R-1055-1, point 5) : pièces au financeur liées, que le compte voit, sous un libellé distinct du loyer indicatif. */}
       {location && <div aria-labelledby="titre-factures-financeur" className="space-y-1">
@@ -153,6 +164,7 @@ export default function ContratRecurrentDetail() {
       </div>}
       {actif && !formulaireOuvert && location && <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>
+        {commercialModifiable && <button type="button" className="btn btn-secondary" onClick={() => setEditionCommercial(true)}>Changer le commercial</button>}
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('TERMINE')}>Clôturer le contrat</button>
         <button type="button" className="btn btn-secondary" onClick={() => setDialogue('ANNULE')}>Annuler le contrat</button>
       </div>}
@@ -160,6 +172,7 @@ export default function ContratRecurrentDetail() {
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => setEdition(true)}>Modifier</button>}
         {contrat.type === 'ABONNEMENT' && !resilie
           && <button type="button" className="btn btn-secondary" onClick={() => setEditionAugmentation(true)}>Modifier l’augmentation annuelle</button>}
+        {commercialModifiable && <button type="button" className="btn btn-secondary" onClick={() => setEditionCommercial(true)}>Changer le commercial</button>}
         {!resilie && <button type="button" className="btn btn-secondary" onClick={() => { setAvertissements([]); setTitreAvertissements(undefined); setFormulaireResiliation('NOTER'); }}>Noter une résiliation</button>}
         {annulationProposee(contrat, aujourdhui)
           && <button type="button" className="btn btn-secondary" onClick={() => setFormulaireResiliation('ANNULER')}>Annuler la résiliation</button>}
@@ -178,6 +191,8 @@ export default function ContratRecurrentDetail() {
       onFermer={() => setFormulaireResiliation(null)} onFait={() => { setFormulaireResiliation(null); setAvertissements([]); void charger(); }} />}
     {actif && editionAugmentation && <AugmentationContrat contrat={contrat} onFermer={() => setEditionAugmentation(false)}
       onFait={() => { setEditionAugmentation(false); void charger(); }} />}
+    {commercialModifiable && editionCommercial && <ChangerCommercialContrat contrat={contrat} onFermer={() => setEditionCommercial(false)}
+      onFait={() => { setEditionCommercial(false); void charger(); }} />}
     {edition && location && <FormulaireLocation contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     {edition && !location && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     {!location && <>

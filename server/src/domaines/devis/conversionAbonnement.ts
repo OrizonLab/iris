@@ -40,7 +40,7 @@ type LigneAbonnementDuDevis = {
   tauxTva: Prisma.Decimal; unite: string | null; reference: string | null; catalogueFamille: string | null; catalogueId: string | null;
 };
 type DevisAvecAbonnement = {
-  objet: string; clientId: string; client: { typeClient: string };
+  objet: string; clientId: string; client: { typeClient: string }; commercialId: string | null;
   signature: { signeLe: Date; fuseauHoraire: string | null } | null;
   abonnement: {
     periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null; reconductionTacite: boolean | null;
@@ -77,6 +77,9 @@ export async function creerAbonnementDuDevis(tx: Prisma.TransactionClient, req: 
   const auteurId = req.user!.id;
   const cree = await tx.contratRecurrent.create({ data: {
     type: 'ABONNEMENT', libelle, dateDebut, dateSignature: signeLe, clientId: devis.clientId, createdById: auteurId, regimeConsommateur, locationMateriel,
+    // Commercial du devis repris (sous-lot I-4a ; règle 8 du cadrage du lot et Q-I-2 B ; M12 du contrôle de cohérence du cadrage
+    // d'I-4) : copié même inactif, la version du plan au jour de signature tranchant ensuite (I-4b).
+    commercialId: devis.commercialId,
     periodiciteFacturationMois: abonnement.periodiciteFacturationMois, terme: abonnement.terme,
     dureeEngagementMois: abonnement.dureeEngagementMois, reconductionTacite: abonnement.reconductionTacite,
     dureeReconductionMois: abonnement.dureeReconductionMois, preavisMois: abonnement.preavisMois,

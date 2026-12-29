@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { SelecteurClient } from './SelecteurClient';
+import { SelecteurCommercialContrat } from './CommercialContrat';
 import { MOTIF_ENTIER_POSITIF, TITRE_ENTIER_POSITIF } from '../lib/saisiesDecimales';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { LIBELLES_PERIODICITE, LIBELLES_TERME, type ContratRecurrent, type TermeContrat } from '../lib/contratsRecurrents';
@@ -29,6 +30,8 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
   const [clientId, setClientId] = useState('');
   const [financeurId, setFinanceurId] = useState('');
   const [dateDebut, setDateDebut] = useState('');
+  // Commercial du contrat (sous-lot I-4a) : à la création seulement (changé ensuite depuis la fiche, avec un motif) ; vide : aucun.
+  const [commercialId, setCommercialId] = useState('');
   const [motif, setMotif] = useState('');
   const [financeurs, setFinanceurs] = useState<Financeur[] | null>(null);
   const [erreurFinanceurs, setErreurFinanceurs] = useState('');
@@ -92,6 +95,7 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
       methode = 'PATCH';
     } else {
       corps = corpsCreationLocation({ clientId, financeurId, dateDebut }, saisie);
+      if (commercialId) corps = { ...corps, commercialId };
     }
     setEnvoi(true);
     try {
@@ -124,6 +128,7 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
           <label className="text-sm text-gray-700">Date de début (JJ-MM-AAAA)
             <input required inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={dateDebut} onChange={(e) => setDateDebut(e.target.value)} />
           </label>
+          <SelecteurCommercialContrat valeur={commercialId} onChange={setCommercialId} />
         </div>
       </>}
       <div className="grid gap-3 sm:grid-cols-2">

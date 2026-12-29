@@ -4,7 +4,8 @@ import { messageRefus } from '../lib/appelServeur';
 import { jourFrancais } from '../lib/dateFormatting';
 import { FormulaireVersionPlan, type CorpsVersion } from './FormulaireVersionPlan';
 import {
-  CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_VERSION, baremeLisible, etatVersion, montantLisible, versionDeReference,
+  CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_VERSION, TYPES_RECURRENTS, baremeLisible, etatVersion, montantLisible, reglageRecurrentLisible,
+  versionDeReference,
   type PlanCommercial, type VersionPlan,
 } from '../lib/plansCommerciaux';
 
@@ -20,6 +21,11 @@ export function ContenuVersion({ version, libelleBaremeReduit }: { version: Vers
       <dt className="text-muted">{libelleBaremeReduit || 'Barème réduit'}</dt><dd>{baremeLisible(version.baremeReduit)}</dd>
       {CHAMPS_MONTANTS_VERSION.map(([cle, libelle]) => (
         <div key={cle} className="contents"><dt className="text-muted">{libelle}</dt><dd>{montantLisible(version[cle])}</dd></div>
+      ))}
+      {/* Commissions sur contrats (sous-lot I-4a), lues aussi dans « Mon plan commercial » (M10 du contrôle de cohérence). */}
+      {TYPES_RECURRENTS.map(([type, libelle]) => (
+        <div key={type} className="contents"><dt className="text-muted">Commissions sur contrats : {libelle.charAt(0).toLowerCase() + libelle.slice(1)}</dt>
+          <dd>{reglageRecurrentLisible(version[`${type}Mode`], version[`${type}Valeur`])}</dd></div>
       ))}
     </dl>
   );

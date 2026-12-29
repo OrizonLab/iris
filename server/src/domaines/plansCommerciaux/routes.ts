@@ -29,6 +29,7 @@ const ecriture = [requireAuth, requireSuperAdmin];
 const SELECT_VERSION = {
   id: true, planId: true, dateEffet: true, baremeStandard: true, baremeReduit: true, objectifCaMensuel: true, primeObjectifCa: true,
   objectifMargeMensuel: true, primeObjectifMarge: true, primeSuiviAdministratif: true, createdAt: true,
+  recurrentAbonnementMode: true, recurrentAbonnementValeur: true, recurrentLocationMode: true, recurrentLocationValeur: true,
 } as const;
 
 function dateColonne(jour: string): Date {

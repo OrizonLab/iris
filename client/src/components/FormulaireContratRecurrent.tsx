@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SelecteurCommercialContrat } from './CommercialContrat';
 import { apiFetch } from '../api';
 import { SelecteurClient } from './SelecteurClient';
 import { SaisieLigneContrat } from './SaisieLigneContrat';
@@ -59,6 +60,8 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   // Vrai dès que l'utilisateur a saisi la remise : l'arrivée tardive des taux de la société ne l'écrase pas.
   const remiseSaisie = useRef(false);
   const [tauxAugmentation, setTauxAugmentation] = useState('');
+  // Commercial du contrat (sous-lot I-4a) : abonnement seulement ici (la location financée a son propre formulaire) ; vide : aucun.
+  const [commercialId, setCommercialId] = useState('');
   // Même garde pour l'augmentation annuelle : une saisie n'est jamais écrasée par l'arrivée du taux des paramètres.
   const augmentationSaisie = useRef(false);
   const option = <K extends keyof OptionsSaisies>(cle: K, valeur: OptionsSaisies[K]) => setOptions((o) => ({ ...o, [cle]: valeur }));
@@ -147,6 +150,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
       methode = 'PATCH';
     } else {
       corps = corpsCreation({ clientId, type, dateDebut, tauxAugmentation }, options, lignes);
+      if (type === 'ABONNEMENT' && commercialId) corps = { ...corps, commercialId };
     }
     setEnvoi(true);
     try {
@@ -215,6 +219,7 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           </span>
           <span className="block text-xs text-amber-800 mt-1">{RAPPEL_CLAUSE_AUGMENTATION}</span>
         </label>}
+        {!modification && type === 'ABONNEMENT' && <SelecteurCommercialContrat valeur={commercialId} onChange={setCommercialId} />}
         <label className="text-sm text-gray-700">Engagement
           <select required className="form-input mt-1" value={options.engagement} onChange={(e) => option('engagement', e.target.value as OptionsSaisies['engagement'])}>
             <option value="">Choisir…</option>

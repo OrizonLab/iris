@@ -43,6 +43,7 @@ import {
   REFUS_ANNULATION_LOCATION_FACTUREE, REFUS_CLOTURE_LOCATION_SANS_SITE, REFUS_SITE_LIVRAISON_INTROUVABLE, locationAUneFactureVivante, piecesDuFinanceur, siteDuLocataire, siteLivraisonCopie,
 } from './locationFactures';
 import { REFUS_SITE_COPIE } from '../clients/siteRenseigne';
+import { RefusCommercialContrat, enregistrerRouteCommercialContrat, lireCommercialCreation, signatureDansMoisArrete } from './commercial';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -66,6 +67,7 @@ const CHAMPS_MODIFIABLES = [
 ];
 const REFUS_RESILIATION_NOTEE = 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.';
 const REFUS_TAUX_PAR_SA_ROUTE = 'Le taux d’augmentation annuelle se modifie par sa propre action, avec un motif.';
+const REFUS_COMMERCIAL_PAR_SA_ROUTE = 'Le commercial du contrat se change par sa propre action, avec un motif.';
 const REFUS_PRIX_SAISI = 'Une ligne du contrat porte un prix de période saisi à la main : la périodicité et le terme ne changent plus. Pour les changer, annulez le contrat et créez-en un autre.';
 const REGLAGES_CREATION = {
   engagementMinMois: true, engagementMaxMois: true, tauxRemiseTrimestrielle: true, tauxRemiseSemestrielle: true, tauxRemiseAnnuelle: true,
@@ -108,6 +110,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
 
   // Augmentations à venir (K-4b ; augmentationsPose.ts), déclarée avant /:id, qu'elle masquerait sinon.
   enregistrerRouteAugmentations(app);
+  enregistrerRouteCommercialContrat(app);
   // Facturation automatique (lot K-2a) : état et passage lancé à la main, avant /:id.
   enregistrerRoutesFacturationAutomatique(app);
   // Information avant reconduction (lot K-3b-2 ; reconduction.ts), avant /:id.
@@ -124,7 +127,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       // Location financée (lot K-6a) : date de fin, dernier jour de sa durée ; null pour un autre type. Depuis K-6d-1 : factures
       // et avoirs au financeur liés, ceux que le compte voit (locationFactures.ts) ; null pour un autre type.
       const facturesFinanceur = estLocation(contrat) ? await piecesDuFinanceur(prisma, contrat.id, req.user?.role) : null;
-      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur }));
+      // Signature dans un mois de commission arrêté (sous-lot I-4a, texte T28 de l'avis de l'expert-comptable sur le cadrage d'I-4).
+      const signatureMoisArrete = contrat.type === 'MAINTENANCE' ? false : await signatureDansMoisArrete(contrat.dateSignature);
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }
@@ -187,7 +192,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
           if ('refus' in financeur) return refus(financeur.refus.statut, financeur.refus.message);
           // Site de livraison (lot K-6d-1) : un site du client locataire.
           if (saisie.siteLivraisonId && !await siteDuLocataire(tx, saisie.siteLivraisonId, client.id)) return refus(404, REFUS_SITE_LIVRAISON_INTROUVABLE);
-          const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, financeurId: financeur.id, createdById: req.user!.id } });
+          // Commercial du contrat (sous-lot I-4a), facultatif.
+          const commercialId = await lireCommercialCreation(tx, req, body, TYPE_LOCATION);
+          const cree = await tx.contratRecurrent.create({ data: { ...saisie, clientId: client.id, financeurId: financeur.id, commercialId, createdById: req.user!.id } });
           const fiche = await tx.contratRecurrent.findUniqueOrThrow({ where: { id: cree.id }, include: CONTRAT_RECURRENT_FICHE_INCLUDE });
           await journaliserContratRecurrent(tx, req, 'CREATION', cree.id, null, fiche);
           return { contrat: fiche };
@@ -200,7 +207,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
         if (!client) return refus(404, 'Client introuvable.');
         // Régime du client (lot K-3a-1) : imposé ou proposé selon le type du client, lu une fois le client trouvé.
         const regimeConsommateur = lireRegimeConsommateur(body, client.typeClient);
-        const cree = await tx.contratRecurrent.create({ data: { ...saisie, regimeConsommateur, clientId: client.id, createdById: req.user!.id } });
+        // Commercial du contrat (sous-lot I-4a), facultatif ; refusé sur un contrat de maintenance.
+        const commercialId = await lireCommercialCreation(tx, req, body, saisie.type);
+        const cree = await tx.contratRecurrent.create({ data: { ...saisie, regimeConsommateur, clientId: client.id, commercialId, createdById: req.user!.id } });
         // Lignes facultatives à la création (lot K-1a-2), dans la même transaction et dans l'entrée de création ;
         // ensuite, une ligne s'ajoute par un ajout motivé (choix par défaut, à confirmer).
         await creerLignes(tx, cree, lignes, req.user!.id);
@@ -212,6 +221,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       res.status(201).json(decimalToNumber({ ...ficheAvecPrixAffiches(resultat.contrat), dateFinLocation: dateFinLocation(resultat.contrat) }));
     } catch (error) {
       if (error instanceof SaisieContratRecurrentInvalide) return res.status(400).json({ error: error.message });
+      if (error instanceof RefusCommercialContrat) return res.status(error.statut).json({ error: error.message });
       if (estDoublonDossier(error)) return res.status(409).json({ error: REFUS_DOSSIER_EN_DOUBLE });
       res.status(500).json({ error: 'Création du contrat récurrent impossible.' });
     }
@@ -235,6 +245,7 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       if (Object.prototype.hasOwnProperty.call(body, 'statut')) return res.status(400).json({ error: 'Le statut d’un contrat récurrent se change par sa clôture ou son annulation.' });
       if (Object.prototype.hasOwnProperty.call(body, 'lignes')) return res.status(400).json({ error: 'Les lignes d’un contrat récurrent s’ajoutent et se clôturent par leurs propres actions, avec un motif.' });
       if (Object.prototype.hasOwnProperty.call(body, 'tauxAugmentation')) return res.status(400).json({ error: REFUS_TAUX_PAR_SA_ROUTE });
+      if (Object.prototype.hasOwnProperty.call(body, 'commercialId')) return res.status(400).json({ error: REFUS_COMMERCIAL_PAR_SA_ROUTE });
       if (![...CHAMPS_MODIFIABLES, ...CHAMPS_MODIFIABLES_LOCATION].some((champ) => Object.prototype.hasOwnProperty.call(body, champ))) {
         return res.status(400).json({ error: 'Aucune modification : le libellé, la date de signature et les options de facturation se modifient.' });
       }

@@ -46,6 +46,18 @@ export const REFUS_JOUR_COUPURE = 'Le jour de coupure est un jour du mois de 1 �
 export const REFUS_REGLAGES_INCOMPLETS = 'Le fait générateur et le jour de coupure sont attendus tous les deux (vides pour les retirer).';
 export const REFUS_PAS_COMMERCIAL = 'Accès réservé aux commerciaux.';
 
+// Commissions sur contrats récurrents d'une version (sous-lot I-4a ; cadrage d'I-4, version 2, #1080, commentaire 8185095911,
+// règle 1 ; réponse de Nelson du 27-12-2026 à Q-I-7, « Dans le plan, hors maintenance » : désactivées par défaut). Pour
+// l'abonnement et pour la location financée : AUCUNE, DEVELOPPE (taux en pourcentage des paiements prévus sur l'engagement, plus
+// de 0 et au plus 100) ou PRISE_COMMANDE (pourcentage du montant mensuel, plus de 0 ; 150 vaut 1,5 mois : saisie à deux
+// décimales, N-1 de l'avis de l'expert-comptable). Aucune valeur par défaut autre qu'AUCUNE. Aucun montant n'est calculé ici.
+export const MODES_RECURRENTS = ['AUCUNE', 'DEVELOPPE', 'PRISE_COMMANDE'] as const;
+export type ModeRecurrent = (typeof MODES_RECURRENTS)[number];
+export const REFUS_MODE_RECURRENT = 'Le mode des commissions sur contrat est « Aucune », « En développé » ou « À la prise de commande ».';
+export const REFUS_VALEUR_DEVELOPPE = 'En développé, le taux est un pourcentage de plus de 0 et d’au plus 100, à deux décimales au plus.';
+export const REFUS_VALEUR_PRISE_COMMANDE = 'À la prise de commande, le pourcentage du montant mensuel est un nombre de plus de 0, à deux décimales au plus (150 pour 1,5 mois).';
+export const REFUS_VALEUR_SANS_MODE = 'Sans commission sur contrat (« Aucune »), aucune valeur n’est attendue.';
+
 export class RefusPlanCommercial extends Error {
   constructor(readonly statut: number, message: string) { super(message); }
 }
@@ -78,7 +90,29 @@ export function lireContenuVersion(corps: Record<string, unknown>) {
     objectifMargeMensuel: montantPositif(corps.objectifMargeMensuel, 'Objectif de marge mensuel'),
     primeObjectifMarge: montantPositif(corps.primeObjectifMarge, 'Prime d’objectif de marge'),
     primeSuiviAdministratif: montantPositif(corps.primeSuiviAdministratif, 'Prime de suivi administratif'),
+    ...lireReglageRecurrent(corps.recurrentAbonnementMode, corps.recurrentAbonnementValeur, 'recurrentAbonnement'),
+    ...lireReglageRecurrent(corps.recurrentLocationMode, corps.recurrentLocationValeur, 'recurrentLocation'),
   };
+}
+
+// Mode et valeur d'un type de contrat. Mode absent ou vide : AUCUNE (versions créées avant I-4a, écrans qui ne l'envoient pas).
+// Valeur : nombre ou texte décimal (virgule admise), deux décimales au plus, bornée par la colonne (DECIMAL(7,2)).
+function lireReglageRecurrent<P extends 'recurrentAbonnement' | 'recurrentLocation'>(modeBrut: unknown, valeurBrute: unknown, prefixe: P) {
+  const mode = modeBrut === undefined || modeBrut === null || modeBrut === '' ? 'AUCUNE' : modeBrut;
+  if (typeof mode !== 'string' || !(MODES_RECURRENTS as readonly string[]).includes(mode)) throw new RefusPlanCommercial(400, REFUS_MODE_RECURRENT);
+  const vide = valeurBrute === undefined || valeurBrute === null || valeurBrute === '';
+  let valeur: Prisma.Decimal | null = null;
+  if (mode === 'AUCUNE') {
+    if (!vide) throw new RefusPlanCommercial(400, REFUS_VALEUR_SANS_MODE);
+  } else {
+    const refus = mode === 'DEVELOPPE' ? REFUS_VALEUR_DEVELOPPE : REFUS_VALEUR_PRISE_COMMANDE;
+    const texte = typeof valeurBrute === 'number' && Number.isFinite(valeurBrute) ? String(valeurBrute) : typeof valeurBrute === 'string' ? valeurBrute.trim().replace(',', '.') : '';
+    if (!/^\d{1,5}(\.\d{1,2})?$/.test(texte)) throw new RefusPlanCommercial(400, refus);
+    valeur = new Prisma.Decimal(texte);
+    if (valeur.lte(0) || (mode === 'DEVELOPPE' && valeur.gt(100))) throw new RefusPlanCommercial(400, refus);
+  }
+  // Valeur rendue en nombre, comme les montants de la version (montantPositif) : deux décimales au plus, exactes en écriture.
+  return { [`${prefixe}Mode`]: mode as ModeRecurrent, [`${prefixe}Valeur`]: valeur === null ? null : valeur.toNumber() } as Record<`${P}Mode`, ModeRecurrent> & Record<`${P}Valeur`, number | null>;
 }
 
 // Fait générateur : une des trois valeurs, ou vide (null). Jour de coupure : entier de 1 à 28 (texte à chiffres seuls admis), ou
@@ -103,6 +137,7 @@ type VersionLue = {
   id: string; planId: string; dateEffet: Date; baremeStandard: Prisma.JsonValue; baremeReduit: Prisma.JsonValue;
   objectifCaMensuel: Prisma.Decimal; primeObjectifCa: Prisma.Decimal; objectifMargeMensuel: Prisma.Decimal; primeObjectifMarge: Prisma.Decimal;
   primeSuiviAdministratif: Prisma.Decimal; createdAt: Date;
+  recurrentAbonnementMode: string; recurrentAbonnementValeur: Prisma.Decimal | null; recurrentLocationMode: string; recurrentLocationValeur: Prisma.Decimal | null;
 };
 
 // Version rendue par l'API : date d'effet en AAAA-MM-JJ, montants en nombres, barèmes au format d'écriture (plafond null pour la
@@ -119,6 +154,10 @@ export function versionLisible(v: VersionLue) {
     objectifMargeMensuel: montant(v.objectifMargeMensuel),
     primeObjectifMarge: montant(v.primeObjectifMarge),
     primeSuiviAdministratif: montant(v.primeSuiviAdministratif),
+    recurrentAbonnementMode: v.recurrentAbonnementMode as ModeRecurrent,
+    recurrentAbonnementValeur: v.recurrentAbonnementValeur === null ? null : montant(v.recurrentAbonnementValeur),
+    recurrentLocationMode: v.recurrentLocationMode as ModeRecurrent,
+    recurrentLocationValeur: v.recurrentLocationValeur === null ? null : montant(v.recurrentLocationValeur),
     createdAt: v.createdAt,
   };
 }
