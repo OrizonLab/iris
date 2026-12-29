@@ -569,6 +569,45 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.match(index[0].indexdef, /\("commercialId"\)/);
     });
 
+    // Suppression d'un compte (DELETE /api/users/:id) : un commercial qui ne porte qu'un contrat récurrent reçoit le refus lisible
+    // des comptes porteurs de données métier (comme le commercial d'un devis, I-1c), et non le message de course de la clé
+    // étrangère (« vient d'être rattaché ») ; rien n'est écrit, le compte reste, le contrat garde son commercial.
+    test('suppression d’un compte commercial d’un contrat récurrent : 409 lisible (« auteur de données tracées »), sans rien écrire, le compte et le commercial du contrat restent', async () => {
+      const s = b.suffixe();
+      const seul = await b.prisma.user.create({ data: { email: `i4a.suppression.${s}@iris.test`, name: `TEST I-4a suppression ${s}`, role: 'COMMERCIAL' } });
+      const sien = await abonnement({ commercialId: seul.id });
+      const { res, tables } = await ecrit(() => b.appeler('delete', `/users/${seul.id}`, undefined, SA()), 409, 'suppression du commercial d’un contrat');
+      assert.equal(res.body.error, 'Ce compte est l’auteur de données tracées : le supprimer effacerait une preuve de traçabilité. Désactivez-le plutôt pour lui retirer l’accès.');
+      assert.deepEqual(tables, []);
+      assert.ok(await b.prisma.user.findUnique({ where: { id: seul.id } }));
+      assert.equal(await commercialEnBase(sien.id), seul.id);
+    });
+
+    // Verrou partagé des arrêtés (commercial.ts, verrouillerArretesPartage, pris avant le verrou du contrat) : une connexion distincte
+    // tient le verrou exclusif d'un arrêté en cours (pg_advisory_xact_lock(hashtext('commissions-arretes')), celui d'arreteRoutes.ts) ;
+    // le changement du commercial l'attend (toujours en cours après 800 ms), puis aboutit (200). Écarte : un changement qui lit les
+    // arrêtés sans ce verrou pendant qu'un arrêté fige le mois de la signature (commercial changé dans un mois arrêté).
+    test('changement : attend le verrou exclusif d’un arrêté en cours, puis aboutit', async () => {
+      const contrat = await abonnement();
+      const verrou = await b.pool.connect();
+      try {
+        await verrou.query('BEGIN');
+        await verrou.query(`SELECT pg_advisory_xact_lock(hashtext('commissions-arretes'))`);
+        let fini = false;
+        const enCours = changer(contrat.id, { commercialId: b.comptes.COM.id, motif: motif('pendant un arrêté') }).then((res) => { fini = true; return res; });
+        await new Promise((r) => setTimeout(r, 800));
+        const pendant = fini;
+        await verrou.query('ROLLBACK');
+        const res = await enCours;
+        assert.equal(pendant, false, 'le changement attend le verrou des arrêtés');
+        assert.equal(res.status, 200, JSON.stringify(res.body));
+        assert.equal(await commercialEnBase(contrat.id), b.comptes.COM.id);
+      } finally {
+        await verrou.query('ROLLBACK').catch(() => {});
+        verrou.release();
+      }
+    });
+
     // ------------------------------------------------------------------------------------------------------------------------
     // 3 (suite). Mois de commission arrêté. Dernier test du fichier : l'arrêté est définitif dans la base du fichier.
     // ------------------------------------------------------------------------------------------------------------------------

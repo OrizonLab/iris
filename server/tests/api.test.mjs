@@ -33470,11 +33470,15 @@ if (!TEST_DATABASE_URL) {
     // (migration 20261228140000_regularisations_commissions), le commercial, l'auteur et l'auteur de l'annulation d'une régularisation,
     // comptées par un seul appel du décompte (where: { OR: [...] }) ; le refus nommé, 409, est prouvé par
     // commissions-regularisations.test.mjs.
-    test('T2 (#256, #729, #964, I-1a, I-1c, I-2b-1, I-2b-2a) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 30 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige, les quatre des plans commerciaux, celle du commercial d’un devis, celles de l’auteur d’un arrêté des commissions et du commercial d’un relevé, et les trois d’une régularisation des commissions (commercial, auteur, auteur de l’annulation), et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
+    // Sous-lot I-4a (commercial d'un contrat récurrent, #1080, cadrage d'I-4 v2, règle 3) : une clé RESTRICT de plus (migration
+    // 20261229130000_commissions_contrats_donnees), le commercial d'un contrat récurrent, comptée par le décompte comme celle du
+    // devis (le refus nommé, 409, est prouvé par commissions-contrats-donnees.test.mjs).
+    test('T2 (#256, #729, #964, I-1a, I-1c, I-2b-1, I-2b-2a, I-4a) : les clés étrangères RESTRICT ou NO ACTION vers "User" sont exactement les 31 attendues, dont celle des primes mensuelles d’un commercial, celle de l’auteur d’un gel en cas de litige, les quatre des plans commerciaux, celle du commercial d’un devis, celles de l’auteur d’un arrêté des commissions et du commercial d’un relevé, et les trois d’une régularisation des commissions (commercial, auteur, auteur de l’annulation), et le décompte des données tracées de la suppression d’un compte les compte toutes et les additionne toutes ; une clé nouvelle, RESTRICT ou NO ACTION, est relevée', async () => {
       const ATTENDUES = [
         'AchatReel.archivedById', 'AchatReel.createdById', 'AchatReel.updatedById',
         'ArreteCommission.auteurId',
         'AttributionPlanCommercial.commercialId', 'AttributionPlanCommercial.createdById',
+        'ContratRecurrent.commercialId',
         'CoutInterventionAchat.archivedById', 'CoutInterventionAchat.createdById', 'CoutInterventionHeure.archivedById', 'CoutInterventionHeure.createdById',
         'Devis.commercialId', 'DevisSignature.enregistreParId', 'GelConservation.poseParId', 'InterventionRapport.auteurId', 'InterventionSignature.enregistreParId',
         'JournalCompteComptable.auteurId', 'JournalRegleComptable.auteurId', 'JournalSaisieChantier.auteurId',
