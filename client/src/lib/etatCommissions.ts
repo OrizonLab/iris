@@ -97,7 +97,7 @@ export function faitGenerateurChangeDepuis(date: string, faitGenerateur: string 
   return !!faitGenerateur && arretes.some((a) => a.faitGenerateur !== faitGenerateur && date <= a.dernierJour.slice(0, 10));
 }
 
-// Clôtures proposées : celles des exercices clos et de l'exercice en cours déjà passées, la plus récente d'abord.
+// Clôtures proposées : celles de cloturesPourEtat (exercices clos et en cours, la plus récente d'abord) déjà passées, dans le même ordre.
 export function cloturesPassees(clotures: readonly string[], aujourdhui: string): string[] {
   return clotures.filter((c) => c <= aujourdhui);
 }
