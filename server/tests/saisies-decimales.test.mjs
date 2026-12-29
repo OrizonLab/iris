@@ -10,12 +10,16 @@
 //    restrictif, à écrire dans la PR) ; avant le lot, `Number` refusait « 18,75 » et admettait « 1e3 », « 12.345 » (que
 //    PostgreSQL arrondissait sans le dire), true (1) ou [] (0) ; la TVA « 5,5 » d'une main d'œuvre, refusée, est admise ;
 //    valeurs absentes ou vides au comportement actuel (prix 0, TVA absente 20 et vide refusée, prix d'achat vide null, stock 0) ;
-//  - rémunération (point 4, PUT /api/parametres/remuneration, super administrateur) : objectifs et primes (10 chiffres,
-//    2 décimales, montantPositif), plafond d'une tranche (10 chiffres, 2 décimales, strictement positif) et taux d'une
-//    tranche (3 chiffres, 2 décimales, au plus 100) lus par nombreDecimalNonNegatif ; objectifs et primes vides à 0, plafond
-//    vide sans plafond ; taux de tranche vide ou null refusé (choix par défaut, à confirmer ; avant le lot, lu 0 %, et l'écran,
-//    en convertissant « 12,5 » par `Number`, l'envoyait null : C2 du contrôle de cohérence) ; l'entrée REMUNERATION du
-//    journal d'administration a la même forme qu'une saisie au point.
+//  - rémunération (point 4, super administrateur) : objectifs et primes (10 chiffres, 2 décimales, montantPositif), plafond
+//    d'une tranche (10 chiffres, 2 décimales, strictement positif) et taux d'une tranche (3 chiffres, 2 décimales, au plus
+//    100) lus par nombreDecimalNonNegatif ; objectifs et primes vides à 0, plafond vide sans plafond ; taux de tranche vide ou
+//    null refusé (choix par défaut, à confirmer ; avant le lot, lu 0 %, et l'écran, en convertissant « 12,5 » par `Number`,
+//    l'envoyait null : C2 du contrôle de cohérence) ; l'entrée REMUNERATION du journal d'administration a la même forme qu'une
+//    saisie au point. Ces règles étaient éprouvées sur PUT /api/parametres/remuneration ; depuis le retrait des anciennes
+//    règles générales (lot (i), M8 du cadrage d'I-2, migration 20261229080000), barèmes, objectifs et primes ne se saisissent
+//    plus que dans une version de plan commercial (POST /api/plans-commerciaux/:id/versions), lue par les mêmes fonctions
+//    (validerBareme, montantPositif ; messages des versions, à l'apostrophe typographique) : les tests y sont portés, et la
+//    route des réglages, qui ignore désormais ces champs, a son propre test (rien d'écrit, à la virgule comme refusé avant).
 //  - heures (#135 point 3 ; N2 de l'audit des droits de #658) : POST /api/heures répond en français à un intervenant
 //    inconnu (404 « Intervenant introuvable. », sans écriture), message désormais affiché par l'écran Heures.
 // Chaque refus : statut et corps exacts, aucune écriture dans toute la base (empreinte de chaque table du schéma public,
@@ -107,6 +111,8 @@ if (!TEST_DATABASE_URL) {
     // Relu en base, décimaux en chaînes (Decimal de Prisma) : la valeur enregistrée exactement, sans conversion en nombre.
     const ficheEnBase = async (famille, id) => JSON.parse(JSON.stringify(await modele(famille).findUnique({ where: { id } })));
     const reglesEnBase = async () => JSON.parse(JSON.stringify(await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } })));
+    // Versions d'un plan relues en base, décimaux en chaînes (Decimal de Prisma), dans l'ordre des dates d'effet.
+    const versionsEnBase = async (planId) => JSON.parse(JSON.stringify(await prisma.versionPlanCommercial.findMany({ where: { planId }, orderBy: { dateEffet: 'asc' } })));
     const journal = async (type, cibleId) => (await prisma.journalAdministration.findMany({ where: { type, ...(cibleId ? { cibleId } : {}) }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }))
       .map(({ domaine, type: t, action, cibleId: id, auteurId, avant, apres }) => ({ domaine, type: t, action, cibleId: id, auteurId, avant, apres }));
 
@@ -151,19 +157,24 @@ if (!TEST_DATABASE_URL) {
     const PRIX_MO = { prixVenteHt: '45,50', prixJourHorsContratHt: '320', prixHeureSousContratHt: '40', prixJourSousContratHt: '280,25', heuresParJour: '7,5' };
     const corpsMainOeuvre = (ref, extra = {}) => ({ estMainOeuvre: true, reference: ref, nom: `TEST Main d’œuvre ${ref}`, tauxTva: '20', ...PRIX_MO, ...extra });
 
-    // --- Données de la rémunération ---
+    // --- Données de la rémunération : contenu d'une version de plan commercial ---
     const LIBELLE = 'TEST Barème réduit 394';
-    // État de départ, posé par la route avec des nombres : distinct de chaque valeur envoyée ensuite.
-    const DEPART_REMUNERATION = {
-      baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }], libelleBaremeReduit: LIBELLE,
+    // Version de départ d'un plan, posée par l'API avec des nombres : distincte de chaque valeur envoyée ensuite.
+    const DEPART_VERSION = {
+      baremeStandard: [{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: null, taux: 5 }],
       objectifCaMensuel: 500, primeObjectifCa: 50, objectifMargeMensuel: 300, primeObjectifMarge: 30, primeSuiviAdministratif: 20,
     };
-    const poserDepartRemuneration = () => ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, DEPART_REMUNERATION));
+    // Dates d'effet : chacune distincte, au plus tôt le surlendemain du jour UTC (le jour de la société, dans tout fuseau admis, en
+    // est au plus à un jour), en AAAA-MM-JJ (forme des champs natifs, admise par lireDateEffet).
+    let rangJour = 1;
+    const jourVersion = () => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + (rangJour += 1))).toISOString().slice(0, 10);
+    const creerPlanDeDepart = () => ok(appeler('post', '/api/plans-commerciaux', comptes.SA.auth, { nom: `TEST Plan 394 ${suffixe()}`, version: { dateEffet: jourVersion(), ...DEPART_VERSION } }), 201);
+    const versionner = (planId, auth, corps) => appeler('post', `/api/plans-commerciaux/${planId}/versions`, auth, corps);
     // Corps valide, à la virgule (cadrage v2, critère « Rémunération » : objectif « 1250,50 », tranche « 1500,50 » / « 12,5 »).
     const corpsRemuneration = (extra = {}) => ({
+      dateEffet: jourVersion(),
       baremeStandard: [{ plafond: '1500,50', taux: '12,5' }, { plafond: '', taux: '20' }],
       baremeReduit: [{ plafond: '800,25', taux: '7,25' }, { plafond: null, taux: '15' }],
-      libelleBaremeReduit: LIBELLE,
       objectifCaMensuel: '1250,50', primeObjectifCa: '0,01', objectifMargeMensuel: '9999999999,99', primeObjectifMarge: '100', primeSuiviAdministratif: '',
       ...extra,
     });
@@ -525,7 +536,8 @@ if (!TEST_DATABASE_URL) {
     });
 
     // ---------------------------------------------------------------------------------------------------------------
-    // 2. Rémunération : PUT /api/parametres/remuneration (super administrateur)
+    // 2. Rémunération : contenu d'une version de plan commercial (POST /api/plans-commerciaux/:id/versions, super
+    //    administrateur), et anciens champs ignorés par PUT /api/parametres/remuneration (lot (i), migration 20261229080000)
     // ---------------------------------------------------------------------------------------------------------------
 
     // Cadrage v2, point 4 et critère « Rémunération : objectif « 1250,50 », tranche « 1500,50 » / « 12,5 » enregistrés tels
@@ -534,61 +546,67 @@ if (!TEST_DATABASE_URL) {
     // ignorée (125050, 150050 ; 125 refusé au-delà de 100) ; `parseFloat` (1250, 1500, 12, 7) ; un objectif vide refusé au
     // lieu de 0 ; un plafond vide lu 0 (refusé) au lieu de « sans plafond ». « 9999999999,99 », borne de la colonne
     // Decimal(12, 2), écarte une borne à 9 chiffres ; « 0,01 » une prime arrondie à l'euro ; « 800,25 » et « 7,25 », le barème
-    // réduit lu autrement que le standard.
-    test('rémunération à la virgule : objectif « 1250,50 », tranche « 1500,50 » à « 12,5 » %, barème réduit « 800,25 » à « 7,25 » % enregistrés tels quels ; prime vide à 0, plafond vide sans plafond ; réponse, base et journal REMUNERATION', async () => {
-      await poserDepartRemuneration();
+    // réduit lu autrement que le standard. Portés de PUT /api/parametres/remuneration sur une version de plan (lot (i)).
+    test('rémunération à la virgule, version de plan : objectif « 1250,50 », tranche « 1500,50 » à « 12,5 » %, barème réduit « 800,25 » à « 7,25 » % enregistrés tels quels ; prime vide à 0, plafond vide sans plafond ; réponse, base et journal REMUNERATION', async () => {
+      const plan = await creerPlanDeDepart();
       const journalAvant = await journal('REMUNERATION');
-      const reponse = await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, corpsRemuneration()));
+      const corps = corpsRemuneration();
+      const reponse = await ok(versionner(plan.id, comptes.SA.auth, corps), 201);
       const attendu = {
         baremeStandard: [{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }],
         baremeReduit: [{ plafond: 800.25, taux: 7.25 }, { plafond: null, taux: 15 }],
-        libelleBaremeReduit: LIBELLE,
         objectifCaMensuel: 1250.5, primeObjectifCa: 0.01, objectifMargeMensuel: 9999999999.99, primeObjectifMarge: 100, primeSuiviAdministratif: 0,
       };
-      assert.deepEqual(reponse, attendu, 'réponse');
-      assert.deepEqual(await ok(appeler('get', '/api/parametres/remuneration', comptes.AD.auth)), attendu, 'relue par l’administration');
-      const enBase = await reglesEnBase();
+      const lue = (liste) => liste.versions.find((v) => v.dateEffet === corps.dateEffet);
+      const { id: _id, createdAt: _c, ...version } = lue(reponse);
+      assert.deepEqual(version, { dateEffet: corps.dateEffet, ...attendu }, 'réponse');
+      const relue = (await ok(appeler('get', '/api/plans-commerciaux', comptes.AD.auth))).plans.find((p) => p.id === plan.id);
+      const { id: _id2, createdAt: _c2, ...versionRelue } = lue(relue);
+      assert.deepEqual(versionRelue, { dateEffet: corps.dateEffet, ...attendu }, 'relue par l’administration');
+      const enBase = (await versionsEnBase(plan.id)).find((v) => v.dateEffet.startsWith(corps.dateEffet));
       assert.deepEqual([enBase.baremeStandard, enBase.baremeReduit, enBase.objectifCaMensuel, enBase.primeObjectifCa, enBase.objectifMargeMensuel, enBase.primeObjectifMarge, enBase.primeSuiviAdministratif],
         [attendu.baremeStandard, attendu.baremeReduit, '1250.5', '0.01', '9999999999.99', '100', '0'], 'relue en base : barèmes en nombres, montants exacts');
       const entrees = (await journal('REMUNERATION')).slice(journalAvant.length);
       assert.equal(entrees.length, 1, 'une entrée au journal');
       assert.deepEqual(entrees[0], {
-        domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', cibleId: null, auteurId: comptes.SA.id,
-        avant: { baremeStandard: DEPART_REMUNERATION.baremeStandard, baremeReduit: DEPART_REMUNERATION.baremeReduit, objectifCaMensuel: 500, primeObjectifCa: 50, objectifMargeMensuel: 300, primeObjectifMarge: 30, primeSuiviAdministratif: 20 },
-        apres: { baremeStandard: attendu.baremeStandard, baremeReduit: attendu.baremeReduit, objectifCaMensuel: 1250.5, primeObjectifCa: 0.01, objectifMargeMensuel: 9999999999.99, primeObjectifMarge: 100, primeSuiviAdministratif: 0 },
-      }, 'entrée REMUNERATION : avant et après en nombres');
+        domaine: 'REGLAGES', type: 'REMUNERATION', action: 'VERSION_PLAN', cibleId: plan.id, auteurId: comptes.SA.id,
+        avant: null, apres: { dateEffet: corps.dateEffet, ...attendu },
+      }, 'entrée REMUNERATION : montants en nombres');
     });
 
     // Cadrage v2, section « Tests » : « journal REMUNERATION de même forme ». La même règle saisie à la virgule et saisie au
-    // point (nombres JSON, comme avant le lot) donne la même entrée, au caractère près, et la même base : aucune chaîne
-    // (« 1500,50 ») n'entre au journal ni dans les barèmes. Lecture écartée : la saisie brute recopiée au journal ou en base.
-    test('rémunération : la même règle saisie à la virgule ou en nombres donne la même base et la même entrée au journal REMUNERATION', async () => {
+    // point (nombres JSON, comme avant le lot) donne la même entrée, au caractère près (date d'effet mise à part), et la même
+    // version en base : aucune chaîne (« 1500,50 ») n'entre au journal ni dans les barèmes. Lecture écartée : la saisie brute
+    // recopiée au journal ou en base.
+    test('rémunération, version de plan : la même règle saisie à la virgule ou en nombres donne la même version en base et la même entrée au journal REMUNERATION', async () => {
+      const plan = await creerPlanDeDepart();
       const enNombres = {
         baremeStandard: [{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }], baremeReduit: [{ plafond: 800.25, taux: 7.25 }, { plafond: null, taux: 15 }],
-        libelleBaremeReduit: LIBELLE, objectifCaMensuel: 1250.5, primeObjectifCa: 0.01, objectifMargeMensuel: 9999999999.99, primeObjectifMarge: 100, primeSuiviAdministratif: 0,
+        objectifCaMensuel: 1250.5, primeObjectifCa: 0.01, objectifMargeMensuel: 9999999999.99, primeObjectifMarge: 100, primeSuiviAdministratif: 0,
       };
       const releves = [];
-      for (const corps of [corpsRemuneration(), enNombres]) {
-        await poserDepartRemuneration();
+      for (const corps of [corpsRemuneration(), { dateEffet: jourVersion(), ...enNombres }]) {
         const avant = (await journal('REMUNERATION')).length;
-        await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, corps));
-        const { updatedAt: _u, ...base } = await reglesEnBase();
-        releves.push({ base, entrees: (await journal('REMUNERATION')).slice(avant) });
+        await ok(versionner(plan.id, comptes.SA.auth, corps), 201);
+        const { id: _i, dateEffet: _d, createdAt: _c, ...version } = (await versionsEnBase(plan.id)).find((v) => v.dateEffet.startsWith(corps.dateEffet));
+        const entrees = (await journal('REMUNERATION')).slice(avant).map(({ apres, ...reste }) => ({ ...reste, apres: { ...apres, dateEffet: undefined } }));
+        releves.push({ version, entrees });
       }
       assert.equal(releves[0].entrees.length, 1);
-      assert.deepEqual(releves[0], releves[1], 'virgule et nombres : même base, même entrée');
+      assert.deepEqual(releves[0], releves[1], 'virgule et nombres : même version, même entrée');
     });
 
     // Bornes admises (cadrage v2, point 4 : plafond 10 chiffres et 2 décimales, strictement positif ; taux 3 et 2, au plus
     // 100) : plafond « 0,01 » et « 9999999999,99 », taux « 0 », « 100 » et « 100,00 », au point comme à la virgule. Lectures
     // écartées : une borne plus étroite (9 chiffres, 99 %) ; « 100,00 » refusé comme trois chiffres et deux décimales au-delà de 100.
-    test('rémunération, bornes admises : plafonds « 0,01 » et « 9999999999,99 », taux « 0 », « 100 » et « 100,00 »', async () => {
-      await poserDepartRemuneration();
-      await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, corpsRemuneration({
+    test('rémunération, version de plan, bornes admises : plafonds « 0,01 » et « 9999999999,99 », taux « 0 », « 100 » et « 100,00 »', async () => {
+      const plan = await creerPlanDeDepart();
+      const corps = corpsRemuneration({
         baremeStandard: [{ plafond: '0,01', taux: '0' }, { plafond: '9999999999,99', taux: '100,00' }, { plafond: null, taux: '100' }],
         baremeReduit: [],
-      })));
-      const enBase = await reglesEnBase();
+      });
+      await ok(versionner(plan.id, comptes.SA.auth, corps), 201);
+      const enBase = (await versionsEnBase(plan.id)).find((v) => v.dateEffet.startsWith(corps.dateEffet));
       assert.deepEqual([enBase.baremeStandard, enBase.baremeReduit], [[{ plafond: 0.01, taux: 0 }, { plafond: 9999999999.99, taux: 100 }, { plafond: null, taux: 100 }], []]);
     });
 
@@ -597,15 +615,16 @@ if (!TEST_DATABASE_URL) {
     // null, vide ou en blancs valait 0 % (enregistré sans refus), un taux absent était refusé, « 1e1 » admis à 10 %, true lu
     // 1 ; un objectif « 1e3 » valait 1000, « 12,345 » était arrondi à 12,35 par la colonne. Le message nomme le barème et le
     // rang de la tranche. Lectures écartées : taux vide lu 0 % (choix par défaut du lot : refusé, à confirmer) ; plafond « 0 »
-    // lu « sans plafond » ; « 1500,505 » arrondi ; 11 chiffres admis ; « -5 » admis.
+    // lu « sans plafond » ; « 1500,505 » arrondi ; 11 chiffres admis ; « -5 » admis. Les libellés des primes sont ceux des
+    // versions (« Prime d’objectif de CA », apostrophe typographique, lireContenuVersion).
     const REFUS_REMUNERATION = [
       ['objectif de CA « 1e3 »', { objectifCaMensuel: '1e3' }, MESSAGES.montant('Objectif de CA mensuel')],
       ['objectif de CA 1e21 en nombre', { objectifCaMensuel: 1e21 }, MESSAGES.montant('Objectif de CA mensuel')],
       ['objectif de CA « abc »', { objectifCaMensuel: 'abc' }, MESSAGES.montant('Objectif de CA mensuel')],
-      ['prime d’objectif de CA « 12,345 »', { primeObjectifCa: '12,345' }, MESSAGES.montant('Prime d\'objectif de CA')],
-      ['prime d’objectif de CA 12.345 en nombre', { primeObjectifCa: 12.345 }, MESSAGES.montant('Prime d\'objectif de CA')],
+      ['prime d’objectif de CA « 12,345 »', { primeObjectifCa: '12,345' }, MESSAGES.montant('Prime d’objectif de CA')],
+      ['prime d’objectif de CA 12.345 en nombre', { primeObjectifCa: 12.345 }, MESSAGES.montant('Prime d’objectif de CA')],
       ['objectif de marge à 11 chiffres', { objectifMargeMensuel: '12345678901' }, MESSAGES.montant('Objectif de marge mensuel')],
-      ['prime d’objectif de marge « -1 »', { primeObjectifMarge: '-1' }, MESSAGES.montant('Prime d\'objectif de marge')],
+      ['prime d’objectif de marge « -1 »', { primeObjectifMarge: '-1' }, MESSAGES.montant('Prime d’objectif de marge')],
       ['prime de suivi -0.01 en nombre', { primeSuiviAdministratif: -0.01 }, MESSAGES.montant('Prime de suivi administratif')],
       ['prime de suivi true', { primeSuiviAdministratif: true }, MESSAGES.montant('Prime de suivi administratif')],
       ['prime de suivi « 1 250,50 »', { primeSuiviAdministratif: '1 250,50' }, MESSAGES.montant('Prime de suivi administratif')],
@@ -634,47 +653,91 @@ if (!TEST_DATABASE_URL) {
       // objectifs et les primes en blancs, qui valent 0 (audit des montants de #658, S26).
       ['plafond en blancs de la dernière tranche', { baremeStandard: [{ plafond: '1500,50', taux: '12,5' }, { plafond: '  ', taux: '20' }] }, MESSAGES.plafond('Barème standard', 2)],
     ];
-    test('rémunération refusée : objectif ou prime en notation scientifique, à décimale en trop, à 11 chiffres, négatif ou non numérique ; taux de tranche null, vide, absent ou hors bornes ; plafond à 0 ou mal formé ; 400 au message exact, rien d’écrit, journal inchangé', async () => {
-      await poserDepartRemuneration();
+    test('rémunération refusée, version de plan : objectif ou prime en notation scientifique, à décimale en trop, à 11 chiffres, négatif ou non numérique ; taux de tranche null, vide, absent ou hors bornes ; plafond à 0 ou mal formé ; 400 au message exact, rien d’écrit, journal inchangé', async () => {
+      const plan = await creerPlanDeDepart();
       for (const [quoi, changement, message] of REFUS_REMUNERATION) {
         const corps = corpsRemuneration(changement);
-        await refuse(() => appeler('put', '/api/parametres/remuneration', comptes.SA.auth, corps), 400, message, `rémunération, ${quoi}`, reglesEnBase);
+        await refuse(() => versionner(plan.id, comptes.SA.auth, corps), 400, message, `rémunération, ${quoi}`, () => versionsEnBase(plan.id));
       }
-      const enBase = await reglesEnBase();
-      assert.deepEqual([enBase.baremeStandard, enBase.objectifCaMensuel, enBase.primeSuiviAdministratif], [DEPART_REMUNERATION.baremeStandard, '500', '20'], 'règles de départ intactes');
+      const enBase = await versionsEnBase(plan.id);
+      assert.deepEqual(enBase.map((v) => [v.baremeStandard, v.objectifCaMensuel, v.primeSuiviAdministratif]), [[DEPART_VERSION.baremeStandard, '500', '20']], 'seule la version de départ, intacte');
     });
 
     // Valeurs vides au comportement actuel (cadrage v2, section « Tests » : « vides au comportement actuel » ; avant le lot,
     // `Number(valeur ?? 0)` valait 0 pour un objectif ou une prime absent, null, vide ou en blancs, et un plafond absent valait
     // « sans plafond »). Lectures écartées (audit des montants de #658, S29, S37, S38 et S39) : des blancs refusés, seule la
     // chaîne vide valant 0 ; null refusé ; une clé absente refusée ; un plafond absent refusé, seuls null et la chaîne vide
-    // valant « sans plafond ». Les valeurs de départ, toutes non nulles, rendent chaque écriture visible.
-    test('rémunération, valeurs vides au comportement actuel : objectif ou prime absent, null, vide ou en blancs à 0 ; plafond absent, sans plafond', async () => {
-      await poserDepartRemuneration();
+    // valant « sans plafond ». Les valeurs de la version de départ, toutes non nulles, montrent qu'aucune n'est reprise.
+    test('rémunération, version de plan, valeurs vides au comportement actuel : objectif ou prime absent, null, vide ou en blancs à 0 ; plafond absent, sans plafond', async () => {
+      const plan = await creerPlanDeDepart();
       const { objectifCaMensuel: _absent, ...sansObjectifCa } = corpsRemuneration();
-      await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, {
+      await ok(versionner(plan.id, comptes.SA.auth, {
         ...sansObjectifCa, primeObjectifCa: null, objectifMargeMensuel: '   ', primeObjectifMarge: '', primeSuiviAdministratif: ' \t ',
         baremeStandard: [{ plafond: '1500,50', taux: '12,5' }, { taux: '20' }],
-      }));
-      const enBase = await reglesEnBase();
+      }), 201);
+      const enBase = (await versionsEnBase(plan.id)).find((v) => v.dateEffet.startsWith(sansObjectifCa.dateEffet));
       assert.deepEqual([enBase.objectifCaMensuel, enBase.primeObjectifCa, enBase.objectifMargeMensuel, enBase.primeObjectifMarge, enBase.primeSuiviAdministratif],
         ['0', '0', '0', '0', '0'], 'objectif absent, prime null, objectif en blancs, prime vide et prime en blancs à 0');
       assert.deepEqual(enBase.baremeStandard, [{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }], 'plafond absent : dernière tranche, sans plafond');
     });
 
-    // Droits inchangés (requireSuperAdmin), contrôlés avant la lecture des montants : l'administrateur et le directeur
-    // (requireAdmin les admettrait), un commercial, une clé d'intégration et une requête sans session sont refusés avec une
-    // saisie admise comme avec une saisie refusée. Lecture écartée : la validation des montants passée devant le droit (400
-    // au lieu de 403), ou une écriture.
-    test('rémunération, droits avant la lecture des montants : administrateur, directeur et commercial refusés (403), clé et absence de session (401), avec « 1250,50 » comme avec « 1e3 » ; rien d’écrit', async () => {
-      await poserDepartRemuneration();
+    // Droits (requireSuperAdmin), contrôlés avant la lecture des montants : l'administrateur et le directeur (requireAdmin les
+    // admettrait), un commercial, une clé d'intégration et une requête sans session sont refusés avec une saisie admise comme
+    // avec une saisie refusée. Lecture écartée : la validation des montants passée devant le droit (400 au lieu de 403), ou une
+    // écriture.
+    test('rémunération, version de plan, droits avant la lecture des montants : administrateur, directeur et commercial refusés (403), clé et absence de session (401), avec « 1250,50 » comme avec « 1e3 » ; rien d’écrit', async () => {
+      const plan = await creerPlanDeDepart();
       for (const corps of [corpsRemuneration(), corpsRemuneration({ objectifCaMensuel: '1e3', baremeStandard: [{ plafond: '0', taux: null }] })]) {
+        const relire = () => versionsEnBase(plan.id);
         for (const code of ['AD', 'DIR', 'COM']) {
-          await refuse(() => appeler('put', '/api/parametres/remuneration', comptes[code].auth, corps), 403, MESSAGES.superAdministrateur, `${code}, objectif ${corps.objectifCaMensuel}`, reglesEnBase);
+          await refuse(() => versionner(plan.id, comptes[code].auth, corps), 403, MESSAGES.superAdministrateur, `${code}, objectif ${corps.objectifCaMensuel}`, relire);
         }
-        await refuse(() => appeler('put', '/api/parametres/remuneration', cles.ecriture, corps), 401, MESSAGES.sessionInvalide, `clé, objectif ${corps.objectifCaMensuel}`, reglesEnBase);
-        await refuse(() => appeler('put', '/api/parametres/remuneration', null, corps), 401, MESSAGES.authentification, `sans session, objectif ${corps.objectifCaMensuel}`, reglesEnBase);
+        await refuse(() => versionner(plan.id, cles.ecriture, corps), 401, MESSAGES.sessionInvalide, `clé, objectif ${corps.objectifCaMensuel}`, relire);
+        await refuse(() => versionner(plan.id, null, corps), 401, MESSAGES.authentification, `sans session, objectif ${corps.objectifCaMensuel}`, relire);
       }
+    });
+
+    // Lot (i), retrait des anciennes règles générales (M8 du cadrage d'I-2, migration 20261229080000) : PUT
+    // /api/parametres/remuneration n'enregistre que le libellé du barème réduit ; un ancien champ envoyé est ignoré, sans erreur
+    // ni écriture (choix par défaut, à confirmer). Corps à la virgule admis avant le lot, et chaque saisie que l'ancienne route
+    // refusait (REFUS_REMUNERATION) : 200, le libellé seul rendu, rien d'écrit dans toute la base (la date de mise à jour de la
+    // ligne des réglages mise à part, que Prisma réécrit à tout enregistrement) ni au journal ; puis un nouveau libellé avec les
+    // mêmes champs : seuls la ligne des réglages et le journal changent, l'entrée ne porte que le libellé. Droits inchangés
+    // (super administrateur seul), avant la lecture du corps. Lectures écartées : les anciens refus de saisie (400, code d'avant
+    // le lot) ; un ancien champ écrit (dans un plan, une version ou un réglage) ou journalisé ; un droit élargi.
+    test('rémunération, PUT /api/parametres/remuneration : barèmes, objectifs et primes à la virgule, admis comme refusés avant le lot, sont ignorés (200, libellé seul rendu, rien d’écrit ni journalisé) ; seul le libellé change et se journalise ; administrateur, directeur, commercial (403), clé et absence de session (401) refusés sans écriture', async () => {
+      const anciens = (extra = {}) => {
+        const { dateEffet: _d, ...champs } = corpsRemuneration(extra);
+        return champs;
+      };
+      await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, { libelleBaremeReduit: LIBELLE }));
+      const sansHorodatage = () => empreinteBase(prisma, tables, { colonnesIgnorees: { ApiAccessKey: ['dernierUsageLe'], ParametresRemuneration: ['updatedAt'] } });
+      for (const [quoi, changement] of [['corps à la virgule', {}], ...REFUS_REMUNERATION.map(([q, c]) => [q, c])]) {
+        const avant = await sansHorodatage();
+        const journalAvant = await prisma.journalAdministration.count();
+        const corps = { ...anciens(changement), libelleBaremeReduit: LIBELLE };
+        const res = await appeler('put', '/api/parametres/remuneration', comptes.SA.auth, corps);
+        assert.deepEqual([res.status, res.body], [200, { libelleBaremeReduit: LIBELLE }], `ancien champ ignoré, ${quoi}`);
+        assert.deepEqual(tablesChangees(avant, await sansHorodatage()), [], `${quoi} : rien ne doit être écrit`);
+        assert.equal(await prisma.journalAdministration.count(), journalAvant, `${quoi} : aucune entrée au journal`);
+      }
+      const nouveau = `${LIBELLE} modifié`;
+      const avant = await empreinte();
+      const journalAvant = await journal('REMUNERATION');
+      assert.deepEqual(await ok(appeler('put', '/api/parametres/remuneration', comptes.SA.auth, { ...anciens(), libelleBaremeReduit: nouveau })), { libelleBaremeReduit: nouveau });
+      assert.deepEqual(tablesChangees(avant, await empreinte()), ['JournalAdministration', 'ParametresRemuneration'], 'seuls la ligne des réglages et le journal changent');
+      assert.deepEqual((await journal('REMUNERATION')).slice(journalAvant.length), [{
+        domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', cibleId: null, auteurId: comptes.SA.id,
+        avant: { libelleBaremeReduit: LIBELLE }, apres: { libelleBaremeReduit: nouveau },
+      }], 'entrée REMUNERATION : le libellé seul');
+      for (const corps of [{ ...anciens(), libelleBaremeReduit: LIBELLE }, { ...anciens({ objectifCaMensuel: '1e3' }), libelleBaremeReduit: '' }]) {
+        for (const code of ['AD', 'DIR', 'COM']) {
+          await refuse(() => appeler('put', '/api/parametres/remuneration', comptes[code].auth, corps), 403, MESSAGES.superAdministrateur, `${code}, libellé « ${corps.libelleBaremeReduit} »`, reglesEnBase);
+        }
+        await refuse(() => appeler('put', '/api/parametres/remuneration', cles.ecriture, corps), 401, MESSAGES.sessionInvalide, `clé, libellé « ${corps.libelleBaremeReduit} »`, reglesEnBase);
+        await refuse(() => appeler('put', '/api/parametres/remuneration', null, corps), 401, MESSAGES.authentification, `sans session, libellé « ${corps.libelleBaremeReduit} »`, reglesEnBase);
+      }
+      assert.equal((await reglesEnBase()).libelleBaremeReduit, nouveau, 'libellé inchangé par les refus');
     });
   });
 }

@@ -2154,36 +2154,18 @@ model ClientSite {
   @@index([clientId])
 }
 
-// Règles de rémunération commerciale (singleton), sorties du code pour être éditables par
-// la direction sans redéploiement — et pour qu'Iris ne porte plus dans ses sources les
-// barèmes d'une société en particulier. Une nouvelle instance démarre sur les valeurs par
-// défaut ci-dessous et les ajuste depuis Administration > Rémunération commerciale.
-// Depuis la décision du 17-10-2026, ces règles générales ne sont plus appliquées : sans plan
-// commercial, aucune commission ni prime.
-//
-// Les barèmes sont stockés en JSON : un tableau de tranches, chacune { plafond, taux }.
-// `plafond: null` marque la DERNIÈRE tranche, celle qui n'est pas plafonnée (JSON ne sait
-// pas représenter Infinity). Le barème est progressif, comme l'impôt sur le revenu :
-// franchir un plafond ne requalifie que la fraction qui le dépasse.
+// Réglages de la rémunération commerciale (singleton) : libellé du barème réduit, fait générateur et jour de coupure des
+// commissions, commercial obligatoire pour signer un devis. Les anciennes règles générales (barèmes en JSON, objectifs,
+// primes), sorties du code pour ne porter les barèmes d'aucune société et sans effet sur un montant depuis la décision du
+// 17-10-2026 (#159), sont retirées (migration 20261229080000) : barèmes, objectifs et primes se règlent par plan commercial
+// (VersionPlanCommercial, dont le commentaire décrit le format des barèmes).
 model ParametresRemuneration {
   id String @id @default("singleton")
 
-  // Barème appliqué par défaut à la marge mensuelle d'un commercial.
-  baremeStandard Json
-  // Barème appliqué aux chantiers cochés « barème réduit » (cf. Chantier.baremeReduit) :
-  // affaires apportées par la société plutôt que par le commercial. Son libellé est
-  // configurable : l'application n'en connaît aucun en dur.
-  baremeReduit        Json
+  // Libellé du barème réduit (cf. Chantier.baremeReduit : affaires apportées par la société plutôt que par le commercial),
+  // configurable : l'application n'en connaît aucun en dur. Les anciennes règles générales (barèmes, objectifs, primes) sont
+  // retirées (migration 20261229080000) : elles se règlent par plan commercial (VersionPlanCommercial).
   libelleBaremeReduit String @default("Barème réduit")
-
-  // Primes d'objectifs mensuels : versées quand le seuil du mois est atteint.
-  objectifCaMensuel      Decimal @default(0) @db.Decimal(12, 2)
-  primeObjectifCa        Decimal @default(0) @db.Decimal(12, 2)
-  objectifMargeMensuel   Decimal @default(0) @db.Decimal(12, 2)
-  primeObjectifMarge     Decimal @default(0) @db.Decimal(12, 2)
-  // Prime « suivi administratif » : validée à la main, mois par mois, par un
-  // administrateur (cf. PrimeMensuelleCommercial) — elle ne se déduit d'aucune donnée.
-  primeSuiviAdministratif Decimal @default(0) @db.Decimal(12, 2)
 
   // Plan commercial (lot (i), sous-lot I-1a ; cadrage #1080) : fait générateur des commissions (COMMANDE | FIN_TRAVAUX |
   // PAIEMENT_COMPLET ; réglage général, décision A5 du 16-10-2026 confirmée le 13-12-2026) et jour de coupure (1 à 28 ; un

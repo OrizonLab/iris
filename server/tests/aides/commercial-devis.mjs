@@ -12,14 +12,15 @@
 //
 // Écrit en SQL direct, et non par PUT /api/plans-commerciaux/reglages : la préparation ne laisse aucune entrée au journal
 // d'administration, que des tests comptent, et ne touche ni au fait générateur ni au jour de coupure. La ligne singleton est
-// posée par la migration 20260904210000_parametres_remuneration ; si elle manquait, elle est créée avec des barèmes vides
-// (comme assurerReglagesRemuneration, plansCommerciaux/routes.ts). La valeur relue est vérifiée.
+// posée par la migration 20260904210000_parametres_remuneration ; si elle manquait, elle est créée avec ses valeurs par défaut
+// (comme assurerReglagesRemuneration, plansCommerciaux/routes.ts ; les barèmes de la ligne sont retirés de la base par la
+// migration 20261229080000_retrait_regles_generales_remuneration, lot (i)). La valeur relue est vérifiée.
 //
 // Ce fichier n'est pas un fichier de tests (pas de suffixe « .test.mjs ») : le lanceur (run.mjs) ne l'exécute pas.
 import assert from 'node:assert/strict';
 
-const DESACTIVATION = `INSERT INTO "ParametresRemuneration" ("id", "baremeStandard", "baremeReduit", "commercialObligatoireDevis", "updatedAt")
-  VALUES ('singleton', '[]'::jsonb, '[]'::jsonb, false, CURRENT_TIMESTAMP)
+const DESACTIVATION = `INSERT INTO "ParametresRemuneration" ("id", "commercialObligatoireDevis", "updatedAt")
+  VALUES ('singleton', false, CURRENT_TIMESTAMP)
   ON CONFLICT ("id") DO UPDATE SET "commercialObligatoireDevis" = false`;
 const LECTURE = `SELECT "commercialObligatoireDevis" AS "valeur" FROM "ParametresRemuneration" WHERE "id" = 'singleton'`;
 

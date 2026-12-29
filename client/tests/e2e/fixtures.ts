@@ -151,8 +151,9 @@ export function jetonPour(userId: string) {
 // Code du 27-12-2026 au rédacteur des tests : un seul endroit, la préparation commune ; aucun parcours n'active le réglage sur
 // la base partagée). Les refus du lot sont prouvés par server/tests/commercial-devis.test.mjs, sur sa propre base.
 // SQL direct, et non PUT /api/plans-commerciaux/reglages : aucune entrée au journal d'administration, que des parcours lisent,
-// ni changement du fait générateur ou du jour de coupure ; ligne singleton créée avec des barèmes vides si elle manquait (comme
-// assurerReglagesRemuneration, server/src/domaines/plansCommerciaux/routes.ts). Même requête que
+// ni changement du fait générateur ou du jour de coupure ; ligne singleton créée avec ses valeurs par défaut si elle manquait
+// (comme assurerReglagesRemuneration, server/src/domaines/plansCommerciaux/routes.ts ; barèmes de la ligne retirés de la base
+// par la migration 20261229080000_retrait_regles_generales_remuneration, lot (i)). Même requête que
 // server/tests/aides/commercial-devis.mjs ; la valeur relue est vérifiée. Pilote PostgreSQL du serveur, comme astreintes.spec.ts.
 type ClientPg = { connect(): Promise<void>; query(texte: string): Promise<{ rows: Array<Record<string, unknown>> }>; end(): Promise<void> };
 // Pilote chargé à l'appel, et non au chargement du module : les tests unitaires du client importent ce fichier
@@ -163,8 +164,8 @@ async function desactiverCommercialObligatoireDevis() {
   const pg = new Client({ connectionString: String(process.env.E2E_DATABASE_URL || '') });
   await pg.connect();
   try {
-    await pg.query(`INSERT INTO "ParametresRemuneration" ("id", "baremeStandard", "baremeReduit", "commercialObligatoireDevis", "updatedAt")
-      VALUES ('singleton', '[]'::jsonb, '[]'::jsonb, false, CURRENT_TIMESTAMP)
+    await pg.query(`INSERT INTO "ParametresRemuneration" ("id", "commercialObligatoireDevis", "updatedAt")
+      VALUES ('singleton', false, CURRENT_TIMESTAMP)
       ON CONFLICT ("id") DO UPDATE SET "commercialObligatoireDevis" = false`);
     const { rows } = await pg.query(`SELECT "commercialObligatoireDevis" AS "valeur" FROM "ParametresRemuneration" WHERE "id" = 'singleton'`);
     expect(rows, 'réglage « commercial obligatoire pour signer un devis » désactivé pour les parcours (sous-lot I-1c)').toEqual([{ valeur: false }]);

@@ -3786,7 +3786,7 @@ SA | PUT /api/journal-administration/conservation-sans-lien | — | défaut, cor
 SA | PUT /api/modules | — | défaut, corps modeEnvoi=MESSAGERIE | 200 écrit (JournalAdministration,Parametres)
 SA | PUT /api/parametres | — | défaut, corps bornes de l’engagement resserrées | 200 écrit (JournalAdministration,Parametres)
 SA | PUT /api/parametres | — | défaut, corps margeCommercialeActive=non | 200 écrit (JournalAdministration,Parametres)
-SA | PUT /api/parametres/remuneration | — | défaut, corps barèmes relus, libellé changé | 200 écrit (JournalAdministration,ParametresRemuneration)
+SA | PUT /api/parametres/remuneration | — | défaut, corps libellé changé | 200 écrit (JournalAdministration,ParametresRemuneration)
 SA | PUT /api/planning/types/:id | type-planning | défaut, corps libellé | 200 écrit (PlanningEventType)
 SA | PUT /api/users/:id/permissions | compte-administrateur | défaut, corps permissions=clients:read | 200 écrit (JournalAdministration,User)
 SA | PUT /api/users/:id/permissions | compte-administrateur | défaut, corps permissions=finances:read | 200 écrit (JournalAdministration,User)

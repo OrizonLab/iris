@@ -158,9 +158,7 @@ const Admin = () => {
         const pRes = await apiFetch('/parametres');
         if (pRes.ok) setParametres(await pRes.json());
 
-        // Règles de rémunération : leur propre route, en lecture pour un admin et en
-        // écriture pour un superadmin (l'ancien écran les lisait dans /stats/commerciaux,
-        // qui ne fait que les refléter).
+        // Libellé du barème réduit : sa propre route, en lecture pour un admin et en écriture pour un superadmin.
         const rRes = await apiFetch('/parametres/remuneration');
         if (rRes.ok) setRemuneration(await rRes.json());
       }
@@ -190,10 +188,8 @@ const Admin = () => {
     }
   };
 
-  // Enregistre les règles de rémunération. Les champs numériques transitent en texte
-  // (saisie libre) ; le serveur les valide et renvoie les règles telles qu'il les a
-  // retenues, qui remplacent l'état local — ce qui évite d'afficher une valeur que la
-  // base n'a pas acceptée.
+  // Enregistre le libellé du barème réduit, seul réglage restant des anciennes règles générales de rémunération (retirées de la
+  // base : elles se règlent par plan commercial). Le serveur renvoie le libellé retenu, qui remplace l'état local.
   const enregistrerRemuneration = async (e: React.FormEvent) => {
     e.preventDefault();
     setErreurRemuneration('');
@@ -201,13 +197,7 @@ const Admin = () => {
     try {
       const res = await apiFetch('/parametres/remuneration', {
         method: 'PUT',
-        body: JSON.stringify({
-          ...remuneration,
-          // Saisies envoyées telles quelles (« 1500,50 », « 12,5 ») : le serveur les lit à la virgule et refuse un taux
-          // vide. `Number` les aurait changées en null, enregistré comme « sans plafond » et 0 % (#394, C2 du contrôle).
-          baremeStandard: (remuneration.baremeStandard ?? []).map((t: any) => ({ plafond: t.plafond ?? null, taux: t.taux ?? null })),
-          baremeReduit: (remuneration.baremeReduit ?? []).map((t: any) => ({ plafond: t.plafond ?? null, taux: t.taux ?? null })),
-        }),
+        body: JSON.stringify({ libelleBaremeReduit: remuneration?.libelleBaremeReduit ?? '' }),
       });
       // Corps lu après le test du statut (#239, point 2).
       if (!res.ok) {

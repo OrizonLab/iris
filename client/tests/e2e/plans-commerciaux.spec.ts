@@ -705,19 +705,21 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
 
   // Cadrage v1, point 6 ; v2, M6 : dans Marges & Commissions, l'éditeur des barèmes, objectifs et primes généraux est retiré,
   // remplacé par un renvoi à l'onglet « Plans commerciaux » ; le libellé du barème réduit, encore affiché sur les chantiers, reste
-  // modifiable (super administrateur seul, comme la route) ; l'écran renvoie les autres valeurs telles quelles à
-  // PUT /api/parametres/remuneration (leur retrait en base passe à I-2). Règles générales posées par l'API au départ, rétablies à la
-  // fin. Lectures écartées : des barèmes ou des montants remis à zéro ou vidés par l'enregistrement du seul libellé ; un éditeur
-  // resté à l'écran ; un administrateur qui modifierait le libellé.
-  test('Marges & Commissions : plus d’éditeur des règles générales, un renvoi aux plans ; le libellé du barème réduit reste modifiable par le super administrateur, les autres valeurs renvoyées telles quelles, et il nomme le barème réduit des plans ; l’administrateur le lit sans le modifier', async ({ request, session, connexion }) => {
+  // modifiable (super administrateur seul, comme la route). Lot (i), retrait en base des anciennes règles générales (M8 du cadrage
+  // d'I-2, migration 20261229080000) : le texte annonce leur retrait comme fait, l'écran n'envoie que le libellé à
+  // PUT /api/parametres/remuneration, et la route ne rend que lui. Libellé posé par l'API au départ, rétabli à la fin. Lectures
+  // écartées : un texte qui annoncerait encore le retrait à venir ; d'anciennes valeurs envoyées avec le libellé, ou rendues par la
+  // route ; un éditeur resté à l'écran ; un administrateur qui modifierait le libellé.
+  test('Marges & Commissions : plus d’éditeur des règles générales, retirées, un renvoi aux plans ; le libellé du barème réduit reste modifiable par le super administrateur, seul envoyé et seul enregistré, et il nomme le barème réduit des plans ; l’administrateur le lit sans le modifier', async ({ request, session, connexion }) => {
     test.slow();
     const secours = clientApi(request, session.token);
     const s = `${Date.now()}-${randomInt(1_000_000)}`;
-    type Regles = Contenu & { libelleBaremeReduit: string };
+    type Regles = { libelleBaremeReduit: string };
     const avant = await secours<Regles>('get', '/parametres/remuneration');
-    const regles: Regles = { ...contenu([{ plafond: 1000, taux: 10 }, { plafond: null, taux: 20 }], [{ plafond: null, taux: 5 }], [500, 25.5, 300, 10, 15]), libelleBaremeReduit: `TEST Barème réduit ${s}` };
+    expect(Object.keys(avant), 'la route ne rend que le libellé').toEqual(['libelleBaremeReduit']);
+    const regles: Regles = { libelleBaremeReduit: `TEST Barème réduit ${s}` };
     try {
-      await secours('put', '/parametres/remuneration', regles);
+      expect(await secours<Regles>('put', '/parametres/remuneration', regles), 'libellé de départ, seul rendu').toEqual(regles);
       const j0 = (await secours<Etat>('get', '/plans-commerciaux')).jour;
       const nomPlan = `TEST Plan libellé ${s}`;
       // Première version au lendemain (Q-I-15, sous-lot I-2a-1).
@@ -727,9 +729,10 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await page.getByRole('button', { name: 'Marges & Commissions', exact: true }).click();
       const remuneration = carte(page, 'Rémunération commerciale');
       await expect(remuneration).toContainText(/Les barèmes, objectifs et primes se règlent par plan commercial, dans l.onglet « Plans commerciaux »/);
-      // Sous-lot I-3d (M8 du cadrage d'I-2) : retrait des règles générales annoncé ; plus « leur retrait suivra le calcul des commissions ».
-      await expect(remuneration).toContainText('Les anciennes règles générales restent enregistrées, sans effet sur aucun montant ; elles seront retirées.');
-      await expect(remuneration.getByText(/leur retrait suivra/)).toHaveCount(0);
+      // Lot (i), M8 du cadrage d'I-2 : retrait des règles générales fait (annoncé par I-3d) ; plus « elles seront retirées », ni
+      // « leur retrait suivra le calcul des commissions ».
+      await expect(remuneration).toContainText('Les anciennes règles générales sont retirées.');
+      await expect(remuneration.getByText(/restent enregistrées|seront retirées|leur retrait suivra/)).toHaveCount(0);
       for (const absent of ['Barème standard', 'Ajouter une tranche', 'Objectif de CA mensuel (€)', 'Prime de suivi administratif (€)', 'Enregistrer les règles']) {
         await expect(remuneration.getByText(absent, { exact: true }), absent).toHaveCount(0);
       }
@@ -741,9 +744,9 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await libelle.fill(nouveau);
       const envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/parametres/remuneration' && r.method() === 'PUT');
       await remuneration.getByRole('button', { name: 'Enregistrer le libellé', exact: true }).click();
-      expect((await envoi).postDataJSON()).toMatchObject({ ...regles, libelleBaremeReduit: nouveau });
+      expect((await envoi).postDataJSON(), 'seul le libellé est envoyé').toEqual({ libelleBaremeReduit: nouveau });
       await expect(remuneration.getByText('Libellé du barème réduit enregistré.', { exact: true })).toBeVisible();
-      expect(await secours<Regles>('get', '/parametres/remuneration'), 'seul le libellé change').toMatchObject({ ...regles, libelleBaremeReduit: nouveau });
+      expect(await secours<Regles>('get', '/parametres/remuneration'), 'seul le libellé, enregistré').toEqual({ libelleBaremeReduit: nouveau });
       // Le libellé nomme le barème réduit d'une version dans la liste des plans.
       await ouvrirOnglet(page);
       await expect(valeur(ligneVersion(sectionPlan(page, nomPlan), decaler(j0, 1)), nouveau)).toHaveText(exactement('sans plafond : 2 %'));

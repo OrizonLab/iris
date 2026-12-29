@@ -35,11 +35,11 @@ function dateColonne(jour: string): Date {
   return new Date(`${jour}T00:00:00.000Z`);
 }
 
-// Ligne des réglages de rémunération, créée vide si elle manque (barèmes vides : aucune commission, comme son absence), pour
-// que le verrou des écritures porte toujours sur une ligne.
+// Ligne des réglages de rémunération, créée avec ses valeurs par défaut si elle manque, pour que le verrou des écritures porte
+// toujours sur une ligne.
 async function assurerReglagesRemuneration() {
   await upsertSingleton(() => prisma.parametresRemuneration.upsert({
-    where: { id: 'singleton' }, update: {}, create: { id: 'singleton', baremeStandard: [], baremeReduit: [] },
+    where: { id: 'singleton' }, update: {}, create: { id: 'singleton' },
   }));
 }
 

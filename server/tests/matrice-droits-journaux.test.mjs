@@ -128,15 +128,13 @@ const MONTANTS = {
   // ramené à l'heure (430 / 7, soit 61.43), ni le prix du jour sous contrat (390) ; une heure SAV corrigée garde son
   // prix vide (saisie avant le rattachement), et non 61.5 (prix recopié à la correction).
   mainOeuvre: { prixVenteHt: 61.5, prixJourHorsContratHt: 430, prixHeureSousContratHt: 57.25, prixJourSousContratHt: 390, heuresParJour: 7 },
-  // Barème standard (corps propre à 5c, cadrage §2.4) : un plafond au centime (1234.56) et deux taux décimaux (2.5,
-  // 7.25), la dernière tranche sans plafond ; écarte le barème d'avant (vide), un plafond arrondi à l'euro, un taux
-  // arrondi à l'unité, une tranche perdue ou un plafond infini écrit autrement que vide.
-  baremeStandard: [{ plafond: 1234.56, taux: 2.5 }, { plafond: null, taux: 7.25 }],
+  // Le barème standard du corps propre à 5c (cadrage §2.4, PUT /api/parametres/remuneration) est retiré avec les anciennes
+  // règles générales de rémunération (lot (i), migration 20261229080000) : la route n'écrit plus que le libellé du barème réduit,
+  // et un barème envoyé est ignoré (api.test.mjs, saisies-decimales.test.mjs). Les barèmes se saisissent par version de plan
+  // commercial, dont les montants sont prouvés par plans-commerciaux.test.mjs et saisies-decimales.test.mjs.
 };
 // Constat d'un montant juste (cadrage §2.4, texte exact).
 const CONSTAT_MONTANT = 'montant écrit relu en base ; montant journalisé identique';
-// Champs des barèmes et primes de la rémunération (ParametresRemuneration), relus en base.
-const CHAMPS_REMUNERATION = ['baremeStandard', 'baremeReduit', 'objectifCaMensuel', 'primeObjectifCa', 'objectifMargeMensuel', 'primeObjectifMarge', 'primeSuiviAdministratif'];
 
 // Valeurs canoniques pour comparer un montant relu en base, un montant envoyé et l'instantané d'une entrée : nombres
 // (relus en base par row_to_json, envoyés, ou écrits au journal), tableaux et objets (barèmes, clés triées).
@@ -377,7 +375,6 @@ if (!TEST_DATABASE_URL) {
       await api(SA, 'PUT', `/api/intervenants/${d.ficheTech}/main-oeuvre`, { mainOeuvreId: d.mainOeuvre });
       await api(SA, 'PUT', `/api/intervenants/${d.ficheLibre}`, { tauxHoraireCharge: MONTANTS.tauxFicheLibre });
       await api(SA, 'PUT', `/api/intervenants/${d.ficheTech}`, { tauxHoraireCharge: MONTANTS.tauxFicheTech });
-      d.remuneration = await api(SA, 'GET', '/api/parametres/remuneration');
 
       // --- Cibles propres (cadrage §2.5) ---
       // Contrat sans visite, dont l'échéance tombe dans l'anticipation de trente jours (dans dix jours).
@@ -480,7 +477,6 @@ if (!TEST_DATABASE_URL) {
         materielSav: nombre((await appli.prisma.coutInterventionAchat.findUniqueOrThrow({ where: { id: cibleDe('cout-sav', 'materiel-intervention-chantier-ct').ids.coutId } })).montantHT),
         taux: [nombre((await appli.prisma.intervenant.findUniqueOrThrow({ where: { id: d.ficheLibre } })).tauxHoraireCharge), nombre((await appli.prisma.intervenant.findUniqueOrThrow({ where: { id: d.ficheTech } })).tauxHoraireCharge)],
         prixVente: nombre((await appli.prisma.cataloguePrestation.findUniqueOrThrow({ where: { id: d.mainOeuvre } })).prixVenteHt),
-        baremeStandard: d.remuneration.baremeStandard,
       };
 
       // Instantané et outil de remise en état, une fois tout construit ; connexion de lecture des journaux ; exports CSV
@@ -578,11 +574,10 @@ if (!TEST_DATABASE_URL) {
       ajouter(SA, 'POST /api/admin/api-keys', SANS_CIBLE, 'défaut, corps nom et scope', () => ({ nom: 'TEST Clé créée par la matrice des journaux', scopes: ['clients:read'] }));
       ajouter(SA, 'POST /api/admin/api-keys/:id/revoke', 'cle-active', 'défaut', corpsVide);
 
-      // Réglages réservés au SA. Rémunération : le corps de 5b (barèmes relus, libellé changé) n'écrit aucun montant au
-      // journal ; le corps propre à 5c change le barème standard (cadrage §2.4). Les deux sont relus en base.
-      const remuneration = (extra) => ({ table: 'ParametresRemuneration', ligne: 'singleton', partiel: true, type: 'REMUNERATION', champs: CHAMPS_REMUNERATION, attendu: async () => ({ ...Object.fromEntries(CHAMPS_REMUNERATION.map((c) => [c, d.remuneration[c]])), ...extra }) });
-      ajouter(SA, 'PUT /api/parametres/remuneration', SANS_CIBLE, 'défaut, corps barèmes relus, libellé changé', () => ({ ...d.remuneration, libelleBaremeReduit: 'TEST Barème réduit de la matrice des journaux' }), { montant: remuneration({}) });
-      ajouter(SA, 'PUT /api/parametres/remuneration', SANS_CIBLE, 'défaut, corps barème standard changé', () => ({ ...d.remuneration, baremeStandard: MONTANTS.baremeStandard }), { source: 'montant', montant: remuneration({ baremeStandard: MONTANTS.baremeStandard }) });
+      // Réglages réservés au SA. Rémunération : depuis le retrait des anciennes règles générales (lot (i), migration
+      // 20261229080000), la route n'écrit plus que le libellé du barème réduit, sans montant : le corps de 5b le change. Le corps
+      // propre à 5c qui changeait le barème standard (cadrage §2.4) est retiré avec la colonne (voir MONTANTS).
+      ajouter(SA, 'PUT /api/parametres/remuneration', SANS_CIBLE, 'défaut, corps libellé changé', () => ({ libelleBaremeReduit: 'TEST Barème réduit de la matrice des journaux' }));
       ajouter(SA, 'PUT /api/modules', SANS_CIBLE, 'défaut, corps modeEnvoi=MESSAGERIE', () => ({ modeEnvoi: 'MESSAGERIE' }));
       ajouter(SA, 'PUT /api/company', SANS_CIBLE, 'défaut, corps identité, téléphone changé', () => ({ ...SOCIETE, telephone: '02 31 00 00 09' }));
       ajouter(SA, 'PUT /api/company/logo', SANS_CIBLE, 'défaut, corps logo JPEG', () => ({ fichier: `data:image/jpeg;base64,${LOGO_JPEG.toString('base64')}` }));
@@ -962,7 +957,6 @@ if (!TEST_DATABASE_URL) {
       assert.equal(d.temoin.materielSav, 20, 'matériel SAV du jeu de données');
       assert.deepEqual(d.temoin.taux, [MONTANTS.tauxFicheLibre, MONTANTS.tauxFicheTech], 'taux des fiches, changés après le jeu de données');
       assert.equal(d.temoin.prixVente, MONTANTS.mainOeuvre.prixVenteHt, 'prix de vente à l’heure de la main d’œuvre de la fiche du technicien');
-      assert.deepEqual(d.temoin.baremeStandard, [], 'barème standard du jeu de données : vide');
       for (const [envoye, existants] of [[MONTANTS.achatCree, [100]], [MONTANTS.achatCorrige, [100, MONTANTS.achatCree]], [MONTANTS.heuresCreees, [2]], [MONTANTS.heuresCorrigees, [2, MONTANTS.heuresCreees]], [MONTANTS.materielSavCree, [20, 30]], [MONTANTS.materielSavCorrige, [20, MONTANTS.materielSavCree]], [MONTANTS.heuresSavCreees, [1.5]], [MONTANTS.heuresSavCorrigees, [1.5, MONTANTS.heuresSavCreees]]]) {
         assert.ok(!existants.includes(envoye) && envoye !== Math.round(envoye) && envoye !== Math.round(envoye * 10) / 10, `montant envoyé ${envoye} : ni une valeur existante, ni un arrondi`);
       }
@@ -1247,11 +1241,11 @@ if (!TEST_DATABASE_URL) {
     // Cadrage §2.4 : « Le montant relu en base est égal au montant envoyé, ou, pour un taux copié, à celui de sa source au
     // moment de la saisie. L'instantané de l'entrée porte le même montant […]. Le constat termine la ligne, sans
     // chiffre. » Un cas de ces couples sans relecture, ou une relecture fausse, est classé C par l'auditeur-montants.
-    testPrepare('montants relus en base : achats et pointages (créés, corrigés, dont la demande de changement de chantier, ignorée, archivés, restaurés), coûts SAV (créés, corrigés, archivés, restaurés) et barèmes de rémunération, chaque compte qui les écrit, montant écrit égal au montant envoyé ou au taux source et montant journalisé identique', () => {
+    testPrepare('montants relus en base : achats et pointages (créés, corrigés, dont la demande de changement de chantier, ignorée, archivés, restaurés), coûts SAV (créés, corrigés, archivés, restaurés), chaque compte qui les écrit, montant écrit égal au montant envoyé ou au taux source et montant journalisé identique', () => {
       const avecMontant = cas.filter((c) => c.montant);
       // Chaque route d'un montant (§2.4) a sa relecture, pour chaque compte qui la joue.
       const routes = ['POST /api/achats', 'PATCH /api/achats/:id', 'DELETE /api/achats/:id', 'POST /api/achats/:id/restaurer', 'POST /api/heures', 'PATCH /api/heures/:id', 'DELETE /api/heures/:id', 'POST /api/heures/:id/restaurer',
-        'POST /api/interventions/:id/couts/achats', 'POST /api/interventions/:id/couts/heures', 'PATCH /api/interventions/:id/couts/:type/:coutId', 'POST /api/interventions/:id/couts/:type/:coutId/:action', 'PUT /api/parametres/remuneration'];
+        'POST /api/interventions/:id/couts/achats', 'POST /api/interventions/:id/couts/heures', 'PATCH /api/interventions/:id/couts/:type/:coutId', 'POST /api/interventions/:id/couts/:type/:coutId/:action'];
       for (const route of routes) {
         const deLaRoute = cas.filter((c) => c.route === route);
         assert.ok(deLaRoute.length, `${route} : aucun cas`);

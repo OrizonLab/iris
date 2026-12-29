@@ -22,7 +22,7 @@ export type AttributionPlan = { id: string; dateEffet: string; commercial: { id:
 // `commercialObligatoireDevis` : pas de signature d'un devis sans commercial (sous-lot I-1c ; activé par défaut).
 export type ReglagesCommissions = { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean };
 
-// Objectifs et primes d'une version, dans l'ordre des règles générales qu'ils reprennent.
+// Objectifs et primes d'une version, dans l'ordre des anciennes règles générales qu'ils reprennent (retirées de la base).
 export const CHAMPS_MONTANTS_VERSION = [
   ['objectifCaMensuel', 'Objectif de CA mensuel'],
   ['primeObjectifCa', 'Prime brute si objectif CA atteint'],

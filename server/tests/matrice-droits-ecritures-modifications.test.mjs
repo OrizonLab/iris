@@ -346,7 +346,9 @@ const CORPS = {
     { nom: 'margeCommercialeActive=non', corps: () => ({ margeCommercialeActive: false }) },
     { nom: 'bornes de l’engagement resserrées', corps: () => ({ engagementMinMois: 24, engagementMaxMois: 36 }) },
   ],
-  'PUT /api/parametres/remuneration': (_cible, d) => [{ nom: 'barèmes relus, libellé changé', corps: () => ({ ...d.remuneration, libelleBaremeReduit: 'TEST Barème réduit de la matrice' }) }],
+  // Seul le libellé du barème réduit reste réglé par cette route (lot (i), retrait des anciennes règles générales, migration
+  // 20261229080000) : corps « libellé changé », et non plus « barèmes relus, libellé changé ».
+  'PUT /api/parametres/remuneration': () => [{ nom: 'libellé changé', corps: () => ({ libelleBaremeReduit: 'TEST Barème réduit de la matrice' }) }],
   // --- Plans commerciaux versionnés (lot I-1a, #1080 ; réponses de Nelson du 27-12-2026, Q-I-1 « versions datées » ; écriture
   // du super administrateur seul). Dates en JJ-MM-AAAA au jour de la société, lu au moment du cas. Création d'un plan avec sa
   // première version du lendemain (sous-lot I-2a-1 : réponse de Nelson du 27-12-2026 à Q-I-15, « Non, au plus tôt le lendemain » ;
@@ -670,7 +672,6 @@ if (!TEST_DATABASE_URL) {
       d.modeleEquipement = (await appli.prisma.catalogueEquipement.findFirstOrThrow({ where: { reference: 'TEST-MATRICE-EQ' }, select: { id: true } })).id;
       d.siteDuClient = {};
       for (const nom of ['client-actif', 'client-desactive']) d.siteDuClient[nom] = (await appli.prisma.clientSite.findFirstOrThrow({ where: { clientId: id('client', nom) }, select: { id: true } })).id;
-      d.remuneration = await api(SA, 'GET', '/api/parametres/remuneration');
       // Sous-lot I-2b-1 : fait générateur des commissions réglé (vide à l'installation ; route PUT /api/plans-commerciaux/reglages,
       // classée (c) et jouée par plans-commerciaux.test.mjs), pour que l'arrêté d'un mois soit joué jusqu'à l'écriture. Aucune autre
       // route de cette matrice ne lit ce réglage.

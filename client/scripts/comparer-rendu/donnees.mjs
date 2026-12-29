@@ -156,11 +156,9 @@ export async function preparerDonnees(api) {
   await appel('PUT', `/interventions/${planifiee.id}/planning`, { dateDebut: jourCivil(lundi + 4, 'iso'), creneau: 'HEURES', heureDebut: '09:00', heureFin: '10:30', intervenantIds: [intervenants[1].id] });
   await appel('POST', '/planning/share');
 
-  // Barèmes non vides pour l'onglet Marges et commissions.
-  await appel('PUT', '/parametres/remuneration', {
-    baremeStandard: [{ plafond: 1000, taux: 5 }, { plafond: null, taux: 8 }], baremeReduit: [{ plafond: null, taux: 3 }],
-    libelleBaremeReduit: 'Barème réduit du relevé', objectifCaMensuel: 20000, primeObjectifCa: 150, objectifMargeMensuel: 5000, primeObjectifMarge: 100, primeSuiviAdministratif: 50,
-  });
+  // Libellé du barème réduit, affiché dans l'onglet Marges et commissions : seul réglage de cette route depuis le retrait des
+  // anciennes règles générales (barèmes, objectifs et primes, réglés par plan commercial ; #1123, migration 20261229080000).
+  await appel('PUT', '/parametres/remuneration', { libelleBaremeReduit: 'Barème réduit du relevé' });
 
   // Fiche chantier, branches ajoutées pour la PR C (découpage de la fiche) : créées en dernier, sans
   // nouveau compte ni référentiel, pour que les numéros déjà relevés ne changent pas. Hors des fiches

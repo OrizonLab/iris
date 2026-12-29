@@ -145,17 +145,14 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
             onEnregistre={(reglages) => setParametres((actuels: any) => ({ ...actuels, ...reglages }))}
           />}
 
-          {/* Règles générales de rémunération commerciale : depuis le lot (i) (I-1b, cadrage sur #1080), barèmes, objectifs
-              et primes se règlent par plan commercial (onglet « Plans commerciaux ») ; les règles générales restent en base,
-              sans effet sur aucun montant (décision du 17-10-2026). Leur retrait de la base, annoncé ici depuis le sous-lot I-3d
-              (M8 du cadrage d'I-2), suivra celui de l'ancien calcul des statistiques (I-3c-2). Seul leur libellé du barème réduit,
-              affiché sur les chantiers, reste modifiable ici ; l'enregistrement renvoie les autres valeurs telles quelles. */}
+          {/* Rémunération commerciale : depuis le lot (i) (I-1b, cadrage sur #1080), barèmes, objectifs et primes se règlent par
+              plan commercial (onglet « Plans commerciaux ») ; les anciennes règles générales sont retirées de la base (M8 du
+              cadrage d'I-2). Seul le libellé du barème réduit, affiché sur les chantiers, reste réglé ici. */}
           <div className="card mb-4">
             <h2 className="mb-2 text-primary-dark">Rémunération commerciale</h2>
             <p className="text-sm text-muted mb-4">
               Les barèmes, objectifs et primes se règlent par plan commercial, dans l'onglet « Plans commerciaux », et les
-              commissions se calculent selon ces plans. Les anciennes règles générales restent enregistrées, sans effet sur
-              aucun montant ; elles seront retirées.
+              commissions se calculent selon ces plans. Les anciennes règles générales sont retirées.
               {!isSuper && <> Seul un super administrateur peut modifier ce libellé.</>}
             </p>
             {remuneration ? (
@@ -176,7 +173,7 @@ export function AdminMarges({ isSuper, estDirecteur, parametres, setParametres, 
                 {isSuper && <button className="btn btn-primary">Enregistrer le libellé</button>}
               </form>
             ) : (
-              <p className="text-sm text-gray-400 italic">Chargement des règles…</p>
+              <p className="text-sm text-gray-400 italic">Chargement du libellé…</p>
             )}
           </div>
 
