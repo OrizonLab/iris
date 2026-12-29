@@ -107,43 +107,20 @@ export function montantPositif(valeur: unknown, champ: string): number {
 // d'impôt progressif : atteindre la tranche haute ne fait pas basculer toute la marge à
 // son taux, seule la fraction qui la dépasse l'est.
 //
-// Les taux, seuils et primes NE SONT PLUS ÉCRITS ICI : ils vivent en base
-// (ParametresRemuneration) et s'éditent depuis Administration > Rémunération commerciale.
-// Les inscrire dans le code revenait à livrer à chaque client les règles de rémunération
-// d'une autre société, et à exiger un redéploiement pour changer un taux. Depuis la
-// décision du 17-10-2026, ces règles générales ne sont plus appliquées : sans plan
-// commercial, aucune commission ni prime ; les commissions suivent les plans commerciaux (lot (i)).
-// Seul le libellé du barème réduit sert encore ; le retrait des autres colonnes est annoncé (I-3d).
+// Les taux, seuils et primes ne sont pas écrits dans le code : ils se règlent par plan commercial (VersionPlanCommercial, lot
+// (i)). Les anciennes règles générales de ParametresRemuneration (barèmes, objectifs, primes), sans effet sur un montant depuis
+// la décision du 17-10-2026, sont retirées de la base (migration 20261229080000 ; M8 du cadrage d'I-2, version 2) : seul le
+// libellé du barème réduit reste réglé ici. Les aides de barème ci-dessous servent aux versions des plans.
 interface TrancheBareme { plafond: number; taux: number }
 
 interface ReglesRemuneration {
-  baremeStandard: TrancheBareme[];
-  baremeReduit: TrancheBareme[];
   libelleBaremeReduit: string;
-  objectifCaMensuel: number;
-  primeObjectifCa: number;
-  objectifMargeMensuel: number;
-  primeObjectifMarge: number;
-  primeSuiviAdministratif: number;
 }
 
-// Valeurs NEUTRES : aucune commission, aucune prime. Repli de lecture si la ligne de
-// paramètres n'existe pas encore (base créée avant la migration, ou vidée à la main), et
-// valeurs rendues par GET /api/parametres/remuneration.
-// Mieux vaut un montant nul, visible, qu'un barème arbitraire qui ferait calculer de
-// fausses rémunérations sans que personne ne s'en aperçoive. Un objet neuf à chaque appel :
-// aucun appelant ne peut, en le modifiant, rouvrir les commissions des autres.
+// Repli de lecture si la ligne de paramètres n'existe pas encore (base créée avant la migration, ou vidée à la main). Un objet
+// neuf à chaque appel.
 export function remunerationNeutre(): ReglesRemuneration {
-  return {
-    baremeStandard: [],
-    baremeReduit: [],
-    libelleBaremeReduit: 'Barème réduit',
-    objectifCaMensuel: 0,
-    primeObjectifCa: 0,
-    objectifMargeMensuel: 0,
-    primeObjectifMarge: 0,
-    primeSuiviAdministratif: 0,
-  };
+  return { libelleBaremeReduit: 'Barème réduit' };
 }
 
 // Une tranche stockée avec `plafond: null` est la tranche non plafonnée : JSON ne sait pas
@@ -162,19 +139,8 @@ export function parseBareme(valeur: unknown): TrancheBareme[] {
 }
 
 export async function getReglesRemuneration(): Promise<ReglesRemuneration> {
-  const p = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
-  if (!p) return remunerationNeutre();
-  const n = decimalToNumber(p);
-  return {
-    baremeStandard: parseBareme(p.baremeStandard),
-    baremeReduit: parseBareme(p.baremeReduit),
-    libelleBaremeReduit: p.libelleBaremeReduit,
-    objectifCaMensuel: n.objectifCaMensuel,
-    primeObjectifCa: n.primeObjectifCa,
-    objectifMargeMensuel: n.objectifMargeMensuel,
-    primeObjectifMarge: n.primeObjectifMarge,
-    primeSuiviAdministratif: n.primeSuiviAdministratif,
-  };
+  const p = await prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { libelleBaremeReduit: true } });
+  return p ? { libelleBaremeReduit: p.libelleBaremeReduit } : remunerationNeutre();
 }
 
 // Sérialisation inverse, pour l'écriture : Infinity redevient null.

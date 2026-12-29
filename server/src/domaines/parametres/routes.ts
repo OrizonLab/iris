@@ -7,7 +7,7 @@ import { changementsJournal, journaliserAdministration, verrouillerReglage } fro
 import { REFUS_JOURS_FERIES, REFUS_JOURS_OUVRES, lireJoursFeries, lireJoursOuvres } from '../../commun/calendrier';
 import { lireSaisieHoraires } from '../../commun/horaires';
 import { lireSaisieReleve } from '../astreintes/metier';
-import { getParametres, parametresLisibles, validerBareme, montantPositif, getReglesRemuneration, serialiseBareme, SaisieRemunerationInvalide } from './metier';
+import { getParametres, parametresLisibles, getReglesRemuneration } from './metier';
 import { TempsPasseSaisieError, lireReglagePasTempsPasse, lireReglageTempsMinimum } from '../devis/tempsPasse';
 import { ROLE_DIRECTEUR } from '../../droits/roles';
 import { lireMentionRegularisation } from '../contratsRecurrents/facturationCalcul';
@@ -83,14 +83,13 @@ export function enregistrerRoutesParametres(app: Express): void {
 }
 
 export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
-  // --- Règles de rémunération commerciale (singleton) ---
-  // Lecture ouverte aux administrateurs, écriture réservée au superadmin. Ces règles
-  // générales ne sont plus appliquées : sans plan commercial, aucune commission ni prime
-  // (les commissions suivent les plans commerciaux, lot (i)). Seul leur libellé du barème réduit sert encore.
+  // --- Libellé du barème réduit (ParametresRemuneration, singleton) ---
+  // Lecture ouverte aux administrateurs, écriture réservée au superadmin. Les anciennes règles générales (barèmes, objectifs,
+  // primes) sont retirées de la base (migration 20261229080000 ; M8 du cadrage d'I-2, version 2) : elles se règlent par plan
+  // commercial (lot (i)). Un champ de ces règles encore envoyé est ignoré (choix par défaut, à confirmer : le plus simple).
   app.get('/api/parametres/remuneration', requireAuth, requireAdmin, async (_req, res) => {
     try {
-      const regles = await getReglesRemuneration();
-      res.json({ ...regles, baremeStandard: serialiseBareme(regles.baremeStandard), baremeReduit: serialiseBareme(regles.baremeReduit) });
+      res.json(await getReglesRemuneration());
     } catch {
       res.status(500).json({ error: 'Lecture des réglages de rémunération impossible.' });
     }
@@ -103,16 +102,7 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
       if (!libelle || libelle.length > 80) {
         return res.status(400).json({ error: 'Le libellé du barème réduit est obligatoire (80 caractères au plus).' });
       }
-      const data = {
-        baremeStandard: serialiseBareme(validerBareme(body.baremeStandard, 'Barème standard')),
-        baremeReduit: serialiseBareme(validerBareme(body.baremeReduit, 'Barème réduit')),
-        libelleBaremeReduit: libelle,
-        objectifCaMensuel: montantPositif(body.objectifCaMensuel, 'Objectif de CA mensuel'),
-        primeObjectifCa: montantPositif(body.primeObjectifCa, "Prime d'objectif de CA"),
-        objectifMargeMensuel: montantPositif(body.objectifMargeMensuel, 'Objectif de marge mensuel'),
-        primeObjectifMarge: montantPositif(body.primeObjectifMarge, "Prime d'objectif de marge"),
-        primeSuiviAdministratif: montantPositif(body.primeSuiviAdministratif, 'Prime de suivi administratif'),
-      };
+      const data = { libelleBaremeReduit: libelle };
       await transactionVerifiee(async (tx) => {
         await verrouillerReglage(tx, 'ParametresRemuneration');
         const avant = await tx.parametresRemuneration.findUnique({ where: { id: 'singleton' } });
@@ -124,13 +114,9 @@ export function enregistrerRoutesRemunerationEtReglages(app: Express): void {
         const changements = changementsJournal(avant, apres, Object.keys(data));
         if (changements) await journaliserAdministration(tx, req as AuthRequest, { domaine: 'REGLAGES', type: 'REMUNERATION', action: 'MODIFICATION', ...changements });
       });
-      console.warn(`[REMUNERATION] Règles modifiées par ${(req as AuthRequest).user!.id}`);
-      const regles = await getReglesRemuneration();
-      res.json({ ...regles, baremeStandard: serialiseBareme(regles.baremeStandard), baremeReduit: serialiseBareme(regles.baremeReduit) });
-    } catch (error) {
-      // Seuls les refus de saisie typés rendent leur message (400) ; le tri par mots du message laissait sortir en 400 ou en
-      // 500 le texte brut d'une erreur de la base (#414).
-      if (error instanceof SaisieRemunerationInvalide) return res.status(400).json({ error: error.message });
+      console.warn(`[REMUNERATION] Libellé du barème réduit modifié par ${(req as AuthRequest).user!.id}`);
+      res.json(await getReglesRemuneration());
+    } catch {
       res.status(500).json({ error: 'Modification des réglages de rémunération impossible.' });
     }
   });
