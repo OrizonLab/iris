@@ -70,14 +70,15 @@ Rapprocher ne modifie jamais une facture. Le prélèvement SEPA demanderait un `
 | Entité | Rôle | Champs principaux |
 |---|---|---|
 | paramètre général | fait générateur | commande, fin des travaux ou réception du paiement complet (A5 ; lecture retenue, à confirmer : remplace le réglage par plan du 14-10-2026) |
-| `PlanCommercial` | un plan et son barème | nom, barème propre, versions datées. **Implémenté** (#1081 : `PlanCommercial` et `VersionPlanCommercial`, barèmes standard et réduit, objectifs et primes ; date d'effet au plus tôt le lendemain depuis I-2a-1, réponse de Nelson du 27-12-2026 à Q-I-15) |
+| `PlanCommercial` | un plan et son barème | nom, barème propre, versions datées. **Implémenté** (#1081 : `PlanCommercial` et `VersionPlanCommercial`, barèmes standard et réduit, objectifs et primes ; date d'effet au plus tôt le lendemain depuis I-2a-1, réponse de Nelson du 27-12-2026 à Q-I-15) ; modes de commission sur contrat des versions depuis I-4a ([#1129](https://github.com/OrizonLab/iris/pull/1129)) |
 | `AttributionPlan` (**implémenté**, `AttributionPlanCommercial`, #1081 ; un plan ou aucun) | plan d'un commercial | commercial, plan, date d'effet. Un changement prend effet à cette date, sans rétroactivité. Un commercial sans attribution n'a pas de commission. |
-| `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement. **Implémenté pour les affaires** (sous-lot I-2b-1, `ArreteCommission`, `ReleveCommission`, `LigneArreteCommission` : figée à l'arrêté du mois, et non au fait générateur, cadrage d'I-2b, version 3) ; régularisations motivées figées avec le relevé (sous-lot I-2b-2a, `RegularisationCommission`) ; compléments des affaires tardives figés sur le relevé qui les paie, avec leurs affaires, leur source et leur mois d'origine (sous-lot I-2b-2b, `ComplementCommission`, `LigneArreteCommission.source` et `moisOrigine`) ; contrats et échéances avec I-4 |
+| `CommissionCalculee` | commission figée | commercial, source (affaire, contrat ou échéance), montant de base, plan et version appliqués, fait générateur, mois de rattachement. **Implémenté pour les affaires** (sous-lot I-2b-1, `ArreteCommission`, `ReleveCommission`, `LigneArreteCommission` : figée à l'arrêté du mois, et non au fait générateur, cadrage d'I-2b, version 3) ; régularisations motivées figées avec le relevé (sous-lot I-2b-2a, `RegularisationCommission`) ; compléments des affaires tardives figés sur le relevé qui les paie, avec leurs affaires, leur source et leur mois d'origine (sous-lot I-2b-2b, `ComplementCommission`, `LigneArreteCommission.source` et `moisOrigine`) ; contrats avec I-4b, prévu |
 
 **Déjà en place pour le calcul** (implémenté, non validé pour mise en service) :
 - `Devis.commercialId`, commercial du devis, repris au chantier à la conversion (I-1c, [#1087](https://github.com/OrizonLab/iris/pull/1087)) ;
 - `Chantier.premiereClotureLe`, jour de la première clôture, posé par la base et jamais modifié (I-2a-1, [#1089](https://github.com/OrizonLab/iris/pull/1089)) ;
-- `User.dateFinContrat`, fin du contrat d'un commercial, préavis compris (I-2a-1, #1089).
+- `User.dateFinContrat`, fin du contrat d'un commercial, préavis compris (I-2a-1, #1089) ;
+- `ContratRecurrent.commercialId`, commercial facultatif d'un abonnement ou d'une location (jamais d'une maintenance), et modes de commission sur contrat des versions de plan (I-4a, [#1129](https://github.com/OrizonLab/iris/pull/1129)).
 
 Les données dont les commissions ont besoin existent dans le squelette :
 - le commercial du contrat et de l'affaire ;
@@ -85,7 +86,7 @@ Les données dont les commissions ont besoin existent dans le squelette :
 - les montants figés par échéance ;
 - les encaissements par facture.
 
-Une commission « en développé » se calcule sur la somme des échéances prévues, une commission « à la prise de commande » sur les lignes du contrat. Aucune des deux ne demande de refaire la facturation.
+Une commission « en développé » se calcule sur la somme des échéances prévues, une commission « à la prise de commande » sur les lignes du contrat. Aucune des deux ne demande de refaire la facturation. *[29-12-2026 : le [cadrage d'I-4, version 2](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8185095911), calcule la base « en développé » sur les lignes du contrat et la durée d'engagement, et non sur la somme des factures ; la carte C-1 (lignes retenues, dont l'option « La somme des échéances ») reste sans réponse.]*
 
 ## Points encore ouverts
 
