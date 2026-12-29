@@ -137,6 +137,7 @@ AC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 AC | GET /api/commerciaux | — | défaut | 200
 AC | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+AC | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 AC | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 AC | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -1134,6 +1135,7 @@ AD | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 AD | GET /api/commerciaux | — | défaut | 200
 AD | GET /api/commissions | — | défaut | 400
 AD | GET /api/commissions/arretes | — | défaut | 200
+AD | GET /api/commissions/etat | — | défaut | 200
 AD | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 AD | GET /api/commissions/prochain-arrete | — | défaut | 200
 AD | GET /api/commissions/regularisations | — | défaut | 200
@@ -2131,6 +2133,7 @@ AD-COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Cl
 AD-COM | GET /api/commerciaux | — | défaut | 200
 AD-COM | GET /api/commissions | — | défaut | 400
 AD-COM | GET /api/commissions/arretes | — | défaut | 200
+AD-COM | GET /api/commissions/etat | — | défaut | 200
 AD-COM | GET /api/commissions/mes-commissions | — | défaut | 200
 AD-COM | GET /api/commissions/prochain-arrete | — | défaut | 200
 AD-COM | GET /api/commissions/regularisations | — | défaut | 200
@@ -3032,6 +3035,7 @@ ANONYME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « A
 ANONYME | GET /api/commerciaux | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/arretes | — | défaut | 401 « Authentification requise »
+ANONYME | GET /api/commissions/etat | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/mes-commissions | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/prochain-arrete | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/commissions/regularisations | — | défaut | 401 « Authentification requise »
@@ -3418,6 +3422,7 @@ AT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 AT | GET /api/commerciaux | — | défaut | 200
 AT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+AT | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 AT | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 AT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -4415,6 +4420,7 @@ COM | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accè
 COM | GET /api/commerciaux | — | défaut | 200
 COM | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+COM | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/mes-commissions | — | défaut | 200
 COM | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 COM | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -5412,6 +5418,7 @@ CPT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accè
 CPT | GET /api/commerciaux | — | défaut | 200
 CPT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 CPT | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -6409,6 +6416,7 @@ CPT-FINANCE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 
 CPT-FINANCE | GET /api/commerciaux | — | défaut | 200
 CPT-FINANCE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+CPT-FINANCE | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 CPT-FINANCE | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 CPT-FINANCE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -7406,6 +7414,7 @@ CT | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 CT | GET /api/commerciaux | — | défaut | 200
 CT | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+CT | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 CT | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 CT | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -8403,6 +8412,7 @@ CT-N1 | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc
 CT-N1 | GET /api/commerciaux | — | défaut | 200
 CT-N1 | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+CT-N1 | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 CT-N1 | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 CT-N1 | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -9400,6 +9410,7 @@ DC | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Accès
 DC | GET /api/commerciaux | — | défaut | 200
 DC | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+DC | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 DC | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 DC | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -10301,6 +10312,7 @@ DESACTIVE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 CO
 DESACTIVE | GET /api/commerciaux | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/arretes | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/commissions/etat | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/mes-commissions | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/prochain-arrete | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/commissions/regularisations | — | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10687,6 +10699,7 @@ DIR | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Clien
 DIR | GET /api/commerciaux | — | défaut | 200
 DIR | GET /api/commissions | — | défaut | 400
 DIR | GET /api/commissions/arretes | — | défaut | 200
+DIR | GET /api/commissions/etat | — | défaut | 200
 DIR | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 DIR | GET /api/commissions/prochain-arrete | — | défaut | 200
 DIR | GET /api/commissions/regularisations | — | défaut | 200
@@ -11588,6 +11601,7 @@ JETON-INVALIDE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 4
 JETON-INVALIDE | GET /api/commerciaux | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/arretes | — | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/commissions/etat | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/mes-commissions | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/prochain-arrete | — | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/commissions/regularisations | — | défaut | 401 « Session expirée ou invalide »
@@ -11979,6 +11993,7 @@ RESP | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc�
 RESP | GET /api/commerciaux | — | défaut | 200
 RESP | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 RESP | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -12976,6 +12991,7 @@ RESP-SANS-BRANCHE | GET /api/clients/:id/journal-saisies | inexistant | défaut 
 RESP-SANS-BRANCHE | GET /api/commerciaux | — | défaut | 200
 RESP-SANS-BRANCHE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+RESP-SANS-BRANCHE | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 RESP-SANS-BRANCHE | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 RESP-SANS-BRANCHE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -13973,6 +13989,7 @@ SA | GET /api/clients/:id/journal-saisies | inexistant | défaut | 404 « Client
 SA | GET /api/commerciaux | — | défaut | 200
 SA | GET /api/commissions | — | défaut | 400
 SA | GET /api/commissions/arretes | — | défaut | 200
+SA | GET /api/commissions/etat | — | défaut | 200
 SA | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 SA | GET /api/commissions/prochain-arrete | — | défaut | 200
 SA | GET /api/commissions/regularisations | — | défaut | 200
@@ -14874,6 +14891,7 @@ SUPPRIME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « 
 SUPPRIME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/commissions/etat | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/mes-commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/prochain-arrete | — | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15164,6 +15182,7 @@ SYSTEME | GET /api/clients/:id/journal-saisies | inexistant | défaut | 401 « C
 SYSTEME | GET /api/commerciaux | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/arretes | — | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/commissions/etat | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/mes-commissions | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/prochain-arrete | — | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/commissions/regularisations | — | défaut | 401 « Compte introuvable ou révoqué »
@@ -15550,6 +15569,7 @@ TECH | GET /api/clients/:id/journal-saisies | inexistant | défaut | 403 « Acc�
 TECH | GET /api/commerciaux | — | défaut | 200
 TECH | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 TECH | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »
@@ -16547,6 +16567,7 @@ TECH-SANS-FICHE | GET /api/clients/:id/journal-saisies | inexistant | défaut | 
 TECH-SANS-FICHE | GET /api/commerciaux | — | défaut | 200
 TECH-SANS-FICHE | GET /api/commissions | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/commissions/arretes | — | défaut | 403 « Accès réservé aux administrateurs »
+TECH-SANS-FICHE | GET /api/commissions/etat | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/commissions/mes-commissions | — | défaut | 403 « Accès réservé aux commerciaux. »
 TECH-SANS-FICHE | GET /api/commissions/prochain-arrete | — | défaut | 403 « Accès réservé aux administrateurs »
 TECH-SANS-FICHE | GET /api/commissions/regularisations | — | défaut | 403 « Accès réservé aux administrateurs »

@@ -4,12 +4,13 @@ import { isCommercialLike } from '../../droits/roles';
 import { voitCoutMainOeuvre } from '../../droits/visibilite';
 import { type AuthRequest, requireAuth } from '../../http/auth';
 import { requireAdmin } from '../../http/gardes';
-import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise, dateIsoStricte } from '../../commun/dates';
 import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { REFUS_PAS_COMMERCIAL } from '../plansCommerciaux/metier';
 import { calculerCommissions } from './calcul';
 import { moisOuvert, statutMois } from './arretes';
+import { REFUS_DATE_ETAT, REFUS_DATE_ETAT_FUTURE, contexteEtat, etatDesCommissions } from './etat';
 import { lireArretes, lireReleveArrete } from './releve';
 import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCommission';
 
@@ -37,6 +38,9 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCom
 //   de la répartition et détail d'une base marge compris) ; mois antérieur au premier arrêté : réputé arrêté, sans relevé.
 // - Compléments des affaires tardives (I-2b-2b, complements.ts) : au premier mois ouvert, calculés ; au mois arrêté, figés ; les
 //   lignes de leurs affaires suivent le même masquage que celles du mois.
+// - GET /api/commissions/etat?date=JJ-MM-AAAA ou AAAA-MM-JJ (I-3c-3a, etat.ts) : état des commissions acquises à une date, mêmes lecteurs que
+//   GET /api/commissions ; sans date, clôture du dernier exercice clos, sinon le jour de la société ; date future refusée. Le
+//   détail des bases (dépenses, coût de main-d'œuvre) n'y est pas rendu.
 // ---------------------------------------------------------------------------
 
 type LigneMasquable = { nature: string; base: number | null; detailBase: unknown; enPerte?: boolean };
@@ -97,6 +101,22 @@ export function enregistrerRoutesCalculCommissions(app: Express): void {
       res.json(await lireCommissions(mois));
     } catch {
       res.status(500).json({ error: 'Calcul des commissions impossible.' });
+    }
+  });
+
+  app.get('/api/commissions/etat', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const contexte = await contexteEtat();
+      let date = contexte.dateParDefaut;
+      if (req.query.date !== undefined) {
+        const lue = dateIsoStricte(req.query.date)?.slice(0, 10) ?? null;
+        if (!lue) return res.status(400).json({ error: REFUS_DATE_ETAT });
+        if (lue > contexte.aujourdhui) return res.status(400).json({ error: REFUS_DATE_ETAT_FUTURE });
+        date = lue;
+      }
+      res.json({ ...(await etatDesCommissions(date, contexte)), dateParDefaut: contexte.dateParDefaut });
+    } catch {
+      res.status(500).json({ error: 'Lecture de l’état des commissions impossible.' });
     }
   });
 
