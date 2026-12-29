@@ -1,3 +1,4 @@
+import { jourFrancais } from './dateFormatting';
 import { fmtMontantDocument, fmtPourcentage } from './formats';
 
 // Plans commerciaux (lot (i) ; cadrage #1080). Libellés du fait générateur des commissions, réglage général (décision A5 du
@@ -49,9 +50,32 @@ export const AIDE_DATE_EFFET_ATTRIBUTION = 'Les objectifs et les primes d’un m
 // commerciaux (recommandation de l'avis de l'expert-comptable sur I-1a et I-1b).
 export const MENTION_REGLAGES = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
 // Alerte au changement du jour de coupure (réponse de Nelson du 27-12-2026 à Q-I-19, « Mois ajusté, objectifs entiers » : « Le
-// mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement ») : le premier mois ouvert commence le lendemain du
-// dernier jour arrêté ; les mois arrêtés et ceux qui précèdent le premier arrêté gardent leurs dates figées (arretes.ts).
-export const ALERTE_CHANGEMENT_COUPURE = 'Ce changement vaut à partir du premier mois ouvert : ce mois va du lendemain du dernier jour arrêté jusqu’à la nouvelle coupure ; il peut donc durer plus ou moins d’un mois, et ses objectifs restent entiers. Les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates ; sans mois arrêté, tous les mois suivent la nouvelle coupure.';
+// mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement »), avec la durée du premier mois ouvert (R-1102-4 (d)
+// de l'avis de l'expert-comptable sur #1102 : « l'alerte au changement doit donner la durée »). Ce mois va du lendemain du dernier
+// jour arrêté au jour de coupure de la clé qui suit le dernier arrêté, ou au dernier jour de son mois sans coupure
+// (bornesMoisOuvert, côté serveur) ; les mois arrêtés et ceux qui précèdent le premier arrêté gardent leurs dates figées.
+export type DernierArrete = { mois: string; dernierJour: string } | null;
+const libelleCle = (cle: string): string => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
+const deuxChiffres = (n: number): string => String(n).padStart(2, '0');
+function cleSuivante(cle: string): string {
+  const annee = Number(cle.slice(0, 4)), mois = Number(cle.slice(5, 7));
+  return mois === 12 ? `${annee + 1}-01` : `${annee}-${deuxChiffres(mois + 1)}`;
+}
+export function premierMoisOuvert(dernier: { mois: string; dernierJour: string }, jourCoupure: number | null): { mois: string; premierJour: string; dernierJour: string; jours: number } {
+  const mois = cleSuivante(dernier.mois);
+  const finDuMois = new Date(Date.UTC(Number(mois.slice(0, 4)), Number(mois.slice(5, 7)), 0)).getUTCDate();
+  const premierJour = lendemain(dernier.dernierJour);
+  const dernierJour = `${mois}-${deuxChiffres(jourCoupure ?? finDuMois)}`;
+  const jours = Math.round((Date.parse(`${dernierJour}T00:00:00.000Z`) - Date.parse(`${premierJour}T00:00:00.000Z`)) / 86_400_000) + 1;
+  return { mois, premierJour, dernierJour, jours };
+}
+export const ALERTE_COUPURE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
+export function alerteChangementCoupure(dernier: DernierArrete, jourCoupure: number | null): string {
+  if (!dernier) return ALERTE_COUPURE_SANS_ARRETE;
+  const m = premierMoisOuvert(dernier, jourCoupure);
+  return `Avec ce réglage, le premier mois ouvert, ${libelleCle(m.mois)}, ira du ${jourFrancais(m.premierJour)} au ${jourFrancais(m.dernierJour)}, soit ${m.jours} jour${m.jours > 1 ? 's' : ''} ; ses objectifs restent entiers. Les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.`;
+}
+
 // Phrases à reprendre dans le plan écrit remis au commercial, montrées dans « Mon plan » et dans l'onglet des plans :
 // - R-1106-2 (d) de l'avis de l'expert-comptable sur #1106 (texte proposé, repris tel quel, apostrophes typographiques) ;
 // - base figée à l'arrêté (avis sur #1102, § 4.1 : « licite si le plan l'écrit » ; phrase de l'aide de l'arrêté).
@@ -102,15 +126,15 @@ export function jourCoupureSaisi(saisie: string): number | null | undefined {
 
 // Alerte au changement du jour de coupure (Q-I-19), vide compris : passer du mois civil à une coupure, ou l'inverse, déplace aussi
 // les bornes des mois. Aucune alerte pour une saisie invalide, que le serveur refuse.
-export function alertesJourCoupure(avant: number | null, saisie: string): string[] {
+export function alertesJourCoupure(avant: number | null, saisie: string, dernier: DernierArrete): string[] {
   const apres = jourCoupureSaisi(saisie);
-  return apres === undefined || apres === avant ? [] : [ALERTE_CHANGEMENT_COUPURE];
+  return apres === undefined || apres === avant ? [] : [alerteChangementCoupure(dernier, apres)];
 }
 
 // Alertes du formulaire des réglages : celles du fait générateur, puis celle du jour de coupure, puis la mention d'accord, une
 // seule fois, dès qu'un des deux change.
-export function alertesReglages(avant: ReglagesCommissions, faitGenerateur: string | null, saisieCoupure: string): string[] {
-  const alertes = [...alertesFaitGenerateur(avant.faitGenerateur, faitGenerateur), ...alertesJourCoupure(avant.jourCoupure, saisieCoupure)];
+export function alertesReglages(avant: ReglagesCommissions, faitGenerateur: string | null, saisieCoupure: string, dernier: DernierArrete): string[] {
+  const alertes = [...alertesFaitGenerateur(avant.faitGenerateur, faitGenerateur), ...alertesJourCoupure(avant.jourCoupure, saisieCoupure, dernier)];
   return alertes.length ? [...alertes, MENTION_REGLAGES] : [];
 }
 

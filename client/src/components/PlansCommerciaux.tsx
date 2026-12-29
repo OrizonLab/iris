@@ -6,25 +6,27 @@ import { PlansCommerciauxListe } from './PlansCommerciauxListe';
 import { PlansCommerciauxAttributions } from './PlansCommerciauxAttributions';
 import { ReglesCalculCommissions } from './ReglesCalculCommissions';
 import {
-  LIBELLES_FAIT_GENERATEUR, alertesReglages, type AttributionPlan, type PlanCommercial, type ReglagesCommissions,
+  LIBELLES_FAIT_GENERATEUR, alertesReglages, type AttributionPlan, type DernierArrete, type PlanCommercial, type ReglagesCommissions,
 } from '../lib/plansCommerciaux';
 
 // Onglet « Plans commerciaux » d'Administration (lot (i), sous-lot I-1b ; cadrage sur #1080, version 2). Ouvert à
 // l'administration (super administrateur, administrateur, directeur : lecture de GET /api/plans-commerciaux) ; toutes les
 // actions sont réservées au super administrateur, comme l'API (I-1a, #1081). Aucun montant n'est encore calculé (I-2).
 type Donnees = {
-  jour: string; reglages: ReglagesCommissions; plans: PlanCommercial[]; attributions: AttributionPlan[];
+  jour: string; reglages: ReglagesCommissions; dernierArrete?: DernierArrete; plans: PlanCommercial[]; attributions: AttributionPlan[];
   commerciaux: { id: string; name: string; actif: boolean }[];
 };
 
-function Reglages({ reglages, isSuper, recharger }: { reglages: ReglagesCommissions; isSuper: boolean; recharger: () => Promise<void> }) {
+function Reglages({ reglages, dernierArrete, isSuper, recharger }: {
+  reglages: ReglagesCommissions; dernierArrete: DernierArrete; isSuper: boolean; recharger: () => Promise<void>;
+}) {
   const [faitGenerateur, setFaitGenerateur] = useState(reglages.faitGenerateur ?? '');
   const [jourCoupure, setJourCoupure] = useState(reglages.jourCoupure ? String(reglages.jourCoupure) : '');
   const [commercialObligatoireDevis, setCommercialObligatoireDevis] = useState(reglages.commercialObligatoireDevis);
   const [erreur, setErreur] = useState('');
   const [message, setMessage] = useState('');
   // Alertes d'un changement non encore enregistré : fait générateur (règle 2), jour de coupure (Q-I-19), mention d'accord (I-3d).
-  const alertes = alertesReglages(reglages, faitGenerateur || null, jourCoupure);
+  const alertes = alertesReglages(reglages, faitGenerateur || null, jourCoupure, dernierArrete);
 
   const enregistrer = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +106,7 @@ export function PlansCommerciaux({ isSuper }: { isSuper: boolean }) {
     <div>
       {/* Calcul des commissions disponible depuis I-3a (page « Commissions ») : le texte transitoire d'I-1b n'est plus affiché ici. */}
       {erreur && <p role="alert" className="text-sm text-red-600 mb-3">{erreur}</p>}
-      <Reglages reglages={donnees.reglages} isSuper={isSuper} recharger={recharger} />
+      <Reglages reglages={donnees.reglages} dernierArrete={donnees.dernierArrete ?? null} isSuper={isSuper} recharger={recharger} />
       <PlansCommerciauxListe plans={donnees.plans} jour={donnees.jour} isSuper={isSuper} libelleBaremeReduit={libelleBaremeReduit} recharger={recharger} />
       <PlansCommerciauxAttributions attributions={donnees.attributions} commerciaux={donnees.commerciaux} plans={donnees.plans}
         jour={donnees.jour} isSuper={isSuper} moiId={moiId} recharger={recharger} />
