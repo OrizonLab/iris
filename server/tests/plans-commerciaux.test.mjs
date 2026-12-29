@@ -133,9 +133,13 @@ const contenu = (extra = {}) => ({
   objectifCaMensuel: '9999999999,99', primeObjectifCa: '1234,56', objectifMargeMensuel: 0.07, primeObjectifMarge: '0',
   ...extra,
 });
+const SANS_RECURRENTES = { recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null };
 const CONTENU_LU = {
   baremeStandard: BAREME_STANDARD_LU, baremeReduit: [{ plafond: null, taux: 0.5 }],
   objectifCaMensuel: 9999999999.99, primeObjectifCa: 1234.56, objectifMargeMensuel: 0.07, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
+  // Sous-lot I-4a (cadrage d'I-4, version 2, règle 1 ; Q-I-7, désactivées par défaut) : sans commission sur contrat quand le corps
+  // n'en dit rien ; réglages prouvés par commissions-contrats-donnees.test.mjs.
+  ...SANS_RECURRENTES,
 };
 // Même contenu relu en base, au centime (DECIMAL(12,2) en texte).
 const CONTENU_EN_BASE = { ca: '9999999999.99', primeCa: '1234.56', marge: '0.07', primeMarge: '0.00', suivi: '0.00' };
@@ -624,7 +628,7 @@ if (!TEST_DATABASE_URL) {
       // Date à venir au format des champs natifs (AAAA-MM-JJ) ; barème réduit vide (aucune commission réduite) et montants absents à 0.
       const avenir = await ok(appeler('post', '/plans-commerciaux', { nom: nomPlan('À venir'), version: { dateEffet: J(9), baremeStandard: [], baremeReduit: [] } }), 201);
       assert.deepEqual({ ...avenir.versions[0], id: undefined, createdAt: undefined }, {
-        dateEffet: J(9), baremeStandard: [], baremeReduit: [], objectifCaMensuel: 0, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0, id: undefined, createdAt: undefined,
+        dateEffet: J(9), baremeStandard: [], baremeReduit: [], objectifCaMensuel: 0, primeObjectifCa: 0, objectifMargeMensuel: 0, primeObjectifMarge: 0, primeSuiviAdministratif: 0, ...SANS_RECURRENTES, id: undefined, createdAt: undefined,
       });
       // Nom de 80 caractères exactement : admis.
       const long = `TEST ${'é'.repeat(75)}`;

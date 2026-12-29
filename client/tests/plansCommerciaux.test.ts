@@ -1,5 +1,14 @@
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FormulaireVersionPlan } from '../src/components/FormulaireVersionPlan.tsx';
+import { ReglagesRecurrentsVersion, type SaisieRecurrente } from '../src/components/ReglagesRecurrentsVersion.tsx';
+import {
+  LIBELLES_MODE_RECURRENT, MODES_RECURRENTS, TEXTE_RECURRENT_COMMUN, TEXTE_RECURRENT_DEVELOPPE, TEXTE_RECURRENT_PRISE_COMMANDE, TYPES_RECURRENTS,
+  reglageRecurrentLisible,
+} from '../src/lib/plansCommerciaux.ts';
 import {
   AIDE_DATE_EFFET_ATTRIBUTION, AIDE_DATE_EFFET_VERSION, ALERTE_COUPURE_SANS_ARRETE, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION,
   MENTION_REGLAGES, MENTION_VERSION, TEXTE_BASE_FIGEE, TEXTE_COMMISSION_DU_MOIS, alerteChangementCoupure, alertesFaitGenerateur,
@@ -502,4 +511,97 @@ test('versionsAVenirUtiles : sans plan et sans attribution à venir, aucune vers
     versionsAVenir: [version('A-0201', 'A', '2027-02-01')],
   };
   assert.deepEqual(versionsAVenirUtiles(donnees), []);
+});
+
+// --- Sous-lot I-4a : commissions sur contrats récurrents d'une version (cadrage d'I-4, version 2, #1080, commentaire
+// 8185095911, règle 1 ; réponse de Nelson du 27-12-2026 à Q-I-7, « Dans le plan, hors maintenance ») ---
+
+// Textes T16, T17 et T18 de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), repris mot
+// pour mot (R-I4-6 du cadrage) : recopiés ici en littéraux, et non relus depuis le code. Lecture écartée : un texte reformulé,
+// une apostrophe droite, une espace manquante avant « % ».
+test('textes T16, T17 et T18 de l’avis de l’expert-comptable, mot pour mot', () => {
+  assert.equal(TEXTE_RECURRENT_DEVELOPPE, 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise ; location financée : loyer HT multiplié par le nombre de loyers. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.');
+  assert.equal(TEXTE_RECURRENT_PRISE_COMMANDE, 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois (location financée : loyer HT divisé par ses mois). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.');
+  assert.equal(TEXTE_RECURRENT_COMMUN, 'La commission d’un contrat est due à sa signature, pour son montant entier, dans le mois de commission de cette date, quel que soit le fait générateur réglé pour les affaires. Elle s’ajoute au montant dû du mois, hors barème et hors objectifs. Une résiliation, avant ou après l’arrêté, ne la change pas : rien n’est repris. Ce réglage doit figurer dans le plan écrit remis au commercial.');
+});
+
+// Les trois modes, dans l'ordre, sont ceux du serveur (plansCommerciaux/metier.ts, relu en texte) : un mode ajouté d'un seul côté
+// serait refusé par le serveur ou absent de l'écran. Deux types de contrat (Q-I-7 : abonnements, location de matériel en propre
+// comprise, et locations financées ; jamais la maintenance).
+test('modes et types des commissions sur contrats : trois modes, ceux du serveur, sous leurs libellés français ; deux types, jamais la maintenance', () => {
+  assert.deepEqual([...MODES_RECURRENTS], ['AUCUNE', 'DEVELOPPE', 'PRISE_COMMANDE']);
+  const serveur = readFileSync(new URL('../../server/src/domaines/plansCommerciaux/metier.ts', import.meta.url), 'utf8');
+  const liste = /export const MODES_RECURRENTS = \[([^\]]*)\]/.exec(serveur);
+  assert.ok(liste, 'MODES_RECURRENTS du serveur introuvable');
+  assert.deepEqual(liste[1].split(',').map((m) => m.trim().replace(/^'|'$/g, '')).filter(Boolean), [...MODES_RECURRENTS]);
+  assert.deepEqual(LIBELLES_MODE_RECURRENT, { AUCUNE: 'Aucune', DEVELOPPE: 'En développé', PRISE_COMMANDE: 'À la prise de commande' });
+  assert.deepEqual(TYPES_RECURRENTS.map(([type, libelle]) => [type, libelle]), [
+    ['recurrentAbonnement', 'Abonnements (location de matériel en propre comprise)'],
+    ['recurrentLocation', 'Locations financées'],
+  ]);
+  assert.ok(TYPES_RECURRENTS.every(([, libelle]) => !/maintenance/i.test(libelle)));
+});
+
+// Règle 1 du cadrage : « 150 % = 1,5 mois à l'écran ». Lectures écartées : point décimal (« 12.5 % ») ; nombre de mois arrondi au
+// centième (« 0,33 mois » pour 33,33 %, alors que 33,33 % vaut exactement 0,3333 mois) ; pourcentage pris pour des mois (« 150 mois »)
+// ou mois pris pour des pourcentages (« 1,5 % ») ; séparateur des milliers absent (1 234,56 %) ; valeur affichée sous « Aucune ».
+test('reglageRecurrentLisible : « Aucune » sans mode ou sans valeur ; en développé, le taux des paiements prévus ; à la prise de commande, le pourcentage et son nombre de mois exact (150 % = 1,5 mois)', () => {
+  assert.equal(reglageRecurrentLisible('DEVELOPPE', 5), 'En développé : 5 % des paiements prévus');
+  assert.equal(reglageRecurrentLisible('DEVELOPPE', 12.5), 'En développé : 12,5 % des paiements prévus');
+  assert.equal(reglageRecurrentLisible('DEVELOPPE', 0.01), 'En développé : 0,01 % des paiements prévus');
+  assert.equal(reglageRecurrentLisible('DEVELOPPE', 100), 'En développé : 100 % des paiements prévus');
+  assert.equal(reglageRecurrentLisible('PRISE_COMMANDE', 150), 'À la prise de commande : 150 % du montant mensuel (1,5 mois)');
+  assert.equal(reglageRecurrentLisible('PRISE_COMMANDE', 100), 'À la prise de commande : 100 % du montant mensuel (1 mois)');
+  assert.equal(reglageRecurrentLisible('PRISE_COMMANDE', 33.33), 'À la prise de commande : 33,33 % du montant mensuel (0,3333 mois)');
+  assert.equal(reglageRecurrentLisible('PRISE_COMMANDE', 1234.56), `À la prise de commande : 1${F}234,56 % du montant mensuel (12,3456 mois)`);
+  assert.equal(reglageRecurrentLisible('PRISE_COMMANDE', 99999.99), `À la prise de commande : 99${F}999,99 % du montant mensuel (999,9999 mois)`);
+  for (const [mode, valeur] of [['AUCUNE', null], [undefined, undefined], ['AUCUNE', 5], [undefined, 12.5]] as const) {
+    assert.equal(reglageRecurrentLisible(mode, valeur), 'Aucune', `${mode} ${valeur}`);
+  }
+});
+
+// Rendu statique du réglage dans le formulaire d'une version (ReglagesRecurrentsVersion.tsx, rendu par React.createElement : React
+// exposé en global pour ce seul rendu, comme commissions.test.ts). Le champ de valeur n'apparaît que sous un mode, avec le libellé et
+// le texte de ce mode ; T18 est toujours affiché ; la valeur s'affiche à la virgule.
+(globalThis as { React?: typeof React }).React = React;
+const texteRendu = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+test('formulaire d’une version : réglage « Commissions sur contrats » pour les deux types, T18 affiché, champ de valeur et texte (T16 ou T17) du seul mode choisi, valeur à la virgule', () => {
+  const rendu = (saisie: SaisieRecurrente) => renderToStaticMarkup(React.createElement(ReglagesRecurrentsVersion, { saisie, onChange: () => {} }));
+  const aucune = rendu({ recurrentAbonnement: { mode: 'AUCUNE', valeur: '' }, recurrentLocation: { mode: 'AUCUNE', valeur: '' } });
+  const texteAucune = texteRendu(aucune);
+  assert.match(aucune, /<legend[^>]*>Commissions sur contrats<\/legend>/);
+  assert.ok(texteAucune.includes(TEXTE_RECURRENT_COMMUN), 'T18');
+  assert.ok(texteAucune.includes('Abonnements (location de matériel en propre comprise)') && texteAucune.includes('Locations financées'));
+  assert.equal((aucune.match(/<select/g) ?? []).length, 2, 'un mode par type');
+  assert.equal((aucune.match(/<option/g) ?? []).length, 6, 'trois modes par type');
+  assert.ok(!/<input/.test(aucune), 'aucun champ de valeur sous « Aucune »');
+  assert.ok(!texteAucune.includes(TEXTE_RECURRENT_DEVELOPPE) && !texteAucune.includes(TEXTE_RECURRENT_PRISE_COMMANDE));
+
+  const choisis = rendu({ recurrentAbonnement: { mode: 'DEVELOPPE', valeur: 12.5 }, recurrentLocation: { mode: 'PRISE_COMMANDE', valeur: '150' } });
+  const texteChoisis = texteRendu(choisis);
+  assert.ok(texteChoisis.includes('Taux des paiements prévus (%)') && texteChoisis.includes(TEXTE_RECURRENT_DEVELOPPE), 'en développé : libellé et T16');
+  assert.ok(texteChoisis.includes('Pourcentage du montant mensuel (%)') && texteChoisis.includes(TEXTE_RECURRENT_PRISE_COMMANDE), 'à la prise de commande : libellé et T17');
+  assert.match(choisis, /id="plan-recurrentAbonnement-valeur"[^>]*value="12,5"|value="12,5"[^>]*id="plan-recurrentAbonnement-valeur"/, 'valeur à la virgule');
+  assert.match(choisis, /id="plan-recurrentLocation-valeur"[^>]*value="150"|value="150"[^>]*id="plan-recurrentLocation-valeur"/);
+
+  const seul = texteRendu(rendu({ recurrentAbonnement: { mode: 'AUCUNE', valeur: '' }, recurrentLocation: { mode: 'DEVELOPPE', valeur: '3' } }));
+  assert.equal(seul.split('Taux des paiements prévus (%)').length - 1, 1, 'un seul champ de valeur');
+  assert.ok(!seul.includes('Pourcentage du montant mensuel (%)'));
+});
+
+// FormulaireVersionPlan.tsx : la saisie part de la version de référence (cadrage I-1b, M3), réglages des contrats compris ; sans
+// référence, « Aucune ». Lecture écartée : une nouvelle version qui repartirait de « Aucune » et effacerait en silence le réglage.
+test('formulaire d’une version : réglages des contrats repris de la version de référence, « Aucune » sans référence', () => {
+  const formulaire = (reference: VersionPlan | null) => renderToStaticMarkup(React.createElement(FormulaireVersionPlan, {
+    titre: 'TEST', avecNom: false, reference, jour: '2027-01-15', envoyer: async () => null, annuler: () => {},
+  }));
+  const reference: VersionPlan = { ...version('v1', 'p1', '2027-01-01'), recurrentAbonnementMode: 'DEVELOPPE', recurrentAbonnementValeur: 7.25, recurrentLocationMode: 'PRISE_COMMANDE', recurrentLocationValeur: 150 };
+  const repris = formulaire(reference);
+  assert.match(repris, /id="plan-recurrentAbonnement-valeur"[^>]*value="7,25"|value="7,25"[^>]*id="plan-recurrentAbonnement-valeur"/);
+  assert.match(repris, /id="plan-recurrentLocation-valeur"[^>]*value="150"|value="150"[^>]*id="plan-recurrentLocation-valeur"/);
+  assert.match(repris, /<option value="DEVELOPPE" selected="">En développé<\/option>/);
+  assert.match(repris, /<option value="PRISE_COMMANDE" selected="">À la prise de commande<\/option>/);
+  const vierge = formulaire(null);
+  assert.ok(!/id="plan-recurrent(Abonnement|Location)-valeur"/.test(vierge), 'aucun champ de valeur sans référence');
+  assert.equal((vierge.match(/<option value="AUCUNE" selected="">Aucune<\/option>/g) ?? []).length, 2);
 });

@@ -353,7 +353,7 @@ GET /api/plans-commerciaux/mon-plan requireAuth#a7a161b93d66 > <anonymous>#ccf2b
 POST /api/plans-commerciaux requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#14320b56a36f
 PATCH /api/plans-commerciaux/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#075ae98fac7d
 POST /api/plans-commerciaux/:id/versions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#91d72ad837eb
-DELETE /api/plans-commerciaux/:id/versions/:versionId requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#449d3e92c4cf
+DELETE /api/plans-commerciaux/:id/versions/:versionId requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#4f031616109b
 POST /api/plans-commerciaux/attributions requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#7b2498f18e45
 DELETE /api/plans-commerciaux/attributions/:id requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#b14cb798e09c
 PUT /api/plans-commerciaux/reglages requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#085c7ae5303e

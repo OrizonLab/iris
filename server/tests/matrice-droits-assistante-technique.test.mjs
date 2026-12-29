@@ -173,6 +173,11 @@ for (const route of ROUTES_COMME_AD_REMISES) ROUTES_COMME_AD.add(route);
 // abonnement, par AT comme par l'administration.
 const ROUTES_COMME_AD_K4A = ['PATCH /api/contrats-recurrents/:id/taux-augmentation'];
 for (const route of ROUTES_COMME_AD_K4A) ROUTES_COMME_AD.add(route);
+// Sous-lot I-4a (cadrage d'I-4, version 2, règle 3 : « route dédiée, motif obligatoire pour un changement, refus d'une clé
+// d'intégration » ; même garde que le registre, réponse « 10.A » du 28-11-2026, et docs/MODELE-DROITS-COMPTES.md) : le changement
+// motivé du commercial d'un contrat récurrent, par AT comme par l'administration.
+const ROUTES_COMME_AD_I4A = ['PATCH /api/contrats-recurrents/:id/commercial'];
+for (const route of ROUTES_COMME_AD_I4A) ROUTES_COMME_AD.add(route);
 // Lot K-4b (réponses de Nelson du 21-12-2026, dont « Oui, les huit choix prudents » ; même garde que le registre, réponse
 // « 10.A » du 28-11-2026) : la liste des augmentations annuelles à venir des abonnements, lue par AT comme par l'administration.
 const ROUTES_COMME_AD_K4B = ['GET /api/contrats-recurrents/augmentations'];

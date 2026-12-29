@@ -548,3 +548,31 @@ test('au journal, la date de fin du contrat portée au mois ouvert se lit sous s
   const libelles = Object.entries(ACTIONS_JOURNAL).filter(([, libelle]) => libelle === ACTIONS_JOURNAL.FIN_CONTRAT_PORTEE).map(([action]) => action);
   assert.deepEqual(libelles, ['FIN_CONTRAT_PORTEE'], 'libellé propre à cette action');
 });
+
+// Sous-lot I-4a (cadrage d'I-4, version 2, #1080, commentaire 8185095911, règle 1) : les réglages des commissions sur contrat
+// d'une version de plan entrent au journal d'administration (CREATION, VERSION_PLAN, SUPPRESSION, champs recurrent*). Ils se lisent
+// sous leur libellé, jamais sous leur code, comme le fait générateur (plus haut, « jamais sous son code ») : le mode sous le libellé
+// de l'écran (« En développé », « À la prise de commande », « Aucune » ; lib/plansCommerciaux.ts), le pourcentage à la virgule
+// décimale (CLAUDE.md, « montants au format français »), comme les taux des contrats récurrents. Lectures écartées : « DEVELOPPE »
+// affiché tel quel ; « 12.5 » au point décimal ; libellé partagé entre l'abonnement et la location.
+test('au journal, les réglages des commissions sur contrat d’une version se lisent sous leur libellé, le mode en clair et le pourcentage à la virgule (I-4a)', () => {
+  assert.deepEqual(
+    ['recurrentAbonnementMode', 'recurrentAbonnementValeur', 'recurrentLocationMode', 'recurrentLocationValeur'].map((champ) => CHAMPS_JOURNAL[champ]),
+    ['Commissions sur abonnements (mode)', 'Commissions sur abonnements (pourcentage)', 'Commissions sur locations financées (mode)', 'Commissions sur locations financées (pourcentage)'],
+  );
+  for (const champ of ['recurrentAbonnementMode', 'recurrentAbonnementValeur', 'recurrentLocationMode', 'recurrentLocationValeur']) {
+    assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((c) => CHAMPS_JOURNAL[c] === CHAMPS_JOURNAL[champ]), [champ], `libellé propre à ${champ}`);
+  }
+  for (const champ of ['recurrentAbonnementMode', 'recurrentLocationMode']) {
+    assert.equal(lisible('AUCUNE', champ), 'Aucune', `${champ} AUCUNE`);
+    assert.equal(lisible('DEVELOPPE', champ), 'En développé', `${champ} DEVELOPPE`);
+    assert.equal(lisible('PRISE_COMMANDE', champ), 'À la prise de commande', `${champ} PRISE_COMMANDE`);
+  }
+  for (const champ of ['recurrentAbonnementValeur', 'recurrentLocationValeur']) {
+    assert.equal(lisible(null, champ), '—', `${champ} vide`);
+    assert.ok(lisible(12.5, champ).includes('12,5') && !lisible(12.5, champ).includes('12.5'), `${champ} : ${lisible(12.5, champ)}`);
+    assert.ok(lisible(150, champ).includes('150'), `${champ} : ${lisible(150, champ)}`);
+  }
+  // Témoin : hors de son champ, le code reste tel quel.
+  assert.equal(lisible('DEVELOPPE', 'nom'), 'DEVELOPPE');
+});

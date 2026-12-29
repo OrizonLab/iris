@@ -144,6 +144,7 @@ test('augmentation annuelle des abonnements : l’administrateur règle 2,5 %, l
       'Périodicité de facturation': 'Mensuelle', Terme: 'À échoir', Engagement: 'Sans engagement', 'Reconduction tacite': '—',
       'Durée de chaque reconduction': '—', 'Préavis de résiliation': '2 mois', 'Client consommateur ou non-professionnel': 'Non',
       'Remise pour paiement d’avance': '—', 'Augmentation annuelle': '2,5 %', 'Location de matériel en propre': 'Non',
+      'Commercial (commissions)': 'Aucun',
     });
 
     // 3. Modification motivée depuis la fiche.

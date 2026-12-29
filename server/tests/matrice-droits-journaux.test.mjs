@@ -781,6 +781,9 @@ if (!TEST_DATABASE_URL) {
         // Taux d'augmentation annuelle (lot K-4a, cadrage, « Modification ») : entrée MODIFICATION_TAUX_AUGMENTATION au
         // journal du contrat récurrent (cible CONTRAT_RECURRENT), motivée ; contrat-recurrent-actif est à 0 %.
         ajouter(compte, 'PATCH /api/contrats-recurrents/:id/taux-augmentation', 'contrat-recurrent-actif', 'défaut, corps taux et motif', () => ({ tauxAugmentation: '3', motif: motif('augmentation annuelle') }));
+        // Commercial du contrat (sous-lot I-4a, cadrage d'I-4 v2, règle 3 : « journal CONTRAT_RECURRENT CHANGEMENT_COMMERCIAL ») :
+        // entrée au journal du contrat récurrent, motivée ; contrat-recurrent-actif n'a pas de commercial.
+        ajouter(compte, 'PATCH /api/contrats-recurrents/:id/commercial', 'contrat-recurrent-actif', 'défaut, corps commercial COM et motif', () => ({ commercialId: C.COM.id, motif: motif('changement du commercial') }));
         // Résiliation notée et son annulation (lot K-3a-2a ; « Oui, motifs légaux compris », « Avant l'effet, accord noté ») :
         // entrées RESILIATION et ANNULATION_RESILIATION au journal du contrat récurrent (cible CONTRAT_RECURRENT), motivées ;
         // l'annulation porte l'accord du client (date et moyen) dans son « après ».

@@ -281,7 +281,9 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
         const lisible = versionLisible(version);
         await journaliserAdministration(tx, req as AuthRequest, {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'SUPPRESSION', cibleId: plan.id, cibleLibelle: plan.nom,
-          avant: { dateEffet: lisible.dateEffet, baremeStandard: lisible.baremeStandard, baremeReduit: lisible.baremeReduit, objectifCaMensuel: lisible.objectifCaMensuel, primeObjectifCa: lisible.primeObjectifCa, objectifMargeMensuel: lisible.objectifMargeMensuel, primeObjectifMarge: lisible.primeObjectifMarge, primeSuiviAdministratif: lisible.primeSuiviAdministratif },
+          avant: { dateEffet: lisible.dateEffet, baremeStandard: lisible.baremeStandard, baremeReduit: lisible.baremeReduit, objectifCaMensuel: lisible.objectifCaMensuel, primeObjectifCa: lisible.primeObjectifCa, objectifMargeMensuel: lisible.objectifMargeMensuel, primeObjectifMarge: lisible.primeObjectifMarge, primeSuiviAdministratif: lisible.primeSuiviAdministratif,
+            recurrentAbonnementMode: lisible.recurrentAbonnementMode, recurrentAbonnementValeur: lisible.recurrentAbonnementValeur,
+            recurrentLocationMode: lisible.recurrentLocationMode, recurrentLocationValeur: lisible.recurrentLocationValeur },
           detail: `Version à venir du plan commercial « ${plan.nom} » supprimée (elle devait prendre effet le ${lisible.dateEffet.split('-').reverse().join('-')}).`,
         });
       });

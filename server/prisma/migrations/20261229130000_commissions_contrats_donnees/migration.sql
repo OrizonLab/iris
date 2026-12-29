@@ -7,7 +7,8 @@
 -- 1. Réglages des commissions sur contrat d'une version de plan, pour l'abonnement (location de matériel en propre comprise) et
 --    pour la location financée (règle 1 du cadrage v2) : mode AUCUNE (défaut), DEVELOPPE (taux en pourcentage des paiements
 --    prévus sur l'engagement, plus de 0 et au plus 100) ou PRISE_COMMANDE (pourcentage du montant mensuel, plus de 0 ; 150 vaut
---    1,5 mois). Valeur vide pour AUCUNE seulement. La version reste figée (garder_version_plan_commercial refuse toute
+--    1,5 mois). Valeur vide pour AUCUNE seulement, exigée pour les deux autres modes (IS NOT NULL : une comparaison
+--    à NULL rendrait la contrainte inconnue, donc admise). La version reste figée (garder_version_plan_commercial refuse toute
 --    modification).
 ALTER TABLE "VersionPlanCommercial"
   ADD COLUMN "recurrentAbonnementMode" TEXT NOT NULL DEFAULT 'AUCUNE',
@@ -16,12 +17,12 @@ ALTER TABLE "VersionPlanCommercial"
   ADD COLUMN "recurrentLocationValeur" DECIMAL(7,2);
 ALTER TABLE "VersionPlanCommercial" ADD CONSTRAINT "VersionPlanCommercial_recurrent_abonnement_check"
   CHECK (("recurrentAbonnementMode" = 'AUCUNE' AND "recurrentAbonnementValeur" IS NULL)
-    OR ("recurrentAbonnementMode" = 'DEVELOPPE' AND "recurrentAbonnementValeur" > 0 AND "recurrentAbonnementValeur" <= 100)
-    OR ("recurrentAbonnementMode" = 'PRISE_COMMANDE' AND "recurrentAbonnementValeur" > 0));
+    OR ("recurrentAbonnementMode" = 'DEVELOPPE' AND "recurrentAbonnementValeur" IS NOT NULL AND "recurrentAbonnementValeur" > 0 AND "recurrentAbonnementValeur" <= 100)
+    OR ("recurrentAbonnementMode" = 'PRISE_COMMANDE' AND "recurrentAbonnementValeur" IS NOT NULL AND "recurrentAbonnementValeur" > 0));
 ALTER TABLE "VersionPlanCommercial" ADD CONSTRAINT "VersionPlanCommercial_recurrent_location_check"
   CHECK (("recurrentLocationMode" = 'AUCUNE' AND "recurrentLocationValeur" IS NULL)
-    OR ("recurrentLocationMode" = 'DEVELOPPE' AND "recurrentLocationValeur" > 0 AND "recurrentLocationValeur" <= 100)
-    OR ("recurrentLocationMode" = 'PRISE_COMMANDE' AND "recurrentLocationValeur" > 0));
+    OR ("recurrentLocationMode" = 'DEVELOPPE' AND "recurrentLocationValeur" IS NOT NULL AND "recurrentLocationValeur" > 0 AND "recurrentLocationValeur" <= 100)
+    OR ("recurrentLocationMode" = 'PRISE_COMMANDE' AND "recurrentLocationValeur" IS NOT NULL AND "recurrentLocationValeur" > 0));
 
 -- 2. Commercial d'un contrat récurrent (règle 3 du cadrage v2) : facultatif, jamais sur un contrat de maintenance (Q-I-7, « hors
 --    maintenance » ; M8 du contrôle de cohérence). Il ne se fige pas avec les options à la première facture

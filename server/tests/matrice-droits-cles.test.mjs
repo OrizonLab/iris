@@ -478,8 +478,10 @@ if (!TEST_DATABASE_URL) {
       // saisie et annulation par le super administrateur seul, session seulement, aucune route /api/v1), plus GET
       // /api/commissions/prochain-arrete (sous-lot I-3a, #1080 : prochain mois à arrêter, lu par l'administration pour l'écran des
       // commissions, session seulement, aucune route /api/v1), plus GET /api/commissions/etat (sous-lot I-3c-3a, #1080 : état des
-      // commissions acquises à une date, lu par l'administration, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 291, 'routes de session de la table de D1a-1');
+      // commissions acquises à une date, lu par l'administration, session seulement, aucune route /api/v1), plus PATCH
+      // /api/contrats-recurrents/:id/commercial (sous-lot I-4a, #1080 : commercial d'un contrat récurrent, gestion des contrats
+      // récurrents, session seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 292, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];

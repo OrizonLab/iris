@@ -202,6 +202,12 @@ export const ROUTES_SESSION = {
   // toute lecture, même sur un contrat inexistant ; non marquée validation-avant-droit : le gestionnaire ne fait aucun contrôle
   // de droit ni de périmètre après la garde. Réponses éprouvées par contrats-recurrents-augmentation.test.mjs.
   'PATCH /api/contrats-recurrents/:id/taux-augmentation': A('contrat-recurrent'),
+  // Commercial d'un contrat récurrent (sous-lot I-4a ; règle 8 du cadrage du lot, Q-I-11 « Oui, telles quelles » ; cadrage d'I-4,
+  // version 2, règle 3 : « route dédiée, motif obligatoire ») : même garde, en session seulement. Écriture (a) : un corps vide est
+  // refusé (400, commercial absent du corps) avant toute lecture, même sur un contrat inexistant ; non marquée
+  // validation-avant-droit : le gestionnaire ne fait aucun contrôle de droit ni de périmètre après la garde. Réponses éprouvées par
+  // commissions-contrats-donnees.test.mjs.
+  'PATCH /api/contrats-recurrents/:id/commercial': A('contrat-recurrent'),
   'PATCH /api/contrats-recurrents/:id/statut': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/rattachement': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/detachement': A('contrat-recurrent'),
