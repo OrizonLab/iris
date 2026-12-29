@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page, Request } from '@playwright/test';
 import { test, expect, horsDuPassageDeMinuit, jetonPour } from './fixtures';
 
 const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
@@ -12,8 +12,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // (onglets « Relevés du mois » et « État à une date » ; date JJ-MM-AAAA et clôtures proposées, les plus récentes d'abord ; intitulé
 // T1, lecture T2, phrase T3, avertissement T9, note T10 ; montants au centime ; vue imprimable par le navigateur) et § 11 (E2E :
 // onglet, date par défaut, tri, statuts, deux parts, groupes, textes). Textes de l'expert-comptable : avis sur le cadrage
-// (commentaire 8177035121, § 5 : T1 à T11) et avis sur #1125 (T12, T13, T15). Consigne de Claude Code du 29-12-2026 au rédacteur
-// des tests (commit de code 8e1992ef).
+// (commentaire 8177035121, § 5 : T1 à T11), avis sur #1125 (T13, T15) et avis sur #1127 (29-12-2026 : T12 corrigé, R-1127-1, avec
+// le début de l'exercice puis sa veille ; retouches N1 à N3 retenues par Claude Code : état vide, marque du mois à cheval sur la
+// date, « mois non arrêté, données lues »). Consignes de Claude Code du 29-12-2026 au rédacteur des tests (commits de code 8e1992ef,
+// puis 6320db63), dont le test T1 du contrôle de cohérence de #1127 : un mois à cheval aux estimations égales.
 //
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier ne dépend d'aucune donnée d'un autre et
 // se rejoue sur une base conservée. Ses montants sont ceux d'un commercial créé par le parcours (nom unique) : les lignes, montants
@@ -22,7 +24,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  - Affaire tardive : il faut un mois arrêté à la commande ; sur une base qui n'en a pas, le parcours arrête le prochain mois à
 //    arrêter (01-2001 sur une base sans arrêté, comme commissions-ecran.spec.ts), avec une affaire d'un commercial à lui. L'affaire
 //    tardive est signée le lendemain du premier jour de ce mois arrêté ; son complément est dû au premier mois ouvert.
-//  - Mois à cheval : 06-2025, jamais arrêté par les parcours (leurs arrêtés partent de 01-2001, un mois par parcours).
+//  - Mois à cheval : 06-2025 (estimations différentes) et 04-2025 (estimations égales), jamais arrêtés par les parcours (leurs
+//    arrêtés partent de 01-2001, un mois par parcours).
 //  - L'exercice de la société n'est pas modifié (d'autres fichiers le règlent) : la date par défaut, les clôtures proposées, la
 //    marque « exercice antérieur » et l'avertissement « sans exercice » sont comparés à ce que rend le serveur au même moment.
 // Le réglage du fait générateur (Commande, sans jour de coupure) est rendu à sa valeur d'avant après chaque parcours.
@@ -61,8 +64,12 @@ const T8_NON_ARRETE = 'Mois non arrêtés : montant indicatif';
 const T8_EXERCICE_ANTERIEUR = 'Exercice antérieur : commission acquise avant le JJ-MM-AAAA et non arrêtée à la date.';
 const T9 = 'Iris ne connaît pas la paie : un mois arrêté avant la date peut n’avoir pas encore été versé, et une avance a pu être versée sur un mois non arrêté. Rapprochez cet état des bulletins de paie.';
 const T10 = 'Chaque part est arrondie au centime ; le montant de chaque commercial pour chaque mois est arrondi une seule fois, comme au relevé : la somme des parts affichées peut en différer de quelques centimes.';
-const T12 = 'Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au JJ-MM-AAAA relevaient de la clôture précédente : l’état à cette date en donne l’estimation.';
+const T12 = 'Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au JJ-MM-AAAA relevaient de la clôture précédente, au JJ-MM-AAAA : l’état à cette date en donne l’estimation.';
 const T15 = 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.';
+// Avis sur #1127, § 3.4 : N1 à N3 et phrase des estimations égales (dite exacte).
+const N1_ETAT_VIDE = 'Aucune commission retenue à cette date.';
+const N2_MOIS_A_CHEVAL_DATE = 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.';
+const N3_PRIMES_LUES = 'mois non arrêté, données lues';
 // Textes du serveur (I-3c-3a : etat.ts, http/gardes.ts) et de l'écran (textes de Claude Code, lib/etatCommissions.ts et lib/commissions.ts).
 const REFUS_DATE = 'La date de l’état est invalide (JJ-MM-AAAA).';
 const REFUS_DATE_FUTURE = 'La date de l’état ne peut pas suivre aujourd’hui : les affaires à venir ne sont pas connues.';
@@ -192,6 +199,30 @@ async function afficher(page: Page, saisie: string): Promise<{ statut: number; c
 }
 // Intitulé T1 de l'état affiché (seul titre de niveau 2 de l'onglet).
 const intitule = (page: Page) => page.getByTestId('etat-commissions').getByRole('heading', { level: 2 });
+// Ouvre l'onglet « État à une date » et attend la fin de toutes les lectures de l'état sans date : les parcours tournent sur le
+// serveur de développement de Vite, où React (StrictMode) lance deux fois la lecture initiale ; une réponse tardive remplacerait
+// l'état d'une date saisie aussitôt après. Rend la première réponse (état à la date par défaut).
+async function ouvrirEtat(page: Page): Promise<Etat> {
+  const enVol = new Set<Request>();
+  const suivre = (r: Request) => { if (r.url().includes('/api/commissions/etat')) enVol.add(r); };
+  const finir = (r: Request) => { enVol.delete(r); };
+  page.on('request', suivre);
+  page.on('requestfinished', finir);
+  page.on('requestfailed', finir);
+  try {
+    const [premiere] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/api/commissions/etat') && !r.url().includes('date=') && r.request().method() === 'GET'),
+      page.getByRole('button', { name: 'État à une date', exact: true }).click(),
+    ]);
+    await expect.poll(() => enVol.size, { message: 'lectures initiales de l’état terminées' }).toBe(0);
+    await expect(intitule(page)).toBeVisible();
+    return (await premiere.json()) as Etat;
+  } finally {
+    page.off('request', suivre);
+    page.off('requestfinished', finir);
+    page.off('requestfailed', finir);
+  }
+}
 const section = (page: Page, titre: string) => page.locator('section').filter({ has: page.getByRole('heading', { level: 3, name: titre, exact: true }) });
 const tableauTotaux = (page: Page, titre: string) => page.locator('div.overflow-x-auto').filter({ has: page.getByRole('heading', { level: 4, name: titre, exact: true }) });
 const rangeesDe = (zone: Locator, nom: string) => zone.locator('tbody tr').filter({ hasText: nom });
@@ -251,11 +282,7 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     await expect(ongletEtat).toHaveAttribute('aria-pressed', 'false');
 
     // Date par défaut (cadrage, § 2.3 ; choix par défaut 1) : la réponse sans date, rendue par le serveur, s'affiche en JJ-MM-AAAA.
-    const [premiereLecture] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/api/commissions/etat') && !r.url().includes('date=') && r.request().method() === 'GET'),
-      ongletEtat.click(),
-    ]);
-    const defaut = (await premiereLecture.json()) as Etat;
+    const defaut = await ouvrirEtat(page);
     expect(defaut.date).toBe(defaut.dateParDefaut);
     expect(defaut.dateParDefaut).toBe((await appel<Etat>('get', '/commissions/etat')).dateParDefaut);
     await expect(ongletEtat).toHaveAttribute('aria-pressed', 'true');
@@ -293,9 +320,9 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     const exo = e11.exercice;
     // Montants du serveur, calculés à la main dans le commentaire du test.
     const unitesK = e11.unites.filter((u) => u.commercialId === K.id);
-    expect(unitesK.map((u) => [u.type, u.mois, u.moisDu, u.groupe, u.montantMois, u.montantDate])).toEqual([
-      ['COMPLEMENT', arrete.mois, ouvert.mois, 'NON_ARRETE', 50, 50],
-      ['MOIS', '2025-06', '2025-06', 'NON_ARRETE', 360, 300],
+    expect(unitesK.map((u) => [u.type, u.mois, u.moisDu, u.groupe, u.aChevalSurLaDate, u.montantMois, u.montantDate])).toEqual([
+      ['COMPLEMENT', arrete.mois, ouvert.mois, 'NON_ARRETE', false, 50, 50],
+      ['MOIS', '2025-06', '2025-06', 'NON_ARRETE', true, 360, 300],
     ]);
     const complement = unitesK[0];
     expect(complement.exerciceAnterieur, 'complément d’un mois de 2001 : exercice antérieur si un exercice contient la date').toBe(exo !== null);
@@ -321,12 +348,14 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     }
     await expect(tableauTotaux(page, 'Totaux')).toHaveCount(0);
 
-    // Montants dus : complément (rattaché à son mois d'origine, dû au premier mois ouvert), commission du mois en deux montants.
-    const marquesUnite = (u: Unite) => `${u.exerciceAnterieur ? 'Exercice antérieur' : ''}${u.type === 'MOIS' && u.aChevalSurDebut && exo ? remplir(T12, fr(exo.debut)) : ''}`;
+    // Montants dus : complément (rattaché à son mois d'origine, dû au premier mois ouvert), commission du mois en deux montants,
+    // marquée N2 (mois à cheval sur la date : avis sur #1127). Les marques qui dépendent de l'exercice de la base (exercice
+    // antérieur, T12 avec le début de l'exercice puis sa veille) suivent la réponse du serveur.
+    const marquesExercice = (u: Unite, ex = exo) => `${u.exerciceAnterieur ? 'Exercice antérieur' : ''}${u.type === 'MOIS' && u.aChevalSurDebut && ex ? remplir(T12, fr(ex.debut), fr(decaler(ex.debut, -1))) : ''}`;
     const dus = rangeesDe(section(page, 'Montants dus'), K.name);
     await expect(dus).toHaveCount(2);
-    await expect(dus.nth(0).locator('td')).toHaveText([K.name, `Complément${marquesUnite(complement)}`, libelleMois(arrete.mois), `${libelleMois(ouvert.mois)}non arrêté, indicatif`, eur('50,00'), eur('50,00')]);
-    await expect(dus.nth(1).locator('td')).toHaveText([K.name, `Commission du mois${marquesUnite(unitesK[1])}`, '06-2025', '06-2025non arrêté, indicatif', eur('360,00'), eur('300,00')]);
+    await expect(dus.nth(0).locator('td')).toHaveText([K.name, `Complément${marquesExercice(complement)}`, libelleMois(arrete.mois), `${libelleMois(ouvert.mois)}non arrêté, indicatif`, eur('50,00'), eur('50,00')]);
+    await expect(dus.nth(1).locator('td')).toHaveText([K.name, `Commission du mois${marquesExercice(unitesK[1])}${N2_MOIS_A_CHEVAL_DATE}`, '06-2025', '06-2025non arrêté, indicatif', eur('360,00'), eur('300,00')]);
 
     // Primes du mois à cheval (T6), hors totaux : objectif, CA à la date et sur le mois, jours écoulés.
     expect(e11.moisACheval).toMatchObject({ mois: '2025-06', premierJour: '2025-06-01', dernierJour: '2025-06-30', joursDuMois: 30, joursEcoules: 11 });
@@ -334,7 +363,7 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     await expect(primes.getByText(T6, { exact: true })).toBeVisible();
     await expect(primes.getByText('Mois 06-2025, du 01-06-2025 au 30-06-2025 : 11 jours écoulés à la date sur 30.', { exact: true })).toBeVisible();
     await expect(rangeesDe(primes, K.name).locator('td')).toHaveText([
-      `${K.name}mois en cours, données lues`, `Objectif ${eur('10 000,00')}, prime ${eur('300,00')}Atteint à la date : ${eur('6 000,00')} ; sur le mois : ${eur('15 000,00')}`,
+      `${K.name}${N3_PRIMES_LUES}`, `Objectif ${eur('10 000,00')}, prime ${eur('300,00')}Atteint à la date : ${eur('6 000,00')} ; sur le mois : ${eur('15 000,00')}`,
       'sans effet à la commande', 'non marquée',
     ]);
 
@@ -372,10 +401,14 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     lu = await afficher(page, '30-06-2025');
     expect(lu.statut).toBe(200);
     await expect(intitule(page)).toHaveText(remplir(T1, '30-06-2025'));
-    expect(lu.corps.unites.filter((u) => u.commercialId === K.id).map((u) => [u.type, u.montantMois, u.montantDate])).toEqual([['COMPLEMENT', 50, 50], ['MOIS', 1200, 1200]]);
+    const unitesK30 = lu.corps.unites.filter((u) => u.commercialId === K.id);
+    expect(unitesK30.map((u) => [u.type, u.aChevalSurLaDate, u.montantMois, u.montantDate])).toEqual([['COMPLEMENT', false, 50, 50], ['MOIS', false, 1200, 1200]]);
+    expect(lu.corps.primes.filter((p) => p.commercialId === K.id), 'mois terminé : aucune prime listée à part').toEqual([]);
     await expect(page.getByText(TEXTE_ESTIMATIONS_EGALES, { exact: true })).toBeVisible();
     await expect(tableauTotaux(page, 'Totaux selon la part du mois')).toHaveCount(0);
     await expect(rangeesDe(tableauTotaux(page, 'Totaux'), K.name).locator('td')).toHaveText([K.name, zero, zero, eur('1 250,00'), eur('1 250,00'), eur(anterieur)]);
+    // Mois terminé : plus de marque N2.
+    await expect(rangeesDe(section(page, 'Montants dus'), K.name).nth(1).locator('td').nth(1)).toHaveText(`Commission du mois${marquesExercice(unitesK30[1], lu.corps.exercice)}`);
     await expect(rangeesDe(section(page, 'Montants dus'), K.name).nth(1).locator('td').nth(4)).toHaveText(eur('1 200,00'));
     await expect(rangeesDe(section(page, 'Montants dus'), K.name).nth(1).locator('td').nth(5)).toHaveText(eur('1 200,00'));
     const lue30 = `lue le ${fr(jourDans(fuseau, lu.corps.lectureLe))}`;
@@ -386,7 +419,7 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     await expect(affaires30.nth(3).locator('td')).toHaveText([
       `20-06-2025Commande${marquesJour(lignesK(lu.corps).get(B.id)!)}`, K.name, B.nom, `06-2025${MOIS_OUVERT}`, `${eur('9 000,00')}Chiffre d’affaires · ${lue30}`, eur('540,00'), eur('540,00'),
     ]);
-    await expect(rangeesDe(page.locator('body'), K.name).filter({ hasText: 'mois en cours, données lues' })).toHaveCount(0);
+    await expect(rangeesDe(page.locator('body'), K.name).filter({ hasText: N3_PRIMES_LUES })).toHaveCount(0);
 
     // Clôture proposée : un clic lit l'état à cette date.
     if (clotures.length) {
@@ -441,5 +474,100 @@ test.describe('État des commissions acquises à une date (I-3c-3b) : écran de 
     await expect(page.locator('#menu-principal').getByRole('link', { name: 'Commissions', exact: true })).toHaveCount(0);
     const refus = await request.get(`${api}/commissions/etat`, { headers: { Authorization: `Bearer ${jetonPour(commercial.id)}` } });
     expect([refus.status(), (await refus.json()).error]).toEqual([403, REFUS_ADMINISTRATION]);
+  });
+
+  // Test T1 du contrôle de cohérence de #1127 (consigne de Claude Code du 29-12-2026) : un mois à cheval sur la date dont les deux
+  // estimations sont égales affiche la phrase des mêmes totaux (TEXTE_ESTIMATIONS_EGALES, corrigée par 725ae036 et dite exacte par
+  // l'avis sur #1127, § 3.4) et la section des primes. Commercial K3, barème plat 10 % ; objectif de CA 5 000 €, prime 100 € ;
+  // 04-2025, non arrêté : C1 2 000,00 € le 05-04, C2 1 000,00 € le 08-04, C3 3 000,00 € le 20-04, après la date.
+  // Au 10-04-2025 (10 jours sur 30) : commission du mois 10 % × 6 000 = 600,00 ; part du mois de C1 600 × 2 000 / 6 000 = 200,00,
+  // de C2 100,00 : 300,00 ; part à la date, sur C1 et C2 seules (3 000 € à 10 %) : 300,00, C1 200,00, C2 100,00. Prime atteinte sur
+  // le mois (6 000 €) et non à la date (3 000 €), listée à part, hors des deux montants. Le mois reste à cheval (C3 le suit) et
+  // marqué N2 ; un seul tableau « Totaux ».
+  // Écarte : la phrase réservée à un état sans mois à cheval (ancien texte « Aucun mois n’est à cheval sur la date : … », C2 du
+  // contrôle de cohérence) ; la section des primes masquée quand les estimations sont égales ; la prime comptée dans la part du mois
+  // (400,00) ou la commission entière prise pour la part du mois (600,00), qui donneraient deux tableaux ; C3 listée ; « mois en
+  // cours, données lues ».
+  // Égalité : estimationsEgales compare tous les totaux de la base. Au 10-04-2025, seul 04-2025 est à cheval (aucun mois arrêté ne
+  // le suit, vérifié ci-dessous) ; les K3 des passages précédents, au même barème plat, gardent l'égalité ; les données du premier
+  // parcours (06-2025, mois de 2001) ne sont pas à cheval sur cette date.
+  // Puis N1 de l'avis sur #1127 : au 31-12-1999, avant tout plan des parcours (datés du 01-01-2000) et toute affaire, « Aucune
+  // commission retenue à cette date. » (écarte l'ancien « Aucune commission acquise à cette date. »).
+  test('mois à cheval aux estimations égales (T1 du contrôle de cohérence) : phrase des mêmes totaux, un seul tableau, commission marquée « mois à cheval sur la date », primes à part « mois non arrêté, données lues » ; date sans commission retenue : « Aucune commission retenue à cette date. »', async ({ request, session, connexion }) => {
+    test.setTimeout(120_000);
+    await horsDuPassageDeMinuit();
+    const appel = clientApi(request, session.token);
+    const moi = session.user as { id: string };
+    const { fuseauHoraire } = await appel<{ fuseauHoraire?: string | null }>('get', '/company');
+    const fuseau = fuseauHoraire || 'Europe/Paris';
+    await appel('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: null });
+    const arretes = await appel<Arrete[]>('get', '/commissions/arretes');
+    expect(arretes.every((a) => a.dernierJour < '2025-04-01'), 'tous les mois arrêtés finissent avant le 01-04-2025').toBe(true);
+    const { plan, affaire } = await preparer(moi.id);
+    const K3 = await creerCompte(appel, 'Commercial estimations égales', 'COMMERCIAL');
+    await plan([{ plafond: null, taux: 10 }], '5000', '100', [K3]);
+    const C3 = await affaire({ commercial: K3, nom: 'Crépi', signeLe: '2025-04-20', totalHt: '3000.00' });
+    const C1 = await affaire({ commercial: K3, nom: 'Cuivre', signeLe: '2025-04-05', totalHt: '2000.00' });
+    const C2 = await affaire({ commercial: K3, nom: 'Chaume', signeLe: '2025-04-08', totalHt: '1000.00' });
+
+    const page = await connexion('SA');
+    await page.goto('/commissions', { waitUntil: 'networkidle' });
+    await ouvrirEtat(page);
+    let lu = await afficher(page, '10-04-2025');
+    expect(lu.statut).toBe(200);
+    await expect(intitule(page)).toHaveText(remplir(T1, '10-04-2025'));
+    const e = lu.corps;
+    // Montants du serveur, calculés à la main dans le commentaire du test.
+    expect(e.moisACheval).toMatchObject({ mois: '2025-04', premierJour: '2025-04-01', dernierJour: '2025-04-30', joursDuMois: 30, joursEcoules: 10 });
+    const unitesK3 = e.unites.filter((u) => u.commercialId === K3.id);
+    expect(unitesK3.map((u) => [u.type, u.mois, u.moisDu, u.groupe, u.aChevalSurLaDate, u.exerciceAnterieur, u.montantMois, u.montantDate])).toEqual([
+      ['MOIS', '2025-04', '2025-04', 'NON_ARRETE', true, false, 300, 300],
+    ]);
+    const lignesK3 = e.lignes.filter((l) => l.commercialId === K3.id);
+    expect(lignesK3.map((l) => [l.chantierId, l.partMois, l.partDate])).toEqual([[C1.id, 200, 200], [C2.id, 100, 100]]);
+    expect(e.primes.filter((p) => p.commercialId === K3.id).map((p) => [p.mois, p.figees, p.caALaDate, p.caDuMois])).toEqual([['2025-04', false, 3000, 6000]]);
+
+    // Totaux : estimations égales, un seul tableau et la phrase des mêmes totaux, alors qu'un mois est à cheval.
+    const zero = eur('0,00');
+    await expect(section(page, 'Totaux').getByText(TEXTE_ESTIMATIONS_EGALES, { exact: true })).toBeVisible();
+    await expect(tableauTotaux(page, 'Totaux selon la part du mois')).toHaveCount(0);
+    await expect(tableauTotaux(page, 'Totaux selon la part à la date')).toHaveCount(0);
+    await expect(rangeesDe(tableauTotaux(page, 'Totaux'), K3.name).locator('td')).toHaveText([K3.name, zero, zero, eur('300,00'), eur('300,00'), zero]);
+
+    // Montants dus : la commission du mois porte la marque N2 (et T12 si l'exercice de la base commence dans le mois).
+    const ex = e.exercice;
+    const t12 = unitesK3[0].aChevalSurDebut && ex ? remplir(T12, fr(ex.debut), fr(decaler(ex.debut, -1))) : '';
+    await expect(rangeesDe(section(page, 'Montants dus'), K3.name).locator('td')).toHaveText([
+      K3.name, `Commission du mois${t12}${N2_MOIS_A_CHEVAL_DATE}`, '04-2025', '04-2025non arrêté, indicatif', eur('300,00'), eur('300,00'),
+    ]);
+
+    // Primes du mois à cheval (T6), listées malgré l'égalité des estimations.
+    const primes = section(page, 'Primes du mois à cheval sur la date');
+    await expect(primes.getByText(T6, { exact: true })).toBeVisible();
+    await expect(primes.getByText('Mois 04-2025, du 01-04-2025 au 30-04-2025 : 10 jours écoulés à la date sur 30.', { exact: true })).toBeVisible();
+    await expect(rangeesDe(primes, K3.name).locator('td')).toHaveText([
+      `${K3.name}${N3_PRIMES_LUES}`, `Objectif ${eur('5 000,00')}, prime ${eur('100,00')}Atteint à la date : ${eur('3 000,00')} ; sur le mois : ${eur('6 000,00')}`,
+      'sans effet à la commande', 'non marquée',
+    ]);
+
+    // Affaires au plus tard à la date : C1 (05-04), C2 (08-04), parts égales dans les deux colonnes ; C3 (20-04) non listée.
+    const affaires = rangeesDe(section(page, 'Affaires, par jour du fait générateur'), K3.name);
+    await expect(affaires).toHaveCount(2);
+    await expect(affaires.filter({ hasText: C3.nom })).toHaveCount(0);
+    await expect(affaires.nth(0).locator('td')).toHaveText([
+      `05-04-2025Commande${lignesK3[0].avantDebutExercice ? TEXTE_AVANT_EXERCICE : ''}`, K3.name, C1.nom, `04-2025${MOIS_OUVERT}`,
+      `${eur('2 000,00')}Chiffre d’affaires · lue le ${fr(jourDans(fuseau, e.lectureLe))}`, eur('200,00'), eur('200,00'),
+    ]);
+    await expect(affaires.nth(1).locator('td').nth(2)).toHaveText(C2.nom);
+    await expect(affaires.nth(1).locator('td').nth(5)).toHaveText(eur('100,00'));
+    await expect(affaires.nth(1).locator('td').nth(6)).toHaveText(eur('100,00'));
+
+    // N1 : date sans commission retenue.
+    lu = await afficher(page, '31-12-1999');
+    expect([lu.statut, lu.corps.unites.length, lu.corps.lignes.length]).toEqual([200, 0, 0]);
+    await expect(intitule(page)).toHaveText(remplir(T1, '31-12-1999'));
+    await expect(page.getByTestId('etat-commissions').getByText(N1_ETAT_VIDE, { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: 'Totaux', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 3, name: 'Montants dus', exact: true })).toHaveCount(0);
   });
 });

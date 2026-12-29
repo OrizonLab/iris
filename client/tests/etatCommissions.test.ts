@@ -2,23 +2,28 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LignesEtat, TotauxEtatCommissions, UnitesEtat } from '../src/components/commissions/TablesEtat.tsx';
-import { LIBELLES_STATUT_MOIS } from '../src/lib/commissions.ts';
+import { LignesEtat, PrimesEtat, TotauxEtatCommissions, UnitesEtat } from '../src/components/commissions/TablesEtat.tsx';
+import { LIBELLES_STATUT_MOIS, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT } from '../src/lib/commissions.ts';
 import { cloturesPourEtat, type EtatExercices, type ExerciceLu } from '../src/lib/exercices.ts';
 import {
   AIDE_PART_DATE, AIDE_PART_MOIS, TEXTE_APRES_LA_DATE, TEXTE_ARRONDI, TEXTE_AVANT_EXERCICE, TEXTE_CHARGES_A_PAYER, TEXTE_COMPLEMENT_A_CHEVAL,
-  TEXTE_FAIT_GENERATEUR_CHANGE, TEXTE_PAIE, TEXTE_PRIMES_A_CHEVAL, cloturesPassees, estimationsEgales, faitGenerateurChangeDepuis, libelleGroupe,
-  rattachementUnite, statutUnite, texteAChevalSurDebut, texteBase, texteExerciceAnterieur, texteIntitule, texteLecture, texteRegularisation, texteTardive,
-  type ArreteLu, type EtatCommissions, type LigneEtat, type TotauxEtat, type UniteEtat,
+  TEXTE_ESTIMATIONS_EGALES, TEXTE_ETAT_VIDE, TEXTE_FAIT_GENERATEUR_CHANGE, TEXTE_MOIS_A_CHEVAL_DATE, TEXTE_ORIGINE_A_CHEVAL_DATE, TEXTE_PAIE,
+  TEXTE_PRIMES_A_CHEVAL, TEXTE_PRIMES_LUES, cloturesPassees, estimationsEgales, faitGenerateurChangeDepuis, libelleGroupe, rattachementUnite, statutUnite,
+  texteAChevalSurDebut, texteBase, texteExerciceAnterieur, texteIntitule, texteLecture, texteRegularisation, texteTardive, veille,
+  type ArreteLu, type EtatCommissions, type LigneEtat, type MoisACheval, type PrimesACheval, type TotauxEtat, type UniteEtat,
 } from '../src/lib/etatCommissions.ts';
 
 // Lot (i), sous-lot I-3c-3b : écran de l'état des commissions acquises à une date. Cadrage d'I-3c-3, version 2 (#1080, commentaire
 // 8177113281), § 8 (« intitulé T1, ligne de lecture T2 (heure de lecture), phrase T3, avertissement T9, note T10 ; aides T4, T5 ;
 // primes T6 ; tardives T7 ; groupes T8 ; régularisations T11. Textes repris mot pour mot de l'avis » ; « choix rapide des clôtures
 // d'exercice, les plus récentes d'abord ») et § 11 (« unitaires : libellés, groupes, dates »). Textes de l'expert-comptable : avis
-// sur le cadrage (commentaire 8177035121, § 5 : T1 à T11) et avis sur #1125 (T12, T13 ; T15, recommandation V-1125-1 : un
-// avertissement « quand la date tombe au plus tard au dernier jour d'un mois arrêté sous un autre fait générateur »). Consigne de
-// Claude Code du 29-12-2026 au rédacteur des tests (commit de code 8e1992ef).
+// sur le cadrage (commentaire 8177035121, § 5 : T1 à T11) et avis sur #1125 (T13 ; T15, recommandation V-1125-1 : un
+// avertissement « quand la date tombe au plus tard au dernier jour d'un mois arrêté sous un autre fait générateur ») ; avis sur
+// #1127 (29-12-2026, sur 725ae036) : T12 corrigé (R-1127-1 : « Première date : le début de l'exercice. Seconde : sa veille,
+// calculée sur la date civile »), retouches N1 à N3 retenues par Claude Code (état vide, marque du mois à cheval sur la date, marque
+// du mois d'origine à cheval, « mois non arrêté, données lues ») et phrase des estimations égales dite exacte (§ 3.4). Consignes de
+// Claude Code du 29-12-2026 au rédacteur des tests (commits de code 8e1992ef, puis 6320db63), dont le test T1 du contrôle de
+// cohérence : un mois à cheval aux estimations égales.
 //
 // Les textes attendus ci-dessous sont copiés de l'avis, caractère pour caractère (apostrophes typographiques comprises), avec
 // leurs gabarits JJ-MM-AAAA, MM-AAAA et HH:MM ; chaque test remplace ces gabarits par les dates de l'état, dans l'ordre où ils
@@ -45,9 +50,16 @@ const AVIS = {
   T9: 'Iris ne connaît pas la paie : un mois arrêté avant la date peut n’avoir pas encore été versé, et une avance a pu être versée sur un mois non arrêté. Rapprochez cet état des bulletins de paie.',
   T10: 'Chaque part est arrondie au centime ; le montant de chaque commercial pour chaque mois est arrondi une seule fois, comme au relevé : la somme des parts affichées peut en différer de quelques centimes.',
   T11: 'Régularisation rattachée à son mois d’origine, ou à défaut à sa date ; due au mois MM-AAAA.',
-  T12: 'Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au JJ-MM-AAAA relevaient de la clôture précédente : l’état à cette date en donne l’estimation.',
+  // T12 corrigé par l'avis sur #1127 (R-1127-1) : début de l'exercice, puis sa veille.
+  T12: 'Mois à cheval sur le début de l’exercice : repris entier, son montant étant une seule créance. Ses affaires antérieures au JJ-MM-AAAA relevaient de la clôture précédente, au JJ-MM-AAAA : l’état à cette date en donne l’estimation.',
   T13: 'Complément dont des affaires suivent la date : son montant n’est pas scindé et compte entier dans les deux estimations ; le cabinet de la société apprécie la part qui revient à l’exercice.',
   T15: 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.',
+  // Avis sur #1127, § 3.4 : retouches proposées (N1 à N3) et phrase des estimations égales, dite exacte.
+  N1_ETAT_VIDE: 'Aucune commission retenue à cette date.',
+  N2_MOIS_A_CHEVAL_DATE: 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.',
+  N3_ORIGINE_A_CHEVAL_DATE: 'Mois d’origine à cheval sur la date : comptée entière.',
+  N3_PRIMES_LUES: 'mois non arrêté, données lues',
+  ESTIMATIONS_EGALES: 'La part du mois et la part à la date donnent les mêmes totaux.',
 };
 // Remplace les gabarits d'un texte de l'avis, dans l'ordre où ils paraissent.
 const remplir = (texte: string, ...valeurs: string[]) => {
@@ -69,6 +81,18 @@ test('textes de l’expert-comptable sans date (T3 à T6, T9, T10, T13, T15) rep
   assert.equal(TEXTE_FAIT_GENERATEUR_CHANGE, AVIS.T15, 'T15, fait générateur changé depuis la date');
 });
 
+// Avis sur #1127, § 3.4 : N1 (« Aucune commission acquise à cette date. » est inexact : sans exercice, ou pour un exercice
+// antérieur, des commissions acquises ne sont pas retenues), N2, N3 (« mois en cours » inexact pour un mois terminé non arrêté) ;
+// phrase des estimations égales, juste aussi quand un mois est à cheval (C2 du contrôle de cohérence, 725ae036). Écarte : l'ancien
+// état vide (« acquise ») ; « mois en cours, données lues » ; l'ancienne phrase « Aucun mois n’est à cheval sur la date : … ».
+test('textes repris de l’avis sur #1127 (N1 à N3, estimations égales) mot pour mot', () => {
+  assert.equal(TEXTE_ETAT_VIDE, AVIS.N1_ETAT_VIDE, 'N1, état vide');
+  assert.equal(TEXTE_MOIS_A_CHEVAL_DATE, AVIS.N2_MOIS_A_CHEVAL_DATE, 'N2, commission d’un mois à cheval sur la date');
+  assert.equal(TEXTE_ORIGINE_A_CHEVAL_DATE, AVIS.N3_ORIGINE_A_CHEVAL_DATE, 'N3, régularisation dont le mois d’origine est à cheval');
+  assert.equal(TEXTE_PRIMES_LUES, AVIS.N3_PRIMES_LUES, 'N3, primes d’un mois non arrêté');
+  assert.equal(TEXTE_ESTIMATIONS_EGALES, AVIS.ESTIMATIONS_EGALES, 'phrase des estimations égales');
+});
+
 // T1, T7, T8, T11, T12 : gabarits remplacés par les dates de l'état, en JJ-MM-AAAA et MM-AAAA (libelleMois). Écarte : une date
 // AAAA-MM-JJ ou un mois AAAA-MM laissés tels quels ; dans T7, le mois dû mis à la place du mois d'origine.
 test('textes datés de l’expert-comptable (T1, T7, T8, T11, T12) : dates de l’état en JJ-MM-AAAA, mois en MM-AAAA, dans l’ordre de l’avis', () => {
@@ -79,9 +103,24 @@ test('textes datés de l’expert-comptable (T1, T7, T8, T11, T12) : dates de l�
   assert.equal(libelleGroupe('NON_ARRETE', '2025-03-31'), AVIS.T8_NON_ARRETE, 'T8, mois non arrêtés');
   assert.equal(texteExerciceAnterieur('2025-01-01'), remplir(AVIS.T8_EXERCICE_ANTERIEUR, '01-01-2025'), 'T8, marque « exercice antérieur » : premier jour de l’exercice');
   assert.equal(texteRegularisation('2025-04'), remplir(AVIS.T11, '04-2025'), 'T11, régularisation : mois dû');
-  assert.equal(texteAChevalSurDebut('2025-02-11'), remplir(AVIS.T12, '11-02-2025'), 'T12, mois à cheval sur le début de l’exercice');
+  assert.equal(texteAChevalSurDebut('2025-02-11'), remplir(AVIS.T12, '11-02-2025', '10-02-2025'), 'T12, mois à cheval sur le début de l’exercice : début, puis sa veille');
   // Aucun libellé de groupe ne dit « versé » (cadrage, § 4).
   assert.ok((['ARRETE_AU_PLUS_TARD', 'ARRETE_APRES', 'NON_ARRETE'] as const).every((g) => !/vers[ée]/.test(libelleGroupe(g, '2025-03-31'))));
+});
+
+// T12 corrigé (R-1127-1 de l'avis sur #1127) : « Première date : le début de l'exercice. Seconde : sa veille, calculée sur la date
+// civile. » Débuts au 1er du mois, où la veille change de mois ou d'année : 01-01-2025 (veille 31-12-2024), 01-03-2025 (28-02-2025)
+// et 01-03-2024 (29-02-2024, année bissextile) ; début en cours de mois : 11-02-2025 (10-02-2025). Écarte : le début répété dans les
+// deux mentions (texte d'avant l'avis) ; le lendemain du début ; une veille qui ne change ni de mois ni d'année (00-01-2025,
+// 31-01-2025) ; février à 28 jours en 2024 ; la veille prise au fuseau du processus (Gambier, UTC−9) d'un minuit UTC.
+test('T12 : le début de l’exercice, puis sa veille (clôture précédente), y compris au changement de mois, d’année et en année bissextile', () => {
+  assert.equal(veille('2025-01-01'), '2024-12-31', 'changement d’année');
+  assert.equal(veille('2025-03-01'), '2025-02-28', 'changement de mois, février de 28 jours');
+  assert.equal(veille('2024-03-01'), '2024-02-29', 'année bissextile');
+  assert.equal(veille('2025-02-11'), '2025-02-10', 'en cours de mois');
+  assert.equal(texteAChevalSurDebut('2025-01-01'), remplir(AVIS.T12, '01-01-2025', '31-12-2024'));
+  assert.equal(texteAChevalSurDebut('2024-03-01'), remplir(AVIS.T12, '01-03-2024', '29-02-2024'));
+  assert.equal(texteAChevalSurDebut('2025-03-01'), remplir(AVIS.T12, '01-03-2025', '28-02-2025'));
 });
 
 // T2 : « Lu le JJ-MM-AAAA à HH:MM. » au fuseau de la société (cadrage, § 8 : heure de lecture). Instants :
@@ -126,6 +165,10 @@ const totaux = (au: number, apres: number, non: number, total: number, anterieur
   groupes: { ARRETE_AU_PLUS_TARD: au, ARRETE_APRES: apres, NON_ARRETE: non }, total, dontExerciceAnterieur: anterieur,
 });
 const commercial = (commercialId: string, nom: string, partMois: TotauxEtat, partDate: TotauxEtat) => ({ commercialId, commercial: nom, partMois, partDate });
+const prime = (p: Partial<PrimesACheval> = {}): PrimesACheval => ({
+  commercialId: 'k1', commercial: 'TEST K1', mois: '2025-06', figees: false, version: { id: 'v1', dateEffet: '2000-01-01' }, objectifCa: 10000, primeObjectifCa: 300,
+  objectifMarge: null, primeObjectifMarge: null, objectifMargeSansEffet: true, caALaDate: 6000, caDuMois: 15000, margeALaDate: 0, margeDuMois: 0, suiviMarque: false, primeSuivi: null, ...p,
+});
 
 // Les deux estimations ne diffèrent que par un mois à cheval (cadrage, § 5) : un seul tableau quand tous les totaux sont égaux,
 // groupes, total, sous-total « exercice antérieur », par commercial comme au total général. Écarte : une comparaison du seul total
@@ -227,26 +270,82 @@ test('totaux : deux tableaux (part du mois, part à la date) quand les estimatio
   assert.deepEqual(tableaux(true).map((t) => [t.titre, t.rangees.length]), [['Totaux', 3]], 'estimations égales : un seul tableau');
 });
 
-// Montants dus (cadrage, § 3 et 8) : libellé de l'unité, marque « Exercice antérieur », T12 pour une commission du mois à cheval sur
-// le début de l'exercice (avec la date de ce début ; aucune sans exercice), T13 pour un complément à cheval sur la date (et non pour
-// une commission du mois ni une régularisation), T11 et motif d'une régularisation, « (annulée, non comptée) » (choix par défaut 5),
-// rattachement, mois dû et statut, deux montants au centime. Écarte : T13 sous une commission du mois à cheval (son montant est
-// scindé) ; T12 sans exercice ; une régularisation annulée sans sa mention.
-test('montants dus : libellés, marques (exercice antérieur, T12, T13), régularisation (T11, motif, annulée), rattachement, mois dû et statut, montants au centime', () => {
+// Montants dus (cadrage, § 3 et 8) : en-têtes (« Selon la part du mois / à la date », corrections d'audit 725ae036), libellé de
+// l'unité, marque « Exercice antérieur », T12 pour une commission du mois à cheval sur le début de l'exercice (début, puis sa
+// veille : avis sur #1127, R-1127-1 ; aucune sans exercice), N2 pour une commission du mois à cheval sur la date, T13 pour un
+// complément à cheval sur la date, N3 pour une régularisation dont le mois d'origine est à cheval sur la date (avis sur #1127,
+// § 3.4), T11 et motif d'une régularisation, « (annulée, non comptée) » (choix par défaut 5), grisée et non barrée (725ae036),
+// rattachement, mois dû et statut, deux montants au centime. Données : U1, commission de 02-2025 arrêtée, à cheval sur le début
+// (11-02-2025), non à cheval sur la date ; U2, complément à cheval sur la date ; U3, régularisation annulée de mois d'origine
+// 06-2025, à cheval sur la date du 11-06-2025, due en 07-2025 ; U4, commission de 06-2025 à cheval sur la date. Écarte : chaque
+// marque sous un autre type d'unité (T13 sous une commission du mois, dont le montant est scindé ; N2 sous un complément ou une
+// régularisation ; N3 sous une commission du mois) ; N2 sans mois à cheval sur la date (U1) ; T12 sans exercice ; T12 avec le
+// début répété ; une régularisation annulée sans sa mention, ou barrée.
+test('montants dus : en-têtes, libellés, marques (exercice antérieur, T12, N2, T13, N3), régularisation (T11, motif, annulée), rattachement, mois dû et statut, montants au centime', () => {
   const unites = [
     unite({ mois: '2025-02', moisDu: '2025-02', groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2025-04-01', aChevalSurDebut: true, montantMois: 500, montantDate: 500 }),
     unite({ type: 'COMPLEMENT', mois: '2024-12', moisDu: '2025-04', exerciceAnterieur: true, aChevalSurLaDate: true, montantMois: 900, montantDate: 900 }),
-    unite({ type: 'REGULARISATION', mois: null, jour: '2025-04-25', moisDu: '2025-04', groupe: 'ARRETE_APRES', arreteLe: '2025-05-06', aChevalSurLaDate: true, annulee: true, motif: 'TEST motif annulé', regularisationId: 'r3', montantMois: 30, montantDate: 30 }),
+    unite({ type: 'REGULARISATION', mois: '2025-06', jour: '2025-07-03', moisDu: '2025-07', groupe: 'ARRETE_APRES', arreteLe: '2025-08-04', aChevalSurLaDate: true, annulee: true, motif: 'TEST motif annulé', regularisationId: 'r3', montantMois: 30, montantDate: 30 }),
     unite({ mois: '2025-06', aChevalSurLaDate: true, montantMois: 1360.5, montantDate: 300 }),
   ];
-  const rendu = (exercice: EtatCommissions['exercice']) => rangees(renderToStaticMarkup(React.createElement(UnitesEtat, { etat: etat({ unites, exercice }) })));
+  const html = (exercice: EtatCommissions['exercice']) => renderToStaticMarkup(React.createElement(UnitesEtat, { etat: etat({ unites, exercice }) }));
+  const rendu = (exercice: EtatCommissions['exercice']) => rangees(html(exercice));
+  assert.deepEqual(entetes(html(null)), ['Commercial', 'Montant dû', 'Rattaché à', 'Dû au mois', 'Selon la part du mois', 'Selon la part à la date']);
   assert.deepEqual(rendu({ debut: '2025-02-11', cloture: '2026-02-10' }), [
-    ['TEST K1', `Commission du mois${remplir(AVIS.T12, '11-02-2025')}`, '02-2025', '02-2025arrêté le 01-04-2025', eur('500,00'), eur('500,00')],
+    ['TEST K1', `Commission du mois${remplir(AVIS.T12, '11-02-2025', '10-02-2025')}`, '02-2025', '02-2025arrêté le 01-04-2025', eur('500,00'), eur('500,00')],
     ['TEST K1', `ComplémentExercice antérieur${AVIS.T13}`, '12-2024', '04-2025non arrêté, indicatif', eur('900,00'), eur('900,00')],
-    ['TEST K1', `Régularisation (annulée, non comptée)TEST motif annulé${remplir(AVIS.T11, '04-2025')}`, '25-04-2025', '04-2025arrêté le 06-05-2025', eur('30,00'), eur('30,00')],
-    ['TEST K1', 'Commission du mois', '06-2025', '06-2025non arrêté, indicatif', eur('1 360,50'), eur('300,00')],
+    ['TEST K1', `Régularisation (annulée, non comptée)TEST motif annulé${remplir(AVIS.T11, '07-2025')}${AVIS.N3_ORIGINE_A_CHEVAL_DATE}`, '06-2025', '07-2025arrêté le 04-08-2025', eur('30,00'), eur('30,00')],
+    ['TEST K1', `Commission du mois${AVIS.N2_MOIS_A_CHEVAL_DATE}`, '06-2025', '06-2025non arrêté, indicatif', eur('1 360,50'), eur('300,00')],
   ]);
   assert.equal(rendu(null)[0][1], 'Commission du mois', 'sans exercice : pas de T12');
+  assert.equal(rendu({ debut: '2025-01-01', cloture: '2025-12-31' })[0][1], `Commission du mois${remplir(AVIS.T12, '01-01-2025', '31-12-2024')}`, 'T12 : veille au changement d’année');
+  // Régularisation annulée : montants grisés, non barrés (725ae036).
+  const annulee = [...html(null).matchAll(/<tr[^>]*>(.*?)<\/tr>/g)][3][1];
+  assert.equal([...annulee.matchAll(/<td class="[^"]*text-gray-400[^"]*">/g)].length, 2, 'deux montants grisés');
+  assert.ok(!html(null).includes('line-through'), 'aucun montant barré');
+});
+
+// Primes d'un mois à cheval sur la date (cadrage, § 5 ; T6) : texte T6, mois avec ses bornes et les jours écoulés, puis par
+// commercial l'origine des données, « données figées par l’arrêté » (mois arrêté) ou « mois non arrêté, données lues » (N3 de l'avis
+// sur #1127, au lieu de « mois en cours »), objectif et prime, chiffre d'affaires et marge à la date et sur le mois au centime, prime
+// de suivi ; aucune section sans prime. Écarte : « mois en cours, données lues » ; les deux origines interverties ; l'objectif de
+// marge affiché quand il est sans effet à la commande ; un montant à l'euro.
+test('primes du mois à cheval : T6, jours écoulés, données figées ou « mois non arrêté, données lues », objectifs et réalisé au centime, prime de suivi', () => {
+  const moisACheval: MoisACheval = { mois: '2025-06', premierJour: '2025-06-01', dernierJour: '2025-06-30', joursDuMois: 30, joursEcoules: 11, statut: 'OUVERT', arreteLe: null };
+  const primes = [
+    prime(),
+    prime({ commercialId: 'k2', commercial: 'TEST K2', figees: true, objectifMargeSansEffet: false, objectifMarge: 2000, primeObjectifMarge: 50, margeALaDate: 1234.5, margeDuMois: 2500, suiviMarque: true, primeSuivi: 45.5 }),
+  ];
+  const html = renderToStaticMarkup(React.createElement(PrimesEtat, { etat: etat({ primes, moisACheval }) }));
+  assert.ok(texte(html).startsWith(`${AVIS.T6}Mois 06-2025, du 01-06-2025 au 30-06-2025 : 11 jours écoulés à la date sur 30.`), texte(html).slice(0, 300));
+  assert.deepEqual(rangees(html), [
+    [`TEST K1${AVIS.N3_PRIMES_LUES}`, `Objectif ${eur('10 000,00')}, prime ${eur('300,00')}Atteint à la date : ${eur('6 000,00')} ; sur le mois : ${eur('15 000,00')}`, 'sans effet à la commande', 'non marquée'],
+    ['TEST K2données figées par l’arrêté', `Objectif ${eur('10 000,00')}, prime ${eur('300,00')}Atteint à la date : ${eur('6 000,00')} ; sur le mois : ${eur('15 000,00')}`,
+      `Objectif ${eur('2 000,00')}, prime ${eur('50,00')}Atteinte à la date : ${eur('1 234,50')} ; sur le mois : ${eur('2 500,00')}`, `marquée, ${eur('45,50')}`],
+  ]);
+  assert.equal(renderToStaticMarkup(React.createElement(PrimesEtat, { etat: etat({ primes: [], moisACheval }) })), '', 'sans prime : rien');
+});
+
+// Test T1 du contrôle de cohérence de #1127 (consigne de Claude Code du 29-12-2026) : un mois à cheval sur la date dont les deux
+// estimations sont égales (barème plat, toutes ses affaires retenues comptées au même taux) donne la phrase des mêmes totaux, un seul
+// tableau, et ses primes restent listées à part. L'écran (EtatCommissions.tsx) n'affiche la phrase que selon estimationsEgales et
+// la section des primes que selon etat.primes ; le parcours commissions-etat.spec.ts le vérifie dans le navigateur. Données : K1,
+// mois 04-2025 à cheval sur le 10-04-2025, 300,00 dans les deux estimations, prime listée. Écarte : l'égalité refusée dès qu'un mois
+// est à cheval (ancienne phrase « Aucun mois n’est à cheval… ») ; deux tableaux ; les primes masquées quand les estimations sont égales.
+test('mois à cheval aux estimations égales (T1 du contrôle de cohérence) : estimations égales, un seul tableau « Totaux », primes listées', () => {
+  const egal = totaux(0, 0, 300, 300);
+  const e = etat({
+    date: '2025-04-10', moisACheval: { mois: '2025-04', premierJour: '2025-04-01', dernierJour: '2025-04-30', joursDuMois: 30, joursEcoules: 10, statut: 'OUVERT', arreteLe: null },
+    unites: [unite({ mois: '2025-04', moisDu: '2025-04', aChevalSurLaDate: true, montantMois: 300, montantDate: 300 })],
+    primes: [prime({ mois: '2025-04', objectifCa: 5000, primeObjectifCa: 100, caALaDate: 3000, caDuMois: 6000 })],
+    totaux: { partMois: egal, partDate: egal }, commerciaux: [commercial('k1', 'TEST K1', egal, egal)],
+  });
+  assert.equal(estimationsEgales(e), true);
+  const totauxHtml = renderToStaticMarkup(React.createElement(TotauxEtatCommissions, { etat: e, egales: estimationsEgales(e) }));
+  assert.deepEqual([...totauxHtml.matchAll(/<h4[^>]*>(.*?)<\/h4>/g)].map((m) => texte(m[1])), ['Totaux']);
+  assert.deepEqual(rangees(totauxHtml)[0], ['TEST K1', eur('0,00'), eur('0,00'), eur('300,00'), eur('300,00'), eur('0,00')]);
+  assert.deepEqual(rangees(renderToStaticMarkup(React.createElement(PrimesEtat, { etat: e })))[0].slice(0, 2),
+    [`TEST K1${AVIS.N3_PRIMES_LUES}`, `Objectif ${eur('5 000,00')}, prime ${eur('100,00')}Atteint à la date : ${eur('3 000,00')} ; sur le mois : ${eur('6 000,00')}`]);
 });
 
 // Affaires (cadrage, § 6 et 8) : jour du fait générateur en JJ-MM-AAAA et son libellé, marques « après la date » et « avant le
@@ -267,4 +366,19 @@ test('affaires : jour et fait générateur, marques, affaire tardive (T7), mois 
     ['05-06-2025Fin des travaux', 'TEST K1', 'TEST Marge', `06-2025${LIBELLES_STATUT_MOIS.OUVERT}`, `${eur('2 000,00')}Marge · lue le 30-12-2026`, eur('100,00'), eur('100,00')],
   ]);
   assert.equal(rendu('America/Cayenne')[1][4], `${eur('2 000,00')}Marge · lue le 29-12-2026`, 'jour de lecture au fuseau de la société');
+});
+
+// Affaire en perte (base négative, sans part) : « réduit la base du mois, sans part » ; pour une affaire tardive, payée par le
+// complément de son mois d'origine, « réduit la base du mois d’origine, sans part », à la place de T7 (corrections d'audit
+// 725ae036). Une affaire tardive positive garde T7. Écarte : le texte du mois pour une perte tardive ; T7 ajouté sous une perte
+// tardive ; le texte de perte sous une affaire tardive positive.
+test('affaires en perte : texte du mois, ou du mois d’origine pour une affaire tardive (sans T7) ; une affaire tardive positive garde T7', () => {
+  const tardive = { tardive: true, mois: '2024-12', moisDu: '2025-04', statutMois: 'ARRETE' as const, partDate: null };
+  const lignes = [
+    ligne({ chantierId: 'p', chantier: 'TEST Perte', base: -500, partMois: 0, partDate: 0 }),
+    ligne({ chantierId: 'pt', chantier: 'TEST Perte tardive', ...tardive, base: -500, partMois: 0 }),
+    ligne({ chantierId: 't', chantier: 'TEST Tardive positive', ...tardive, base: 1000, partMois: 50 }),
+  ];
+  const chantiers = rangees(renderToStaticMarkup(React.createElement(LignesEtat, { etat: etat({ lignes }), fuseau: 'Europe/Paris' }))).map((r) => r[2]);
+  assert.deepEqual(chantiers, [`TEST Perte${TEXTE_PERTE}`, `TEST Perte tardive${TEXTE_PERTE_COMPLEMENT}`, `TEST Tardive positive${remplir(AVIS.T7, '12-2024', '04-2025')}`]);
 });
