@@ -40,14 +40,17 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.';
 const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-// Sous-lot I-3d : une aide par formulaire (version, attribution).
-const AIDE_DATE_EFFET_VERSION = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
-const AIDE_DATE_EFFET_ATTRIBUTION = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+// Sous-lot I-3d : une aide par formulaire (version, attribution) ; textes de R-1118-1 de l'avis sur #1118 (mois de transition), avec
+// « Ses barèmes valent » pour la version et, pour l'attribution, la règle de Q-I-17 (commit 68a0f357).
+const AIDE_DATE_EFFET_VERSION = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+const AIDE_DATE_EFFET_ATTRIBUTION = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.';
 // Sous-lot I-3d : alerte au changement du jour de coupure (Q-I-19, R-1102-4 (d)), mention d'accord, phrases du plan écrit (R-1106-2
-// (d) de l'avis sur #1106 ; base figée, avis sur #1102, § 4.1).
+// (d) de l'avis sur #1106, précisé par l'avis sur #1118, § 3.3 ; base figée, avis sur #1102, § 4.1).
 const ALERTE_COUPURE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
 const MENTION_REGLAGES = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
-const TEXTE_COMMISSION_DU_MOIS = 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et ce qui a déjà été versé pour ce mois.';
+const TEXTE_COMMISSION_DU_MOIS = 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ; les régularisations restent à part.';
+// Ligne des règles du calcul montrée seulement à la commande (commit 68a0f357 ; N1 du contrôle de cohérence de #1118).
+const OBJECTIF_MARGE_COMMANDE = 'sans effet, aucune prime : le fait générateur est la commande';
 const TEXTE_BASE_FIGEE = 'La base de chaque affaire est prise au moment de l’arrêté : les avoirs et coûts saisis ensuite ne la changent plus.';
 const ALERTE_GENERALE = 'Ce changement vaut à partir du premier mois ouvert ; une affaire n’est comptée qu’une fois.';
 const ALERTE_NATURE = 'La base des commissions change de nature (CA HT à la commande, marge sinon) : revoyez les plans.';
@@ -94,7 +97,7 @@ function alerteCoupureAttendue(dernier: DernierArrete, coupure: number | null): 
   const du = decaler(dernier.dernierJour, 1);
   const au = `${cle}-${String(coupure ?? new Date(Date.UTC(Number(cle.slice(0, 4)), Number(cle.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
   const jours = Math.round((Date.parse(`${au}T00:00:00Z`) - Date.parse(`${du}T00:00:00Z`)) / 86_400_000) + 1;
-  return `Avec ce réglage, le premier mois ouvert, ${fr(cle)}, ira du ${fr(du)} au ${fr(au)}, soit ${jours} jour${jours > 1 ? 's' : ''} ; ses objectifs restent entiers. Les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.`;
+  return `Avec ce réglage, le premier mois ouvert, ${fr(cle)}, ira du ${fr(du)} au ${fr(au)}, soit ${jours} jour${jours > 1 ? 's' : ''} ; ses objectifs restent entiers. Les mois suivants suivront la nouvelle coupure ; les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.`;
 }
 
 function clientApi(request: APIRequestContext, token: string) {
@@ -155,11 +158,16 @@ const carteAttributions = (page: Page) => carte(page, 'Attributions');
 const ligneCommercial = (page: Page, nom: string) => carteAttributions(page).locator('tbody tr').filter({ hasText: nom });
 const bareme = (formulaire: Locator, titre: string) => formulaire.locator('div.p-4.rounded.border').filter({ hasText: titre });
 // Règles du calcul (ReglesCalculCommissions, sous-lot I-3d) : section titrée, valeurs en <dt>/<dd>, puis les deux phrases du plan écrit.
+// Base « avoirs partiels déduits » (Q-I-18, avis sur #1118, § 3.4) ; ligne « Objectif de marge » à la commande seulement, où il est
+// sans effet (calcul.ts), absente pour un autre fait générateur.
 async function verifierRegles(regles: Locator, attendu: { faitGenerateur: string; mois: string; base: string }) {
   await expect(regles).toBeVisible();
   await expect(valeur(regles, 'Fait générateur')).toHaveText(exactement(attendu.faitGenerateur));
   await expect(valeur(regles, 'Mois de commission')).toHaveText(exactement(attendu.mois));
   await expect(valeur(regles, 'Base et plafonds des barèmes')).toHaveText(exactement(attendu.base));
+  if (attendu.faitGenerateur === 'Commande') await expect(valeur(regles, 'Objectif de marge')).toHaveText(exactement(OBJECTIF_MARGE_COMMANDE));
+  else await expect(regles.locator('dt').filter({ hasText: exactement('Objectif de marge') }), `pas d’objectif de marge sans effet : ${attendu.faitGenerateur}`).toHaveCount(0);
+  await expect(regles.getByText(OBJECTIF_MARGE_COMMANDE, { exact: true })).toHaveCount(attendu.faitGenerateur === 'Commande' ? 1 : 0);
   await expect(valeur(regles, 'Commissions et primes')).toHaveText(exactement('montants bruts'));
   await expect(regles.locator('li')).toHaveText([exactement(TEXTE_COMMISSION_DU_MOIS), exactement(TEXTE_BASE_FIGEE)]);
 }
@@ -240,7 +248,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     // Règles du calcul selon les réglages enregistrés (I-3d) : base au CA HT à la commande (Q-I-5).
     const regles = reglages.getByRole('region', { name: 'À reprendre dans le plan écrit', exact: true });
     await expect(regles.getByRole('heading', { name: 'À reprendre dans le plan écrit', exact: true })).toBeVisible();
-    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'CA HT du mois' });
+    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'CA HT du mois, avoirs partiels déduits' });
     await fait.selectOption({ label: 'Fin des travaux' });
     await expect(alertes).toHaveText([exactement(ALERTE_GENERALE), exactement(ALERTE_NATURE), exactement(MENTION_REGLAGES)]);
     // Jour de coupure hors bornes : aucune alerte de coupure (le serveur la refusera), puis refusé par le serveur, son message affiché
@@ -265,7 +273,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     // (fin des travaux, coupure au 20 : base à la marge), et non de la saisie.
     await coupure.fill('15');
     await expect(alertes).toHaveText([exactement(alerteCoupureAttendue(dernierArrete, 15)), exactement(MENTION_REGLAGES)]);
-    await verifierRegles(regles, { faitGenerateur: 'Fin des travaux', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'marge du mois' });
+    await verifierRegles(regles, { faitGenerateur: 'Fin des travaux', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'marge du mois, avoirs partiels déduits' });
     await coupure.fill('20');
     await expect(alertes, 'revenu à la valeur enregistrée').toHaveCount(0);
     await coupure.fill('');
@@ -571,7 +579,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await expect(reglages.getByText(LECTURE_SEULE, { exact: true })).toBeVisible();
       await expect(reglages.getByRole('note'), 'aucune alerte en lecture').toHaveCount(0);
       // Règles du calcul (I-3d) lues aussi par l'administrateur et le directeur : paiement complet, coupure au 15, base à la marge.
-      await verifierRegles(reglages.getByRole('region', { name: 'À reprendre dans le plan écrit', exact: true }), { faitGenerateur: 'Paiement complet', mois: 'du lendemain du 15 du mois précédent au 15 du mois', base: 'marge du mois' });
+      await verifierRegles(reglages.getByRole('region', { name: 'À reprendre dans le plan écrit', exact: true }), { faitGenerateur: 'Paiement complet', mois: 'du lendemain du 15 du mois précédent au 15 du mois', base: 'marge du mois, avoirs partiels déduits' });
       // Plan, versions et contenu lisibles : J30 à venir puis J0 en vigueur, dates en JJ-MM-AAAA, montants au centime.
       const section = sectionPlan(page, nom);
       await expect(section.locator('li > div > span.font-medium')).toHaveText([`À partir du ${fr(decaler(j0, 30))}`, `À partir du ${fr(j0)}`]);
@@ -682,7 +690,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const regles = monPlan.getByRole('region', { name: 'Règles du calcul', exact: true });
     await expect(regles.getByRole('heading', { name: 'Règles du calcul', exact: true })).toBeVisible();
     await expect(regles.getByText('Réglages de la société, communs à tous les commerciaux.', { exact: true })).toBeVisible();
-    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois' });
+    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois, avoirs partiels déduits' });
 
     // Commercial sans attribution : aucun plan aujourd'hui, aucun changement à venir ; les mêmes règles du calcul.
     const autre = await connexion(sansPlan);
@@ -690,7 +698,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const sonPlan = autre.getByRole('region', { name: 'Mon plan commercial' });
     await expect(sonPlan.getByText('Aucun plan commercial ne vous est attribué aujourd’hui.', { exact: true })).toBeVisible();
     await expect(sonPlan.getByText('Changements à venir', { exact: true })).toHaveCount(0);
-    await verifierRegles(sonPlan.getByRole('region', { name: 'Règles du calcul', exact: true }), { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois' });
+    await verifierRegles(sonPlan.getByRole('region', { name: 'Règles du calcul', exact: true }), { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois, avoirs partiels déduits' });
   });
 
   // Cadrage v1, point 6 ; v2, M6 : dans Marges & Commissions, l'éditeur des barèmes, objectifs et primes généraux est retiré,

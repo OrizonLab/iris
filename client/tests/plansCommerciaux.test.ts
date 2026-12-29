@@ -37,23 +37,34 @@ const plan = (id: string) => ({ id, nom: `TEST ${id}` });
 // commentaire 8157037985, § 2 : « aide de la date d'effet réécrite (réserve A) »), en deux textes : un pour le formulaire de version,
 // un pour celui d'attribution, qui parle de plans. Réponses de Nelson du 27-12-2026 : Q-I-20, « Ceux du premier jour du mois »
 // (objectifs et primes du premier jour du mois de commission) ; Q-I-2 (jour du plan : signature du devis, à défaut création du
-// chantier). Textes du commit de code 8fd901ff, soumis à l'avis qui lèvera la réserve A ; recopiés au caractère près. Lectures
-// écartées : l'ancien conseil d'I-2a-1 (« … évite de changer les objectifs et les primes d'un mois déjà commencé. »), qui n'est plus
-// vrai depuis Q-I-20 ; un seul texte pour les deux formulaires (le formulaire d'attribution parle de versions) ; les objectifs du
-// dernier jour du mois (réponse remplacée par Q-I-20).
+// chantier). Textes du commit de code 68a0f357 : ceux que propose R-1118-1 de l'avis de l'expert-comptable sur #1118 (§ 3.1, mois de
+// transition : « après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté »),
+// avec deux écarts voulus par le code : « Ses barèmes valent » au lieu de « Son barème vaut » pour la version, qui a deux barèmes
+// (N7 du contrôle de cohérence de #1118), et, pour l'attribution, la règle de Q-I-17 en fin de texte (réponse de Nelson du
+// 27-12-2026, « Oui, si elle se conclut sous un plan » : « Elle compte avec le plan en vigueur à son fait générateur » ;
+// recommandation facultative du même avis). Recopiés au caractère près : le texte de l'avis est rebâti ici avec ces deux écarts.
+// Lectures écartées : l'ancien conseil d'I-2a-1 (« … évite de changer les objectifs et les primes d'un mois déjà commencé. »), qui
+// n'est plus vrai depuis Q-I-20 ; les textes de 8fd901ff, sans le mois de transition (R-1118-1) ; un seul texte pour les deux
+// formulaires (le formulaire d'attribution parle de versions) ; les objectifs du dernier jour du mois (option écartée de Q-I-20).
+const AIDE_VERSION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+const AIDE_ATTRIBUTION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
 const ANCIENNE_AIDE = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
 test('textes des plans commerciaux : texte transitoire sans calcul, mentions de la règle 14 (attribution et version) et aides de la date d’effet de la version et de l’attribution (I-3d, Q-I-20), au caractère près', () => {
   assert.equal(TEXTE_SANS_CALCUL, 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.');
   assert.equal(MENTION_ATTRIBUTION, 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.');
   assert.equal(MENTION_VERSION, 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.');
-  assert.equal(AIDE_DATE_EFFET_VERSION, 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.');
-  assert.equal(AIDE_DATE_EFFET_ATTRIBUTION, 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.');
+  assert.equal(AIDE_DATE_EFFET_VERSION, 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.');
+  assert.equal(AIDE_DATE_EFFET_ATTRIBUTION, 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.');
+  // Textes de R-1118-1 (avis sur #1118, § 3.1), avec les deux écarts voulus (voir plus haut).
+  assert.equal(AIDE_DATE_EFFET_VERSION, AIDE_VERSION_AVIS_1118.replace('Son barème vaut', 'Ses barèmes valent'));
+  assert.equal(AIDE_DATE_EFFET_ATTRIBUTION, AIDE_ATTRIBUTION_AVIS_1118.replace(/\.$/, ' ; une affaire dont le devis est signé sans plan attribué suit le plan en vigueur à son fait générateur.'));
   assert.notEqual(AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION, 'une aide par formulaire');
   assert.ok(!/version/.test(AIDE_DATE_EFFET_ATTRIBUTION), 'le formulaire d’attribution parle de plans, et non de versions');
   for (const aide of [AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
     assert.notEqual(aide, ANCIENNE_AIDE, 'ancien conseil de la réserve A retiré');
     assert.ok(!aide.includes('évite de changer'), `${aide} : plus l’ancien conseil`);
-    assert.ok(!/dernier jour/.test(aide), `${aide} : objectifs du premier jour (Q-I-20), et non du dernier`);
+    assert.ok(!/dernier jour du mois/.test(aide), `${aide} : objectifs du premier jour (Q-I-20), et non du dernier jour du mois`);
+    assert.ok(aide.includes('le premier mois ouvert commence le lendemain du dernier jour arrêté'), `${aide} : mois de transition (R-1118-1)`);
   }
   for (const texte of [TEXTE_SANS_CALCUL, MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
     assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
@@ -131,25 +142,29 @@ test('alerte de la règle 2 : aucune au premier réglage ni sans changement ; la
 // coupure dans « Mon plan », primes brutes, mention d'accord) ». Réponse de Nelson du 27-12-2026 à Q-I-19, « Mois ajusté, objectifs
 // entiers » : « Le mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement. » R-1102-4 (d) de l'avis de
 // l'expert-comptable sur #1102 : « L'alerte au changement doit donner la durée » (commit de code 32be7488 : dates et nombre de jours
-// du premier mois ouvert, avec un mois arrêté ; sinon le texte sans arrêté). Textes des commits 8fd901ff et 32be7488, soumis à
-// l'avis, recopiés au caractère près : un changement de texte se voit ici.
+// du premier mois ouvert, avec un mois arrêté ; sinon le texte sans arrêté), complétée par le commit 68a0f357 de la phrase « Les
+// mois suivants suivront la nouvelle coupure » (recommandation facultative de l'avis sur #1118, § 3.2). Textes des commits 8fd901ff,
+// 32be7488 et 68a0f357, recopiés au caractère près : un changement de texte se voit ici.
 const ALERTE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
-const SUITE_ALERTE = ' ; ses objectifs restent entiers. Les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.';
+const SUITE_ALERTE = ' ; ses objectifs restent entiers. Les mois suivants suivront la nouvelle coupure ; les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.';
 // Alerte attendue avec un mois arrêté : premier mois ouvert (MM-AAAA), ses bornes (JJ-MM-AAAA) et sa durée en jours.
 const alerteAvecArrete = (mois: string, du: string, au: string, duree: string) => `Avec ce réglage, le premier mois ouvert, ${mois}, ira du ${du} au ${au}, soit ${duree}${SUITE_ALERTE}`;
 const MENTION_ACCORD = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
 // Dernier mois arrêté (rendu par GET /api/plans-commerciaux) : janvier 2027, mois civil.
 const JANVIER: DernierArrete = { mois: '2027-01', dernierJour: '2027-01-31' };
-// Phrase du plan écrit : texte proposé par R-1106-2 (d) de l'avis de l'expert-comptable sur #1106 (« Texte proposé : « La
-// commission d'un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues
-// après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle
-// est positive, entre ce calcul et ce qui a déjà été versé pour ce mois. » »), apostrophes typographiques de l'écran. Base figée :
-// phrase recommandée par l'avis sur #1102, § 4.1 (« La base de chaque affaire est prise au moment de l'arrêté : les avoirs et coûts
-// saisis ensuite ne la changent plus. »). Source indépendante du code : l'avis, relu sur GitHub le 28-12-2026.
-test('textes des réglages (I-3d) : alerte de coupure sans mois arrêté, mention d’accord, phrase du plan écrit (R-1106-2 d) et base figée (avis sur #1102, § 4.1), au caractère près', () => {
+// Phrase du plan écrit : texte de R-1106-2 (d) de l'avis de l'expert-comptable sur #1106, précisé par l'avis sur #1118 (§ 3.3,
+// « Variante proposée » : « La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois,
+// y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à
+// la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ;
+// les régularisations restent à part. »), apostrophes typographiques. Lecture écartée : la fin de R-1106-2 (d), « ce qui a déjà été
+// versé pour ce mois », qui se lisait régularisations comprises (le complément les exclut, complements.ts). Base figée : phrase
+// recommandée par l'avis sur #1102, § 4.1 (« La base de chaque affaire est prise au moment de l'arrêté : les avoirs et coûts saisis
+// ensuite ne la changent plus. »), relu sur GitHub le 28-12-2026. Sources indépendantes du code : les avis.
+test('textes des réglages (I-3d) : alerte de coupure sans mois arrêté, mention d’accord, phrase du plan écrit (R-1106-2 d, précisée par l’avis sur #1118) et base figée (avis sur #1102, § 4.1), au caractère près', () => {
   assert.equal(ALERTE_COUPURE_SANS_ARRETE, ALERTE_SANS_ARRETE);
   assert.equal(MENTION_REGLAGES, MENTION_ACCORD);
-  assert.equal(TEXTE_COMMISSION_DU_MOIS, 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et ce qui a déjà été versé pour ce mois.');
+  assert.equal(TEXTE_COMMISSION_DU_MOIS, 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et les montants déjà arrêtés pour ce mois (arrêté et compléments antérieurs) ; les régularisations restent à part.');
+  assert.ok(!TEXTE_COMMISSION_DU_MOIS.includes('ce qui a déjà été versé'), 'fin ambiguë de R-1106-2 (d) retirée');
   assert.equal(TEXTE_BASE_FIGEE, 'La base de chaque affaire est prise au moment de l’arrêté : les avoirs et coûts saisis ensuite ne la changent plus.');
   for (const texte of [ALERTE_COUPURE_SANS_ARRETE, MENTION_REGLAGES, TEXTE_COMMISSION_DU_MOIS, TEXTE_BASE_FIGEE, alerteChangementCoupure(JANVIER, 20)]) {
     assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
@@ -283,13 +298,15 @@ test('moisDeCommissionLisible : mois civil sans jour de coupure ; sinon du lende
 
 // Base, et donc plafonds des barèmes (réponse de Nelson du 27-12-2026 à Q-I-5, « CA à la commande, marge sinon ») : CA HT du mois
 // pour un fait générateur « commande », marge du mois pour la fin des travaux et le paiement complet ; fait générateur non réglé :
-// les deux cas dits. Lectures écartées : le CA pour la fin des travaux ou le paiement complet ; la marge à la commande ; « CA TTC » ;
-// un texte vide ou la seule marge quand le fait générateur n'est pas réglé.
-test('baseDesBaremes : CA HT du mois à la commande, marge du mois à la fin des travaux et au paiement complet, les deux cas sans fait générateur', () => {
-  assert.equal(baseDesBaremes(null), 'marge du mois, ou CA HT du mois si le fait générateur est la commande');
-  assert.equal(baseDesBaremes('COMMANDE'), 'CA HT du mois');
-  assert.equal(baseDesBaremes('FIN_TRAVAUX'), 'marge du mois');
-  assert.equal(baseDesBaremes('PAIEMENT_COMPLET'), 'marge du mois');
+// les deux cas dits. Commit 68a0f357 : « avoirs partiels déduits » à chaque valeur (réponse à Q-I-18 ; précision recommandée par
+// l'avis sur #1118, § 3.4). Lectures écartées : le CA pour la fin des travaux ou le paiement complet ; la marge à la commande ;
+// « CA TTC » ; un texte vide ou la seule marge quand le fait générateur n'est pas réglé ; la précision des avoirs omise sur l'une
+// des valeurs.
+test('baseDesBaremes : CA HT du mois à la commande, marge du mois à la fin des travaux et au paiement complet, les deux cas sans fait générateur, avoirs partiels déduits', () => {
+  assert.equal(baseDesBaremes(null), 'marge du mois, ou CA HT du mois si le fait générateur est la commande, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('COMMANDE'), 'CA HT du mois, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('FIN_TRAVAUX'), 'marge du mois, avoirs partiels déduits');
+  assert.equal(baseDesBaremes('PAIEMENT_COMPLET'), 'marge du mois, avoirs partiels déduits');
 });
 
 // --- Versions datées : en vigueur, à venir, passée ---
