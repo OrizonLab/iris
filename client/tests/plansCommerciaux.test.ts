@@ -2,11 +2,12 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
   AIDE_DATE_EFFET_ATTRIBUTION, AIDE_DATE_EFFET_VERSION, ALERTE_COUPURE_SANS_ARRETE, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION,
-  MENTION_REGLAGES, MENTION_VERSION, TEXTE_BASE_FIGEE, TEXTE_COMMISSION_DU_MOIS, TEXTE_SANS_CALCUL, alerteChangementCoupure, alertesFaitGenerateur,
+  MENTION_REGLAGES, MENTION_VERSION, TEXTE_BASE_FIGEE, TEXTE_COMMISSION_DU_MOIS, alerteChangementCoupure, alertesFaitGenerateur,
   alertesJourCoupure, alertesReglages, baremeLisible, baseDesBaremes, enVigueur, etatVersion, jourCoupureSaisi, lendemain, moisDeCommissionLisible,
   montantLisible, premierMoisOuvert, tauxLisible, versionDeReference, versionsAVenirUtiles, type DernierArrete, type MonPlan, type ReglagesCommissions,
   type VersionPlan,
 } from '../src/lib/plansCommerciaux.ts';
+import * as modulePlans from '../src/lib/plansCommerciaux.ts';
 
 // Lot (i), sous-lot I-1b (écrans des plans commerciaux) : cadrage sur #1080, commentaire 8119647535 (version 1) et commentaire
 // 8119895043 (version 2, corrections du contrôle de cohérence). Fonctions pures et textes de client/src/lib/plansCommerciaux.ts,
@@ -49,8 +50,10 @@ const plan = (id: string) => ({ id, nom: `TEST ${id}` });
 const AIDE_VERSION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
 const AIDE_ATTRIBUTION_AVIS_1118 = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
 const ANCIENNE_AIDE = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
-test('textes des plans commerciaux : texte transitoire sans calcul, mentions de la règle 14 (attribution et version) et aides de la date d’effet de la version et de l’attribution (I-3d, Q-I-20), au caractère près', () => {
-  assert.equal(TEXTE_SANS_CALCUL, 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.');
+test('textes des plans commerciaux : texte transitoire sans calcul retiré (I-3c-2), mentions de la règle 14 (attribution et version) et aides de la date d’effet de la version et de l’attribution (I-3d, Q-I-20), au caractère près', () => {
+  // Sous-lot I-3c-2 (cadrage d'I-3c-2, version 2, M3 et M5 : « constantes inutiles retirées (TEXTE_SANS_CALCUL, …) ») : l'avis
+  // « Aucune commission calculée pour l'instant… » n'est plus exporté. Lecture écartée : texte gardé dans le module.
+  assert.equal('TEXTE_SANS_CALCUL' in modulePlans, false, 'TEXTE_SANS_CALCUL retiré');
   assert.equal(MENTION_ATTRIBUTION, 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.');
   assert.equal(MENTION_VERSION, 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.');
   assert.equal(AIDE_DATE_EFFET_VERSION, 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure ; après un changement du jour de coupure, le premier mois ouvert commence le lendemain du dernier jour arrêté) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.');
@@ -66,7 +69,7 @@ test('textes des plans commerciaux : texte transitoire sans calcul, mentions de 
     assert.ok(!/dernier jour du mois/.test(aide), `${aide} : objectifs du premier jour (Q-I-20), et non du dernier jour du mois`);
     assert.ok(aide.includes('le premier mois ouvert commence le lendemain du dernier jour arrêté'), `${aide} : mois de transition (R-1118-1)`);
   }
-  for (const texte of [TEXTE_SANS_CALCUL, MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
+  for (const texte of [MENTION_ATTRIBUTION, MENTION_VERSION, AIDE_DATE_EFFET_VERSION, AIDE_DATE_EFFET_ATTRIBUTION]) {
     assert.ok(!texte.includes('\''), `${texte} : apostrophe typographique`);
     assert.ok(!/aucun plan commercial attribué/i.test(texte), `${texte} : plus « aucun plan commercial attribué »`);
   }

@@ -2,9 +2,10 @@
 // lus en booléen strict (cadrage v3, rédigée par le controleur-coherence sur main à dcdc2e4, sections « Périmètre »,
 // « Critères observables » et « Tests » ; issue #587, commentaire d'état du 18-11-2026 après #596 ; messages de Nelson
 // du 17-11-2026, « Ok continu », et du 18-11-2026, « Reprend, cela devrais fonctionner maintenant que je l'ai repasser
-// en public »). Règle 2 de la méthode : l'encaissement fait entrer un chantier terminé dans le chiffre d'affaires et la
-// marge validés du commercial (commissions/metier.ts) ; le barème réduit et le suivi administratif sont aujourd'hui sans
-// effet sur un montant (aucun plan commercial, décision du 17-10-2026), et le plan commercial les reprendra.
+// en public »). Règle 2 de la méthode : écrit quand l'encaissement faisait entrer un chantier terminé dans le chiffre
+// d'affaires et la marge validés du commercial (commissions/metier.ts, ancien calcul retiré par le sous-lot I-3c-2 : la case
+// « Encaissé » n'ouvre plus aucun montant, règle 11 du cadrage du lot (i)) ; le barème réduit choisit désormais le barème du
+// plan commercial (commissions/calcul.ts).
 //
 // Avant le lot, les trois champs étaient lus par `!!req.body.x` : « false » ou 1 encaissaient le chantier, posaient le
 // barème réduit ou accordaient le suivi ; une clé absente ou null désencaissait le chantier (il sortait du chiffre

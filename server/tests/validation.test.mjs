@@ -16,7 +16,7 @@ const {
   anneeEntreprise, dateEmissionEstFuture, dateDemandeCurative, dateHeuresIntervention,
   periodBounds, weekBoundsFrom,
   cataloguePayload, catalogueExtraPayload, catalogueFamily,
-  commissionBaremeProgressif, computeChantierMetrics, voitRentabilite, peutVoirFinance,
+  computeChantierMetrics, voitRentabilite, peutVoirFinance,
   parseBareme, serialiseBareme, validerBareme,
   arrondiCommercialLigneHt, centimesTtcLigne, devisPayload,
   libelleComptableValide, alerteGenerationVisites,
@@ -24,6 +24,11 @@ const {
 // Garde des journaux du gestionnaire final d'Express (lot des failles des dépendances) : module compilé, que
 // dist/index.js n'exporte pas.
 const { erreurReduite, transmettreErreurReduite } = await import('../dist/src/http/erreurReduite.js');
+// Barème progressif des commissions, en décimal exact (lot (i), sous-lot I-2a-2 ; commissions/bareme.ts), que dist/index.js n'exporte
+// pas : il remplace commissionBaremeProgressif (ancien calcul en flottants, commissions/metier.ts), retiré par le sous-lot I-3c-2.
+const { commissionExacte, tranchesExactes } = await import('../dist/src/domaines/commissions/bareme.js');
+const { Prisma } = await import('@prisma/client');
+const commissionDe = (base, bareme) => commissionExacte(new Prisma.Decimal(String(base)), tranchesExactes(bareme)).toString();
 
 test('date demandée : défaut selon le jour civil entreprise à minuit et format français strict', () => {
   // Wallis voit déjà le 1er mars tandis que le serveur UTC voit encore février.
@@ -663,24 +668,29 @@ describe('Catalogue', () => {
   });
 });
 
+// Sous-lot I-3c-2 (lot (i), cadrage d'I-3c-2 sur #1080, versions 1 et 2) : l'ancien calcul (commissionBaremeProgressif, en flottants)
+// est retiré ; ses trois règles sont prouvées ici sur le barème du calcul des plans (commissionExacte, décimal exact, barème
+// enregistré avec un plafond null pour la dernière tranche), avec les mêmes valeurs. La dernière tranche plafonnée à 20 000 € de
+// l'ancien test devient sans plafond (tranches d'une version de plan, I-1a).
 describe('Rémunération commerciale', () => {
-  const bareme = [{ plafond: 10000, taux: 10 }, { plafond: 20000, taux: 15 }];
+  const bareme = [{ plafond: 10000, taux: 10 }, { plafond: null, taux: 15 }];
 
-  test('une marge nulle ou négative ne donne aucune commission', () => {
-    assert.equal(commissionBaremeProgressif(0, bareme), 0);
-    assert.equal(commissionBaremeProgressif(-5000, bareme), 0);
+  test('une base nulle ou négative ne donne aucune commission (barème des plans, décimal exact)', () => {
+    assert.equal(commissionDe(0, bareme), '0');
+    assert.equal(commissionDe(-5000, bareme), '0');
   });
 
-  test('le barème est progressif, tranche par tranche', () => {
-    // 10 000 à 10 % = 1 000 ; les 5 000 suivants à 15 % = 750.
-    assert.equal(commissionBaremeProgressif(10000, bareme), 1000);
-    assert.equal(commissionBaremeProgressif(15000, bareme), 1750);
+  test('le barème des plans est progressif, tranche par tranche (décimal exact)', () => {
+    // 10 000 à 10 % = 1 000 ; les 5 000 suivants à 15 % = 750. Lecture écartée : toute la base au taux de sa tranche
+    // (15 000 × 15 % = 2 250).
+    assert.equal(commissionDe(10000, bareme), '1000');
+    assert.equal(commissionDe(15000, bareme), '1750');
   });
 
-  test('franchir une tranche ne requalifie pas toute la marge', () => {
-    // Le piège d'un barème mal écrit : 10 001 € ne doit pas passer d'un coup à 15 %.
-    const juste = commissionBaremeProgressif(10001, bareme);
-    assert.ok(juste > 1000 && juste < 1002, `commission inattendue : ${juste}`);
+  test('franchir une tranche ne requalifie pas toute la base : 10 001 € donnent 1 000,15 € exactement', () => {
+    // Le piège d'un barème mal écrit : 10 001 € ne doit pas passer d'un coup à 15 % (1 500,15 €). En décimal exact, le résultat
+    // est 1 000,15 € au caractère près (l'ancien test acceptait un écart, en flottants).
+    assert.equal(commissionDe(10001, bareme), '1000.15');
   });
 });
 
@@ -936,7 +946,8 @@ describe('Barèmes de rémunération configurables', () => {
   });
 
   test('un barème vide ne produit aucune commission', () => {
-    assert.equal(commissionBaremeProgressif(50000, []), 0);
+    // Barème du calcul des plans (commissionExacte), qui remplace commissionBaremeProgressif retiré par I-3c-2.
+    assert.equal(commissionDe(50000, []), '0');
   });
 
   test('la validation refuse ce qui donnerait des montants faux', () => {

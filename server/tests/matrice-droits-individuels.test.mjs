@@ -76,7 +76,7 @@ import {
 import { COMPTES_JOUES, COMPTE_SYSTEME_ID, TYPES_DE_COMPTE, creerComptes } from './matrice-droits/comptes.mjs';
 import { FAMILLES, INEXISTANT, attenteAvantMinuit, cheminPour, cibleDe, ciblesDe, construireJeuDeDonnees, jourSociete } from './matrice-droits/donnees.mjs';
 import { ROUTES_SESSION } from './matrice-droits/routes.mjs';
-import { MONTANTS_MASQUES, MONTANTS_MIS_A_ZERO, TYPES_MONTANTS } from './matrice-droits/montants-masques.mjs';
+import { MONTANTS_HORS_JEU, MONTANTS_MASQUES, TYPES_MONTANTS } from './matrice-droits/montants-masques.mjs';
 import {
   ABSENT, NUL, PRESENT, afficherChemin, clesDecrites, comparer, creerRegistre, listeDeNoms, listePremierNiveau, nommer,
   objetsAuChemin, parcourir, statut, valeurDecrite,
@@ -991,59 +991,72 @@ if (!TEST_DATABASE_URL) {
       assert.deepEqual(lignes.filter((ligne) => ligne.split(SEPARATEUR)[5].startsWith('montants') && /\d/.test(ligne.split(SEPARATEUR)[6])), [], 'lignes de montants qui portent un chiffre');
     };
 
-    // Cadrage §6 : les montants masqués par une MISE À ZÉRO (MONTANTS_MIS_A_ZERO), qu'un statut ne distingue pas (un zéro
-    // est « présent »), sont joués ici avec chaque droit, APRÈS les comparaisons aux références : deux affaires du
-    // commercial COM, ouvertes, clôturées et encaissées par l'administration (comme le test des montants mis à zéro de
-    // D1a-3), leur donnent une valeur non nulle par défaut. Sous le réglage, chaque type qui lit la route, avec chaque
-    // droit, doit les lire à zéro, jamais non nuls, null ni absents. Aucune valeur n'est écrite ni comparée. Les types
-    // refusés sur la route y ont été rejoués à l'entrée, avec tous les droits.
-    test('montants mis à zéro par un réglage : aucun droit individuel ne les rend non nuls, null ni absents', async () => {
+    // Cadrage §6 : les montants masqués que le jeu de données ne porte pas (MONTANTS_HORS_JEU) sont joués ici avec chaque droit,
+    // APRÈS les comparaisons aux références. Sous-lot I-3c-2 (lot (i) ; cadrage d'I-3c-2 sur #1080, versions 1 et 2) : la marge de
+    // chaque affaire de la période des statistiques des commerciaux, mise à null pour tous quand la société n'affiche pas la marge.
+    // Le fait générateur est réglé à la fin des travaux le temps du test (aucun n'est réglé dans le jeu de données) ; deux affaires
+    // du commercial COM, ouvertes et clôturées par l'administration (comme le test des montants hors du jeu de données de D1a-3),
+    // sont des affaires du mois de commission de leur clôture. Par défaut, chaque type qui lit la route la lit présente ; sous le
+    // réglage, chaque type, avec chaque droit, doit la lire null, jamais présente ni absente. Aucune valeur n'est écrite ni
+    // comparée. Les types refusés sur la route y ont été rejoués à l'entrée, avec tous les droits. Ce test remplace celui des
+    // montants mis à zéro (MONTANTS_MIS_A_ZERO) : l'ancien calcul, retiré par I-3c-2, comptait la marge zéro sous le réglage.
+    test('montants hors du jeu de données : aucun droit individuel ne rend présente, sous le réglage, la marge des affaires de la période', async () => {
       const id = (famille, nom) => cibleDe(famille, nom).ids.id;
-      const clotures = [];
-      for (const baremeReduit of [false, true]) {
-        const devis = await api(SA, 'POST', '/api/devis', { clientId: id('client', 'client-actif'), objet: `TEST Affaire encaissée de COM${baremeReduit ? ', barème réduit' : ''}`, lignes: [{ designation: 'TEST Ligne de l’affaire encaissée', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 }] }, 201);
-        await api(SA, 'PUT', `/api/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
-        await api(SA, 'POST', `/api/devis/${devis.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
-        const conversion = await api(SA, 'POST', `/api/devis/${devis.id}/convertir`, { cible: 'CHANTIER', responsableId: comptes.CT.id, commercialId: comptes.COM.id, dateDebut: jourSociete(-1) }, 201);
-        const chantierId = conversion.chantier?.id ?? conversion.chantierId ?? conversion.id;
-        assert.ok(chantierId, JSON.stringify(conversion).slice(0, 300));
-        if (baremeReduit) await api(SA, 'PATCH', `/api/chantiers/${chantierId}`, { baremeReduit: true });
-        clotures.push((await api(SA, 'PATCH', `/api/chantiers/${chantierId}/statut`, { statut: 'TERMINE' })).dateFin);
-        await api(SA, 'PATCH', `/api/chantiers/${chantierId}/encaisse`, { encaisse: true });
-      }
-      // Mois de la clôture, et non le mois en cours : la lecture ne dépend pas de l'heure d'exécution.
-      const ref = String(clotures[0]).slice(0, 10);
-      assert.equal(String(clotures[1]).slice(0, 7), ref.slice(0, 7), 'les deux affaires sont clôturées le même mois');
-      const decrireValeur = (valeur, present) => (!present ? ABSENT : valeur === null ? NUL : typeof valeur !== 'number' ? `${typeof valeur}` : valeur === 0 ? 'zéro' : 'non nul');
+      const reglagesInitiaux = await api(SA, 'GET', '/api/plans-commerciaux');
+      assert.equal(reglagesInitiaux.reglages.faitGenerateur, null, 'aucun fait générateur réglé dans le jeu de données');
+      await api(SA, 'PUT', '/api/plans-commerciaux/reglages', { faitGenerateur: 'FIN_TRAVAUX', jourCoupure: null });
       const ecarts = [];
-      for (const entree of MONTANTS_MIS_A_ZERO) {
-        // Types qui lisent la route sans droit (entrees.txt) ; les autres y sont refusés.
-        const lecteurs = TYPES.filter((type) => !casEntree.get(type).some((cas) => cas.route === entree.route));
-        assert.ok(lecteurs.includes('COM') && lecteurs.includes(SA), `lecteurs de ${entree.route} : ${lecteurs.join(', ')}`);
-        const lireLigne = async (type) => {
-          const res = await appeler(appli.adresse, 'GET', entree.route.split(' ')[1], { jeton: comptes[type].jeton, requete: { period: 'month', ref } });
-          assert.equal(res.status, 200, `${type} : ${res.status} ${JSON.stringify(res.body)?.slice(0, 300)}`);
-          const ligne = res.body.commerciaux.find((c) => c.id === comptes.COM.id);
-          assert.ok(ligne, `${type} : ligne du commercial COM`);
-          return entree.champs.map((champ) => `${champ}=${decrireValeur(ligne[champ], champ in ligne)}`).join(', ');
-        };
-        const attendu = (valeur) => entree.champs.map((champ) => `${champ}=${valeur}`).join(', ');
-        for (const type of lecteurs) assert.equal(await lireLigne(type), attendu('non nul'), `${type}, réglages par défaut, sans droit`);
-        const [, cleReglage] = /^([A-Za-z]+)=non$/.exec(entree.reglage);
-        await reglerParametre({ [cleReglage]: false });
-        try {
-          for (const type of lecteurs) {
-            assert.equal(await lireLigne(type), attendu('zéro'), `${type}, ${entree.reglage}, sans droit`);
-            for (const droit of droits) {
-              const lu = await avecDroit(type, droit, async () => ({ resultat: await lireLigne(type), admises: [] }));
-              if (lu !== attendu('zéro')) ecarts.push(`${type} + ${droit.nom}, ${entree.reglage} : ${lu}`);
-            }
-          }
-        } finally {
-          await reglerParametre({ [cleReglage]: true });
+      try {
+        const clotures = [];
+        const chantiers = [];
+        for (const baremeReduit of [false, true]) {
+          const devis = await api(SA, 'POST', '/api/devis', { clientId: id('client', 'client-actif'), objet: `TEST Affaire close de COM${baremeReduit ? ', barème réduit' : ''}`, lignes: [{ designation: 'TEST Ligne de l’affaire close', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 1000, tauxTva: 20 }] }, 201);
+          await api(SA, 'PUT', `/api/devis/${devis.id}/statut`, { statut: 'ENVOYE' });
+          await api(SA, 'POST', `/api/devis/${devis.id}/signature`, { signataire: 'TEST Signataire matrice', confirme: true }, 201);
+          const conversion = await api(SA, 'POST', `/api/devis/${devis.id}/convertir`, { cible: 'CHANTIER', responsableId: comptes.CT.id, commercialId: comptes.COM.id, dateDebut: jourSociete(-1) }, 201);
+          const chantierId = conversion.chantier?.id ?? conversion.chantierId ?? conversion.id;
+          assert.ok(chantierId, JSON.stringify(conversion).slice(0, 300));
+          if (baremeReduit) await api(SA, 'PATCH', `/api/chantiers/${chantierId}`, { baremeReduit: true });
+          clotures.push((await api(SA, 'PATCH', `/api/chantiers/${chantierId}/statut`, { statut: 'TERMINE' })).dateFin);
+          chantiers.push(chantierId);
         }
+        // Mois de la clôture, et non le mois en cours : la lecture ne dépend pas de l'heure d'exécution.
+        const ref = String(clotures[0]).slice(0, 10);
+        assert.equal(String(clotures[1]).slice(0, 7), ref.slice(0, 7), 'les deux affaires sont clôturées le même mois');
+        const decrireValeur = (valeur, present) => (!present ? ABSENT : valeur === null ? NUL : typeof valeur === 'number' ? PRESENT : `${typeof valeur}`);
+        for (const entree of MONTANTS_HORS_JEU) {
+          // Types qui lisent la route sans droit (entrees.txt) ; les autres y sont refusés.
+          const lecteurs = TYPES.filter((type) => !casEntree.get(type).some((cas) => cas.route === entree.route));
+          assert.ok(lecteurs.includes('COM') && lecteurs.includes(SA), `lecteurs de ${entree.route} : ${lecteurs.join(', ')}`);
+          const lireAffaires = async (type) => {
+            const res = await appeler(appli.adresse, 'GET', entree.route.split(' ')[1], { jeton: comptes[type].jeton, requete: { period: 'month', ref } });
+            assert.equal(res.status, 200, `${type} : ${res.status} ${JSON.stringify(res.body)?.slice(0, 300)}`);
+            const ligne = res.body.commerciaux.find((c) => c.id === comptes.COM.id);
+            assert.ok(ligne, `${type} : ligne du commercial COM`);
+            const affaires = ligne.affaires.filter((a) => chantiers.includes(a.chantierId));
+            assert.equal(affaires.length, 2, `${type} : les deux affaires closes du commercial COM`);
+            return affaires.map((a) => entree.champs.map((champ) => `${champ}=${decrireValeur(a[champ], champ in a)}`).join(', ')).join(' ; ');
+          };
+          const attendu = (valeur) => chantiers.map(() => entree.champs.map((champ) => `${champ}=${valeur}`).join(', ')).join(' ; ');
+          for (const type of lecteurs) assert.equal(await lireAffaires(type), attendu(PRESENT), `${type}, réglages par défaut, sans droit`);
+          const [, cleReglage] = /^([A-Za-z]+)=non$/.exec(entree.reglage);
+          await reglerParametre({ [cleReglage]: false });
+          try {
+            for (const type of lecteurs) {
+              assert.equal(await lireAffaires(type), attendu(NUL), `${type}, ${entree.reglage}, sans droit`);
+              for (const droit of droits) {
+                const lu = await avecDroit(type, droit, async () => ({ resultat: await lireAffaires(type), admises: [] }));
+                if (lu !== attendu(NUL)) ecarts.push(`${type} + ${droit.nom}, ${entree.reglage} : ${lu}`);
+              }
+            }
+          } finally {
+            await reglerParametre({ [cleReglage]: true });
+          }
+        }
+      } finally {
+        await api(SA, 'PUT', '/api/plans-commerciaux/reglages', { faitGenerateur: reglagesInitiaux.reglages.faitGenerateur, jourCoupure: reglagesInitiaux.reglages.jourCoupure });
       }
-      assert.deepEqual(ecarts, [], 'montants mis à zéro par le réglage que lit un compte « type + droit »');
+      assert.deepEqual(ecarts, [], 'marge des affaires de la période que lit un compte « type + droit » sous le réglage');
       assert.deepEqual(ecrituresInattendues, [], 'lectures qui ont écrit');
     });
   });

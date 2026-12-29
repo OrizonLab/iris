@@ -241,6 +241,8 @@ const Dashboard = () => {
                 </div>
                 <div className="text-2xl font-black text-emerald-600 mt-0.5">{fmtEuro(commissionCommerciale)}</div>
                 <div className="text-xs text-gray-400" title={bornesCommerciales}>{libelleCommercial}</div>
+                {/* Sans fait générateur réglé, aucune affaire ni commission : l'avertissement du calcul le dit. */}
+                {periodeCommerciale?.avertissements.map((a) => <div key={a} role="alert" className="text-xs text-amber-700 mt-1">{a}</div>)}
               </div>
             </div>
           )}

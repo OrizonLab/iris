@@ -564,9 +564,10 @@ const enveloppesDeFamille = (fichierArbre: ts.SourceFile) => {
 const FAMILLE_PAR_FICHIER: [string, string][] = [
   // Inventaire du cadrage.
   ['pages/ListeChantiers.tsx', 'euro près'],
+  // Sous-lot I-3c-2 : le tableau de bord garde l'euro près (une seule famille par fichier ; ses autres cartes, dont les achats,
+  // sont à l'euro près : choix par défaut de Claude Code, à confirmer, écrit dans le corps de la PR). Mes commerciaux et Résultat
+  // commercial passent au centime en devise (plus bas).
   ['pages/Dashboard.tsx', 'euro près'],
-  ['pages/MesCommerciaux.tsx', 'euro près'],
-  ['pages/ResultatCommercial.tsx', 'euro près'],
   ['components/EditeurBareme.tsx', 'euro près'],
   ['pages/Performances.tsx', 'euro près'],
   ['pages/Statistiques.tsx', 'euro près'],
@@ -719,6 +720,13 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // « Commissions », ne met en forme aucun montant.
   ['components/commissions/MesCommissions.tsx', 'centime en devise'],
   ['lib/commissions.ts', 'centime en devise'],
+  // Sous-lot I-3c-2 (statistiques des commerciaux rebranchées sur le calcul des plans ; cadrage d'I-3c-2, version 2, M2 : « tous
+  // les montants de ces écrans au centime (fmtEuroCentime), comme les écrans des commissions ») : CA, marge et commission de
+  // Mes commerciaux et de Résultat commercial, et le détail « Affaires de la période » (AffairesPeriode.tsx), au centime en
+  // devise. Lecture écartée : l'euro près d'avant le lot (fmtEuro, « 148 € » pour 148,14 €).
+  ['pages/MesCommerciaux.tsx', 'centime en devise'],
+  ['pages/ResultatCommercial.tsx', 'centime en devise'],
+  ['components/AffairesPeriode.tsx', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

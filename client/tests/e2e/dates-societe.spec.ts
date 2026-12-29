@@ -137,14 +137,15 @@ test.describe('navigateur à Gambier, société à Wallis : périodes', () => {
         demande: '**/api/stats/commerciaux?*',
         estDepassee: (url) => url.searchParams.get('ref') === '2026-10-31',
         ouvrir: () => ouvrirSansAttendre(page, '/commerciaux', session.token, session.user),
-        attendu: page.getByText('Novembre 2026', { exact: true }),
-        depasse: page.getByText('Octobre 2026', { exact: true }),
+        // Sous-lot I-3c-2 (cadrage d'I-3c-2, version 1, § 3, choix 1) : la période est un mois de commission, libellé MM-AAAA.
+        attendu: page.getByText('11-2026', { exact: true }),
+        depasse: page.getByText('10-2026', { exact: true }),
       });
       // « Aujourd'hui » revient au mois de la société, et non au mois du jour UTC (octobre).
       await page.getByTitle('Période précédente').click();
-      await expect(page.getByText('Octobre 2026', { exact: true })).toBeVisible();
+      await expect(page.getByText('10-2026', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: "Aujourd'hui" }).click();
-      await expect(page.getByText('Novembre 2026', { exact: true })).toBeVisible();
+      await expect(page.getByText('11-2026', { exact: true })).toBeVisible();
     });
   });
 
@@ -160,13 +161,14 @@ test.describe('navigateur à Gambier, société à Wallis : périodes', () => {
         demande: '**/api/stats/commerciaux?*',
         estDepassee: (url) => url.searchParams.get('ref') === '2026-10-31',
         ouvrir: () => ouvrirSansAttendre(page, '/resultat-commercial', jetonPour(commercial.id), { ...commercial, role: 'COMMERCIAL', permissions: [] }),
-        attendu: page.getByText('Novembre 2026', { exact: true }),
-        depasse: page.getByText('Octobre 2026', { exact: true }),
+        // Sous-lot I-3c-2 : mois de commission, libellé MM-AAAA (cadrage d'I-3c-2, version 1, § 3, choix 1).
+        attendu: page.getByText('11-2026', { exact: true }),
+        depasse: page.getByText('10-2026', { exact: true }),
       });
       await page.getByTitle('Période précédente').click();
-      await expect(page.getByText('Octobre 2026', { exact: true })).toBeVisible();
+      await expect(page.getByText('10-2026', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: "Aujourd'hui" }).click();
-      await expect(page.getByText('Novembre 2026', { exact: true })).toBeVisible();
+      await expect(page.getByText('11-2026', { exact: true })).toBeVisible();
     });
   });
 
@@ -623,7 +625,7 @@ test('une date saisie avant la lecture du fuseau est gardée', async ({ page, re
 });
 
 // Instants affichés par la PR (signature d'un devis, historique des règles comptables, archivage du
-// tableau de bord, début d'un chantier dans « Résultat commercial ») : au jour et à l'heure de la
+// tableau de bord ; depuis I-3c-2, jour du fait générateur d'une affaire dans « Résultat commercial ») : au jour et à l'heure de la
 // société, et non du navigateur ni d'UTC. Les réponses sont réécrites avec des instants fixes.
 test.describe('navigateur à Gambier : instants affichés au fuseau de la société', () => {
   test.use({ timezoneId: 'Pacific/Gambier' });
@@ -709,22 +711,27 @@ test.describe('navigateur à Gambier : instants affichés au fuseau de la socié
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
-  test('début d’un chantier horodaté dans « Résultat commercial »', async ({ page, request, session }) => {
+  // Sous-lot I-3c-2 (cadrage d'I-3c-2, version 2, Q3, M4 et M6) : le tableau « Mes chantiers » de Résultat commercial, qui datait
+  // le début de chaque chantier, est remplacé par « Affaires de la période », qui écrit le jour du fait générateur. Ce jour est
+  // rendu par le serveur en AAAA-MM-JJ, au fuseau de la société (signature du 14-10-2026 à 13:30 UTC : le 15 à Wallis) ; l'écran
+  // l'écrit tel quel en JJ-MM-AAAA. Lecture écartée : jour relu par Date au fuseau du navigateur (Gambier, UTC−9 : 14-10-2026).
+  test('jour du fait générateur d’une affaire dans « Résultat commercial » : celui de la société, écrit en JJ-MM-AAAA, sans décalage du navigateur', async ({ page, request, session }) => {
     const headers = { Authorization: `Bearer ${session.token}` };
     const suffixe = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
     const creation = await request.post(`${api}/users`, { headers, data: { email: `dates.instant.commercial.${suffixe}@iris.test`, name: `Commercial instant ${suffixe}`, role: 'COMMERCIAL' } });
     expect(creation.ok(), await creation.text()).toBeTruthy();
     const commercial = await creation.json() as { id: string; name: string; email: string };
-    const chantierHorodate = { id: 'e2e-horodate', nom: 'Chantier horodaté E2E', client: 'Client E2E', dateDebut: instant, statut: 'EN_COURS', budgetGlobalVendu: 1000, margeCommerciale: 100, commissionEstimee: 0, comptabiliseDansPeriode: false, encaisse: false };
+    const affaireHorodatee = { chantierId: 'e2e-horodate', chantier: 'Chantier horodaté E2E', client: 'Client E2E', baremeReduit: false, faitGenerateur: 'COMMANDE', jourFaitGenerateur: '2026-10-15', chiffreAffaires: 1000, marge: 100 };
     await page.route('**/api/stats/commerciaux?*', async (route) => {
       const reponse = await route.fetch();
       const donnees = await reponse.json() as { commerciaux?: Record<string, unknown>[] };
-      const moi = { caTotal: 0, margeTotal: 0, margeStandard: 0, margeReduite: 0, commissionStandard: 0, commissionReduite: 0, commissionTotal: 0, suiviAdministratif: false, ...(donnees.commerciaux?.[0] ?? {}), chantiers: [chantierHorodate] };
-      await route.fulfill({ response: reponse, json: { ...donnees, commerciaux: [moi] } });
+      const moi = { caTotal: 1000, margeTotal: 100, commissionTotal: 0, ...(donnees.commerciaux?.[0] ?? {}), nbAffaires: 1, affaires: [affaireHorodatee] };
+      await route.fulfill({ response: reponse, json: { ...donnees, margeVisible: true, commerciaux: [moi] } });
     });
     await avecFuseauSociete(request, session.token, 'Pacific/Wallis', async () => {
       await ouvrirSansAttendre(page, '/resultat-commercial', jetonPour(commercial.id), { ...commercial, role: 'COMMERCIAL', permissions: [] });
-      await expect(page.locator('tr', { hasText: 'Chantier horodaté E2E' })).toContainText('15-10-2026');
+      const ligne = page.getByRole('region', { name: 'Affaires de la période' }).locator('tr', { hasText: 'Chantier horodaté E2E' });
+      await expect(ligne.locator('td').first()).toHaveText(/^15-10-2026\s*Commande$/);
     });
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
