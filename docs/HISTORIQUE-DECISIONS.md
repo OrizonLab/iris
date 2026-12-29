@@ -18507,7 +18507,7 @@ Passation précédente : [#1114](https://github.com/OrizonLab/iris/pull/1114) (f
 - [#1120](https://github.com/OrizonLab/iris/pull/1120), **I-3c-2**, statistiques des commerciaux selon les plans : « Mes commerciaux », « Résultat commercial » et les cartes du tableau de bord montrent le CA et la marge des affaires dont le fait générateur tombe dans les mois de commission de la période, et la commission comme la somme des montants dus de ces mois ; ancien calcul (chantiers Terminés et Encaissés) retiré avec `server/src/domaines/commissions/metier.ts`. Fusion `5b3bfb82` (tête `5716fc5`), 29-12-2026 à 04:46 UTC.
   - [Audits](https://github.com/OrizonLab/iris/pull/1120#issuecomment-8174594423) : les trois auditeurs fusionnables sur `5716fc5` après corrections, « CI — synthèse » `success`.
   - [Avis](https://github.com/OrizonLab/iris/pull/1120#issuecomment-8174582458) : **favorable sous réserves** ; R-1120-1 (bannière d'encaissement) levée.
-  - Choix par défaut, à confirmer : 1 à 5 du corps. Suivi : [#1121](https://github.com/OrizonLab/iris/issues/1121) (N8, part `docs/`, traitée par la PR documentaire de cette passation). Traités par ce lot : N2 de [#1115](https://github.com/OrizonLab/iris/issues/1115), N5 de [#1117](https://github.com/OrizonLab/iris/issues/1117).
+  - Choix par défaut, à confirmer : 1 à 5 du corps. Suivi : [#1121](https://github.com/OrizonLab/iris/issues/1121) (N8, parts `docs/` et `README.md`, traitées par la PR documentaire de cette passation). Traités par ce lot : N2 de [#1115](https://github.com/OrizonLab/iris/issues/1115), N5 de [#1117](https://github.com/OrizonLab/iris/issues/1117).
 
 ### Réserves des commissions : levées et ouvertes après #1120
 
