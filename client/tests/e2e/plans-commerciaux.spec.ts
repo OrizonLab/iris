@@ -23,13 +23,32 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // l'expert-comptable du 27-12-2026. Un plan ou une attribution « en vigueur aujourd'hui » figure un élément enregistré avant le
 // lot, qui reste (règle 4 de la méthode) : créé à J1 par l'API, puis ramené à J0 en SQL direct, en mode réplica limité à la
 // transaction (SET LOCAL : aucun réglage global de la base partagée), comme les tests du serveur.
+//
+// Sous-lot I-3d (cadrage d'I-3, version 2, #1080 commentaire 8157037985, § 2 ; consigne de Claude Code du 28-12-2026, commit de code
+// 8fd901ff) : alerte au changement du jour de coupure (réponse de Nelson du 27-12-2026 à Q-I-19, « Mois ajusté, objectifs entiers » :
+// « Le mois va jusqu'à la nouvelle coupure ; une alerte le signale au changement ») et mention d'accord dans les alertes des réglages ;
+// aides de la date d'effet réécrites (réserve A, Q-I-20 « Ceux du premier jour du mois »), une par formulaire ; règles du calcul
+// (fait générateur, mois de commission, base des barèmes, montants bruts, phrase R-1106-2 (d), base figée) dans l'onglet et dans
+// « Mon plan » ; primes dites brutes (M12 du contrôle d'I-1). Commit de code 32be7488 (R-1102-4 (d) de l'avis de l'expert-comptable
+// sur #1102 : « L'alerte au changement doit donner la durée ») : avec un mois arrêté, l'alerte donne le premier mois ouvert, ses
+// dates et sa durée, d'après le dernier arrêté rendu par GET /api/plans-commerciaux. Le premier test pose, sur une base sans arrêté,
+// l'arrêté de 01-2001 par l'API (mois sans affaire, plus ancien que toute donnée des autres fichiers, comme commissions-ecran.spec.ts) ;
+// sur une base qui en a déjà un, il lit le dernier : l'attendu se calcule depuis ce dernier arrêté, quel que soit l'ordre des fichiers.
 
 // Textes de l'écran (client/src/lib/plansCommerciaux.ts, PlansCommerciaux.tsx) et du serveur (server/src/domaines/
 // plansCommerciaux/metier.ts), recopiés : un changement de texte se voit ici.
 const TEXTE_SANS_CALCUL = 'Aucune commission calculée pour l’instant : le calcul selon les plans commerciaux n’est pas encore disponible.';
 const MENTION_ATTRIBUTION = 'Attribuer un plan ne remplace pas l’accord écrit du salarié sur sa rémunération.';
 const MENTION_VERSION = 'Une nouvelle version change la rémunération des commerciaux qui ont ce plan : elle ne remplace pas leur accord écrit.';
-const AIDE_DATE_EFFET = 'Une date au premier jour d’un mois de commission (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) évite de changer les objectifs et les primes d’un mois déjà commencé.';
+// Sous-lot I-3d : une aide par formulaire (version, attribution).
+const AIDE_DATE_EFFET_VERSION = 'Les objectifs et les primes d’un mois de commission sont ceux de la version en vigueur le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : une version datée en cours de mois ne les change qu’à partir du mois suivant. Son barème vaut pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+const AIDE_DATE_EFFET_ATTRIBUTION = 'Les objectifs et les primes d’un mois de commission sont ceux du plan attribué le premier jour de ce mois (le lendemain du jour de coupure, ou le 1er du mois sans jour de coupure) : un plan attribué en cours de mois ne les change qu’à partir du mois suivant. Ses barèmes valent pour les affaires dont le devis est signé (à défaut, le chantier créé) à partir de sa date.';
+// Sous-lot I-3d : alerte au changement du jour de coupure (Q-I-19, R-1102-4 (d)), mention d'accord, phrases du plan écrit (R-1106-2
+// (d) de l'avis sur #1106 ; base figée, avis sur #1102, § 4.1).
+const ALERTE_COUPURE_SANS_ARRETE = 'Aucun mois n’est encore arrêté : tous les mois de commission suivront la nouvelle coupure.';
+const MENTION_REGLAGES = 'Ce changement touche la rémunération de tous les commerciaux : il ne remplace pas leur accord écrit.';
+const TEXTE_COMMISSION_DU_MOIS = 'La commission d’un mois se calcule sur toutes les affaires dont le fait générateur tombe dans ce mois, y compris celles connues après son arrêté, pertes déduites ; celles-ci sont payées au premier mois ouvert par un complément égal à la différence, si elle est positive, entre ce calcul et ce qui a déjà été versé pour ce mois.';
+const TEXTE_BASE_FIGEE = 'La base de chaque affaire est prise au moment de l’arrêté : les avoirs et coûts saisis ensuite ne la changent plus.';
 const ALERTE_GENERALE = 'Ce changement vaut à partir du premier mois ouvert ; une affaire n’est comptée qu’une fois.';
 const ALERTE_NATURE = 'La base des commissions change de nature (CA HT à la commande, marge sinon) : revoyez les plans.';
 const LECTURE_SEULE = 'Seul un super administrateur modifie les plans et leurs réglages.';
@@ -57,11 +76,26 @@ type Version = Contenu & { id: string; dateEffet: string };
 type Plan = { id: string; nom: string; actif: boolean; versions: Version[] };
 type Attribution = { id: string; dateEffet: string; commercial: { id: string; name: string }; plan: { id: string; nom: string } | null };
 // `commercialObligatoireDevis` : réglage du sous-lot I-1c, désactivé pour tous les parcours par la préparation commune (fixtures.ts).
-type Etat = { jour: string; reglages: { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean }; plans: Plan[]; attributions: Attribution[]; commerciaux: { id: string; name: string; actif: boolean }[] };
+// `dernierArrete` : dernier mois arrêté, clé et dernier jour (sous-lot I-3d, commit 32be7488).
+type DernierArrete = { mois: string; dernierJour: string } | null;
+type Etat = { jour: string; reglages: { faitGenerateur: string | null; jourCoupure: number | null; commercialObligatoireDevis: boolean }; dernierArrete: DernierArrete; plans: Plan[]; attributions: Attribution[]; commerciaux: { id: string; name: string; actif: boolean }[] };
 type Compte = { id: string; name: string; email: string };
 
 const decaler = (iso: string, jours: number) => { const [a, m, j] = iso.split('-').map(Number); return new Date(Date.UTC(a, m - 1, j + jours)).toISOString().slice(0, 10); };
 const fr = (iso: string) => iso.split('-').reverse().join('-');
+// Alerte attendue au changement du jour de coupure (Q-I-19, R-1102-4 (d)) : sans arrêté, le texte sans arrêté ; sinon le premier
+// mois ouvert, clé qui suit le dernier arrêté (MM-AAAA), du lendemain du dernier jour arrêté à la coupure saisie (ou à la fin du mois
+// sans coupure), durée bornes comprises. Sur une base neuve, après l'arrêté de 01-2001 posé par le premier test : coupure 20 → « 02-2001,
+// ira du 01-02-2001 au 20-02-2001, soit 20 jours » ; 15 → 15 jours ; vide → « au 28-02-2001, soit 28 jours ».
+function alerteCoupureAttendue(dernier: DernierArrete, coupure: number | null): string {
+  if (!dernier) return ALERTE_COUPURE_SANS_ARRETE;
+  const [a, m] = dernier.mois.split('-').map(Number);
+  const cle = m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`;
+  const du = decaler(dernier.dernierJour, 1);
+  const au = `${cle}-${String(coupure ?? new Date(Date.UTC(Number(cle.slice(0, 4)), Number(cle.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+  const jours = Math.round((Date.parse(`${au}T00:00:00Z`) - Date.parse(`${du}T00:00:00Z`)) / 86_400_000) + 1;
+  return `Avec ce réglage, le premier mois ouvert, ${fr(cle)}, ira du ${fr(du)} au ${fr(au)}, soit ${jours} jour${jours > 1 ? 's' : ''} ; ses objectifs restent entiers. Les mois arrêtés, et ceux qui précèdent le premier arrêté, gardent leurs dates.`;
+}
 
 function clientApi(request: APIRequestContext, token: string) {
   return async <T>(methode: 'get' | 'post' | 'put' | 'patch' | 'delete', chemin: string, data?: object): Promise<T> => {
@@ -120,6 +154,15 @@ const carte = (page: Page, titre: string) => page.getByRole('heading', { name: t
 const carteAttributions = (page: Page) => carte(page, 'Attributions');
 const ligneCommercial = (page: Page, nom: string) => carteAttributions(page).locator('tbody tr').filter({ hasText: nom });
 const bareme = (formulaire: Locator, titre: string) => formulaire.locator('div.p-4.rounded.border').filter({ hasText: titre });
+// Règles du calcul (ReglesCalculCommissions, sous-lot I-3d) : section titrée, valeurs en <dt>/<dd>, puis les deux phrases du plan écrit.
+async function verifierRegles(regles: Locator, attendu: { faitGenerateur: string; mois: string; base: string }) {
+  await expect(regles).toBeVisible();
+  await expect(valeur(regles, 'Fait générateur')).toHaveText(exactement(attendu.faitGenerateur));
+  await expect(valeur(regles, 'Mois de commission')).toHaveText(exactement(attendu.mois));
+  await expect(valeur(regles, 'Base et plafonds des barèmes')).toHaveText(exactement(attendu.base));
+  await expect(valeur(regles, 'Commissions et primes')).toHaveText(exactement('montants bruts'));
+  await expect(regles.locator('li')).toHaveText([exactement(TEXTE_COMMISSION_DU_MOIS), exactement(TEXTE_BASE_FIGEE)]);
+}
 
 test.describe('Plans commerciaux (lot (i), I-1b)', () => {
   let reglagesInitiaux: Etat['reglages'] | null = null;
@@ -134,7 +177,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
   // des types ADMIN et SUPERADMIN), ouvert pour le test : le serveur lui refuse ce qui touche à sa propre rémunération (choix 8 de
   // #1081 et R1 de son audit de cohérence), et l'écran ne le propose pas (cadrage v1, point 4 ; v2, B1 : son plan est signalé
   // « vous »). Un autre super administrateur (l'accès de secours) lui attribue un plan, par l'API.
-  test('super administrateur : réglages et alertes de la règle 2, plan créé au format français, nouvelle version avec sa mention, copie préremplie, version à venir supprimée (jamais la première), renommage, désactivation, attribution datée avec la mention de la règle 14, refus du serveur affichés tels quels, son propre compte « aussi commercial » non proposé, journal en français', async ({ request, session, connexion }) => {
+  test('super administrateur : réglages et alertes de la règle 2 et du jour de coupure avec la mention d’accord une seule fois, règles du calcul à reprendre dans le plan écrit selon les réglages enregistrés, plan créé au format français, primes brutes, aides de la date d’effet de la version et de l’attribution, nouvelle version avec sa mention, copie préremplie, version à venir supprimée (jamais la première), renommage, désactivation, attribution datée avec la mention de la règle 14, refus du serveur affichés tels quels, son propre compte « aussi commercial » non proposé, journal en français', async ({ request, session, connexion }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const secours = clientApi(request, session.token);
@@ -142,6 +185,15 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const etatInitial = await secours<Etat>('get', '/plans-commerciaux');
     reglagesInitiaux = etatInitial.reglages;
     const j0 = etatInitial.jour;
+    // Au moins un mois arrêté (voir l'en-tête) : sur une base sans arrêté, 01-2001, à la commande, mois civil (fait générateur exigé
+    // par l'arrêté, retiré juste après) ; le dernier arrêté donne l'alerte au changement du jour de coupure (commit 32be7488).
+    let dernierArrete = etatInitial.dernierArrete;
+    if (!dernierArrete) {
+      await secours('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: null });
+      await secours('post', '/commissions/arretes', { mois: '2001-01' });
+      dernierArrete = (await secours<Etat>('get', '/plans-commerciaux')).dernierArrete;
+      expect(dernierArrete, 'arrêté de 01-2001 rendu par GET /api/plans-commerciaux').toEqual({ mois: '2001-01', dernierJour: '2001-01-31' });
+    }
     // Premier réglage : le fait générateur part vide (installation), pour voir qu'aucune alerte ne s'affiche.
     await secours('put', '/plans-commerciaux/reglages', { faitGenerateur: null, jourCoupure: null });
     const { libelleBaremeReduit } = await secours<{ libelleBaremeReduit: string }>('get', '/parametres/remuneration');
@@ -172,8 +224,11 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(fait).toHaveValue('');
     await expect(fait.locator('option')).toHaveText(['Non réglé', 'Commande', 'Fin des travaux', 'Paiement complet']);
     await fait.selectOption({ label: 'Commande' });
+    await expect(alertes, 'premier réglage du fait générateur : aucune alerte').toHaveCount(0);
+    // Sous-lot I-3d (Q-I-19) : jour de coupure vide → 20, c'est un changement des bornes des mois : l'alerte, avec les dates et la durée
+    // du premier mois ouvert selon la coupure saisie (R-1102-4 (d)), puis la mention d'accord, une fois chacune.
     await coupure.fill('20');
-    await expect(alertes, 'premier réglage : aucune alerte').toHaveCount(0);
+    await expect(alertes).toHaveText([exactement(alerteCoupureAttendue(dernierArrete, 20)), exactement(MENTION_REGLAGES)]);
     let envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux/reglages' && r.method() === 'PUT');
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
     // Sous-lot I-1c : le formulaire envoie aussi la case « Commercial obligatoire pour signer un devis », telle que lue (décochée :
@@ -181,10 +236,17 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     expect((await envoi).postDataJSON()).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: '20', commercialObligatoireDevis: false });
     await expect(reglages.getByText('Réglages enregistrés.', { exact: true })).toBeVisible();
     expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20, commercialObligatoireDevis: false });
+    await expect(alertes, 'enregistré : plus d’alerte').toHaveCount(0);
+    // Règles du calcul selon les réglages enregistrés (I-3d) : base au CA HT à la commande (Q-I-5).
+    const regles = reglages.getByRole('region', { name: 'À reprendre dans le plan écrit', exact: true });
+    await expect(regles.getByRole('heading', { name: 'À reprendre dans le plan écrit', exact: true })).toBeVisible();
+    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'CA HT du mois' });
     await fait.selectOption({ label: 'Fin des travaux' });
-    await expect(alertes).toHaveText([exactement(ALERTE_GENERALE), exactement(ALERTE_NATURE)]);
-    // Jour de coupure hors bornes : refusé par le serveur, son message affiché tel quel, rien n'est écrit.
+    await expect(alertes).toHaveText([exactement(ALERTE_GENERALE), exactement(ALERTE_NATURE), exactement(MENTION_REGLAGES)]);
+    // Jour de coupure hors bornes : aucune alerte de coupure (le serveur la refusera), puis refusé par le serveur, son message affiché
+    // tel quel, rien n'est écrit.
     await coupure.fill('29');
+    await expect(alertes, 'saisie invalide : pas d’alerte de coupure').toHaveText([exactement(ALERTE_GENERALE), exactement(ALERTE_NATURE), exactement(MENTION_REGLAGES)]);
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
     await expect(reglages.getByRole('alert')).toHaveText(exactement(REFUS_JOUR_COUPURE));
     expect((await secours<Etat>('get', '/plans-commerciaux')).reglages, 'refus : rien d’écrit').toEqual({ faitGenerateur: 'COMMANDE', jourCoupure: 20, commercialObligatoireDevis: false });
@@ -192,11 +254,24 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await reglages.getByRole('button', { name: 'Enregistrer les réglages' }).click();
     await expect(reglages.getByText('Réglages enregistrés.', { exact: true })).toBeVisible();
     expect((await secours<Etat>('get', '/plans-commerciaux')).reglages).toEqual({ faitGenerateur: 'FIN_TRAVAUX', jourCoupure: 20, commercialObligatoireDevis: false });
-    // Entre deux faits générateurs de la marge : l'alerte générale seule ; revenu à la valeur enregistrée : aucune.
+    // Entre deux faits générateurs de la marge : l'alerte générale seule, puis la mention ; revenu à la valeur enregistrée : aucune.
     await fait.selectOption({ label: 'Paiement complet' });
-    await expect(alertes).toHaveText([exactement(ALERTE_GENERALE)]);
+    await expect(alertes).toHaveText([exactement(ALERTE_GENERALE), exactement(MENTION_REGLAGES)]);
     await fait.selectOption({ label: 'Fin des travaux' });
     await expect(alertes).toHaveCount(0);
+    // Sous-lot I-3d (Q-I-19) : changement du jour de coupure enregistré (20 → 15, puis 20 → vide) : l'alerte, selon la coupure saisie
+    // (15 jours, puis la fin du mois, sur une base neuve), et la mention d'accord, une fois chacune ; revenu à la valeur enregistrée :
+    // plus rien. Les règles du calcul restent celles des réglages enregistrés
+    // (fin des travaux, coupure au 20 : base à la marge), et non de la saisie.
+    await coupure.fill('15');
+    await expect(alertes).toHaveText([exactement(alerteCoupureAttendue(dernierArrete, 15)), exactement(MENTION_REGLAGES)]);
+    await verifierRegles(regles, { faitGenerateur: 'Fin des travaux', mois: 'du lendemain du 20 du mois précédent au 20 du mois', base: 'marge du mois' });
+    await coupure.fill('20');
+    await expect(alertes, 'revenu à la valeur enregistrée').toHaveCount(0);
+    await coupure.fill('');
+    await expect(alertes).toHaveText([exactement(alerteCoupureAttendue(dernierArrete, null)), exactement(MENTION_REGLAGES)]);
+    await coupure.fill('20');
+    await expect(alertes, 'revenu à la valeur enregistrée').toHaveCount(0);
 
     // 2. Création d'un plan avec sa première version (cadrage v1, point 3 ; barèmes saisis avec EditeurBareme). Formulaire sans
     // mention de la règle 14 (elle accompagne la nouvelle version et l'attribution), avec l'aide de la date (M8, réserve A au
@@ -205,7 +280,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await page.getByRole('button', { name: 'Nouveau plan', exact: true }).click();
     let formulaire = page.getByRole('form', { name: 'Nouveau plan' });
     await expect(formulaire.getByRole('note')).toHaveCount(0);
-    await expect(formulaire.getByText(AIDE_DATE_EFFET, { exact: true })).toBeVisible();
+    await expect(formulaire.getByText(AIDE_DATE_EFFET_VERSION, { exact: true })).toBeVisible();
     await expect(formulaire.getByLabel('En vigueur à partir du (JJ-MM-AAAA)')).toHaveValue(fr(decaler(j0, 1)));
     await formulaire.getByLabel('Nom du plan', { exact: true }).fill(atlantique);
     const standard = bareme(formulaire, 'Barème standard');
@@ -217,7 +292,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     const reduit = bareme(formulaire, libelleReduit);
     await reduit.getByRole('button', { name: 'Ajouter une tranche' }).click();
     await reduit.getByLabel('Taux de la tranche 1').fill('3,5');
-    for (const [libelle, saisie] of [['Objectif de CA mensuel (€)', '12345,50'], ['Prime si objectif CA atteint (€)', '250'], ['Objectif de marge mensuel (€)', '4000'], ['Prime si objectif marge atteint (€)', '150,75'], ['Prime de suivi administratif (€)', '80']]) {
+    for (const [libelle, saisie] of [['Objectif de CA mensuel (€)', '12345,50'], ['Prime brute si objectif CA atteint (€)', '250'], ['Objectif de marge mensuel (€)', '4000'], ['Prime brute si objectif marge atteint (€)', '150,75'], ['Prime brute de suivi administratif (€)', '80']]) {
       await formulaire.getByLabel(libelle, { exact: true }).fill(saisie);
     }
     envoi = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/plans-commerciaux' && r.method() === 'POST');
@@ -248,10 +323,10 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     expect.soft(await valeur(ligne, 'Barème standard').textContent(), 'barème lu comme l’exemple du cadrage (point 8)').toBe(`jusqu’à 10${F}000,00 € : 5 % ; au-delà : 8 %`);
     await expect(valeur(ligne, libelleReduit)).toHaveText(exactement('sans plafond : 3,5 %'));
     await expect(valeur(ligne, 'Objectif de CA mensuel')).toHaveText(exactement(`12${F}345,50 €`));
-    await expect(valeur(ligne, 'Prime si objectif CA atteint')).toHaveText(exactement('250,00 €'));
+    await expect(valeur(ligne, 'Prime brute si objectif CA atteint')).toHaveText(exactement('250,00 €'));
     await expect(valeur(ligne, 'Objectif de marge mensuel')).toHaveText(exactement(`4${F}000,00 €`));
-    await expect(valeur(ligne, 'Prime si objectif marge atteint')).toHaveText(exactement('150,75 €'));
-    await expect(valeur(ligne, 'Prime de suivi administratif')).toHaveText(exactement('80,00 €'));
+    await expect(valeur(ligne, 'Prime brute si objectif marge atteint')).toHaveText(exactement('150,75 €'));
+    await expect(valeur(ligne, 'Prime brute de suivi administratif')).toHaveText(exactement('80,00 €'));
     // Première version, en vigueur : jamais supprimable.
     await expect(ligne.getByRole('button', { name: 'Supprimer cette version' })).toHaveCount(0);
 
@@ -259,7 +334,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await section.getByRole('button', { name: 'Nouvelle version', exact: true }).click();
     formulaire = page.getByRole('form', { name: `Nouvelle version du plan « ${atlantique} »` });
     await expect(formulaire.getByRole('note')).toHaveText(exactement(MENTION_VERSION));
-    await expect(formulaire.getByText(AIDE_DATE_EFFET, { exact: true })).toBeVisible();
+    await expect(formulaire.getByText(AIDE_DATE_EFFET_VERSION, { exact: true })).toBeVisible();
     await expect(formulaire.getByLabel('Nom du plan', { exact: true })).toHaveCount(0);
     const standardVersion = bareme(formulaire, 'Barème standard');
     await expect(standardVersion.getByLabel('Plafond de la tranche 1')).toHaveValue('10000');
@@ -312,7 +387,7 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(bareme(formulaire, 'Barème standard').getByLabel('Taux de la tranche 2')).toHaveValue('8');
     await expect(bareme(formulaire, libelleReduit).getByLabel('Taux de la tranche 1')).toHaveValue('3,5');
     await expect(formulaire.getByLabel('Objectif de CA mensuel (€)', { exact: true })).toHaveValue('12345,5');
-    await expect(formulaire.getByLabel('Prime si objectif marge atteint (€)', { exact: true })).toHaveValue('150,75');
+    await expect(formulaire.getByLabel('Prime brute si objectif marge atteint (€)', { exact: true })).toHaveValue('150,75');
     const copie = `TEST Plan Copie ${s}`;
     await formulaire.getByLabel('Nom du plan', { exact: true }).fill(copie);
     const requetes: string[] = [];
@@ -373,7 +448,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(maLigne.getByRole('button')).toHaveCount(0);
     const attribuer = page.getByRole('form', { name: 'Attribuer un plan' });
     await expect(attribuer.getByRole('note')).toHaveText(exactement(MENTION_ATTRIBUTION));
-    await expect(attribuer.getByText(AIDE_DATE_EFFET, { exact: true })).toBeVisible();
+    await expect(attribuer.getByText(AIDE_DATE_EFFET_ATTRIBUTION, { exact: true })).toBeVisible();
+    await expect(attribuer.getByText(AIDE_DATE_EFFET_VERSION, { exact: true }), 'l’aide de la version n’est pas celle de l’attribution').toHaveCount(0);
     await expect(attribuer.getByText(PROPRE_PLAN, { exact: true })).toBeVisible();
     const choixCommercial = attribuer.getByLabel('Commercial', { exact: true });
     await expect(choixCommercial.locator('option', { hasText: commercial.name })).toHaveCount(1);
@@ -493,6 +569,9 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await expect(reglages.getByLabel('Jour de coupure (1 à 28 ; vide : mois civil)', { exact: true })).toHaveValue('15');
       await expect(reglages.getByLabel('Jour de coupure (1 à 28 ; vide : mois civil)', { exact: true })).toBeDisabled();
       await expect(reglages.getByText(LECTURE_SEULE, { exact: true })).toBeVisible();
+      await expect(reglages.getByRole('note'), 'aucune alerte en lecture').toHaveCount(0);
+      // Règles du calcul (I-3d) lues aussi par l'administrateur et le directeur : paiement complet, coupure au 15, base à la marge.
+      await verifierRegles(reglages.getByRole('region', { name: 'À reprendre dans le plan écrit', exact: true }), { faitGenerateur: 'Paiement complet', mois: 'du lendemain du 15 du mois précédent au 15 du mois', base: 'marge du mois' });
       // Plan, versions et contenu lisibles : J30 à venir puis J0 en vigueur, dates en JJ-MM-AAAA, montants au centime.
       const section = sectionPlan(page, nom);
       await expect(section.locator('li > div > span.font-medium')).toHaveText([`À partir du ${fr(decaler(j0, 30))}`, `À partir du ${fr(j0)}`]);
@@ -501,8 +580,8 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await expect(enVigueur.getByText('En vigueur', { exact: true })).toBeVisible();
       await expect(valeur(enVigueur, 'Barème standard')).toHaveText(exactement(`jusqu’à 5${F}000,00 € : 4 % ; de 5${F}000,00 € à 15${F}000,00 € : 6,5 %`));
       await expect(valeur(enVigueur, 'Objectif de CA mensuel')).toHaveText(exactement(`20${F}000,00 €`));
-      await expect(valeur(enVigueur, 'Prime si objectif CA atteint')).toHaveText(exactement('300,50 €'));
-      await expect(valeur(enVigueur, 'Prime si objectif marge atteint')).toHaveText(exactement('0,00 €'));
+      await expect(valeur(enVigueur, 'Prime brute si objectif CA atteint')).toHaveText(exactement('300,50 €'));
+      await expect(valeur(enVigueur, 'Prime brute si objectif marge atteint')).toHaveText(exactement('0,00 €'));
       // Attributions lues : plan en vigueur et changements à venir datés.
       const ligne = ligneCommercial(page, commercial.name);
       await expect(ligne.locator('td').nth(1)).toHaveText(`${nom} depuis le ${fr(j0)}`);
@@ -533,12 +612,18 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
   //  - commercial : Nord à partir de J0, Sud à partir de J30, « Sans plan » à partir de J70.
   // Un second commercial, sans attribution, lit qu'aucun plan ne lui est attribué. Texte transitoire (point 7 ; v2, B2) : le texte
   // commun, jamais « Aucun plan commercial attribué ».
-  test('commercial : Résultat commercial montre son plan en vigueur, sa version et ses changements à venir (versions et attributions datées en JJ-MM-AAAA, montants au format français), sans les versions qui ne vaudront pas pour lui ; un commercial sans plan le lit', async ({ request, session, connexion }) => {
+  // Sous-lot I-3d (M12 du contrôle d'I-1 : fait générateur et coupure dans « Mon plan ») : en fin de carte, « Règles du calcul »,
+  // réglages de la société posés au départ par l'API (commande, coupure au 1er : base au CA HT), rétablis à la fin ; les mêmes pour le
+  // commercial sans plan.
+  test('commercial : Résultat commercial montre son plan en vigueur, sa version et ses changements à venir (versions et attributions datées en JJ-MM-AAAA, montants au format français), sans les versions qui ne vaudront pas pour lui, puis les règles du calcul selon les réglages de la société ; un commercial sans plan le lit', async ({ request, session, connexion }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const secours = clientApi(request, session.token);
     const s = `${Date.now()}-${randomInt(1_000_000)}`;
-    const j0 = (await secours<Etat>('get', '/plans-commerciaux')).jour;
+    const etat = await secours<Etat>('get', '/plans-commerciaux');
+    reglagesInitiaux = etat.reglages;
+    const j0 = etat.jour;
+    await secours('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: 1 });
     const nord = `TEST Plan Nord ${s}`;
     const sud = `TEST Plan Sud ${s}`;
     const reduit = [{ plafond: null, taux: 1.5 }];
@@ -569,13 +654,14 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(valeur(enVigueur, 'Barème standard')).toHaveText(exactement(`jusqu’à 8${F}000,00 € : 4,25 % ; de 8${F}000,00 € à 16${F}000,00 € : 6 %`));
     await expect(valeur(enVigueur, 'Barème réduit')).toHaveText(exactement('sans plafond : 1,5 %'));
     await expect(valeur(enVigueur, 'Objectif de CA mensuel')).toHaveText(exactement(`18${F}500,50 €`));
-    await expect(valeur(enVigueur, 'Prime si objectif CA atteint')).toHaveText(exactement('400,00 €'));
+    await expect(valeur(enVigueur, 'Prime brute si objectif CA atteint')).toHaveText(exactement('400,00 €'));
     await expect(valeur(enVigueur, 'Objectif de marge mensuel')).toHaveText(exactement(`7${F}000,00 €`));
-    await expect(valeur(enVigueur, 'Prime si objectif marge atteint')).toHaveText(exactement('120,00 €'));
-    await expect(valeur(enVigueur, 'Prime de suivi administratif')).toHaveText(exactement('60,00 €'));
+    await expect(valeur(enVigueur, 'Prime brute si objectif marge atteint')).toHaveText(exactement('120,00 €'));
+    await expect(valeur(enVigueur, 'Prime brute de suivi administratif')).toHaveText(exactement('60,00 €'));
     // Changements à venir : les deux attributions (nom et date seulement, Sud étant déjà en vigueur à J30 par sa V1), puis les
     // versions qui vaudront pour lui (Nord V2 à J10, Sud V2 à J50) ; ni Nord V3 (J40), ni Sud V3 (J80), ni Sud V1.
-    const aVenir = monPlan.locator('ul > li');
+    // Liste des changements à venir, et non celle des phrases des règles du calcul, plus bas dans la carte (I-3d).
+    const aVenir = monPlan.getByRole('heading', { name: 'Changements à venir', exact: true }).locator('xpath=following-sibling::ul[1]/li');
     await expect(aVenir).toHaveCount(4);
     await expect(aVenir.nth(0)).toHaveText(`À partir du ${fr(decaler(j0, 30))} : plan ${sud}.`);
     await expect(aVenir.nth(1)).toHaveText(`À partir du ${fr(decaler(j0, 70))} : sans plan.`);
@@ -585,20 +671,26 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
     await expect(aVenir.nth(3).locator('p')).toHaveText(`Nouvelle version du plan ${sud} à partir du ${fr(decaler(j0, 50))} :`);
     await expect(valeur(aVenir.nth(3), 'Barème standard')).toHaveText(exactement(`jusqu’à 30${F}000,00 € : 3 %`));
     await expect(valeur(aVenir.nth(3), 'Objectif de CA mensuel')).toHaveText(exactement(`32${F}000,75 €`));
-    await expect(valeur(aVenir.nth(3), 'Prime de suivi administratif')).toHaveText(exactement('75,50 €'));
+    await expect(valeur(aVenir.nth(3), 'Prime brute de suivi administratif')).toHaveText(exactement('75,50 €'));
     for (const cache of [fr(decaler(j0, 40)), fr(decaler(j0, 80)), 'sans plafond : 11 %', 'sans plafond : 33 %', 'sans plafond : 22 %']) await expect(monPlan.getByText(cache), cache).toHaveCount(0);
     // Texte transitoire de la page : depuis I-3c-1, la note de l'ancien calcul (C1 du contrôle de cohérence de #1116) et plus le texte
     // commun ; jamais « aucun plan commercial attribué ».
     await expect(page.getByRole('note').filter({ hasText: 'Vos commissions selon votre plan commercial sont dans « Mes commissions », plus haut.' })).toBeVisible();
     await expect(page.getByText(TEXTE_SANS_CALCUL)).toHaveCount(0);
     await expect(page.getByText(/aucun plan commercial attribué/i)).toHaveCount(0);
+    // Règles du calcul (I-3d), en fin de carte : réglages de la société lus par GET /api/plans-commerciaux/mon-plan.
+    const regles = monPlan.getByRole('region', { name: 'Règles du calcul', exact: true });
+    await expect(regles.getByRole('heading', { name: 'Règles du calcul', exact: true })).toBeVisible();
+    await expect(regles.getByText('Réglages de la société, communs à tous les commerciaux.', { exact: true })).toBeVisible();
+    await verifierRegles(regles, { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois' });
 
-    // Commercial sans attribution : aucun plan aujourd'hui, aucun changement à venir.
+    // Commercial sans attribution : aucun plan aujourd'hui, aucun changement à venir ; les mêmes règles du calcul.
     const autre = await connexion(sansPlan);
     await autre.goto('/resultat-commercial', { waitUntil: 'networkidle' });
     const sonPlan = autre.getByRole('region', { name: 'Mon plan commercial' });
     await expect(sonPlan.getByText('Aucun plan commercial ne vous est attribué aujourd’hui.', { exact: true })).toBeVisible();
     await expect(sonPlan.getByText('Changements à venir', { exact: true })).toHaveCount(0);
+    await verifierRegles(sonPlan.getByRole('region', { name: 'Règles du calcul', exact: true }), { faitGenerateur: 'Commande', mois: 'du lendemain du 1er du mois précédent au 1er du mois', base: 'CA HT du mois' });
   });
 
   // Cadrage v1, point 6 ; v2, M6 : dans Marges & Commissions, l'éditeur des barèmes, objectifs et primes généraux est retiré,
@@ -625,6 +717,9 @@ test.describe('Plans commerciaux (lot (i), I-1b)', () => {
       await page.getByRole('button', { name: 'Marges & Commissions', exact: true }).click();
       const remuneration = carte(page, 'Rémunération commerciale');
       await expect(remuneration).toContainText(/Les barèmes, objectifs et primes se règlent par plan commercial, dans l.onglet « Plans commerciaux »/);
+      // Sous-lot I-3d (M8 du cadrage d'I-2) : retrait des règles générales annoncé ; plus « leur retrait suivra le calcul des commissions ».
+      await expect(remuneration).toContainText('Les anciennes règles générales restent enregistrées, sans effet sur aucun montant ; elles seront retirées.');
+      await expect(remuneration.getByText(/leur retrait suivra/)).toHaveCount(0);
       for (const absent of ['Barème standard', 'Ajouter une tranche', 'Objectif de CA mensuel (€)', 'Prime de suivi administratif (€)', 'Enregistrer les règles']) {
         await expect(remuneration.getByText(absent, { exact: true }), absent).toHaveCount(0);
       }
