@@ -1,6 +1,7 @@
 // Sous-lot I-4b-2a : arrêté des commissions sur contrats récurrents et contrat tardif (cadrage d'I-4, version 2, #1080,
 // commentaire 8185095911, règles 11 et 12 ; avis de l'expert-comptable sur le cadrage, commentaire 8185077143, R-I4-3 et
-// textes T23, T24 et T26 du § 5 ; texte de refus N-1136-3 de l'avis sur #1136, à la place de T27 b).
+// textes T23, T24 et T26 du § 5). Depuis I-4b-2b, contrat recréé désigné (réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau
+// désigne l'ancien » ; T27 a) : la garde provisoire (texte N-1136-3) est retirée.
 //
 // Règles appliquées :
 //  - règle 11 (R-I4-3, M5) : l'arrêté fige, sur le relevé de chaque commercial, ses contrats comptés (base et détail, version,
@@ -11,9 +12,10 @@
 //    après l'arrêté (loyer ou signature saisis) : compté entier au premier mois ouvert, avec son mois d'origine, selon la version
 //    du jour de signature, puis figé à l'arrêté suivant (source TARDIF) ; corriger la date de signature d'un contrat figé ne crée
 //    aucun second compte ;
-//  - R-I4-4 (réponse de Nelson du 30-12-2026, « Le nouveau désigne l'ancien », livrée en I-4b-2b) : garde provisoire du code
-//    (choix par défaut, à confirmer) : l'arrêté refuse (409, texte N-1136-3) un mois qui compte un contrat tardif quand un
-//    contrat annulé du même client, signé le même jour, a déjà été compté ;
+//  - R-I4-4 (réponse de Nelson du 30-12-2026, « Le nouveau désigne l'ancien », sous-lot I-4b-2b) : plus de refus de l'arrêté ; le
+//    relevé du mois ouvert alerte sur le contrat peut-être recréé ; le contrat recréé désigne le contrat annulé déjà compté et ne
+//    reçoit que la différence (ici nulle), figée à 0 € à l'arrêté (le détail complet est éprouvé par
+//    commissions-contrats-remplacement.test.mjs) ;
 //  - lecture d'un mois arrêté (administration et « Mes commissions ») : contrats et contrats sans montant figés, total des
 //    contrats ; montant calculé = montant dû − régularisations − compléments − contrats.
 //
@@ -33,13 +35,9 @@ import { randomUUID } from 'node:crypto';
 import test, { before, describe } from 'node:test';
 import { banc } from './aides/facture-echeance.mjs';
 
-const TITRE = 'Sous-lot I-4b-2a : arrêté des commissions sur contrats (lignes figées, contrat tardif au premier mois ouvert, garde du contrat recréé, relevé figé, Mes commissions, déclencheurs)';
+const TITRE = 'Sous-lot I-4b-2a : arrêté des commissions sur contrats (lignes figées, contrat tardif au premier mois ouvert, contrat recréé désigné sans refus de l’arrêté, relevé figé, Mes commissions, déclencheurs)';
 
-// Messages exacts (commissions/arreteRoutes.ts : texte de la garde provisoire proposé par l'avis de l'expert-comptable sur #1136,
-// N-1136-3, à la place de T27 b, mot pour mot ; déclencheurs des arrêtés).
-const REFUS = {
-  contratRemplace: (mmaaaa) => `Un contrat annulé du même client, signé le même jour, a déjà été compté au mois ${mmaaaa} : s’il s’agit du même contrat, sa commission serait versée deux fois. L’arrêté reste refusé tant que le nouveau contrat ne peut pas désigner celui qu’il remplace.`,
-};
+// Messages exacts (déclencheurs des arrêtés).
 const MESSAGE_FIGE = { modification: 'Un arrêté des commissions ne se modifie pas.', suppression: 'Un arrêté des commissions ne se supprime pas.' };
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -248,7 +246,8 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------------
-    // 3. Contrats tardifs au premier mois ouvert (02-2024), garde du contrat recréé (N-1136-3), arrêté qui les fige (TARDIF).
+    // 3. Contrats tardifs au premier mois ouvert (02-2024), contrat recréé (alerte, désignation, différence nulle ; I-4b-2b), arrêté
+    //    qui les fige (TARDIF).
     // ------------------------------------------------------------------------------------------------------------------------
     // Créés après l'arrêté de 01-2024, signés dans un mois arrêté ou réputé arrêté (version V1, 1 % et 150 %) :
     //  - C7 signé le 15-12-2023 (réputé arrêté, avant le premier arrêté) : 50,00 × 12 = 600,00 → 6,00, mois d'origine 12-2023 ;
@@ -259,13 +258,19 @@ if (!process.env.TEST_DATABASE_URL) {
     //  - C4, loyer saisi après l'arrêté (motif levé) : 144,75 (V2 donnerait 96,50) ; il figure déjà, sans montant, au relevé de
     //    01-2024 ;
     //  - C11 créé sans signature, puis signé au 28-01-2024 : 80,00 × 12 = 960,00 → 9,60 ;
-    //  - C8 signé le 08-01-2024, même client et même jour que C0, compté puis annulé : 100,00 × 12 → 12,00, garde (N-1136-3) ;
+    //  - C8 signé le 08-01-2024, même client et même jour que C0, recréé après l'annulation de C0 (compté 12,00 en 01-2024) :
+    //    100,00 × 12 → 12,00 avant désignation ;
     // et C12, signé le 05-02-2024 dans le mois (V2, 2 %) : 60,00 × 12 = 720,00 → 14,40 (V1 donnerait 7,20). C3 (sans montant, déjà
-    // figé) n'est pas relisté. Total avec C8 : 232,35 ; arrêté refusé ; C8 annulé : 220,35, arrêté, lignes TARDIF figées.
+    // figé) n'est pas relisté. Total avant désignation : 232,35 ; chaque contrat compté de K1 porte l'alerte du contrat peut-être
+    // recréé (C0 : annulé, même client, compté pour K1, remplacé par aucun) ; C8 désigne C0 : 12,00 − 12,00 = 0,00, total 220,35,
+    // plus d'alerte ; arrêté accepté (la garde N-1136-3 l'aurait refusé : C8 est un contrat tardif signé le même jour que C0, annulé
+    // et compté) ; C8 figé à 0,00 € (contratCompteId), son détail garde la différence ; lignes TARDIF figées.
     // Écarte : contrat tardif ignoré, compté sans mois d'origine, ou selon la version du mois ouvert ; contrat sans montant déjà
-    // figé relisté (C3) ; nouveau sans montant (C6) non listé ; motif levé après l'arrêté jamais compté (C4) ; garde absente, ou
-    // déclenchée par un contrat non annulé (C9) ou jamais compté (C10) ; refus qui écrirait ; lignes figées en source MOIS.
-    test('contrats tardifs au premier mois ouvert : comptés entiers avec leur mois d’origine (12-2023 réputé arrêté, 01-2024), selon la version du jour de signature, motif levé après l’arrêté compté, sans montant listé une fois ; contrat recréé après l’annulation d’un contrat compté : arrêté refusé (texte N-1136-3, rien d’écrit) ; puis figés en source TARDIF', async () => {
+    // figé relisté (C3) ; nouveau sans montant (C6) non listé ; motif levé après l'arrêté jamais compté (C4) ; alerte absente, ou
+    // portée par un contrat sans montant ; alerte gardée après la désignation ; C8 compté entier après la désignation (232,35) ;
+    // garde N-1136-3 encore en place (409) ; C8 non figé (ligne à 0 € absente : il serait recompté au mois suivant) ; relevé figé
+    // sans le détail du remplacement ; lignes figées en source MOIS.
+    test('contrats tardifs au premier mois ouvert : comptés entiers avec leur mois d’origine (12-2023 réputé arrêté, 01-2024), selon la version du jour de signature, motif levé après l’arrêté compté, sans montant listé une fois ; contrat recréé après l’annulation d’un contrat compté : alerte sur le relevé, puis désignation (différence nulle), arrêté accepté sans refus ; puis figés en source TARDIF, le contrat recréé à 0,00 €', async () => {
       const { k1 } = s;
       const debut = '01-03-2024';
       s.c7 = await abonnement({ commercial: k1, signature: '15-12-2023', debut: '01-01-2024', lignes: [L('50')] });
@@ -293,22 +298,36 @@ if (!process.env.TEST_DATABASE_URL) {
       const prochainFev = await prochain();
       assert.deepEqual([prochainFev.mois, prochainFev.premier], ['2024-02', false]);
 
-      // Garde du contrat recréé (N-1136-3) : C8 recréé le même jour que C0, compté en 01-2024 puis annulé.
-      await b.refuse(arreter('2024-02'), 409, REFUS.contratRemplace('01-2024'), 'contrat tardif recréé après un contrat compté annulé');
-      await b.ok(b.changerStatut(s.c8.id, 'ANNULE'));
+      // Contrat peut-être recréé (I-4b-2b) : C0, annulé, compté pour K1 en 01-2024 et remplacé par aucun, même client que chaque
+      // contrat compté de K1 : l'alerte est sur chacun d'eux, et sur aucun contrat sans montant.
+      const alerteC0 = { libelle: s.c0.libelle, mois: '2024-01' };
+      assert.deepEqual(fev.contrats.map((c) => [c.contratId, c.alerteRemplacement ?? null]), fev.contrats.map((c) => [c.contratId, alerteC0]), 'alerte sur chaque contrat compté');
+      assert.deepEqual(fev.contratsSansMontant.filter((c) => 'alerteRemplacement' in c), [], 'aucune alerte sur un contrat sans montant');
+      // C8 désigne C0 : seule la différence (nulle) est comptée ; plus d'alerte (C0 est remplacé).
+      await b.ok(b.appeler('patch', `/contrats-recurrents/${s.c8.id}/remplacement`, { remplaceContratId: s.c0.id, motif: 'TEST C8 recrée C0 annulé' }, SA()));
       const avant = await releveDe(k1, '2024-02');
+      assert.deepEqual(commissions(avant.contrats), [
+        [s.c12.id, 14.4, null], [s.c7.id, 6, '2023-12'], [s.c8.id, 0, '2024-01'], [s.c9.id, 13.2, '2024-01'], [s.c5.id, 24, '2024-01'], [s.c10.id, 8.4, '2024-01'],
+        [s.c4.id, 144.75, '2024-01'], [s.c11.id, 9.6, '2024-01'],
+      ]);
+      const ligneC8 = avant.contrats.find((c) => c.contratId === s.c8.id);
+      assert.deepEqual(ligneC8.detail.remplacement, { contratId: s.c0.id, libelle: s.c0.libelle, mois: '2024-01', commissionCalculee: 12, commissionComptee: 12, difference: 0 });
+      assert.deepEqual(avant.contrats.filter((c) => 'alerteRemplacement' in c).map((c) => c.contratId), [], 'plus d’alerte après la désignation');
       assert.deepEqual([avant.totalContrats, avant.montantDu], [220.35, 220.35]);
+      // Arrêté accepté : la garde provisoire N-1136-3 est retirée.
       await b.ok(arreter('2024-02')(), 201);
 
-      // Relevé figé de 02-2024 : mêmes lignes (ordre du relevé figé : par jour de signature), mois d'origine gardés.
+      // Relevé figé de 02-2024 : mêmes lignes (ordre du relevé figé : par jour de signature), mois d'origine gardés, détail du
+      // remplacement compris.
       const fige = await releveDe(k1, '2024-02');
       assert.deepEqual(parId(fige.contrats), parId(avant.contrats), 'contrats figés tels que lus au mois ouvert');
-      assert.deepEqual(ids(fige.contrats), [s.c7.id, s.c9.id, s.c5.id, s.c10.id, s.c4.id, s.c11.id, s.c12.id]);
+      assert.deepEqual(ids(fige.contrats), [s.c7.id, s.c8.id, s.c9.id, s.c5.id, s.c10.id, s.c4.id, s.c11.id, s.c12.id]);
       assert.deepEqual(fige.contratsSansMontant, avant.contratsSansMontant);
       assert.deepEqual([fige.totalContrats, fige.montantCalcule, fige.montantDu], [220.35, 0, 220.35]);
       const lignes = (await lignesFigees('2024-02')).filter((l) => l.commercialId === k1.id);
       assert.deepEqual(lignes.map((l) => [l.contratRecurrentId, l.contratCompteId, l.source, l.moisOrigine, l.commission, l.motifSansMontant]), [
-        [s.c7.id, s.c7.id, 'TARDIF', '2023-12', '6.00', null], [s.c9.id, s.c9.id, 'TARDIF', '2024-01', '13.20', null], [s.c5.id, s.c5.id, 'TARDIF', '2024-01', '24.00', null],
+        [s.c7.id, s.c7.id, 'TARDIF', '2023-12', '6.00', null], [s.c8.id, s.c8.id, 'TARDIF', '2024-01', '0.00', null], [s.c9.id, s.c9.id, 'TARDIF', '2024-01', '13.20', null],
+        [s.c5.id, s.c5.id, 'TARDIF', '2024-01', '24.00', null],
         [s.c10.id, s.c10.id, 'TARDIF', '2024-01', '8.40', null], [s.c6.id, null, 'TARDIF', '2024-01', null, 'SANS_ENGAGEMENT'], [s.c4.id, s.c4.id, 'TARDIF', '2024-01', '144.75', null],
         [s.c11.id, s.c11.id, 'TARDIF', '2024-01', '9.60', null], [s.c12.id, s.c12.id, 'MOIS', null, '14.40', null],
       ]);
@@ -354,10 +373,11 @@ if (!process.env.TEST_DATABASE_URL) {
     // porte la ligne comptée du contrat, null sinon. Écarte : mois d'origine d'un contrat tardif (C7 : 12-2023 et non 02-2024) ; mois
     // de la première ligne, même sans montant (C4 : 01-2024 et non 02-2024) ; mois de la signature ou mois réputé arrêté du jour
     // (C1, signature déplacée en base au 05-03-2024 : rien, ou 03-2024) ; contrat compté au mois ouvert sans arrêté (C13, C14) ; contrat
-    // listé sans montant, figé ou non (C3, C6, C20) ; contrat annulé jamais compté (C8) ; compte perdu par l'annulation (C0).
-    test('fiche du contrat : le mois de l’arrêté qui a compté le contrat (tardif compris, et non son mois d’origine ; ligne comptée seule, et non une ligne sans montant antérieure ; annulé ensuite compris), null pour un contrat compté au seul mois ouvert, listé sans montant ou jamais compté', async () => {
+    // listé sans montant, figé ou non (C3, C6, C20) ; compte perdu par l'annulation (C0) ; contrat recréé compté à 0,00 € (C8, qui
+    // désigne C0, I-4b-2b) lu comme jamais compté.
+    test('fiche du contrat : le mois de l’arrêté qui a compté le contrat (tardif compris, et non son mois d’origine ; ligne comptée seule, et non une ligne sans montant antérieure ; annulé ensuite compris ; contrat recréé compté à 0,00 € compris), null pour un contrat compté au seul mois ouvert, listé sans montant ou jamais compté', async () => {
       assert.deepEqual(await Promise.all([s.c0, s.c1, s.c7, s.c4, s.c12, s.c13, s.c14, s.c3, s.c6, s.c20, s.c8].map(compteeMois)),
-        ['2024-01', '2024-01', '2024-02', '2024-02', '2024-02', null, null, null, null, null, null]);
+        ['2024-01', '2024-01', '2024-02', '2024-02', '2024-02', null, null, null, null, null, '2024-02']);
     });
 
     // ------------------------------------------------------------------------------------------------------------------------

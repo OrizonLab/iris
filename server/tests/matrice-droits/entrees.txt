@@ -463,6 +463,8 @@ AC | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 AC | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1463,6 +1465,8 @@ AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 AD | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
 AD | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 400
 AD | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 400
+AD | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 400
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
 AD | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AD | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 400
@@ -2463,6 +2467,8 @@ AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut 
 AD-COM | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
 AD-COM | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 400
 AD-COM | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 400
+AD-COM | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 400
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AD-COM | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 400
@@ -3148,6 +3154,7 @@ ANONYME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Au
 ANONYME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 « Authentification requise »
+ANONYME | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | PATCH /api/devis/:id | inexistant | défaut | 401 « Authentification requise »
@@ -3755,6 +3762,8 @@ AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 AT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
 AT | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 400
 AT | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 400
+AT | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 400
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
 AT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 AT | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 400
@@ -4755,6 +4764,8 @@ COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 4
 COM | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5755,6 +5766,8 @@ CPT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 4
 CPT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6755,6 +6768,8 @@ CPT-FINANCE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | dé
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7755,6 +7770,8 @@ CT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 CT | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8755,6 +8772,8 @@ CT-N1 | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut |
 CT-N1 | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9755,6 +9774,8 @@ DC | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 DC | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10440,6 +10461,7 @@ DESACTIVE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 COM
 DESACTIVE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | PATCH /api/devis/:id | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -11047,6 +11069,8 @@ DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 4
 DIR | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
 DIR | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 400
 DIR | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 400
+DIR | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 400
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
 DIR | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 DIR | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 400
@@ -11732,6 +11756,7 @@ JETON-INVALIDE | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 40
 JETON-INVALIDE | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | PATCH /api/devis/:id | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -12344,6 +12369,8 @@ RESP | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 
 RESP | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -13344,6 +13371,8 @@ RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14344,6 +14373,8 @@ SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 40
 SA | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 400
 SA | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 400
 SA | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 400
+SA | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 400
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 400
 SA | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 400
 SA | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 400
@@ -15029,6 +15060,7 @@ SUPPRIME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « C
 SUPPRIME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -15321,6 +15353,7 @@ SYSTEME | PATCH /api/contrats-maintenance/:id | inexistant | défaut | 401 « Co
 SYSTEME | PATCH /api/contrats-maintenance/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/contrats-recurrents/:id/taux-augmentation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | PATCH /api/devis/:id | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -15928,6 +15961,8 @@ TECH | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut | 
 TECH | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -16928,6 +16963,8 @@ TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif |
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/commercial | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/remplacement | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/statut | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | PATCH /api/contrats-recurrents/:id/taux-augmentation | contrat-recurrent-actif | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »

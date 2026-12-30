@@ -84,7 +84,7 @@ const triees = (valeurs: (string | number)[]) => valeurs.map(String).sort();
 // « exactement les valeurs du serveur » ne la voit pas ») : les types sont ceux de TYPES_CONTRAT_RECURRENT et TYPE_LOCATION, et
 // LOCATION se lit « Location financée » (choix par défaut 2 de #1049, à confirmer). Lecture écartée : une location affichée au
 // registre sans type (LIBELLES_TYPE.LOCATION absent).
-test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, location financée comprise, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, quatorze actions du journal, statuts du contrat de maintenance), chacune en français', () => {
+test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, location financée comprise, statuts, périodicités 1, 3, 6 et 12, termes, bases du prix, natures, quinze actions du journal, statuts du contrat de maintenance), chacune en français', () => {
   const typeLocation = LOCATION.match(/export const TYPE_LOCATION = '([A-Z_]+)';/);
   assert.ok(typeLocation, 'TYPE_LOCATION relevé dans les sources du serveur');
   const types = [...listeDuServeur(METIER, 'TYPES_CONTRAT_RECURRENT'), typeLocation[1]];
@@ -107,7 +107,8 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 14, 'quatorze actions du journal du contrat');
+  // Sous-lot I-4b-2b : REMPLACEMENT (désignation du contrat remplacé, contratsRecurrents/remplacement.ts).
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 15, 'quinze actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -123,6 +124,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
     AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
     AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne', RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
     CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation', CHANGEMENT_COMMERCIAL: 'Changement du commercial',
+    REMPLACEMENT: 'Désignation du contrat remplacé',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -562,7 +564,7 @@ const entreeAugmentation = ({ taux = 2.5, prix = 49.8, nouveau = 51.05, periode 
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des quatorze actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des quinze actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -644,6 +646,11 @@ test('historique : un résumé français pour chacune des quatorze actions, cham
     [entree('CHANGEMENT_COMMERCIAL', { commercialId: 'u-1', commercialNom: 'TEST Claire Martin' }, { commercialId: 'u-2', commercialNom: 'TEST Paul Durand' }), ['Commercial : TEST Claire Martin → TEST Paul Durand']],
     [entree('CHANGEMENT_COMMERCIAL', { commercialId: null, commercialNom: null }, { commercialId: 'u-2', commercialNom: 'TEST Paul Durand' }), ['Commercial : Aucun → TEST Paul Durand']],
     [entree('CHANGEMENT_COMMERCIAL', { commercialId: 'u-1', commercialNom: 'TEST Claire Martin' }, { commercialId: null, commercialNom: null }), ['Commercial : TEST Claire Martin → Aucun']],
+    // Sous-lot I-4b-2b : désignation du contrat remplacé, avant et après étant { remplaceContratId, remplaceLibelle } comme le serveur
+    // les écrit (contratsRecurrents/remplacement.ts) ; « Aucun » sans désignation (désignation, retrait). Écarte : l'identifiant
+    // affiché au lieu du libellé ; « null » ou un tiret pour l'absence de désignation.
+    [entree('REMPLACEMENT', { remplaceContratId: null, remplaceLibelle: null }, { remplaceContratId: 'c-1', remplaceLibelle: 'TEST Télésurveillance annulée' }), ['Contrat remplacé : Aucun → TEST Télésurveillance annulée']],
+    [entree('REMPLACEMENT', { remplaceContratId: 'c-1', remplaceLibelle: 'TEST Télésurveillance annulée' }, { remplaceContratId: null, remplaceLibelle: null }), ['Contrat remplacé : TEST Télésurveillance annulée → Aucun']],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -654,7 +661,7 @@ test('historique : un résumé français pour chacune des quatorze actions, cham
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les quatorze actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les quinze actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);
