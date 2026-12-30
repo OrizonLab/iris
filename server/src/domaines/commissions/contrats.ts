@@ -36,7 +36,7 @@ import type { Version } from './calcul';
 export const TYPES_CONTRATS_COMMISSIONNES = ['ABONNEMENT', 'LOCATION'] as const;
 export type TypeContratCommissionne = typeof TYPES_CONTRATS_COMMISSIONNES[number];
 export type ModeContrat = 'DEVELOPPE' | 'PRISE_COMMANDE';
-export type MotifContratSansMontant = 'SIGNATURE_A_SAISIR' | 'LOYER_A_SAISIR' | 'SANS_PLAN' | 'APRES_FIN_CONTRAT' | 'SANS_ENGAGEMENT';
+export type MotifContratSansMontant = 'SIGNATURE_A_SAISIR' | 'LOYER_A_SAISIR' | 'SANS_PLAN' | 'APRES_FIN_CONTRAT' | 'SANS_ENGAGEMENT' | 'RETRACTATION';
 // Motif qui peut être levé par une saisie (T21) ; les autres sont définitifs (T22).
 export const MOTIFS_LEVABLES: readonly MotifContratSansMontant[] = ['SIGNATURE_A_SAISIR', 'LOYER_A_SAISIR'];
 
@@ -126,12 +126,13 @@ export function calculerCommissionContrat(contrat: ContratLu, reglage: { mode: M
 export type ContratCompte = { contrat: ContratLu; version: Version; mode: ModeContrat; valeur: Prisma.Decimal; detail: DetailBaseContrat; commission: Prisma.Decimal };
 export type ContratSansMontant = { contrat: ContratLu; version: Version | null; motif: MotifContratSansMontant };
 
-// Sort d'un contrat signé d'un commercial dans son mois (règles 5 et 10) : ignoré (null : mode « Aucune », ou rétractation exclue
-// par la case du plan), compté, ou listé sans montant.
+// Sort d'un contrat signé d'un commercial dans son mois (règles 5 et 10) : ignoré (null : mode « Aucune »), compté, ou listé sans
+// montant ; une rétractation exclue par la case du plan est listée avec un motif définitif (recommandation 2 de l'avis de
+// l'expert-comptable sur #1134).
 export function commissionDuContrat(contrat: ContratLu, version: Version | null, finContrat: string | null): ContratCompte | ContratSansMontant | null {
   const reglage = version ? reglageDuType(version, contrat.type) : null;
   if (version && !reglage) return null;
-  if (exclusParRetractation(contrat, version)) return null;
+  if (exclusParRetractation(contrat, version)) return { contrat, version, motif: 'RETRACTATION' };
   if (finContrat && contrat.jourSignature && contrat.jourSignature > finContrat) return { contrat, version, motif: 'APRES_FIN_CONTRAT' };
   if (!version || !reglage) return { contrat, version: null, motif: 'SANS_PLAN' };
   const calcul = calculerCommissionContrat(contrat, reglage);

@@ -8,6 +8,7 @@ import { ContratsCommissions } from '../src/components/commissions/ContratsCommi
 import {
   LIBELLES_TYPE_CONTRAT, TEXTE_ARRONDI_CONTRATS, texteContratSansMontant, texteLigneContrat, texteLignesRetenues, type LigneContrat, type LigneContratSansMontant,
 } from '../src/lib/commissionsContrats.ts';
+import { LIBELLES_TYPE } from '../src/lib/contratsRecurrents.ts';
 import {
   LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MES_COMMISSIONS, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
   TEXTE_MOIS_ORIGINE_INVALIDE, TEXTE_PREMIER_ARRETE, TEXTE_PRESCRIPTION, TEXTE_RETENUE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative,
@@ -388,37 +389,59 @@ test('texte T19 d’une ligne en développé, mot pour mot : abonnement (base, p
 });
 
 // T20 (ligne à la prise de commande) : nombre de mois = pourcentage ÷ 100 (150 % = 1,5 mois ; 33,33 % = 0,3333 mois, exemple 11 ;
-// 12,5 % = 0,125 mois), montant mensuel et prix de la période au centime. Écarte : pourcentage écrit en mois à deux décimales (« 0,33
-// mois », que l'exemple 11 montre faux de 0,35 €) ; « 150 mois » ; montant mensuel remplacé par le prix de la période.
-test('texte T20 d’une ligne à la prise de commande, mot pour mot : nombre de mois du pourcentage (1,5 ; 0,3333 ; 0,125), montant mensuel, prix de la période et ses mois ; location financée comprise', () => {
+// 12,5 % = 0,125 mois), montant mensuel et prix de la période au centime. T20 b de l'avis sur #1134 (recommandation 1) pour une
+// location financée : « Location financée …, signée le … », loyer HT et loyers payés au financeur. Écarte : pourcentage écrit en
+// mois à deux décimales (« 0,33 mois », que l'exemple 11 montre faux de 0,35 €) ; « 150 mois » ; montant mensuel remplacé par le
+// prix de la période ; location financée écrite comme un abonnement (« Contrat …, signé le … (289,50 € pour 3 mois) »).
+test('texte T20 d’une ligne à la prise de commande, mot pour mot : nombre de mois du pourcentage (1,5 ; 0,3333 ; 0,125), montant mensuel, prix de la période et ses mois ; T20 b pour une location financée (loyer HT, loyers payés au financeur)', () => {
   assert.equal(texteLigneContrat(exemple2()), `Contrat TEST Abonnement 2, signé le 12-02-2025 : 1,5 mois × 50,30${N}€ par mois (150,90${N}€ pour 3 mois).`);
   const mensuel = (valeur: number) => exemple2({ valeur, detail: { ...exemple2().detail, periodiciteMois: 1, prixPeriode: 104.7, montantMensuel: 104.7 } });
   assert.equal(texteLigneContrat(mensuel(33.33)), `Contrat TEST Abonnement 2, signé le 12-02-2025 : 0,3333 mois × 104,70${N}€ par mois (104,70${N}€ pour 1 mois).`);
   assert.equal(texteLigneContrat(mensuel(12.5)), `Contrat TEST Abonnement 2, signé le 12-02-2025 : 0,125 mois × 104,70${N}€ par mois (104,70${N}€ pour 1 mois).`);
   assert.equal(texteLigneContrat(exemple5({ mode: 'PRISE_COMMANDE', valeur: 150, detail: { ...exemple5().detail, periodes: null, base: null, montantMensuel: 96.5 } })),
-    `Contrat TEST Location 5, signé le 15-04-2025 : 1,5 mois × 96,50${N}€ par mois (289,50${N}€ pour 3 mois).`);
+    `Location financée TEST Location 5, signée le 15-04-2025 : 1,5 mois × 96,50${N}€ par mois (loyer HT de 289,50${N}€ pour 3 mois), loyers payés au financeur.`);
+  assert.equal(texteLigneContrat(exemple5({ mode: 'PRISE_COMMANDE', valeur: 33.33, detail: { ...exemple5().detail, periodiciteMois: 1, prixPeriode: 100.04, periodes: null, base: null, montantMensuel: 100.04 } })),
+    `Location financée TEST Location 5, signée le 15-04-2025 : 0,3333 mois × 100,04${N}€ par mois (loyer HT de 100,04${N}€ pour 1 mois), loyers payés au financeur.`);
 });
 
-// T21 (motif levable, sans « aucun commercial sur le contrat ») et T22 (motif définitif), T25 (arrondi), libellés des types.
+// T21 (motif levable, sans « aucun commercial sur le contrat ») corrigé par l'avis sur #1134 (R-1134-2 : comptée dans le mois de
+// la signature s'il est encore ouvert), T22 (motif définitif) avec le motif de la rétractation (recommandation 2 de l'avis sur
+// #1134), T25 (arrondi), libellés des types, ceux du registre des contrats (N6 du contrôle de cohérence de #1134).
 // Écarte : un motif levable écrit « Aucune commission » (le commercial croirait la commission perdue) ; un motif définitif annoncé
-// « comptée au premier mois ouvert » ; le troisième cas de T21 de l'avis (« aucun commercial sur le contrat »), retiré par le cadrage.
-test('textes T21, T22 et T25 mot pour mot : signature et loyer à saisir (levables), aucun plan, commercial parti, sans engagement en développé (définitifs) ; arrondi contrat par contrat ; libellés des types', () => {
-  assert.equal(texteContratSansMontant({ motif: 'SIGNATURE_A_SAISIR' }), 'Commission non calculée : date de signature à saisir. Elle sera comptée au premier mois ouvert après la saisie.');
-  assert.equal(texteContratSansMontant({ motif: 'LOYER_A_SAISIR' }), 'Commission non calculée : loyer HT à saisir. Elle sera comptée au premier mois ouvert après la saisie.');
+// « comptée » ; T21 du cadrage (« comptée au premier mois ouvert après la saisie », faux quand le mois de la signature est
+// ouvert) ; le troisième cas de T21 de l'avis (« aucun commercial sur le contrat »), retiré par le cadrage ; la rétractation
+// écrite comme levable ; des libellés de types propres au relevé.
+test('textes T21, T22 et T25 mot pour mot : signature et loyer à saisir (levables), aucun plan, commercial parti, sans engagement en développé, rétractation selon le plan (définitifs) ; arrondi contrat par contrat ; libellés des types du registre', () => {
+  const suite = 'Elle sera comptée après la saisie, dans le mois de commission de la signature s’il est encore ouvert, sinon au premier mois ouvert.';
+  assert.equal(texteContratSansMontant({ motif: 'SIGNATURE_A_SAISIR' }), `Commission non calculée : date de signature à saisir. ${suite}`);
+  assert.equal(texteContratSansMontant({ motif: 'LOYER_A_SAISIR' }), `Commission non calculée : loyer HT à saisir. ${suite}`);
   assert.equal(texteContratSansMontant({ motif: 'SANS_PLAN' }), 'Aucune commission : aucun plan en vigueur à la signature.');
   assert.equal(texteContratSansMontant({ motif: 'APRES_FIN_CONTRAT' }), 'Aucune commission : commercial parti avant la signature.');
   assert.equal(texteContratSansMontant({ motif: 'SANS_ENGAGEMENT' }), 'Aucune commission : contrat sans engagement, mode en développé.');
+  assert.equal(texteContratSansMontant({ motif: 'RETRACTATION' }), 'Aucune commission : rétractation du client, selon le plan.');
   assert.equal(TEXTE_ARRONDI_CONTRATS, 'Une commission de contrat est arrondie au centime, contrat par contrat, puis ajoutée au montant dû du mois.');
-  assert.deepEqual(LIBELLES_TYPE_CONTRAT, { ABONNEMENT: 'Abonnement', LOCATION: 'Location financée' });
+  assert.deepEqual([LIBELLES_TYPE_CONTRAT.ABONNEMENT, LIBELLES_TYPE_CONTRAT.LOCATION], ['Abonnement', 'Location financée']);
+  assert.deepEqual([LIBELLES_TYPE_CONTRAT.ABONNEMENT, LIBELLES_TYPE_CONTRAT.LOCATION], [LIBELLES_TYPE.ABONNEMENT, LIBELLES_TYPE.LOCATION], 'libellés du registre');
 });
 
-// Détail de la base d'un abonnement (règle 15 : le commercial lit le détail de la base) : lignes retenues au début du contrat, quantité
-// (1,5 écrite à la virgule) et prix de la période de chacune au centime, taux de remise du contrat s'il y en a un. Écarte : jour du
-// début écrit AAAA-MM-JJ ; quantité « 1.5 » ; prix sans le format monétaire ; remise annoncée sans taux.
-test('lignes retenues d’un abonnement : début du contrat JJ-MM-AAAA, chaque ligne avec sa quantité et son prix de la période, taux de remise du contrat s’il existe, « aucune » sans ligne', () => {
-  assert.equal(texteLignesRetenues(exemple2()), `Lignes en vigueur au début du contrat (01-01-2025) : TEST L1 (quantité 1) : 96,99${N}€ ; TEST L2 (quantité 1,5) : 53,91${N}€ ; taux de remise du contrat : 3 %.`);
-  assert.equal(texteLignesRetenues(exemple1()), `Lignes en vigueur au début du contrat (01-01-2025) : TEST Licence (quantité 3) : 59,70${N}€ ; TEST Maintenance (quantité 1) : 45,00${N}€.`);
-  assert.equal(texteLignesRetenues(exemple1({ detail: { ...exemple1().detail, lignes: [], tauxRemise: 2.5 } })), 'Lignes en vigueur au début du contrat (01-01-2025) : aucune ; taux de remise du contrat : 2,5 %.');
+// Détail de la base d'un abonnement (règle 15 : le commercial lit le détail de la base), textes de l'avis sur #1134 (R-1134-2) :
+// lignes retenues au début du contrat, au prix de la période affiché sur le contrat, quantité (1,5 écrite à la virgule) et prix de
+// la période de chacune au centime ; avec une remise, la phrase qui la dit comprise dans ces prix, sauf dans un prix de période
+// saisi à la main ; sans ligne, base nulle et invitation à vérifier la date de début des lignes (aucune remise à dire : il n'y a
+// pas de prix). Écarte : jour du début écrit AAAA-MM-JJ ; quantité « 1.5 » ; prix sans le format monétaire ; remise annoncée sans
+// taux, ou comme à déduire des prix affichés ; remise de 0 % annoncée ; « aucune » sans dire que la base est nulle.
+test('lignes retenues d’un abonnement : début du contrat JJ-MM-AAAA, prix de la période affiché de chaque ligne avec sa quantité ; remise du contrat comprise dans ces prix s’il en porte une ; sans ligne, base nulle et date de début à vérifier', () => {
+  const debut = 'Lignes en vigueur au début du contrat (01-01-2025)';
+  assert.equal(texteLignesRetenues(exemple2()),
+    `${debut}, au prix de la période affiché sur le contrat : TEST L1 (quantité 1) : 96,99${N}€ ; TEST L2 (quantité 1,5) : 53,91${N}€. Remise du contrat de 3 % comprise dans ces prix, sauf dans un prix de période saisi à la main.`);
+  assert.equal(texteLignesRetenues(exemple2({ detail: { ...exemple2().detail, tauxRemise: 2.5 } })),
+    `${debut}, au prix de la période affiché sur le contrat : TEST L1 (quantité 1) : 96,99${N}€ ; TEST L2 (quantité 1,5) : 53,91${N}€. Remise du contrat de 2,5 % comprise dans ces prix, sauf dans un prix de période saisi à la main.`);
+  const sansRemise = `${debut}, au prix de la période affiché sur le contrat : TEST Licence (quantité 3) : 59,70${N}€ ; TEST Maintenance (quantité 1) : 45,00${N}€.`;
+  assert.equal(texteLignesRetenues(exemple1()), sansRemise);
+  assert.equal(texteLignesRetenues(exemple1({ detail: { ...exemple1().detail, tauxRemise: 0 } })), sansRemise, 'remise de 0 % : rien à dire');
+  const sansLigne = `${debut} : aucune ; la base est nulle. Vérifiez la date de début des lignes.`;
+  assert.equal(texteLignesRetenues(exemple1({ detail: { ...exemple1().detail, lignes: [], base: 0 } })), sansLigne);
+  assert.equal(texteLignesRetenues(exemple1({ detail: { ...exemple1().detail, lignes: [], base: 0, tauxRemise: 2.5 } })), sansLigne, 'sans ligne : aucune remise à dire');
 });
 
 // Rendu des contrats d'un relevé (ContratsCommissions) : table « Contrats comptés » (signature, client et type, plan et version, base
@@ -428,7 +451,7 @@ test('lignes retenues d’un abonnement : début du contrat JJ-MM-AAAA, chaque l
 test('contrats d’un relevé : table des contrats comptés (signature, client, type, plan, version JJ-MM-AAAA, base, lignes retenues de l’abonnement, commission), note T25, table des contrats sans montant ; rien sans contrat', () => {
   const html = renderToStaticMarkup(React.createElement(ContratsCommissions, {
     lignes: [exemple1(), exemple5()],
-    sansMontant: [sansMontantContrat('SIGNATURE_A_SAISIR', { jourSignature: null }), sansMontantContrat('SANS_ENGAGEMENT')],
+    sansMontant: [sansMontantContrat('SIGNATURE_A_SAISIR', { jourSignature: null }), sansMontantContrat('SANS_ENGAGEMENT'), sansMontantContrat('RETRACTATION')],
   }));
   const tables = [...html.matchAll(/<table[^>]*aria-label="([^"]+)"[^>]*>(.*?)<\/table>/g)].map((m) => [m[1], m[2]] as const);
   assert.deepEqual(tables.map(([nom]) => nom), ['Contrats comptés', 'Contrats sans montant']);
@@ -441,8 +464,9 @@ test('contrats d’un relevé : table des contrats comptés (signature, client, 
   assert.match(html, /<p role="note"[^>]*>Une commission de contrat est arrondie au centime, contrat par contrat, puis ajoutée au montant dû du mois\.<\/p>/);
   assert.deepEqual(entetes(tables[1][1]), ['Signature', 'Contrat', 'Sans montant']);
   assert.deepEqual(rangees(`<table>${tables[1][1]}</table>`), [
-    ['à saisir', 'TEST ClientAbonnement · TEST Sans montant SIGNATURE_A_SAISIR', 'Commission non calculée : date de signature à saisir. Elle sera comptée au premier mois ouvert après la saisie.'],
+    ['à saisir', 'TEST ClientAbonnement · TEST Sans montant SIGNATURE_A_SAISIR', 'Commission non calculée : date de signature à saisir. Elle sera comptée après la saisie, dans le mois de commission de la signature s’il est encore ouvert, sinon au premier mois ouvert.'],
     ['10-07-2025', 'TEST ClientAbonnement · TEST Sans montant SANS_ENGAGEMENT', 'Aucune commission : contrat sans engagement, mode en développé.'],
+    ['10-07-2025', 'TEST ClientAbonnement · TEST Sans montant RETRACTATION', 'Aucune commission : rétractation du client, selon le plan.'],
   ]);
   // Une seule des deux listes : une seule table ; sans contrat, rien.
   const seuleSansMontant = renderToStaticMarkup(React.createElement(ContratsCommissions, { lignes: [], sansMontant: [sansMontantContrat('SANS_PLAN', { version: null })] }));

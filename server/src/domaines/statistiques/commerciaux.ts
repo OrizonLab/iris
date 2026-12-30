@@ -28,7 +28,8 @@ import { lireArretes } from '../commissions/releve';
 //   marge commerciale réelle à la lecture, avoirs partiels déduits, pour toutes les affaires (M10). CA et marge sont lus à la
 //   date de lecture, mois arrêtés compris (ils ne reprennent pas le relevé figé).
 // - Commission d'une période : somme, en décimal, des montants dus de ses mois de commission : relevé figé d'un mois arrêté,
-//   calcul indicatif d'un mois ouvert (primes, compléments et régularisations compris), 0 pour un mois réputé arrêté, sans relevé.
+//   calcul indicatif d'un mois ouvert (commissions sur contrats, primes, compléments et régularisations compris), 0 pour un mois
+//   réputé arrêté, sans relevé.
 // - Commerciaux listés (administration) : les comptes commerciaux actifs (COMMERCIAL_OR_FILTER), et tout autre compte qui a une
 //   affaire ou un montant dû non nul sur la période.
 // ---------------------------------------------------------------------------

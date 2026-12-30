@@ -16,8 +16,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     rétractation du client annule la commission » cochée (aide affichée) : la case part dans le corps envoyé et la version la lit
 //     « oui ». La version, créée au lendemain par l'écran, est ramenée au jour même en SQL, et le plan attribué ce jour-là à un
 //     nouveau commercial (même procédé que plans-commerciaux.spec.ts) : un contrat signé aujourd'hui tombe sous elle.
-//  2. Trois abonnements du commercial, créés par l'API : C1 signé aujourd'hui, engagement de 36 mois, compté ; C2 signé aujourd'hui,
-//     sans engagement (T22) ; C3 sans date de signature (T21, listé au seul mois du jour).
+//  2. Quatre abonnements du commercial, créés par l'API : C1 signé aujourd'hui, engagement de 36 mois, compté ; C2 signé aujourd'hui,
+//     sans engagement (T22) ; C3 sans date de signature (T21, listé au seul mois du jour) ; C4 signé aujourd'hui puis rétracté avant
+//     son début, case cochée : non compté, listé « rétractation du client, selon le plan » (recommandation 2 de l'avis de
+//     l'expert-comptable sur #1134).
 //  3. Relevé de l'administration, écran « Commissions », au mois de commission du jour (mois civil : fait générateur « Commande »,
 //     sans jour de coupure ; un mois ouvert, qui ne peut être arrêté avant d'être terminé) : « Contrats du mois », tables « Contrats
 //     comptés » et « Contrats sans montant », note T25, totaux.
@@ -29,7 +31,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  commission du mois (aucune affaire) : montant dû 188,46 €.
 //  Lectures écartées : quantité ignorée ((19,90 + 45,00) × 36 = 2 336,40 €, 116,82 €) ; une seule ligne (2 149,20 €, 107,46 €) ;
 //  engagement compté sur 35 périodes (3 664,50 €, 183,23 €) ou sur une année (1 256,40 €, 62,82 €) ; taux lu comme un pourcentage
-//  du montant mensuel (5,24 €) ; contrat hors du montant dû (0,00 €) ; contrat sans engagement ou sans signature compté.
+//  du montant mensuel (5,24 €) ; contrat hors du montant dû (0,00 €) ; contrat sans engagement ou sans signature compté ; contrat
+//  rétracté compté malgré la case (376,92 €).
 //
 // Base : en CI, les fichiers sont répartis en parts, chacune sur sa base neuve ; ce fichier se rejoue sur une base conservée. Les
 // contrats sont au mois du jour, que nul parcours n'arrête (commissions-ecran.spec.ts) ; aucun n'est signé avant 2001, mois du
@@ -49,11 +52,13 @@ type ReleveApi = {
   contratsSansMontant: Array<{ contratId: string; motif: string; levable: boolean }>;
 };
 
-// Textes de l'écran (lib/plansCommerciaux.ts, lib/commissionsContrats.ts), recopiés mot pour mot : case de la carte C-5 et son aide,
-// T21, T22 et T25 de l'avis de l'expert-comptable.
+// Textes de l'écran (lib/plansCommerciaux.ts, lib/commissionsContrats.ts), recopiés mot pour mot : case de la carte C-5 et son aide
+// (avis de l'expert-comptable sur #1134, R-1134-2), T21 corrigé par le même avis, T22 avec le motif de la rétractation
+// (recommandation 2), T25.
 const LIBELLE_RETRACTATION = 'La rétractation du client annule la commission';
-const AIDE_RETRACTATION = 'À cocher seulement si le plan écrit remis au commercial le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.';
-const T21_SIGNATURE = 'Commission non calculée : date de signature à saisir. Elle sera comptée au premier mois ouvert après la saisie.';
+const AIDE_RETRACTATION = 'À cocher seulement si le plan écrit, remis au commercial et accepté par lui, le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.';
+const T21_SIGNATURE = 'Commission non calculée : date de signature à saisir. Elle sera comptée après la saisie, dans le mois de commission de la signature s’il est encore ouvert, sinon au premier mois ouvert.';
+const T22_RETRACTATION = 'Aucune commission : rétractation du client, selon le plan.';
 const T22_SANS_ENGAGEMENT = 'Aucune commission : contrat sans engagement, mode en développé.';
 const T25 = 'Une commission de contrat est arrondie au centime, contrat par contrat, puis ajoutée au montant dû du mois.';
 const LIGNE_ABONNEMENTS = 'Commissions sur contrats : abonnements (location de matériel en propre comprise)';
@@ -131,7 +136,7 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
     reglagesInitiaux = null;
   });
 
-  test('version de plan à 5 % en développé, case de la rétractation cochée ; abonnement d’un commercial signé au mois du jour : 3 769,20 € de base, 188,46 € de commission, au relevé de l’administration (contrats comptés, sans montant, T21, T22, T25, totaux) et dans « Mes commissions » du commercial à 375 px', async ({ request, session, connexion, creerClient }) => {
+  test('version de plan à 5 % en développé, case de la rétractation cochée ; abonnement d’un commercial signé au mois du jour : 3 769,20 € de base, 188,46 € de commission, au relevé de l’administration (contrats comptés, sans montant, rétractation selon le plan, T21, T22, T25, totaux) et dans « Mes commissions » du commercial à 375 px', async ({ request, session, connexion, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const secours = clientApi(request, session.token);
@@ -181,7 +186,7 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
       [commercial.id, plan.id, j0],
     );
 
-    // 2. Trois abonnements du commercial (début au 1er du mois suivant, lignes datées de ce début).
+    // 2. Quatre abonnements du commercial (début au 1er du mois suivant, lignes datées de ce début).
     const client = await creerClient(`contrats calcul ${s}`, false);
     const debut = premierDuMoisSuivant(j0);
     const ligneContrat = (designation: string, quantite: string, prix: string) => ({
@@ -197,6 +202,14 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
     });
     const c2 = await abonnement(`TEST Télésurveillance sans engagement ${s}`, { dateSignature: fr(j0), dureeEngagementMois: null, lignes: [ligneContrat('Télésurveillance', '1', '45')] });
     const c3 = await abonnement(`TEST Télésurveillance à signer ${s}`, { dateSignature: null, dureeEngagementMois: 12, reconductionTacite: false, lignes: [ligneContrat('Télésurveillance', '1', '45')] });
+    const c4 = await abonnement(`TEST Télésurveillance rétractée ${s}`, {
+      dateSignature: fr(j0), dureeEngagementMois: 36, reconductionTacite: false,
+      lignes: [ligneContrat('Détecteur de mouvement', '3', '19,90'), ligneContrat('Télésurveillance', '1', '45')],
+    });
+    // Rétractation reçue avant le début : effet la veille du début (rien n'est dû).
+    await secours('post', `/contrats-recurrents/${c4.id}/resiliation`, {
+      initiative: 'CLIENT', nature: 'RETRACTATION', motif: 'TEST rétractation du client', canal: 'LETTRE_RECOMMANDEE', dateDemande: fr(j0), dateEffet: fr(decaler(debut, -1)),
+    });
 
     // Lecture du serveur, que l'écran affiche tel quel (aucun montant calculé à l'écran).
     const mois = await secours<{ commerciaux: ReleveApi[] }>('get', `/commissions?mois=${M}`);
@@ -208,7 +221,8 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
       montantCalcule: releveApi.montantCalcule, totalContrats: releveApi.totalContrats, montantDu: releveApi.montantDu,
     }).toEqual({
       contrats: [{ id: c1.id, mode: 'DEVELOPPE', valeur: 5, base: 3769.2, periodes: 36, prixPeriode: 104.7, commission: 188.46 }],
-      sansMontant: [[c2.id, 'SANS_ENGAGEMENT', false], [c3.id, 'SIGNATURE_A_SAISIR', true]],
+      // Contrats signés par libellé (« rétractée » avant « sans engagement »), puis le contrat sans signature.
+      sansMontant: [[c4.id, 'RETRACTATION', false], [c2.id, 'SANS_ENGAGEMENT', false], [c3.id, 'SIGNATURE_A_SAISIR', true]],
       montantCalcule: 0, totalContrats: 188.46, montantDu: 188.46,
     });
 
@@ -218,11 +232,12 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
       ['Signature', 'Contrat', 'Plan', 'Base', 'Commission'],
       [fr(j0), contratCellule(c1), `${nom}Version du ${fr(j0)}`,
         `Contrat ${c1.libelle}, signé le ${fr(j0)} : 5 % de ${eur('3 769,20')} ; base : ${eur('104,70')} par période de 1 mois × 36 périodes (engagement de 36 mois).`
-        + `Lignes en vigueur au début du contrat (${fr(debut)}) : Détecteur de mouvement (quantité 3) : ${eur('59,70')} ; Télésurveillance (quantité 1) : ${eur('45,00')}.`,
+        + `Lignes en vigueur au début du contrat (${fr(debut)}), au prix de la période affiché sur le contrat : Détecteur de mouvement (quantité 3) : ${eur('59,70')} ; Télésurveillance (quantité 1) : ${eur('45,00')}.`,
         eur('188,46')],
     ];
     const attenduSansMontant = [
       ['Signature', 'Contrat', 'Sans montant'],
+      [fr(j0), contratCellule(c4), T22_RETRACTATION],
       [fr(j0), contratCellule(c2), T22_SANS_ENGAGEMENT],
       ['à saisir', contratCellule(c3), T21_SIGNATURE],
     ];
@@ -236,7 +251,7 @@ test.describe('Commissions sur contrats, calcul en lecture (sous-lot I-4b-1)', (
       await expect(total(portee, 'Commissions sur contrats')).toHaveText(exactement(eur('188,46')));
       await expect(total(portee, 'Montant dû (brut)')).toHaveText(exactement(eur('188,46')));
       // Aucune date technique ni code du serveur à l'écran.
-      expect((await portee.textContent()) ?? '').not.toMatch(/\d{4}-\d{2}-\d{2}|DEVELOPPE|SANS_ENGAGEMENT|SIGNATURE_A_SAISIR|ABONNEMENT|3769\.2|188\.46/);
+      expect((await portee.textContent()) ?? '').not.toMatch(/\d{4}-\d{2}-\d{2}|DEVELOPPE|SANS_ENGAGEMENT|SIGNATURE_A_SAISIR|RETRACTATION|ABONNEMENT|3769\.2|188\.46/);
     };
 
     // 3. Relevé de l'administration : de l'ouverture (prochain mois à arrêter) au mois du jour, un mois par clic.

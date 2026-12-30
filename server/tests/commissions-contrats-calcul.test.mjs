@@ -536,12 +536,15 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Rétractation (carte C-5, « Selon une case du plan ») : V1 du 01-01-2024, case cochée ; V2 du 01-06-2025, case décochée ; V3 du
     // 01-01-2026, case cochée (version du jour). Chaque contrat : 100,00 par mois sur 24 mois en développé à 1 % = 24,00.
-    //  - signé le 10-05-2025 (V1) : rétracté → ni compté ni listé ; résilié (ORDINAIRE) → compté ; terminé (TERMINE) → compté ;
+    //  - signé le 10-05-2025 (V1) : rétracté → non compté, listé sans montant au motif définitif RETRACTATION (recommandation 2 de
+    //    l'avis de l'expert-comptable sur #1134 ; « Aucune commission : rétractation du client, selon le plan. »), à l'administration
+    //    comme au commercial ; résilié (ORDINAIRE) → compté ; terminé (TERMINE) → compté ;
     //  - signé le 10-06-2025 (V2, case décochée) : rétracté → compté, la rétractation vaut résiliation ;
     //  - sans signature, version du jour V3 : rétracté → non listé ; non rétracté → listé « signature à saisir ».
     // Écarte : case lue sur la version du jour (V3 cochée : le contrat de juin exclu) ou du début du contrat ; toute résiliation
-    // exclue ; contrat terminé exclu ; rétractation exclue même case décochée ; contrat rétracté listé sans montant.
-    test('rétractation (carte C-5) : case cochée sur la version de la signature, le contrat rétracté n’est ni compté ni listé ; case décochée, il reste compté ; une résiliation ordinaire ou un contrat terminé restent comptés ; signature à saisir selon la case de la version du jour', async () => {
+    // exclue ; contrat terminé exclu ; rétractation exclue même case décochée ; contrat rétracté ignoré sans être listé (lecture
+    // d'avant l'avis sur #1134), compté (72,00 au lieu de 48,00) ou listé comme levable ; contrat sans signature rétracté listé.
+    test('rétractation (carte C-5) : case cochée sur la version de la signature, le contrat rétracté n’est pas compté et se liste sans montant au motif définitif RETRACTATION ; case décochée, il reste compté ; une résiliation ordinaire ou un contrat terminé restent comptés ; signature à saisir selon la case de la version du jour', async () => {
       await horsDuPassageDeMinuit();
       const k = await nouveauCommercial('Rétractation', [
         { abonnement: ['DEVELOPPE', '1'], retractation: true },
@@ -569,16 +572,37 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(Object.fromEntries(rows.map((x) => [x.id, [x.statut, x.resiliationNature]])), {
         [retracteMai.id]: ['ACTIF', 'RETRACTATION'], [resilieMai.id]: ['ACTIF', 'ORDINAIRE'], [termineMai.id]: ['TERMINE', null],
       }, 'états des contrats en base');
-      const mai = await lireMois('2025-05');
-      assert.ok(!tousLesContrats(mai).includes(retracteMai.id), 'case cochée à la signature : rétracté ni compté ni listé');
-      const rMai = mai.commerciaux.find((c) => c.commercial.id === k.id);
-      assert.deepEqual([[...ids(rMai.contrats)].sort(), rMai.contratsSansMontant, rMai.totalContrats, rMai.montantDu], [[resilieMai.id, termineMai.id].sort(), [], 48, 48]);
+      const rMai = await releveDe(k, '2025-05');
+      const retractationListee = sansMontant(retracteMai, k, { rang: 0, signature: '10-05-2025', motif: 'RETRACTATION', levable: false });
+      assert.deepEqual([[...ids(rMai.contrats)].sort(), rMai.contratsSansMontant, rMai.totalContrats, rMai.montantDu], [[resilieMai.id, termineMai.id].sort(), [retractationListee], 48, 48],
+        'case cochée à la signature : rétracté non compté, listé au motif RETRACTATION, définitif');
+      const luMai = await mesCommissions(k, '2025-05');
+      assert.deepEqual([luMai.commercial.contratsSansMontant, luMai.commercial.totalContrats, luMai.commercial.montantDu], [[retractationListee], 48, 48], 'même ligne dans « Mes commissions »');
       const juin = await releveDe(k, '2025-06');
       assert.deepEqual(juin.contrats.map((c) => [c.contratId, c.version.id, c.commission]), [[retracteJuin.id, k.plan.versions[1].id, 24]], 'case décochée à la signature : rétracté compté');
       assert.equal(juin.montantDu, 24);
       const duJour = await lireMois(moisDe(J(0)));
       assert.ok(!tousLesContrats(duJour).includes(retracteSansSignature.id), 'sans signature, rétracté, case du jour cochée : non listé');
       assert.deepEqual(duJour.commerciaux.find((c) => c.commercial.id === k.id).contratsSansMontant.map((c) => [c.contratId, c.motif, c.version.id]), [[sansSignature.id, 'SIGNATURE_A_SAISIR', k.plan.versions[2].id]]);
+    });
+
+    // Rétractation sous le mode « Aucune » (recommandation 2 de l'avis sur #1134 : le mode « Aucune » reste prioritaire). Version du
+    // 01-01-2024 : abonnements « Aucune », locations en développé à 1 %, case cochée. Abonnement signé le 12-05-2025, rétracté avant
+    // son début : ni compté ni listé, comme un abonnement non rétracté du même mois.
+    // Écarte : rétractation lue avant le mode (contrat listé RETRACTATION alors que le plan ne commissionne pas les abonnements).
+    test('rétractation sous le mode « Aucune » : le mode prime, le contrat rétracté n’est ni compté ni listé, comme un contrat non rétracté du même type', async () => {
+      const k = await nouveauCommercial('Rétractation sous « Aucune »', [{ abonnement: ['AUCUNE', null], location: ['DEVELOPPE', '1'], retractation: true }]);
+      const retracte = await abonnement({ commercial: k, signature: '12-05-2025', debut: '01-06-2025', engagement: 24 });
+      const actif = await abonnement({ commercial: k, signature: '12-05-2025', debut: '01-06-2025', engagement: 24 });
+      await b.ok(b.appeler('post', `/contrats-recurrents/${retracte.id}/resiliation`, {
+        initiative: 'CLIENT', motif: 'TEST rétractation sous « Aucune »', canal: 'LETTRE_RECOMMANDEE', nature: 'RETRACTATION', dateDemande: '20-05-2025', dateEffet: '31-05-2025',
+      }));
+      const { rows } = await b.sql.query('SELECT "resiliationNature" FROM "ContratRecurrent" WHERE "id" = $1', [retracte.id]);
+      assert.deepEqual(rows, [{ resiliationNature: 'RETRACTATION' }], 'rétractation enregistrée');
+      const mai = await lireMois('2025-05');
+      for (const id of [retracte.id, actif.id]) assert.ok(!tousLesContrats(mai).includes(id), `mode « Aucune » : ${id} ni compté ni listé`);
+      const r = await releveDe(k, '2025-05');
+      assert.deepEqual([r.contrats, r.contratsSansMontant, r.totalContrats, r.montantDu], [[], [], 0, 0]);
     });
 
     // ------------------------------------------------------------------------------------------------------------------------
@@ -730,6 +754,48 @@ if (!process.env.TEST_DATABASE_URL) {
       // Version figée : la case ne se change pas en base.
       const erreur = await b.essaiSql([['UPDATE "VersionPlanCommercial" SET "retractationAnnuleCommission" = true WHERE "id" = $1', [k.plan.versions[0].id]]]);
       assert.deepEqual([erreur?.code, erreur?.message], ['P0001', REFUS.versionModif], JSON.stringify(erreur));
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 5 bis. Audit des montants (#1134) : bornes et arrondi unique que les tests ci-dessus ne séparaient pas d'une autre lecture.
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Carte C-1, borne de la date de fin : une ligne close le jour même du début du contrat couvre ce jour ; elle compte donc sur
+    // tout l'engagement. Début 01-03-2025, mensuel, engagement 12 mois ; L1 100,00 ; L2 50,00 close le 01-03-2025. Base
+    // (100 + 50) × 12 = 1 800,00 → 18,00 à 1 %.
+    // Écarte : date de fin exclue de la validité (« fin après le début » : 100 × 12 = 1 200,00 → 12,00).
+    test('ligne close le jour du début du contrat (C-1) : sa validité couvre ce jour, elle compte sur tout l’engagement (base 1 800,00 €, 18,00 € à 1 %)', async () => {
+      const k = await nouveauCommercial('Borne de fin C-1', [{ abonnement: ['DEVELOPPE', '1'] }]);
+      const signature = '18-02-2025';
+      const c = await abonnement({ commercial: k, signature, debut: '01-03-2025', engagement: 12, lignes: [L('100'), L('50')] });
+      await b.ok(b.cloturerLigne(c.id, c.lignes[1].id, '01-03-2025'));
+      const r = await releveDe(k, '2025-02');
+      assert.deepEqual(r.contrats.map((x) => [x.detail.lignes.map((l) => [l.designation, l.prixPeriode]), x.detail.prixPeriode, x.detail.base, x.commission]),
+        [[[[c.lignes[0].designation, 100], [c.lignes[1].designation, 50]], 150, 1800, 18]], 'ligne close le jour du début comprise');
+      assert.deepEqual([r.totalContrats, r.montantDu], [18, 18]);
+    });
+
+    // Règles 6 et 7, avis § 3.2 : un seul arrondi, sur la somme des prix de période des lignes (chacun déjà arrondi comme sur la fiche).
+    // En développé : annuel à échoir, remise 5 %, trois lignes à prix de période saisi 109,38 (prix mensuel 10,00), engagement
+    // 13 mois : 328,14 × 13 ÷ 12 = 355,485 → 355,49, à 1 % : 3,5549 → 3,55.
+    // À la prise de commande : trimestriel à échoir, remise 2 %, deux lignes à prix de période saisi 100,01 (prix mensuel 40,00),
+    // 150 % : 200,02 ÷ 3 = 66,6733 → 66,67, × 150 % = 100,005 → 100,01.
+    // Écarte : base arrondie ligne par ligne puis ajoutée (3 × 118,50 = 355,50 → 3,56) ; base = équivalent mensuel arrondi ×
+    // engagement (27,35 × 13 = 355,55 → 3,56) ; montant mensuel = somme des équivalents mensuels de chaque ligne, tels que la fiche
+    // les affiche (33,34 + 33,34 = 66,68 → 100,02).
+    test('un seul arrondi sur la somme des lignes : base de 355,49 € (3,55 € à 1 %) et non 355,50 € ligne par ligne ; montant mensuel de 66,67 € (100,01 € à 150 %) et non 66,68 € par les équivalents de chaque ligne', async () => {
+      const kDev = await nouveauCommercial('Arrondi unique, développé', [{ abonnement: ['DEVELOPPE', '1'] }]);
+      const kPc = await nouveauCommercial('Arrondi unique, prise de commande', [{ abonnement: ['PRISE_COMMANDE', '150'] }]);
+      const signature = '08-04-2025';
+      const ligne = (mensuel, periode) => L(mensuel, { prixPeriodeHt: periode });
+      const cDev = await abonnement({ commercial: kDev, signature, periodicite: 12, engagement: 13, remise: '5', lignes: [ligne('10', '109,38'), ligne('10', '109,38'), ligne('10', '109,38')] });
+      const cPc = await abonnement({ commercial: kPc, signature, periodicite: 3, engagement: 12, remise: '2', lignes: [ligne('40', '100,01'), ligne('40', '100,01')] });
+      const dev = await releveDe(kDev, '2025-04');
+      assert.deepEqual(dev.contrats.map((x) => [x.contratId, x.detail.lignes.map((l) => l.prixPeriode), x.detail.prixPeriode, x.detail.periodes, x.detail.base, x.commission]),
+        [[cDev.id, [109.38, 109.38, 109.38], 328.14, 1.0833, 355.49, 3.55]], 'développé : base arrondie une fois');
+      const pc = await releveDe(kPc, '2025-04');
+      assert.deepEqual(pc.contrats.map((x) => [x.contratId, x.detail.lignes.map((l) => l.prixPeriode), x.detail.prixPeriode, x.detail.montantMensuel, x.commission]),
+        [[cPc.id, [100.01, 100.01], 200.02, 66.67, 100.01]], 'prise de commande : montant mensuel arrondi une fois');
+      assert.deepEqual([dev.montantDu, pc.montantDu], [3.55, 100.01]);
     });
 
     // ------------------------------------------------------------------------------------------------------------------------

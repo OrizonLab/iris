@@ -519,9 +519,11 @@ test('versionsAVenirUtiles : sans plan et sans attribution à venir, aucune vers
 // Textes T16, T17 et T18 de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), repris mot
 // pour mot (R-I4-6 du cadrage) : recopiés ici en littéraux, et non relus depuis le code. Lecture écartée : un texte reformulé,
 // une apostrophe droite, une espace manquante avant « % ».
-test('textes T16, T17 et T18 de l’avis de l’expert-comptable, mot pour mot', () => {
-  assert.equal(TEXTE_RECURRENT_DEVELOPPE, 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise ; location financée : loyer HT multiplié par le nombre de loyers. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.');
-  assert.equal(TEXTE_RECURRENT_PRISE_COMMANDE, 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois (location financée : loyer HT divisé par ses mois). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.');
+// Depuis l'avis de l'expert-comptable sur #1134 (R-1134-1, option b) : T16 bis et T17 bis, qui écrivent l'arrondi au centime du
+// calcul dans le plan, remplacent T16 et T17. Écarte : texte du cadrage sans l'arrondi.
+test('textes T16 bis, T17 bis et T18 de l’avis de l’expert-comptable, mot pour mot', () => {
+  assert.equal(TEXTE_RECURRENT_DEVELOPPE, 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise, et arrondi au centime ; location financée : loyer HT multiplié par le nombre de loyers, arrondi de même. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.');
+  assert.equal(TEXTE_RECURRENT_PRISE_COMMANDE, 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois et arrondi au centime (location financée : loyer HT divisé par ses mois, arrondi de même). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.');
   assert.equal(TEXTE_RECURRENT_COMMUN, 'La commission d’un contrat est due à sa signature, pour son montant entier, dans le mois de commission de cette date, quel que soit le fait générateur réglé pour les affaires. Elle s’ajoute au montant dû du mois, hors barème et hors objectifs. Une résiliation, avant ou après l’arrêté, ne la change pas : rien n’est repris. Ce réglage doit figurer dans le plan écrit remis au commercial.');
 });
 
@@ -609,13 +611,14 @@ test('formulaire d’une version : réglages des contrats repris de la version d
 
 // Sous-lot I-4b-1 : case « la rétractation du client annule la commission » d'une version (réponse de Nelson du 30-12-2026 à la
 // carte C-5, « Selon une case du plan », #1080, commentaire 8213041674 ; règle 10 du cadrage d'I-4, version 2 : « une case du plan,
-// décochée par défaut »). Libellé de la carte, aide de lib/plansCommerciaux.ts (soumise à l'avis de l'expert-comptable), case
+// décochée par défaut »). Libellé de la carte, aide de l'avis de l'expert-comptable sur #1134 (R-1134-2), case
 // rendue dans le cadre « Commissions sur contrats », cochée selon la saisie ; la nouvelle version la reprend de la version de
 // référence, décochée sans référence ou pour une version d'avant I-4b-1 (clé absente). Lectures écartées : une case cochée par
 // défaut ; une nouvelle version qui la décocherait en silence ; une case hors du cadre des réglages des contrats.
 test('version d’un plan : case de la rétractation, libellé et aide exacts, dans le cadre des commissions sur contrats, cochée selon la saisie, reprise de la version de référence, décochée par défaut', () => {
   assert.equal(LIBELLE_RETRACTATION, 'La rétractation du client annule la commission');
-  assert.equal(AIDE_RETRACTATION, 'À cocher seulement si le plan écrit remis au commercial le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.');
+  // Aide de l'avis de l'expert-comptable sur #1134 (R-1134-2) : plan écrit remis au commercial et accepté par lui.
+  assert.equal(AIDE_RETRACTATION, 'À cocher seulement si le plan écrit, remis au commercial et accepté par lui, le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.');
   for (const texte of [LIBELLE_RETRACTATION, AIDE_RETRACTATION]) assert.ok(!texte.includes('\''), texte);
   assert.deepEqual([retractationLisible(true), retractationLisible(false), retractationLisible(undefined)], ['oui', 'non', 'non']);
   const saisie: SaisieRecurrente = { recurrentAbonnement: { mode: 'DEVELOPPE', valeur: '5' }, recurrentLocation: { mode: 'AUCUNE', valeur: '' } };
