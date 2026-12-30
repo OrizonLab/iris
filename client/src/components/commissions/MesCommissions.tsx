@@ -72,7 +72,7 @@ export function MesCommissions() {
                 <span className="text-purple-700 whitespace-nowrap">{fmtEuroCentime(donnees.commercial.montantDu)}</span>
               </div>
               <ReleveCommissions
-                releve={donnees.commercial} statut={donnees.statut} fuseau={fuseau} libelleBaremeReduit={libelleBaremeReduit}
+                releve={donnees.commercial} mois={donnees.mois} statut={donnees.statut} fuseau={fuseau} libelleBaremeReduit={libelleBaremeReduit}
                 noteRegularisationNegative={donnees.noteRegularisationNegative} sansAlerteArrete
               />
             </>

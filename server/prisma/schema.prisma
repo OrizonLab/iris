@@ -1793,6 +1793,8 @@ model ContratRecurrent {
   facturesFinanceur          Facture[] @relation("FactureLocationFinancee")
   echeancesFacturees         EcheanceFacturee[]
   engagementsRestants        EngagementRestantFacture[]
+  // Lignes des relevés de commissions arrêtés (sous-lot I-4b-2a) : une seule comptée au plus (contratCompteId unique).
+  lignesCommission           LigneContratCommission[] @relation("LigneContratCommissionContrat")
 
   @@index([clientId, statut])
   @@index([statut, createdAt])
@@ -2237,6 +2239,7 @@ model VersionPlanCommercial {
   createdBy               User           @relation("VersionPlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt               DateTime       @default(now())
   lignesArreteCommission  LigneArreteCommission[]
+  lignesContratCommission LigneContratCommission[]
 
   @@unique([planId, dateEffet])
 }
@@ -2299,9 +2302,12 @@ model ReleveCommission {
   montantDu        Decimal                 @db.Decimal(12, 2)
   totalRegularisations Decimal             @default(0) @db.Decimal(12, 2)
   totalComplements Decimal                 @default(0) @db.Decimal(12, 2)
+  // Total des commissions sur contrats du relevé (I-4b-2a), compris dans le montant dû.
+  totalContrats    Decimal                 @default(0) @db.Decimal(12, 2)
   lignes           LigneArreteCommission[]
   regularisations  RegularisationCommission[]
   complements      ComplementCommission[]
+  contrats         LigneContratCommission[]
 
   @@unique([arreteId, commercialId])
   @@index([commercialId])
@@ -2366,6 +2372,41 @@ model LigneArreteCommission {
 
   @@index([releveId])
   @@index([moisOrigine])
+}
+
+// Ligne de contrat d'un relevé figé (sous-lot I-4b-2a ; règles 11 et 12 du cadrage d'I-4, version 2, #1080, commentaire
+// 8185095911 ; R-I4-3 de l'avis de l'expert-comptable sur ce cadrage) : contrat compté (commission, mode, valeur, détail de la
+// base, version du jour de signature) ou listé sans montant (motif). Un contrat n'est figé que s'il est compté avec un montant :
+// contratCompteId, unique, ne se renseigne que sur une ligne comptée (CHECK) ; une ligne sans montant garde ce que le relevé
+// montrait, sans empêcher le contrat d'être compté plus tard. Source : MOIS, contrat signé dans le mois du relevé ; TARDIF,
+// contrat signé dans un mois arrêté ou réputé arrêté, compté au premier mois ouvert (moisOrigine, son mois de commission).
+// Figée : ni modification, ni suppression, ni vidage (déclencheurs de la migration 20261230120000_arrete_contrats).
+model LigneContratCommission {
+  id                 String                 @id @default(uuid())
+  releveId           String
+  releve             ReleveCommission       @relation(fields: [releveId], references: [id], onDelete: Restrict)
+  contratRecurrentId String
+  contratRecurrent   ContratRecurrent       @relation("LigneContratCommissionContrat", fields: [contratRecurrentId], references: [id], onDelete: Restrict)
+  contratCompteId    String?                @unique
+  libelle            String
+  type               String
+  clientId           String
+  clientNom          String
+  jourSignature      DateTime?              @db.Date
+  jourDebut          DateTime               @db.Date
+  versionId          String?
+  version            VersionPlanCommercial? @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  planNom            String?
+  mode               String?
+  valeur             Decimal?               @db.Decimal(7, 2)
+  detailBase         Json?
+  commission         Decimal?               @db.Decimal(12, 2)
+  motifSansMontant   String?
+  source             String                 @default("MOIS")
+  moisOrigine        String?
+
+  @@index([releveId])
+  @@index([contratRecurrentId])
 }
 
 // Complément cumulatif d'un mois d'origine (I-2b-2b), figé sur le relevé de l'arrêté qui le paie ; ses affaires tardives sont

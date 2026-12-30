@@ -6,6 +6,7 @@ import { type ArreteResume, INTITULE_RELEVE, moisDeTransition, resumeArrete } fr
 import type { CommercialExact, Version, calculerMoisExact } from './calcul';
 import { AIDE_REGULARISATION_NEGATIVE, regularisationLue } from './regularisations';
 import { auCentime, montantParDifferenceAffiche } from './bareme';
+import { type ContratCompte, type ContratSansMontant, MOTIFS_LEVABLES, type MotifContratSansMontant } from './contrats';
 
 // ---------------------------------------------------------------------------
 // Relevé figé d'un mois arrêté (lot (i), sous-lot I-2b-1 ; cadrage d'I-2b, version 3, § 2.5 et 2.7, #1080, commentaire
@@ -13,7 +14,8 @@ import { auCentime, montantParDifferenceAffiche } from './bareme';
 // (lireReleveArrete), dans la forme de la lecture indicative (calcul.ts), plus l'arrêté, les poids, le détail de la base et
 // l'intitulé de la règle 9 ; montants bruts, sans la mention des montants indicatifs. Le masquage de la marge pour le
 // commercial (calculRoutes.ts) s'y applique de même. Depuis I-2b-2b : compléments des affaires tardives figés sur le relevé qui
-// les paie, avec leurs affaires (lignes de source COMPLEMENT et leur mois d'origine) et leur recalcul (complements.ts).
+// les paie, avec leurs affaires (lignes de source COMPLEMENT et leur mois d'origine) et leur recalcul (complements.ts). Depuis
+// I-4b-2a : contrats comptés (figés une fois pour toutes) et listés sans montant, du mois ou tardifs, et leur total.
 // ---------------------------------------------------------------------------
 
 type Client = Prisma.TransactionClient | typeof prisma;
@@ -76,9 +78,23 @@ export async function figerMois(
           suiviAdministratif: o.suiviMarque, primeSuiviAdministratif: texte(o.primeSuivi), marquageSuivi: marquages.get(c.compte.id) ?? null,
         } as Prisma.InputJsonValue,
         commissionExacte: decimal(exact.commission), totalExact: decimal(exact.totalExact), montantDu: decimal(c.montantDu),
-        totalRegularisations: decimal(c.totalRegularisations), totalComplements: decimal(c.totalComplements),
+        totalRegularisations: decimal(c.totalRegularisations), totalComplements: decimal(c.totalComplements), totalContrats: decimal(c.totalContrats),
       },
     });
+    // Contrats (I-4b-2a, règles 11 et 12) : une ligne comptée fige le contrat (contratCompteId, unique) ; une ligne sans montant
+    // garde ce que le relevé montrait.
+    const ligneContrat = (k: ContratCompte | ContratSansMontant) => ({
+      releveId: releve.id, contratRecurrentId: k.contrat.id, libelle: k.contrat.libelle, type: k.contrat.type, clientId: k.contrat.client.id, clientNom: k.contrat.client.nom,
+      jourSignature: k.contrat.jourSignature ? colonneDate(k.contrat.jourSignature) : null, jourDebut: colonneDate(k.contrat.jourDebut),
+      versionId: k.version?.id ?? null, planNom: k.version ? (nomPlan.get(k.version.planId) ?? '') : null,
+      source: k.moisOrigine ? 'TARDIF' : 'MOIS', moisOrigine: k.moisOrigine ?? null,
+    });
+    for (const k of c.contrats) {
+      await tx.ligneContratCommission.create({
+        data: { ...ligneContrat(k), contratCompteId: k.contrat.id, mode: k.mode, valeur: decimal(k.valeur), detailBase: k.detail as unknown as Prisma.InputJsonValue, commission: decimal(k.commission) },
+      });
+    }
+    for (const k of c.contratsSansMontant) await tx.ligneContratCommission.create({ data: { ...ligneContrat(k), motifSansMontant: k.motif } });
     // Régularisations du mois ouvert (I-2b-2a), annulées comprises : figées sur ce relevé, telles quelles (déclencheur).
     if (c.regularisations.length) {
       const { count } = await tx.regularisationCommission.updateMany({ where: { id: { in: c.regularisations.map((r) => r.id) }, releveId: null }, data: { releveId: releve.id } });
@@ -127,6 +143,20 @@ export async function figerMois(
 }
 
 type LigneFigee = Prisma.LigneArreteCommissionGetPayload<{ include: { version: { select: { id: true; dateEffet: true; planId: true } } } }>;
+type ContratFige = Prisma.LigneContratCommissionGetPayload<{ include: { version: { select: { id: true; dateEffet: true; planId: true } } } }>;
+
+// Ligne de contrat figée, dans la forme de la lecture indicative (calcul.ts) ; moisOrigine pour un contrat tardif.
+function contratFigeLisible(l: ContratFige) {
+  const commun = {
+    contratId: l.contratRecurrentId, libelle: l.libelle, type: l.type as 'ABONNEMENT' | 'LOCATION', client: { id: l.clientId, nom: l.clientNom },
+    jourSignature: l.jourSignature ? dateSeuleEnJourCivil(l.jourSignature) : null, jourDebut: dateSeuleEnJourCivil(l.jourDebut),
+    version: l.version ? { id: l.version.id, dateEffet: dateSeuleEnJourCivil(l.version.dateEffet), plan: { id: l.version.planId, nom: l.planNom ?? '' } } : null,
+    moisOrigine: l.moisOrigine,
+  };
+  return l.commission === null
+    ? { compte: false as const, ligne: { ...commun, motif: l.motifSansMontant as MotifContratSansMontant, levable: MOTIFS_LEVABLES.includes(l.motifSansMontant as MotifContratSansMontant) } }
+    : { compte: true as const, ligne: { ...commun, mode: l.mode as 'DEVELOPPE' | 'PRISE_COMMANDE', valeur: nombre(l.valeur!), detail: l.detailBase, commission: nombre(l.commission) } };
+}
 
 // Lecture d'un mois arrêté (route GET /api/commissions, /mes-commissions), dans la forme de la lecture indicative.
 export async function lireReleveArrete(cle: string, options: { commercialId?: string } = {}) {
@@ -139,6 +169,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
       lignes: { include: { version: { select: { id: true, dateEffet: true, planId: true } } }, orderBy: [{ jourFaitGenerateur: 'asc' }, { chantierNom: 'asc' }] },
       regularisations: { orderBy: [{ creeLe: 'asc' }, { id: 'asc' }] },
       complements: { orderBy: { moisOrigine: 'asc' } },
+      contrats: { include: { version: { select: { id: true, dateEffet: true, planId: true } } }, orderBy: [{ jourSignature: 'asc' }, { libelle: 'asc' }, { id: 'asc' }] },
     },
     orderBy: { commercialNom: 'asc' },
   });
@@ -167,6 +198,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
   const commerciaux = releves.map((r) => {
     const o = r.objectifs as ObjectifsJson;
     const duMois = r.lignes.filter((l) => l.source === 'MOIS');
+    const contrats = r.contrats.map(contratFigeLisible);
     return {
       commercial: { id: r.commercialId, name: r.commercialNom, actif: r.commercial.actif },
       superAdmin: r.superAdmin,
@@ -191,7 +223,7 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
         primeSuiviAdministratif: nombre(o.primeSuiviAdministratif),
       },
       commission: nombre(r.commissionExacte),
-      montantCalcule: nombre(r.montantDu.minus(r.totalRegularisations).minus(r.totalComplements)),
+      montantCalcule: nombre(r.montantDu.minus(r.totalRegularisations).minus(r.totalComplements).minus(r.totalContrats)),
       complements: r.complements.map((k) => {
         const siennes = r.lignes.filter((l) => l.source === 'COMPLEMENT' && l.moisOrigine === k.moisOrigine);
         return {
@@ -207,9 +239,9 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
       totalComplements: nombre(r.totalComplements),
       regularisations: r.regularisations.map(regularisationLue),
       totalRegularisations: nombre(r.totalRegularisations),
-      // Commissions sur contrats (I-4b-1) : aucun mois qui en compte ne s'arrête avant l'arrêté des contrats (sous-lot I-4b-2,
-      // arreteRoutes.ts) ; un relevé figé n'en a donc aucune.
-      contrats: [] as unknown[], contratsSansMontant: [] as unknown[], totalContrats: 0,
+      // Commissions sur contrats (I-4b-2a) : lignes figées à l'arrêté, du mois et tardives.
+      contrats: contrats.flatMap((k) => (k.compte ? [k.ligne] : [])), contratsSansMontant: contrats.flatMap((k) => (k.compte ? [] : [k.ligne])),
+      totalContrats: nombre(r.totalContrats),
       montantDu: nombre(r.montantDu),
     };
   });

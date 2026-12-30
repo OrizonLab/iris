@@ -12,7 +12,7 @@ import { type EditionRegularisations, RegularisationsReleve } from './Regularisa
 // Composant commun à l'administration (I-3a) et au commercial (I-3c).
 
 type Props = {
-  releve: ReleveCommercial; statut: StatutMoisCommission; fuseau: string; libelleBaremeReduit: string;
+  releve: ReleveCommercial; mois: string; statut: StatutMoisCommission; fuseau: string; libelleBaremeReduit: string;
   noteRegularisationNegative?: string;
   // Case de la prime de suivi (B2 du contrôle de cohérence), rendue par la page de l'administration au mois ouvert.
   actionSuivi?: ReactNode;
@@ -33,7 +33,7 @@ function Total({ libelle, montant, fort }: { libelle: string; montant: number; f
   );
 }
 
-export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition, sansAlerteArrete }: Props) {
+export function ReleveCommissions({ releve, mois, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition, sansAlerteArrete }: Props) {
   const o = releve.objectifs;
   const rien = !releve.lignes.length && !releve.sansMontant.length && !releve.complements.length;
   const contrats = releve.contrats ?? [];
@@ -69,7 +69,7 @@ export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit,
       {(contrats.length > 0 || contratsSansMontant.length > 0) && (
         <>
           <Titre>Contrats du mois</Titre>
-          <ContratsCommissions lignes={contrats} sansMontant={contratsSansMontant} />
+          <ContratsCommissions lignes={contrats} sansMontant={contratsSansMontant} mois={mois} fige={statut === 'ARRETE'} />
         </>
       )}
 

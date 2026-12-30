@@ -344,7 +344,7 @@ GET /api/commissions/etat requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab >
 GET /api/commissions/mes-commissions requireAuth#a7a161b93d66 > <anonymous>#7469f0d17e44
 GET /api/commissions/arretes requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#fb3c0728cde6
 GET /api/commissions/prochain-arrete requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#0cf09b36df76
-POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#95e15b5a4806
+POST /api/commissions/arretes requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#7b6c6f7e30b7
 GET /api/commissions/regularisations requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#922587ff7174
 POST /api/commissions/regularisations requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#831c0aa09cdf
 POST /api/commissions/regularisations/:id/annulation requireAuth#a7a161b93d66 > requireSuperAdmin#f8122bc14e34 > <anonymous>#e4a3c758df9c

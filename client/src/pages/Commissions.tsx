@@ -208,7 +208,7 @@ const Commissions = () => {
                   </summary>
                   <div className="mt-3">
                     <ReleveCommissions
-                      releve={r} statut={donnees.statut} fuseau={fuseau} libelleBaremeReduit={libelleBaremeReduit}
+                      releve={r} mois={donnees.mois} statut={donnees.statut} fuseau={fuseau} libelleBaremeReduit={libelleBaremeReduit}
                       noteRegularisationNegative={donnees.noteRegularisationNegative}
                       actionSuivi={donnees.statut === 'OUVERT' ? <CaseSuivi releve={r} mois={donnees.mois} recharger={recharger} /> : undefined}
                       edition={edition}
