@@ -48,6 +48,7 @@ import {
   signatureDansMoisArrete,
 } from './commercial';
 import { verrouillerArretesPartage } from '../utilisateurs/finContrat';
+import { enregistrerRouteRemplacementContrat, remplacementDeLaFiche } from './remplacement';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -115,6 +116,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
   // Augmentations à venir (K-4b ; augmentationsPose.ts), déclarée avant /:id, qu'elle masquerait sinon.
   enregistrerRouteAugmentations(app);
   enregistrerRouteCommercialContrat(app);
+  // Contrat remplacé (sous-lot I-4b-2b ; remplacement.ts), avant /:id.
+  enregistrerRouteRemplacementContrat(app);
   // Facturation automatique (lot K-2a) : état et passage lancé à la main, avant /:id.
   enregistrerRoutesFacturationAutomatique(app);
   // Information avant reconduction (lot K-3b-2 ; reconduction.ts), avant /:id.
@@ -138,7 +141,9 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const compte = contrat.type === 'MAINTENANCE' ? null
         : await prisma.ligneContratCommission.findUnique({ where: { contratCompteId: contrat.id }, select: { releve: { select: { arrete: { select: { mois: true } } } } } });
       const commissionCompteeMois = compte?.releve.arrete.mois ?? null;
-      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete, commissionCompteeMois }));
+      // Contrat remplacé et contrats désignables (sous-lot I-4b-2b ; remplacement.ts), sans montant.
+      const remplacement = await remplacementDeLaFiche(contrat, compte !== null);
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete, commissionCompteeMois, ...remplacement }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }

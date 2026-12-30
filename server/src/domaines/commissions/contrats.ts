@@ -34,6 +34,9 @@ import type { Version } from './calcul';
 //   (LigneContratCommission.contratCompteId) et n'est plus jamais lu ici ; un contrat signé dans un mois arrêté ou réputé arrêté,
 //   jamais compté, est compté entier au premier mois ouvert, avec son mois d'origine, selon la version et le commercial du jour de
 //   signature (contratsTardifs, T23) ; sans montant, il n'y est listé que s'il n'a encore figuré sur aucun relevé figé.
+// - Contrat remplacé (sous-lot I-4b-2b ; réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne l'ancien ») : un contrat
+//   qui désigne un contrat annulé déjà compté ne reçoit que la différence entre sa commission et celle déjà comptée, jamais
+//   négative d'office (T27 a) ; une différence négative se corrige par une régularisation motivée.
 // Fonctions pures, en entiers exacts (BigInt), comme remise.ts ; la lecture en base est faite par contratsDuMois et contratsTardifs.
 // ---------------------------------------------------------------------------
 
@@ -49,6 +52,8 @@ export type ContratLu = {
   id: string; libelle: string; type: TypeContratCommissionne; commercialId: string; client: { id: string; nom: string };
   jourSignature: string | null; jourDebut: string; periodiciteFacturationMois: number; terme: string; dureeEngagementMois: number | null;
   tauxRemise: Prisma.Decimal | null; loyerHt: Prisma.Decimal | null; retracte: boolean; lignes: LigneLue[];
+  // Contrat remplacé, avec sa commission déjà comptée et le mois de l'arrêté qui l'a figée (I-4b-2b) ; null sinon.
+  remplace: { contratId: string; libelle: string; mois: string; commission: Prisma.Decimal } | null;
 };
 
 const jour = (d: Date) => d.toISOString().slice(0, 10);
@@ -83,6 +88,8 @@ export type DetailBaseContrat = {
   periodes: number | null; base: number | null;
   // À la prise de commande : montant mensuel au centime.
   montantMensuel: number | null;
+  // Contrat remplacé (I-4b-2b) : commission calculée de ce contrat, commission déjà comptée pour l'autre, différence (signée).
+  remplacement?: { contratId: string; libelle: string; mois: string; commissionCalculee: number; commissionComptee: number; difference: number };
 };
 export type CommissionContrat =
   | { compte: true; mode: ModeContrat; valeur: Prisma.Decimal; detail: DetailBaseContrat; commission: Prisma.Decimal }
@@ -134,6 +141,18 @@ export type ContratSansMontant = { contrat: ContratLu; version: Version | null; 
 // Sort d'un contrat signé d'un commercial dans son mois (règles 5 et 10) : ignoré (null : mode « Aucune »), compté, ou listé sans
 // montant ; une rétractation exclue par la case du plan est listée avec un motif définitif (recommandation 2 de l'avis de
 // l'expert-comptable sur #1134).
+// Commission d'un contrat qui en remplace un autre (I-4b-2b, T27 a) : la différence avec la commission déjà comptée, ramenée à 0 si
+// elle est négative ; le détail garde la commission calculée, celle déjà comptée et la différence.
+function avecRemplacement(c: ContratCompte): ContratCompte {
+  const r = c.contrat.remplace;
+  if (!r) return c;
+  const difference = c.commission.minus(r.commission);
+  return {
+    ...c, commission: difference.isNegative() ? new Prisma.Decimal(0) : difference,
+    detail: { ...c.detail, remplacement: { contratId: r.contratId, libelle: r.libelle, mois: r.mois, commissionCalculee: c.commission.toNumber(), commissionComptee: r.commission.toNumber(), difference: difference.toNumber() } },
+  };
+}
+
 export function commissionDuContrat(contrat: ContratLu, version: Version | null, finContrat: string | null): ContratCompte | ContratSansMontant | null {
   const reglage = version ? reglageDuType(version, contrat.type) : null;
   if (version && !reglage) return null;
@@ -142,7 +161,7 @@ export function commissionDuContrat(contrat: ContratLu, version: Version | null,
   if (!version || !reglage) return { contrat, version: null, motif: 'SANS_PLAN' };
   const calcul = calculerCommissionContrat(contrat, reglage);
   if (!calcul.compte) return { contrat, version, motif: calcul.motif };
-  return { contrat, version, mode: calcul.mode, valeur: calcul.valeur, detail: calcul.detail, commission: calcul.commission };
+  return avecRemplacement({ contrat, version, mode: calcul.mode, valeur: calcul.valeur, detail: calcul.detail, commission: calcul.commission });
 }
 
 export const estCompte = (c: ContratCompte | ContratSansMontant): c is ContratCompte => 'commission' in c;
@@ -152,6 +171,12 @@ const SELECT_CONTRAT = {
   dureeEngagementMois: true, tauxRemise: true, loyerHt: true, resiliationNature: true,
   client: { select: { id: true, raisonSociale: true, nomCommercial: true } },
   lignes: { select: { designation: true, quantite: true, prixUnitaireHt: true, prixPeriodeHt: true, periodePrix: true, dateDebut: true, dateFin: true }, orderBy: { ordre: 'asc' } },
+  remplaceContrat: {
+    select: {
+      id: true, libelle: true, remplaceContratId: true,
+      lignesCommission: { where: { contratCompteId: { not: null } }, select: { commission: true, releve: { select: { arrete: { select: { mois: true } } } } } },
+    },
+  },
 } as const;
 type ContratBrut = Prisma.ContratRecurrentGetPayload<{ select: typeof SELECT_CONTRAT }>;
 
@@ -161,7 +186,32 @@ const contratLu = (c: ContratBrut): ContratLu => ({
   jourSignature: c.dateSignature ? jour(c.dateSignature) : null, jourDebut: jour(c.dateDebut), periodiciteFacturationMois: c.periodiciteFacturationMois,
   terme: c.terme, dureeEngagementMois: c.dureeEngagementMois, tauxRemise: c.tauxRemise, loyerHt: c.loyerHt, retracte: c.resiliationNature === 'RETRACTATION',
   lignes: c.lignes,
+  remplace: c.remplaceContrat?.lignesCommission[0]
+    ? { contratId: c.remplaceContrat.id, libelle: c.remplaceContrat.libelle, mois: c.remplaceContrat.lignesCommission[0].releve.arrete.mois, commission: new Prisma.Decimal(c.remplaceContrat.lignesCommission[0].commission!.toString()) }
+    : null,
 });
+
+// Commission déjà comptée pour un contrat remplacé qui en remplaçait lui-même un autre (contrat recréé plusieurs fois) : la sienne et
+// celles de toute la chaîne, pour que le total versé reste la commission du dernier contrat (la ligne figée d'un contrat qui en
+// remplace un autre ne porte que la différence). Le premier maillon est déjà lu ; on suit les suivants.
+async function chaineComptee(c: ContratBrut, lu: ContratLu): Promise<ContratLu> {
+  let id = c.remplaceContrat?.remplaceContratId ?? null;
+  if (!lu.remplace || !id) return lu;
+  let total = lu.remplace.commission;
+  const vus = new Set([lu.id, lu.remplace.contratId]);
+  while (id && !vus.has(id)) {
+    vus.add(id);
+    const maillon: { remplaceContratId: string | null; lignesCommission: Array<{ commission: Prisma.Decimal | null }> } | null = await prisma.contratRecurrent.findUnique({
+      where: { id }, select: { remplaceContratId: true, lignesCommission: { where: { contratCompteId: { not: null } }, select: { commission: true } } },
+    });
+    if (!maillon) break;
+    const commission = maillon.lignesCommission[0]?.commission;
+    if (commission) total = total.plus(commission.toString());
+    id = maillon.remplaceContratId;
+  }
+  return { ...lu, remplace: { ...lu.remplace, commission: total } };
+}
+const contratsLus = (bruts: ContratBrut[]) => Promise.all(bruts.map((c) => chaineComptee(c, contratLu(c))));
 
 // Filtre commun : type commissionné, non annulé, avec un commercial (le sien si demandé), jamais compté à un arrêté.
 const filtreContrats = (commercialId?: string) => ({
@@ -182,7 +232,7 @@ export async function contratsDuMois(bornes: { premierJour: string; dernierJour:
       ? prisma.contratRecurrent.findMany({ where: { ...commun, dateSignature: null }, select: SELECT_CONTRAT, orderBy: [{ createdAt: 'asc' }] })
       : Promise.resolve([] as ContratBrut[]),
   ]);
-  return { signes: signes.map(contratLu), nonSignes: nonSignes.map(contratLu) };
+  return { signes: await contratsLus(signes), nonSignes: await contratsLus(nonSignes) };
 }
 
 // Contrats tardifs du premier mois ouvert (règle 12) : signés au plus tard le dernier jour arrêté (mois arrêtés et réputés arrêtés),
@@ -192,5 +242,6 @@ export async function contratsTardifs(dernierJourArrete: string, options: { comm
     where: { ...filtreContrats(options.commercialId), dateSignature: { lte: new Date(`${dernierJourArrete}T00:00:00.000Z`) } },
     select: { ...SELECT_CONTRAT, lignesCommission: { select: { id: true }, take: 1 } }, orderBy: [{ dateSignature: 'asc' }, { libelle: 'asc' }],
   });
-  return lus.map((c) => ({ contrat: contratLu(c), dejaListe: c.lignesCommission.length > 0 }));
+  const contrats = await contratsLus(lus);
+  return lus.map((c, i) => ({ contrat: contrats[i], dejaListe: c.lignesCommission.length > 0 }));
 }

@@ -27,6 +27,8 @@ import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerCont
 //   toujours sa signature dans un mois arrêté : la règle le couvre.
 //   Un contrat créé après l'arrêté de son mois garde le commercial saisi à sa création : il sera compté comme contrat tardif.
 // - Il ne se fige pas avec les options à la première facture : la commission ne dépend pas de la facturation.
+// - Il ne se change pas sur un contrat qui désigne le contrat qu'il remplace (sous-lot I-4b-2b, remplacement.ts) : la différence
+//   se calcule avec la commission comptée pour le même commercial ; la désignation se retire d'abord.
 // Aucun montant n'est calculé ici (I-4b).
 // ---------------------------------------------------------------------------
 
@@ -36,6 +38,7 @@ export const REFUS_COMMERCIAL_CONTRAT_INCONNU = 'Commercial introuvable ou désa
 export const REFUS_COMMERCIAL_CONTRAT_INVALIDE = 'Commercial du contrat invalide.';
 export const REFUS_COMMERCIAL_MOIS_ARRETE = 'Le mois de commission de la signature de ce contrat est arrêté : son commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 export const REFUS_COMMERCIAL_INCHANGE = 'Ce contrat a déjà ce commercial.';
+export const REFUS_COMMERCIAL_REMPLACEMENT = 'Ce contrat désigne le contrat qu’il remplace, compté pour son commercial actuel : retirez d’abord la désignation pour changer de commercial.';
 export const REFUS_COMMERCIAL_CONTRAT_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
@@ -88,6 +91,9 @@ export function enregistrerRouteCommercialContrat(app: Express): void {
         }
         const demande = await lireDemande(tx, body.commercialId);
         if (demande === avant.commercialId) throw new RefusCommercialContrat(409, REFUS_COMMERCIAL_INCHANGE);
+        // Contrat qui en remplace un autre (sous-lot I-4b-2b) : la différence se calcule avec la commission comptée pour le même
+        // commercial ; la désignation se retire d'abord (remplacement.ts).
+        if (avant.remplaceContratId) throw new RefusCommercialContrat(409, REFUS_COMMERCIAL_REMPLACEMENT);
         const apres = await tx.contratRecurrent.update({ where: { id: avant.id }, data: { commercialId: demande }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, 'CHANGEMENT_COMMERCIAL', avant.id,
           { commercialId: avant.commercialId, commercialNom: await nomDe(tx, avant.commercialId) },

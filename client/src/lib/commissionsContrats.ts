@@ -1,10 +1,12 @@
 // Commissions sur contrats récurrents d'un relevé (lot (i), sous-lots I-4b-1 et I-4b-2a ; cadrage d'I-4, version 2, #1080,
 // commentaire 8185095911) : forme des lignes rendues par le serveur (GET /api/commissions, /api/commissions/mes-commissions) et
 // textes. Aucun montant ne se calcule ici : base, montant mensuel et commission sont lus tels que le serveur les rend, au centime.
-// moisOrigine (I-4b-2a) : mois de commission d'un contrat tardif, signé dans un mois déjà arrêté.
+// moisOrigine (I-4b-2a) : mois de commission d'un contrat tardif, signé dans un mois déjà arrêté. Contrat remplacé (I-4b-2b) :
+// detail.remplacement et alerteRemplacement (lib/remplacementContrat.ts).
 import { jourFrancais } from './dateFormatting';
 import { fmtEuroCentime, fmtPourcentage } from './formats';
 import { LIBELLES_TYPE } from './contratsRecurrents';
+import type { AlerteRemplacement, DetailRemplacement } from './remplacementContrat';
 
 export type ModeContrat = 'DEVELOPPE' | 'PRISE_COMMANDE';
 export type MotifContratSansMontant = 'SIGNATURE_A_SAISIR' | 'LOYER_A_SAISIR' | 'SANS_PLAN' | 'APRES_FIN_CONTRAT' | 'SANS_ENGAGEMENT' | 'RETRACTATION';
@@ -16,9 +18,11 @@ export type DetailBaseContrat = {
   periodiciteMois: number; dureeEngagementMois: number | null; tauxRemise: number | null;
   lignes: Array<{ designation: string; quantite: number; prixPeriode: number }>;
   prixPeriode: number; periodes: number | null; base: number | null; montantMensuel: number | null;
+  remplacement?: DetailRemplacement;
 };
 export type LigneContrat = ContratDeLigne & {
   version: { id: string; dateEffet: string; plan: { id: string; nom: string } }; mode: ModeContrat; valeur: number; detail: DetailBaseContrat; commission: number;
+  alerteRemplacement?: AlerteRemplacement | null;
 };
 export type LigneContratSansMontant = ContratDeLigne & {
   version: { id: string; dateEffet: string; plan: { id: string; nom: string } } | null; motif: MotifContratSansMontant; levable: boolean;
