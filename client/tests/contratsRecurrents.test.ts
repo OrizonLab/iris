@@ -1439,20 +1439,25 @@ test('commission comptée (T34) : texte mot pour mot, mois de l’arrêté au fo
   assert.notEqual(commercialContrat.texteCommissionComptee('2024-02'), commercialContrat.TEXTE_SIGNATURE_MOIS_ARRETE);
 });
 
-// --- #1130 (N1 de l'audit des droits de #1129) : date de signature figée dans un mois de commission arrêté ---
-// Le serveur refuse (409) de déplacer ou de vider la date d'un abonnement ou d'une location signé dans un mois arrêté ; la fiche
-// rend `signatureMoisArrete` (faux pour une maintenance). Les deux formulaires de modification (FormulaireContratRecurrent,
-// FormulaireLocation) verrouillent alors le champ et affichent TEXTE_DATE_SIGNATURE_FIGEE, sous la même condition ; à la création
-// (aucun contrat), le champ reste ouvert : saisir une date dans un mois arrêté est admis (contrat tardif). Les deux composants
-// importent api.ts (import.meta.env), qui ne se charge pas sous tsx : leur JSX est relevé par le parseur TypeScript, comme pour la
-// saisie d'une ligne ; le parcours commissions-contrats.spec.ts le prouve dans le navigateur. Écarte : un champ verrouillé sans texte
-// ou un texte sans verrou ; un verrou dans un seul des deux formulaires ; un verrou à la création ou pour tout contrat modifié ; un
-// texte qui contredit le refus du serveur (date qui « ne se change plus », mois de commission arrêté).
-test('date de signature figée (#1130) : texte exact, accordé au refus du serveur ; champ de la date verrouillé et texte affiché sous la seule condition « signé dans un mois arrêté », dans les formulaires d’un abonnement et d’une location', async () => {
+// --- Date de signature corrigée dans un mois de commission arrêté (réponse de Nelson du 30-12-2026 à la question N1 de #1133) ---
+// Option « Correction motivée, sans second compte » (#1080, commentaire 8225451675) : « Le gestionnaire des contrats corrige la date
+// avec un motif journalisé. Une commission déjà comptée reste figée et n'est jamais recomptée ; sinon le contrat compte selon la
+// nouvelle date. » Le verrou de #1130 (#1132) est levé : dans les deux formulaires de modification (FormulaireContratRecurrent,
+// FormulaireLocation), le champ de la date n'est plus désactivé, et TEXTE_DATE_SIGNATURE_CORRIGEE s'affiche sous le champ quand la
+// fiche rend `signatureMoisArrete` (jamais à la création, aucun contrat). Sur la fiche, « Changer le commercial » est masqué aussi
+// pour un contrat compté à un arrêté (`commissionCompteeMois`), même après une correction de sa date vers un mois ouvert (refus 409
+// du serveur, REFUS_COMMERCIAL_COMPTE). Les composants importent api.ts (import.meta.env), qui ne se charge pas sous tsx : leur JSX
+// est relevé par le parseur TypeScript, comme pour la saisie d'une ligne ; le parcours commissions-contrats-date-corrigee.spec.ts le
+// prouve dans le navigateur. Écarte : un champ encore désactivé (par la condition ou d'office) ; un avertissement absent, affiché
+// pour tout contrat, ou dans un seul des deux formulaires ; un texte qui dirait encore que la date « ne se change plus », ou qui
+// promettrait un nouveau compte d'une commission déjà comptée ; l'ancien texte encore exporté ; le bouton du commercial offert sur un
+// contrat compté dont la date a été corrigée.
+test('date de signature corrigée (réponse de Nelson du 30-12-2026) : texte exact de l’avertissement ; champ de la date jamais désactivé ; avertissement sous le champ à la seule condition « signé dans un mois arrêté », dans les formulaires d’un abonnement et d’une location ; commercial non modifiable sur un contrat compté', async () => {
   const commercialContrat = await import('../src/lib/commercialContrat.ts');
-  assert.equal(commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE, 'Le mois de commission de la signature est arrêté : la date de signature ne se change plus.');
-  assert.ok(!commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE.includes('\''), 'apostrophe typographique');
-  assert.notEqual(commercialContrat.TEXTE_DATE_SIGNATURE_FIGEE, commercialContrat.TEXTE_COMMERCIAL_FIGE);
+  assert.equal(commercialContrat.TEXTE_DATE_SIGNATURE_CORRIGEE,
+    'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.');
+  assert.ok(!commercialContrat.TEXTE_DATE_SIGNATURE_CORRIGEE.includes('\''), 'apostrophe typographique');
+  assert.ok(!('TEXTE_DATE_SIGNATURE_FIGEE' in commercialContrat), 'l’ancien texte du verrou n’est plus exporté');
   const LIBELLE = 'Date de signature (facultative, JJ-MM-AAAA)';
   for (const [fichier, valeur, saisie] of [
     ['FormulaireContratRecurrent.tsx', 'options.dateSignature', "option('dateSignature', e.target.value)"],
@@ -1460,15 +1465,16 @@ test('date de signature figée (#1130) : texte exact, accordé au refus du serve
   ] as const) {
     const texte = readFileSync(path.join(SOURCES_CLIENT, 'components', fichier), 'utf8');
     const champ = champDuLibelle(texte, LIBELLE);
-    assert.equal(champ.disabled, 'dateSignatureFigee', `${fichier} : champ verrouillé par la condition`);
+    assert.ok(!('disabled' in champ) && !('readOnly' in champ), `${fichier} : champ jamais désactivé ni en lecture seule : ${JSON.stringify(champ)}`);
     assert.equal(champ.value, valeur, `${fichier} : valeur du champ`);
     assert.equal(champ.onChange, `(e) => ${saisie}`, `${fichier} : saisie du champ`);
+    assert.ok(!texte.includes('TEXTE_DATE_SIGNATURE_FIGEE') && !texte.includes('dateSignatureFigee'), `${fichier} : plus rien de l’ancien verrou`);
     const arbre = ts.createSourceFile(fichier, texte, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const conditions: string[] = [];
     const affichages: string[] = [];
     const importe: string[] = [];
     const visiter = (noeud: ts.Node): void => {
-      if (ts.isVariableDeclaration(noeud) && noeud.name.getText(arbre) === 'dateSignatureFigee') conditions.push(noeud.initializer?.getText(arbre) ?? '');
+      if (ts.isVariableDeclaration(noeud) && noeud.name.getText(arbre) === 'signatureArretee') conditions.push(noeud.initializer?.getText(arbre) ?? '');
       if (ts.isJsxElement(noeud) && noeud.openingElement.tagName.getText(arbre) === 'label'
         && noeud.children.some((enfant) => ts.isJsxText(enfant) && enfant.text.trim() === LIBELLE)) {
         for (const enfant of noeud.children) if (ts.isJsxExpression(enfant) && enfant.expression) affichages.push(enfant.expression.getText(arbre).replace(/\s+/g, ' '));
@@ -1477,9 +1483,21 @@ test('date de signature figée (#1130) : texte exact, accordé au refus du serve
       ts.forEachChild(noeud, visiter);
     };
     visiter(arbre);
-    assert.deepEqual(conditions, ['contrat?.signatureMoisArrete === true'], `${fichier} : verrou du seul contrat modifié signé dans un mois arrêté`);
+    assert.deepEqual(conditions, ['contrat?.signatureMoisArrete === true'], `${fichier} : avertissement du seul contrat modifié signé dans un mois arrêté`);
     assert.equal(affichages.length, 1, `${fichier} : une seule expression dans le libellé du champ : ${affichages.join(' | ')}`);
-    assert.match(affichages[0], /^dateSignatureFigee && <span\b[^>]*>\{TEXTE_DATE_SIGNATURE_FIGEE\}<\/span>$/, `${fichier} : texte sous le champ, même condition`);
-    assert.ok(importe.some((clause) => /\bTEXTE_DATE_SIGNATURE_FIGEE\b/.test(clause)), `${fichier} : texte importé de lib/commercialContrat`);
+    assert.match(affichages[0], /^signatureArretee && <span\b[^>]*>\{TEXTE_DATE_SIGNATURE_CORRIGEE\}<\/span>$/, `${fichier} : avertissement sous le champ, à la même condition`);
+    assert.ok(importe.some((clause) => /\bTEXTE_DATE_SIGNATURE_CORRIGEE\b/.test(clause)), `${fichier} : texte importé de lib/commercialContrat`);
   }
+  // Fiche : « Changer le commercial » suit les refus du serveur (contrat terminé ou annulé, maintenance, mois arrêté, contrat qui
+  // désigne celui qu'il remplace, contrat compté à un arrêté).
+  const fiche = readFileSync(path.join(SOURCES_CLIENT, 'pages', 'ContratRecurrentDetail.tsx'), 'utf8');
+  const arbreFiche = ts.createSourceFile('ContratRecurrentDetail.tsx', fiche, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const modifiable: string[] = [];
+  const visiterFiche = (noeud: ts.Node): void => {
+    if (ts.isVariableDeclaration(noeud) && noeud.name.getText(arbreFiche) === 'commercialModifiable') modifiable.push(noeud.initializer?.getText(arbreFiche).replace(/\s+/g, ' ') ?? '');
+    ts.forEachChild(noeud, visiterFiche);
+  };
+  visiterFiche(arbreFiche);
+  assert.deepEqual(modifiable, ['actif && commercialPorte && contrat.signatureMoisArrete !== true && !contrat.remplacement && !contrat.commissionCompteeMois'],
+    'commercial non modifiable sur un contrat compté à un arrêté');
 });
