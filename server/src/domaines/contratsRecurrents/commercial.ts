@@ -23,10 +23,13 @@ import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerCont
 //   reçoit 401 de requireAuth) ; le refus 403 d'une clé ci-dessous n'est qu'une défense en profondeur, comme sur le devis.
 // - Il ne s'ajoute, ne se change ni ne se retire plus une fois arrêté le mois de commission de la signature (B1 du contrôle de
 //   cohérence du cadrage ; lecture la plus restrictive, règle 5 de la méthode) : jour de signature au plus tard au dernier jour
-//   arrêté, mois réputés arrêtés compris. Sans date de signature, il reste modifiable. Un contrat figé par un arrêté (I-4b-2a) a
-//   toujours sa signature dans un mois arrêté : la règle le couvre.
+//   arrêté, mois réputés arrêtés compris. Sans date de signature, il reste modifiable, sauf sur un contrat compté (plus bas).
+//   Un contrat figé par un arrêté (I-4b-2a) n'a plus toujours sa signature dans un mois arrêté (date corrigée ou vidée depuis la
+//   réponse de Nelson du 30-12-2026) : le refus propre au contrat compté, plus bas, le couvre.
 //   Un contrat créé après l'arrêté de son mois garde le commercial saisi à sa création : il sera compté comme contrat tardif.
 // - Il ne se fige pas avec les options à la première facture : la commission ne dépend pas de la facturation.
+// - Il ne se change plus sur un contrat compté à un arrêté, même si sa date de signature a été corrigée vers un mois ouvert
+//   (réponse de Nelson du 30-12-2026, « Correction motivée, sans second compte ») : sa commission est figée.
 // - Il ne se change pas sur un contrat qui désigne le contrat qu'il remplace (sous-lot I-4b-2b, remplacement.ts) : la différence
 //   se calcule avec la commission comptée pour le même commercial ; la désignation se retire d'abord.
 // Aucun montant n'est calculé ici (I-4b).
@@ -38,6 +41,7 @@ export const REFUS_COMMERCIAL_CONTRAT_INCONNU = 'Commercial introuvable ou désa
 export const REFUS_COMMERCIAL_CONTRAT_INVALIDE = 'Commercial du contrat invalide.';
 export const REFUS_COMMERCIAL_MOIS_ARRETE = 'Le mois de commission de la signature de ce contrat est arrêté : son commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 export const REFUS_COMMERCIAL_INCHANGE = 'Ce contrat a déjà ce commercial.';
+export const REFUS_COMMERCIAL_COMPTE = 'La commission de ce contrat est comptée et figée à un arrêté : son commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 export const REFUS_COMMERCIAL_REMPLACEMENT = 'Ce contrat désigne le contrat qu’il remplace : retirez d’abord la désignation pour changer de commercial.';
 export const REFUS_COMMERCIAL_CONTRAT_TERMINAL = 'Un contrat récurrent terminé ou annulé ne se modifie plus.';
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
@@ -89,6 +93,11 @@ export function enregistrerRouteCommercialContrat(app: Express): void {
         if (avant.dateSignature && dernier && avant.dateSignature.toISOString().slice(0, 10) <= dernier) {
           throw new RefusCommercialContrat(409, REFUS_COMMERCIAL_MOIS_ARRETE);
         }
+        // Contrat compté à un arrêté (date de signature corrigée ensuite vers un mois ouvert, réponse de Nelson du 30-12-2026) : sa
+        // commission est figée sur le relevé de son commercial ; il ne se change plus.
+        if (await tx.ligneContratCommission.findUnique({ where: { contratCompteId: avant.id }, select: { id: true } })) {
+          throw new RefusCommercialContrat(409, REFUS_COMMERCIAL_COMPTE);
+        }
         const demande = await lireDemande(tx, body.commercialId);
         if (demande === avant.commercialId) throw new RefusCommercialContrat(409, REFUS_COMMERCIAL_INCHANGE);
         // Contrat qui en remplace un autre (sous-lot I-4b-2b) : la différence se calcule avec la commission comptée pour le même
@@ -108,21 +117,12 @@ export function enregistrerRouteCommercialContrat(app: Express): void {
   });
 }
 
-// Date de signature d'un contrat signé dans un mois de commission arrêté (N1 de l'audit des droits de #1129, suivi #1130 ; règle
-// suggérée par le contrôle de cohérence, à appliquer au plus tard avec I-4b-2) : elle ne se déplace ni ne se vide plus, sinon
-// sortir le contrat du mois arrêté rendrait son commercial modifiable (règle 8 du cadrage du lot (i)) et changerait le mois de sa
-// commission. Saisir une date manquante reste admis, même dans un mois arrêté (contrat tardif, règle 12 du cadrage d'I-4) ; un
-// contrat de maintenance n'est pas concerné (aucune commission). Vaut avec ou sans commercial : sinon, déplacer la date puis
-// ajouter un commercial contournerait la règle. L'appelant tient le verrou partagé des arrêtés (verrouillerArretesPartage).
-export const REFUS_DATE_SIGNATURE_ARRETEE = 'La date de signature ne se change plus : elle tombe dans un mois de commission arrêté, dont dépendent le commercial et la commission du contrat. Une erreur se corrige par une régularisation motivée.';
-export async function dateSignatureFigee(
-  tx: Prisma.TransactionClient, contrat: { type: string; dateSignature: Date | null }, nouvelle: string | null | undefined,
-): Promise<boolean> {
-  if (contrat.type === 'MAINTENANCE' || nouvelle === undefined || !contrat.dateSignature) return false;
-  if (nouvelle === contrat.dateSignature.toISOString()) return false;
-  const dernier = dernierJourArrete(await lireArretes(tx));
-  return dernier !== null && contrat.dateSignature.toISOString().slice(0, 10) <= dernier;
-}
+// Date de signature d'un contrat signé dans un mois de commission arrêté : bloquée par #1132 (N1 de l'audit des droits de #1129),
+// elle se corrige depuis la réponse de Nelson du 30-12-2026 à la question N1 de #1133, « Correction motivée, sans second compte »
+// (#1080, commentaire 8225451675) : « Le gestionnaire des contrats corrige la date avec un motif journalisé. Une commission déjà
+// comptée reste figée et n'est jamais recomptée ; sinon le contrat compte selon la nouvelle date. » La correction passe par la
+// modification du contrat (routes.ts, motif obligatoire, journal MODIFICATION) ; un contrat compté à un arrêté n'est plus lu par le
+// calcul (commissions/contrats.ts, filtreContrats) et son commercial ne se change plus (REFUS_COMMERCIAL_COMPTE, plus haut).
 
 // Lecture de la fiche du contrat (texte T28) : le jour de signature tombe-t-il dans un mois arrêté (ou réputé arrêté) ?
 export async function signatureDansMoisArrete(dateSignature: Date | null): Promise<boolean> {

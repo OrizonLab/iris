@@ -115,7 +115,8 @@ export default function ContratRecurrentDetail() {
   // Commercial du contrat (sous-lot I-4a) : jamais sur un contrat de maintenance ; changé tant que le mois de la signature n'est pas arrêté.
   const commercialPorte = avecCommercial(contrat);
   // Depuis I-4b-2b : pas sur un contrat qui désigne le contrat qu'il remplace (refus du serveur) ; la désignation se retire d'abord.
-  const commercialModifiable = actif && commercialPorte && contrat.signatureMoisArrete !== true && !contrat.remplacement;
+  // Ni sur un contrat compté à un arrêté, même après une correction de sa date de signature (refus du serveur ; T34 l'explique).
+  const commercialModifiable = actif && commercialPorte && contrat.signatureMoisArrete !== true && !contrat.remplacement && !contrat.commissionCompteeMois;
   const notation = resilie ? notationResiliation(journal, fuseau) : null;
   const correction = resilie ? correctionNotee(journal, fuseau, contrat) : null;
   const ligneCommercial: [string, string][] = commercialPorte ? [[LIBELLE_COMMERCIAL_CONTRAT, commercialLisible(contrat.commercial)]] : [];

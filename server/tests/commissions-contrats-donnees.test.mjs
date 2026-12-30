@@ -30,10 +30,13 @@
 //  4. PATCH /api/contrats-recurrents/:id refuse la clé commercialId ;
 //  5. conversion d'un devis en abonnement : commercial du devis repris, même désactivé ; aucun sans commercial ;
 //  6. CHECK MAINTENANCE, clé étrangère et index en base ;
-//  7. date de signature figée (#1130, N1 de l'audit des droits de #1129) : PATCH /api/contrats-recurrents/:id ne déplace ni ne vide
-//     la date d'un abonnement ou d'une location signé dans un mois arrêté (mois réputés arrêtés compris), avec ou sans commercial,
-//     pour chaque compte admis ; saisie d'une date manquante, même date renvoyée, autres champs, date d'un mois ouvert et contrat
-//     de maintenance admis ; ordre des refus ; verrou partagé des arrêtés pris quand le corps porte la date.
+//  7. date de signature corrigée (réponse de Nelson du 30-12-2026 à la question N1 de #1133, « Correction motivée, sans second
+//     compte », #1080, commentaire 8225451675 ; verrouillée par #1132 auparavant) : PATCH /api/contrats-recurrents/:id déplace ou
+//     vide la date d'un abonnement ou d'une location signé dans un mois arrêté (mois réputés arrêtés compris), avec ou sans
+//     commercial, pour chaque compte admis, avec le motif de la modification (journal MODIFICATION) ; saisie d'une date manquante,
+//     même date renvoyée, autres champs, date d'un mois ouvert et contrat de maintenance ; refus restants (contrat inconnu, terminé ou
+//     annulé, résiliation notée, facture d'échéance, version périmée, saisie) ; verrou partagé des arrêtés pris quand le corps porte
+//     la date. Les montants (contrat compté jamais recompté, sinon compté selon la nouvelle date) : commissions-contrats-date-corrigee.
 //
 // Sans TEST_DATABASE_URL, le fichier s'annonce ignoré : un SKIP n'est pas une réussite.
 import assert from 'node:assert/strict';
@@ -65,8 +68,8 @@ const REFUS = {
   authentification: 'Authentification requise',
   session: 'Session expirée ou invalide',
   versionModif: 'Une version de plan commercial ne se modifie pas : créez une nouvelle version à partir d\'une date à venir.',
-  // Date de signature figée (#1130 ; contratsRecurrents/commercial.ts, routes.ts, metier.ts, location.ts, facturation.ts).
-  dateFigee: 'La date de signature ne se change plus : elle tombe dans un mois de commission arrêté, dont dépendent le commercial et la commission du contrat. Une erreur se corrige par une régularisation motivée.',
+  // Refus restants de la modification, date de signature comprise (section 7 ; contratsRecurrents/routes.ts, metier.ts, location.ts,
+  // facturation.ts).
   contratInchange: 'Le contrat est inchangé.',
   dateInvalide: 'La date de signature doit être valide au format JJ-MM-AAAA, ou vide.',
   resiliation: 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.',
@@ -672,7 +675,7 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // ------------------------------------------------------------------------------------------------------------------------
     // 3 (suite). Mois de commission arrêté. L'arrêté est définitif dans la base du fichier : seuls les tests de la date de signature
-    // figée (#1130), qui s'en servent, le suivent.
+    // corrigée (section 7), qui s'en servent, le suivent.
     // ------------------------------------------------------------------------------------------------------------------------
     // Réglages : fait générateur à la commande, jour de coupure le 20 ; premier arrêté : avril 2025, du 21-03-2025 au 20-04-2025.
     // Lectures écartées : mois civil (le 21-04-2025, dans le mois de commission de mai, serait refusé) ; comparaison stricte (le
@@ -730,93 +733,96 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------------
-    // 7. Date de signature figée dans un mois de commission arrêté (#1130, N1 de l'audit des droits de #1129 ; règle suggérée par le
-    //    contrôle de cohérence) : PATCH /api/contrats-recurrents/:id ne déplace ni ne vide plus la date d'un abonnement ou d'une
-    //    location dont la date actuelle tombe au plus tard au dernier jour arrêté (mois réputés arrêtés compris), avec ou sans
-    //    commercial ; sinon, sortir le contrat du mois arrêté rendrait son commercial modifiable (règle 8 du cadrage du lot (i)) et
-    //    changerait le mois de sa commission. Saisir une date manquante reste admis, même dans un mois arrêté (règle 12 du cadrage
-    //    d'I-4, contrat tardif) ; un contrat de maintenance n'est pas concerné.
+    // 7. Date de signature corrigée dans un mois de commission arrêté (réponse de Nelson du 30-12-2026 à la question N1 de #1133,
+    //    « Correction motivée, sans second compte », #1080, commentaire 8225451675 : « Le gestionnaire des contrats corrige la date
+    //    avec un motif journalisé. Une commission déjà comptée reste figée et n'est jamais recomptée ; sinon le contrat compte selon
+    //    la nouvelle date. »). Le refus 409 de #1132 (REFUS_DATE_SIGNATURE_ARRETEE) est retiré : la correction passe par
+    //    PATCH /api/contrats-recurrents/:id, motif obligatoire, journal MODIFICATION. Les montants sont prouvés par
+    //    commissions-contrats-date-corrigee.test.mjs ; ici, les contrats ne sont pas comptés (aucun plan pour leurs commerciaux).
     // ------------------------------------------------------------------------------------------------------------------------
-    // Arrêté du banc : avril 2025, du 21-03-2025 au 20-04-2025 (coupure le 20). Lectures écartées :
-    //  - contrôle de la nouvelle date au lieu de l'actuelle (une date du 15-01-2025 déplacée au 21-04-2025, mois ouvert, serait
-    //    admise ; une date du 21-04-2025 déplacée au 14-01-2025 serait refusée) ;
-    //  - comparaison stricte au dernier jour arrêté (le 20-04-2025 se déplacerait) ; mois civil de l'arrêté (le 21-04-2025, dans le
-    //    mois de commission de mai, serait figé) ; seuls les mois qui ont un arrêté (le 15-01-2025, réputé arrêté, se déplacerait) ;
-    //  - règle limitée aux contrats qui ont un commercial (déplacer la date, puis ajouter un commercial, la contournerait) ;
-    //  - refus de toute clé dateSignature (une date renvoyée telle quelle avec un autre champ changé serait refusée) ; refus d'une
-    //    saisie sur un contrat sans date (contrat tardif) ; contrat de maintenance compris ;
-    //  - un compte qui échapperait à la règle (chaque compte admis par la garde du registre est essayé).
-    test('date de signature figée (#1130) : abonnement ou location signé au plus tard au dernier jour arrêté (mois réputé arrêté compris), avec ou sans commercial ; la déplacer, dans son mois, vers un autre mois arrêté ou vers un mois ouvert, ou la vider (null, vide) est refusé (409) sans rien écrire, journal compris, pour chaque compte de l’administration et l’assistante technique, même avec un autre champ changé ; garde du registre inchangée (403, 401) ; le commercial reste figé', async () => {
+    // Écriture admise : 200, seuls le contrat et son journal changent, entrée MODIFICATION (avant, après, motif, auteur) ; la réponse
+    // et la base portent la date attendue.
+    const iso = (jour) => (jour === null ? null : `${jour}T00:00:00.000Z`);
+    const admis = async (quoi, contrat, corps, code, attendue) => {
+      const avant = await journalDuContrat(contrat.id);
+      const dateAvant = await signatureEnBase(contrat.id);
+      const { res, tables } = await ecrit(() => modifier(contrat.id, corps, b.par(code)), 200, quoi);
+      assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${quoi} : tables écrites`);
+      assert.equal(res.body.dateSignature, iso(attendue), `${quoi} : réponse`);
+      assert.equal(await signatureEnBase(contrat.id), attendue, `${quoi} : base`);
+      const journal = await journalDuContrat(contrat.id);
+      assert.equal(journal.length, avant.length + 1, `${quoi} : une entrée`);
+      const entree = journal.at(-1);
+      assert.deepEqual(
+        [entree.action, entree.motif, entree.auteurId, entree.avant.dateSignature, entree.apres.dateSignature],
+        ['MODIFICATION', corps.motif ?? motif('modification du contrat'), acteur(code).id, iso(dateAvant), iso(attendue)],
+        `${quoi} : journal`,
+      );
+      return res.body;
+    };
+
+    // Arrêté du banc : avril 2025, du 21-03-2025 au 20-04-2025 (coupure le 20). Chaque contrat signé au plus tard au dernier jour
+    // arrêté (réputé arrêté compris) voit sa date déplacée (autre jour du même mois, autre mois arrêté, mois ouvert, écriture
+    // AAAA-MM-JJ, date éloignée) ou vidée (null, vide), par un compte admis différent à chaque fois, avec le motif de la modification.
+    // Une fois la date dans un mois ouvert (ou vidée), le contrat n'est plus « signé dans un mois arrêté » et, jamais compté, son
+    // commercial s'ajoute (règle 8). Lectures écartées : refus de #1132 maintenu (409) ; correction sans entrée de journal ou sans
+    // motif ; compte qui échapperait à la correction ; autre champ ignoré quand la date change ; commercial resté figé après la
+    // correction d'un contrat jamais compté ; garde du registre affaiblie.
+    test('date de signature corrigée : abonnement ou location signé au plus tard au dernier jour arrêté (mois réputé arrêté compris), avec ou sans commercial ; déplacée (dans son mois, vers un autre mois arrêté, vers un mois ouvert) ou vidée (null, vide) par chaque compte de l’administration et l’assistante technique, avec le motif de la modification (journal MODIFICATION) ; autre champ changé avec elle ; garde du registre inchangée (403, 401) ; contrat jamais compté : commercial ajouté une fois la date dans un mois ouvert', async () => {
       await assurerArreteAvril2025();
-      const cas = [
-        ['abonnement réputé arrêté, avec commercial', await abonnement({ dateSignature: '15-01-2025', commercialId: b.comptes.COM.id }), '2025-01-15'],
-        ['abonnement au dernier jour arrêté, sans commercial', await abonnement({ dateSignature: '20-04-2025' }), '2025-04-20'],
-        ['location du mois arrêté, avec commercial', await b.ok(creerLocation({ dateSignature: '01-04-2025', commercialId: autres.K3.id }), 201), '2025-04-01'],
-        ['location au dernier jour arrêté, sans commercial', await b.ok(creerLocation({ dateSignature: '20-04-2025' }), 201), '2025-04-20'],
-      ];
-      const etats = {};
-      for (const [quoi, contrat, jour] of cas) {
-        assert.equal((await fiche(contrat.id)).signatureMoisArrete, true, `${quoi} : fiche`);
-        etats[contrat.id] = await enBase(contrat.id);
-        assert.equal(etats[contrat.id].dateSignature, jour, `${quoi} : base`);
-        // Lendemain du dernier jour arrêté (mois ouvert), autre jour d'un mois arrêté, même lendemain écrit AAAA-MM-JJ, date ouverte
-        // éloignée, vidée (null, vide).
-        for (const nouvelle of ['21-04-2025', '14-01-2025', '2025-04-21', '15-06-2026', null, '']) {
-          await b.refuse(() => modifier(contrat.id, { dateSignature: nouvelle }), 409, REFUS.dateFigee, `${quoi}, vers ${JSON.stringify(nouvelle)}`);
-        }
+      const abonnementCom = await abonnement({ dateSignature: '15-01-2025', commercialId: b.comptes.COM.id });
+      const abonnementSans = await abonnement({ dateSignature: '20-04-2025' });
+      const locationCom = await b.ok(creerLocation({ dateSignature: '01-04-2025', commercialId: autres.K3.id }), 201);
+      const locationSans = await b.ok(creerLocation({ dateSignature: '20-04-2025' }), 201);
+      for (const [quoi, contrat] of [['abonnement avec commercial', abonnementCom], ['abonnement sans commercial', abonnementSans], ['location avec commercial', locationCom], ['location sans commercial', locationSans]]) {
+        assert.equal((await fiche(contrat.id)).signatureMoisArrete, true, `${quoi} : signé dans un mois arrêté`);
       }
-      const [[, abonnementCom], [, abonnementSans], [, locationCom], [, locationSans]] = cas;
-      // Chaque compte admis par la garde du registre.
-      for (const code of ADMIS) {
-        await b.refuse(() => modifier(abonnementCom.id, { dateSignature: '21-04-2025' }, b.par(code)), 409, REFUS.dateFigee, `abonnement, ${code}`);
-        await b.refuse(() => modifier(locationSans.id, { dateSignature: null }, b.par(code)), 409, REFUS.dateFigee, `location, ${code}`);
-      }
-      // Avec un autre champ changé : rien n'est écrit, pas même l'autre champ.
-      await b.refuse(() => modifier(abonnementSans.id, { libelle: `TEST Libellé changé ${b.suffixe()}`, dateSignature: '21-04-2025' }), 409, REFUS.dateFigee, 'abonnement, libellé et date');
-      await b.refuse(() => modifier(locationCom.id, { numeroDossier: `TEST-DOS-${b.suffixe()}`, loyerHt: '99', dateSignature: null }, b.par('AT')), 409, REFUS.dateFigee, 'location, dossier, loyer et date');
-      // Garde du registre inchangée : les autres comptes, sans session et une clé d'intégration sont refusés avant.
+      await admis('abonnement réputé arrêté, autre jour du même mois', abonnementCom, { dateSignature: '14-01-2025' }, 'SA', '2025-01-14');
+      await admis('abonnement réputé arrêté, vers le dernier jour arrêté', abonnementCom, { dateSignature: '20-04-2025', motif: motif('date de signature erronée') }, 'AD', '2025-04-20');
+      await admis('abonnement, vers le mois ouvert (AAAA-MM-JJ)', abonnementCom, { dateSignature: '2025-04-21' }, 'AD-COM', '2025-04-21');
+      await admis('abonnement sans commercial, vers une date ouverte éloignée', abonnementSans, { dateSignature: '15-06-2026' }, 'DIR', '2026-06-15');
+      await admis('location du mois arrêté, dans son mois', locationCom, { dateSignature: '05-04-2025' }, 'AT', '2025-04-05');
+      await admis('location du mois arrêté, vidée (vide)', locationCom, { dateSignature: '' }, 'AT2', null);
+      await admis('location sans commercial, vidée (null)', locationSans, { dateSignature: null }, 'SA', null);
+      await admis('location sans commercial, vers le mois ouvert', locationSans, { dateSignature: '21-04-2025' }, 'AT', '2025-04-21');
+      // Autre champ changé avec la date : les deux sont écrits.
+      const libelle = `TEST Libellé changé avec la date ${b.suffixe()}`;
+      await admis('abonnement, libellé et date', abonnementCom, { libelle, dateSignature: '15-01-2025' }, 'AT', '2025-01-15');
+      assert.equal((await enBase(abonnementCom.id)).libelle, libelle);
+      const dossier = `TEST-DOS-${b.suffixe()}`;
+      await admis('location, dossier, loyer et date', locationCom, { numeroDossier: dossier, loyerHt: '99', dateSignature: '10-04-2025' }, 'AD', '2025-04-10');
+      assert.deepEqual([(await enBase(locationCom.id)).numeroDossier, (await enBase(locationCom.id)).loyerHt], [dossier, '99.00']);
+      // Garde du registre inchangée : les autres comptes, sans session et une clé d'intégration sont refusés, rien n'est écrit.
       for (const code of REFUSES) await b.refuse(() => modifier(abonnementCom.id, { dateSignature: '21-04-2025' }, b.par(code)), 403, REFUS.garde, code);
       await b.refuse(() => modifier(abonnementCom.id, { dateSignature: '21-04-2025' }, null), 401, REFUS.authentification, 'sans session');
       await b.refuse(() => modifier(abonnementCom.id, { dateSignature: '21-04-2025' }, autres.cle), 401, REFUS.session, 'clé d’intégration');
-      for (const [quoi, contrat] of cas) assert.deepEqual(await enBase(contrat.id), etats[contrat.id], `${quoi} : inchangé en base`);
-      // Sans commercial, la date figée ferme aussi l'ajout d'un commercial (règle 8) : pas de contournement.
-      await b.refuse(() => changer(abonnementSans.id, { commercialId: b.comptes.COM.id, motif: motif() }), 409, REFUS.moisArrete, 'ajout d’un commercial');
-      await b.refuse(() => changer(locationSans.id, { commercialId: autres.K3.id, motif: motif() }), 409, REFUS.moisArrete, 'ajout d’un commercial, location');
+      // Contrats jamais comptés, date désormais dans un mois ouvert : plus « signés dans un mois arrêté », commercial ajouté (200).
+      for (const [quoi, contrat, commercial] of [['abonnement', abonnementSans, b.comptes.COM], ['location', locationSans, autres.K3]]) {
+        assert.equal((await fiche(contrat.id)).signatureMoisArrete, false, `${quoi} : date dans un mois ouvert`);
+        await b.ok(changer(contrat.id, { commercialId: commercial.id, motif: motif(`ajout du commercial, ${quoi}`) }));
+        assert.equal(await commercialEnBase(contrat.id), commercial.id, `${quoi} : commercial ajouté`);
+      }
+      // Date ramenée dans un mois arrêté : le commercial s'y fige de nouveau (règle 8).
+      await admis('abonnement ramené dans un mois arrêté', abonnementCom, { dateSignature: '16-01-2025' }, 'DIR', '2025-01-16');
+      await b.refuse(() => changer(abonnementCom.id, { commercialId: null, motif: motif() }), 409, REFUS.moisArrete, 'commercial figé de nouveau');
     });
 
-    // Cas admis (#1130). Chaque écriture admise : 200, seuls le contrat et son journal changent, entrée MODIFICATION (avant, après,
-    // motif, auteur) ; la réponse et la base portent la date attendue.
-    test('date de signature figée (#1130), cas admis : saisir une date sur un contrat qui n’en a pas, même dans un mois arrêté (elle est ensuite figée) ; renvoyer la même date seule (409 « inchangé ») ou avec un autre champ changé (200) ; modifier les autres champs sans la date ; déplacer ou vider la date d’un mois ouvert, y compris vers un mois arrêté ; contrat de maintenance non concerné', async () => {
+    // Cas admis qui précédaient la réponse de Nelson, inchangés : saisie d'une date manquante, même dans un mois arrêté ; même date
+    // renvoyée seule (« inchangé ») ou avec un autre champ changé ; autres champs sans la date ; date d'un mois ouvert déplacée ou
+    // vidée, y compris vers un mois arrêté ; contrat de maintenance. Depuis la réponse, une date saisie ou déplacée dans un mois arrêté
+    // se corrige ensuite (elle n'est plus figée).
+    test('date de signature, cas admis : saisir une date sur un contrat qui n’en a pas, même dans un mois arrêté, puis la corriger ; renvoyer la même date seule (409 « inchangé ») ou avec un autre champ changé (200) ; modifier les autres champs sans la date ; déplacer ou vider la date d’un mois ouvert, y compris vers un mois arrêté, puis la corriger encore ; contrat de maintenance', async () => {
       await assurerArreteAvril2025();
-      const iso = (jour) => (jour === null ? null : `${jour}T00:00:00.000Z`);
-      const admis = async (quoi, contrat, corps, code, attendue) => {
-        const avant = await journalDuContrat(contrat.id);
-        const dateAvant = await signatureEnBase(contrat.id);
-        const { res, tables } = await ecrit(() => modifier(contrat.id, corps, b.par(code)), 200, quoi);
-        assert.deepEqual(tables, ['ContratRecurrent', 'JournalSaisieChantier'], `${quoi} : tables écrites`);
-        assert.equal(res.body.dateSignature, iso(attendue), `${quoi} : réponse`);
-        assert.equal(await signatureEnBase(contrat.id), attendue, `${quoi} : base`);
-        const journal = await journalDuContrat(contrat.id);
-        assert.equal(journal.length, avant.length + 1, `${quoi} : une entrée`);
-        const entree = journal.at(-1);
-        assert.deepEqual(
-          [entree.action, entree.motif, entree.auteurId, entree.avant.dateSignature, entree.apres.dateSignature],
-          ['MODIFICATION', corps.motif ?? motif('modification du contrat'), acteur(code).id, iso(dateAvant), iso(attendue)],
-          `${quoi} : journal`,
-        );
-        return res.body;
-      };
-      // Saisie d'une date manquante dans un mois arrêté (mois réputé arrêté, dernier jour arrêté), avec ou sans commercial ; ensuite figée.
+      // Saisie d'une date manquante dans un mois arrêté (mois réputé arrêté, dernier jour arrêté), avec ou sans commercial.
       const abonnementSans = await abonnement({ commercialId: b.comptes.COM.id });
       await admis('saisie, abonnement, mois réputé arrêté', abonnementSans, { dateSignature: '15-01-2025' }, 'AT', '2025-01-15');
       const locationSans = await b.ok(creerLocation({ dateSignature: null }), 201);
       await admis('saisie, location, dernier jour arrêté', locationSans, { dateSignature: '20-04-2025' }, 'AD', '2025-04-20');
       for (const [quoi, contrat] of [['abonnement saisi', abonnementSans], ['location saisie', locationSans]]) {
         assert.equal((await fiche(contrat.id)).signatureMoisArrete, true, `${quoi} : fiche`);
-        await b.refuse(() => modifier(contrat.id, { dateSignature: '21-04-2025' }, b.par('AT')), 409, REFUS.dateFigee, `${quoi} : déplacée ensuite`);
       }
       await b.refuse(() => changer(abonnementSans.id, { commercialId: null, motif: motif() }), 409, REFUS.moisArrete, 'abonnement saisi : commercial figé');
-      // Même date renvoyée seule, sous chaque écriture admise par lireDateSignature : « inchangé », pas le refus de la date.
+      // Même date renvoyée seule, sous chaque écriture admise par lireDateSignature : « inchangé ».
       for (const meme of ['15-01-2025', '2025-01-15', '2025-01-15T00:00:00.000Z']) {
         await b.refuse(() => modifier(abonnementSans.id, { dateSignature: meme }), 409, REFUS.contratInchange, `abonnement, même date ${meme}`);
       }
@@ -828,22 +834,25 @@ if (!process.env.TEST_DATABASE_URL) {
       const dossier = `TEST-DOS-${b.suffixe()}`;
       await admis('location, dossier et même date', locationSans, { numeroDossier: dossier, dateSignature: '20-04-2025' }, 'AT2', '2025-04-20');
       assert.equal((await enBase(locationSans.id)).numeroDossier, dossier);
-      // Autres champs sans la date, sur un contrat figé.
+      // Autres champs sans la date, sur un contrat signé dans un mois arrêté.
       const autreLibelle = `TEST Libellé sans la date ${b.suffixe()}`;
-      await admis('abonnement figé, libellé seul', abonnementSans, { libelle: autreLibelle }, 'AD-COM', '2025-01-15');
-      await admis('location figée, loyer seul', locationSans, { loyerHt: '1000,50' }, 'SA', '2025-04-20');
+      await admis('abonnement du mois arrêté, libellé seul', abonnementSans, { libelle: autreLibelle }, 'AD-COM', '2025-01-15');
+      await admis('location du mois arrêté, loyer seul', locationSans, { loyerHt: '1000,50' }, 'SA', '2025-04-20');
       assert.deepEqual([(await enBase(abonnementSans.id)).libelle, (await enBase(locationSans.id)).loyerHt], [autreLibelle, '1000.50']);
-      // Date d'un mois ouvert : déplacée dans le mois ouvert, puis vers un mois arrêté (admis : la date actuelle compte), puis figée.
+      // Date saisie dans un mois arrêté, corrigée ensuite.
+      await admis('abonnement saisi, corrigé ensuite', abonnementSans, { dateSignature: '21-04-2025' }, 'AT', '2025-04-21');
+      await admis('location saisie, corrigée ensuite', locationSans, { dateSignature: '19-04-2025' }, 'AT', '2025-04-19');
+      // Date d'un mois ouvert : déplacée dans le mois ouvert, puis vers un mois arrêté, puis corrigée de nouveau.
       const ouvert = await abonnement({ dateSignature: '21-04-2025', commercialId: b.comptes.COM.id });
       assert.equal((await fiche(ouvert.id)).signatureMoisArrete, false, 'lendemain du dernier jour arrêté : ouvert');
       await admis('abonnement ouvert, déplacé dans le mois ouvert', ouvert, { dateSignature: '30-04-2025' }, 'AT', '2025-04-30');
       await admis('abonnement ouvert, déplacé vers un mois arrêté', ouvert, { dateSignature: '14-01-2025' }, 'AT', '2025-01-14');
-      await b.refuse(() => modifier(ouvert.id, { dateSignature: '30-04-2025' }), 409, REFUS.dateFigee, 'abonnement devenu figé');
+      await admis('abonnement, de nouveau dans le mois ouvert', ouvert, { dateSignature: '30-04-2025' }, 'SA', '2025-04-30');
       const ouvertVide = await abonnement({ dateSignature: '30-04-2025' });
       await admis('abonnement ouvert, date vidée (null)', ouvertVide, { dateSignature: null }, 'AD', null);
       const locationOuverte = await b.ok(creerLocation({ dateSignature: '21-04-2025', commercialId: autres.K3.id }), 201);
       await admis('location ouverte, déplacée vers un mois arrêté', locationOuverte, { dateSignature: '2025-04-20' }, 'AT', '2025-04-20');
-      await b.refuse(() => modifier(locationOuverte.id, { dateSignature: null }), 409, REFUS.dateFigee, 'location devenue figée');
+      await admis('location du mois arrêté, vidée', locationOuverte, { dateSignature: null }, 'AT', null);
       const locationVide = await b.ok(creerLocation({ dateSignature: '15-06-2026' }), 201);
       await admis('location ouverte, date vidée (vide)', locationVide, { dateSignature: '' }, 'DIR', null);
       // Contrat de maintenance signé dans un mois arrêté : pas de commission, pas concerné.
@@ -854,12 +863,12 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await fiche(maintenance.id)).signatureMoisArrete, false, 'maintenance');
     });
 
-    // Ordre des refus (#1130) : les refus qui précédaient la règle répondent avant elle, sur des contrats dont la date est figée
-    // (15-01-2025, mois réputé arrêté), et la date reste en base. Écarte : le refus de la date placé avant le contrôle du contrat (404),
-    // de son statut, de sa résiliation notée, de sa facture d'échéance, de la version lue par l'éditeur ou de la saisie. L'ordre
-    // « inchangé » puis la date n'est pas observable (une date changée n'est jamais « inchangée ») : prouvé seulement par la même
-    // date renvoyée (test précédent).
-    test('date de signature figée (#1130), ordre des refus sans rien écrire : contrat inconnu (404), terminé ou annulé (409), résiliation notée (409), facture d’échéance (409), version périmée (409), saisie invalide ou motif absent (400) répondent avant le refus de la date', async () => {
+    // Refus restants sur une date d'un mois arrêté (15-01-2025, mois réputé arrêté) : contrat inconnu (404), terminé ou annulé,
+    // résiliation notée, facture d'échéance (la date est figée avec les options, en base aussi : déclencheur
+    // garder_contrat_recurrent_facture), version lue par l'éditeur périmée, saisie invalide ou motif absent ; la date reste en base.
+    // Écarte : correction admise sur un contrat facturé, terminé, annulé ou résilié ; déclencheur des options qui ne garderait plus
+    // la date. La même demande, valide, sur un contrat actif sans autre refus, aboutit (200).
+    test('date de signature dans un mois arrêté, refus restants sans rien écrire : contrat inconnu (404), terminé ou annulé (409), résiliation notée (409), facture d’échéance (409, et déclencheur en base), version périmée (409), saisie invalide ou motif absent (400) ; la même demande valide sur un contrat actif aboutit', async () => {
       await assurerArreteAvril2025();
       await b.refuse(() => modifier(randomUUID(), { dateSignature: '21-04-2025' }), 404, REFUS.introuvable, 'contrat inconnu');
       const termine = await abonnement({ dateSignature: '15-01-2025', commercialId: b.comptes.COM.id });
@@ -876,23 +885,26 @@ if (!process.env.TEST_DATABASE_URL) {
       const facture = await abonnement({ dateSignature: '15-01-2025', lignes: [b.ligne()] });
       await b.facturer(facture.id, '2025-01-01');
       await b.refuse(() => modifier(facture.id, { dateSignature: null }), 409, REFUS.facture, 'facture d’échéance (brouillon)');
-      const fige = await abonnement({ dateSignature: '15-01-2025' });
-      await b.refuse(() => modifier(fige.id, { dateSignature: '21-04-2025', expectedUpdatedAt: '2025-01-01T00:00:00.000Z' }), 409, REFUS.versionPerimee, 'version périmée');
+      await b.refuse(() => modifier(facture.id, { dateSignature: '21-04-2025' }), 409, REFUS.facture, 'facture d’échéance, vers un mois ouvert');
+      const enSql = await b.essaiSql([['UPDATE "ContratRecurrent" SET "dateSignature" = \'2025-04-21\' WHERE "id" = $1', [facture.id]]]);
+      assert.ok(enSql?.message.startsWith('Contrat récurrent : il a une facture d\'échéance'), `déclencheur des options figées : ${JSON.stringify(enSql)}`);
+      const actif = await abonnement({ dateSignature: '15-01-2025' });
+      await b.refuse(() => modifier(actif.id, { dateSignature: '21-04-2025', expectedUpdatedAt: '2025-01-01T00:00:00.000Z' }), 409, REFUS.versionPerimee, 'version périmée');
       for (const [quoi, corps, message] of [
         ['date impossible', { dateSignature: '31-02-2025' }, REFUS.dateInvalide],
         ['date qui n’est pas un texte', { dateSignature: 20250421 }, REFUS.dateInvalide],
         ['périodicité invalide', { dateSignature: '21-04-2025', periodiciteFacturationMois: 7 }, REFUS.periodicite],
         ['champ de location sur un abonnement', { dateSignature: '21-04-2025', numeroDossier: 'TEST-DOS' }, REFUS.champsLocation],
         ['motif trop court', { dateSignature: '21-04-2025', motif: 'ab' }, REFUS.motif],
-      ]) await b.refuse(() => modifier(fige.id, corps), 400, message, quoi);
-      const locationFigee = await b.ok(creerLocation({ dateSignature: '15-01-2025' }), 201);
-      await b.refuse(() => modifier(locationFigee.id, { dateSignature: 'pas une date' }), 400, REFUS.dateInvalide, 'location, date invalide');
-      for (const [quoi, contrat] of [['terminé', termine], ['annulée', annulee], ['résilié', resilie], ['facturé', facture], ['figé', fige], ['location figée', locationFigee]]) {
+      ]) await b.refuse(() => modifier(actif.id, corps), 400, message, quoi);
+      const locationActive = await b.ok(creerLocation({ dateSignature: '15-01-2025' }), 201);
+      await b.refuse(() => modifier(locationActive.id, { dateSignature: 'pas une date' }), 400, REFUS.dateInvalide, 'location, date invalide');
+      for (const [quoi, contrat] of [['terminé', termine], ['annulée', annulee], ['résilié', resilie], ['facturé', facture], ['actif', actif], ['location active', locationActive]]) {
         assert.equal(await signatureEnBase(contrat.id), '2025-01-15', `${quoi} : date en base`);
       }
-      // Ces contrats ont bien une date figée : la même demande, valide, sur un contrat actif sans autre refus, reçoit le refus de la date.
-      await b.refuse(() => modifier(fige.id, { dateSignature: '21-04-2025' }), 409, REFUS.dateFigee, 'figé, demande valide');
-      await b.refuse(() => modifier(locationFigee.id, { dateSignature: null }), 409, REFUS.dateFigee, 'location figée, demande valide');
+      // La même demande, valide, sur un contrat actif sans autre refus : admise.
+      await admis('abonnement actif, demande valide', actif, { dateSignature: '21-04-2025' }, 'AT', '2025-04-21');
+      await admis('location active, demande valide', locationActive, { dateSignature: null }, 'AD', null);
     });
   });
 }

@@ -22,10 +22,11 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     le journal d'administration nomme les réglages et leurs valeurs en français.
 //  2. L'assistante technique crée un abonnement avec un commercial (aucun choix pour une maintenance) ; depuis la fiche, elle le
 //     change avec un motif (sans motif, rien ne part), un commercial inchangé est refusé et le refus affiché, puis le retire ;
-//     l'historique dit « Commercial : A → B » ; un contrat signé dans un mois arrêté montre T28 et n'a plus de bouton ; depuis #1130
-//     (N1 de l'audit des droits de #1129), sa date de signature est verrouillée dans le formulaire « Modifier », avec son texte, pour
-//     un abonnement comme pour une location financée, et son libellé se modifie sans elle ; sans date de signature, le champ reste
-//     ouvert.
+//     l'historique dit « Commercial : A → B » ; un contrat signé dans un mois arrêté montre T28 et n'a plus de bouton ; depuis la
+//     réponse de Nelson du 30-12-2026 à la question N1 de #1133 (« Correction motivée, sans second compte », qui lève le verrou de
+//     #1130), sa date de signature reste modifiable dans le formulaire « Modifier », avec l'avertissement de la correction, pour un
+//     abonnement comme pour une location financée, et son libellé se modifie sans elle ; sans date de signature, ni avertissement ni
+//     verrou. La correction elle-même (motif, montants, historique) est le parcours commissions-contrats-date-corrigee.spec.ts.
 // Le fait générateur et le jour de coupure, réglages de la société, sont relus au départ et rétablis à la fin du test 2 (l'arrêté de
 // 01-2001, posé sur une base qui n'en a aucun comme le fait plans-commerciaux.spec.ts, en exige un).
 
@@ -42,8 +43,9 @@ const MOTIF_ECRAN = 'Le motif doit compter de 3 à 500 caractères, sans retour 
 const LIGNE_ABONNEMENTS = 'Commissions sur contrats : abonnements (location de matériel en propre comprise)';
 const LIGNE_LOCATIONS = 'Commissions sur contrats : locations financées';
 const COMMERCIAL_FIGE = 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
-// #1130 : texte du champ de la date verrouillé (lib/commercialContrat.ts, TEXTE_DATE_SIGNATURE_FIGEE).
-const DATE_FIGEE = 'Le mois de commission de la signature est arrêté : la date de signature ne se change plus.';
+// Avertissement sous le champ de la date d'un contrat signé dans un mois arrêté (lib/commercialContrat.ts, TEXTE_DATE_SIGNATURE_CORRIGEE ;
+// réponse de Nelson du 30-12-2026 à la question N1 de #1133).
+const DATE_CORRIGEE = 'Le mois de commission de la signature est arrêté : tant qu’aucune facture d’échéance n’existe, une date erronée se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon, la commission est comptée selon la nouvelle date.';
 const LIBELLE_DATE_SIGNATURE = 'Date de signature (facultative, JJ-MM-AAAA)';
 
 type Compte = { id: string; name: string };
@@ -189,7 +191,7 @@ test.describe('Commissions sur contrats, données (sous-lot I-4a)', () => {
     for (const texte of await entrees.allTextContents()) expect(texte).not.toMatch(/DEVELOPPE|PRISE_COMMANDE|AUCUNE|12\.5|recurrent/);
   });
 
-  test('assistante technique : abonnement créé avec un commercial (aucun choix pour une maintenance), changé depuis la fiche avec un motif, commercial inchangé refusé, retrait ; historique « Commercial : A → B » ; contrat signé dans un mois arrêté : T28, plus de changement, date de signature verrouillée dans « Modifier » (abonnement et location), libellé modifié sans elle', async ({ request, session, connexion, creerClient }) => {
+  test('assistante technique : abonnement créé avec un commercial (aucun choix pour une maintenance), changé depuis la fiche avec un motif, commercial inchangé refusé, retrait ; historique « Commercial : A → B » ; contrat signé dans un mois arrêté : T28, plus de changement, date de signature modifiable dans « Modifier » avec l’avertissement de la correction (abonnement et location), libellé modifié sans elle', async ({ request, session, connexion, creerClient }) => {
     test.slow();
     const secours = clientApi(request, session.token);
     const s = `${Date.now()}-${randomInt(1_000_000)}`;
@@ -321,14 +323,14 @@ test.describe('Commissions sur contrats, données (sous-lot I-4a)', () => {
       await expect(page.getByRole('button', { name: 'Modifier l’augmentation annuelle', exact: true }), 'actions du contrat actif affichées').toBeVisible();
       await expect(page.getByRole('button', { name: 'Changer le commercial', exact: true })).toHaveCount(0);
       expect((await enTete(page))['Commercial (commissions)']).toBe(premier.name);
-      // #1130 : « Modifier » montre la date verrouillée, à sa valeur, avec son texte (le serveur refuserait de la déplacer ou de la
-      // vider) ; le libellé se modifie sans elle : la date ne part pas, le serveur accepte.
+      // Réponse de Nelson du 30-12-2026 (N1 de #1133) : « Modifier » montre la date à sa valeur, modifiable, avec l'avertissement de la
+      // correction ; le libellé se modifie sans elle : la date inchangée ne part pas, le serveur accepte.
       await page.getByRole('button', { name: 'Modifier', exact: true }).click();
       const modification = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Modifier le contrat récurrent' }) });
       const champDate = modification.getByRole('textbox', { name: new RegExp(`^${echapper(LIBELLE_DATE_SIGNATURE)}`) });
-      await expect(champDate).toBeDisabled();
+      await expect(champDate).toBeEnabled();
       await expect(champDate).toHaveValue('15-01-2000');
-      await expect(modification.getByText(DATE_FIGEE, { exact: true })).toBeVisible();
+      await expect(modification.getByText(DATE_CORRIGEE, { exact: true })).toBeVisible();
       const libelleCorrige = `TEST Abonnement signé en 2000, libellé corrigé ${s}`;
       await zone(modification, 'Libellé').fill(libelleCorrige);
       await zone(modification, 'Motif (obligatoire)').fill('Libellé corrigé, date de signature inchangée');
@@ -341,7 +343,7 @@ test.describe('Commissions sur contrats, données (sous-lot I-4a)', () => {
       await expect(modification).toHaveCount(0);
       await expect(page.getByRole('heading', { level: 1, name: libelleCorrige })).toBeVisible();
       expect((await secours<{ dateSignature: string | null }>('get', `/contrats-recurrents/${tardif.id}`)).dateSignature).toBe('2000-01-15T00:00:00.000Z');
-      // Location financée signée le même jour : même verrou dans son propre formulaire.
+      // Location financée signée le même jour : même champ modifiable et même avertissement dans son propre formulaire.
       const clientFinanceur = await creerClient(`financeur commissions ${s}`);
       const financeur = await secours<{ id: string }>('post', '/financeurs', { clientId: clientFinanceur.id });
       const location = await secours<{ id: string }>('post', '/contrats-recurrents', {
@@ -353,17 +355,17 @@ test.describe('Commissions sur contrats, données (sous-lot I-4a)', () => {
       await page.getByRole('button', { name: 'Modifier', exact: true }).click();
       const modificationLocation = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Modifier la location financée' }) });
       const champDateLocation = modificationLocation.getByRole('textbox', { name: new RegExp(`^${echapper(LIBELLE_DATE_SIGNATURE)}`) });
-      await expect(champDateLocation).toBeDisabled();
+      await expect(champDateLocation).toBeEnabled();
       await expect(champDateLocation).toHaveValue('15-01-2000');
-      await expect(modificationLocation.getByText(DATE_FIGEE, { exact: true })).toBeVisible();
-      // Le contrat créé plus haut, sans date de signature, n'affiche pas T28, et son champ de date reste ouvert, sans le texte.
+      await expect(modificationLocation.getByText(DATE_CORRIGEE, { exact: true })).toBeVisible();
+      // Le contrat créé plus haut, sans date de signature, n'affiche pas T28, et son champ de date est ouvert, sans l'avertissement.
       await page.goto(`/contrats-recurrents/${contratId}`, { waitUntil: 'networkidle' });
       await expect(page.getByRole('button', { name: 'Changer le commercial', exact: true })).toBeVisible();
       await expect(page.getByText(T28, { exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Modifier', exact: true }).click();
       const modificationOuverte = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Modifier le contrat récurrent' }) });
       await expect(modificationOuverte.getByRole('textbox', { name: LIBELLE_DATE_SIGNATURE, exact: true })).toBeEnabled();
-      await expect(page.getByText(DATE_FIGEE, { exact: true })).toHaveCount(0);
+      await expect(page.getByText(DATE_CORRIGEE, { exact: true })).toHaveCount(0);
     } finally {
       await secours('put', '/plans-commerciaux/reglages', { faitGenerateur: etatInitial.reglages.faitGenerateur, jourCoupure: etatInitial.reglages.jourCoupure });
     }
