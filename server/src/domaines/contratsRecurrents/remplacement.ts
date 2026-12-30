@@ -21,7 +21,9 @@ import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerCont
 //   qu'une défense en profondeur, comme pour le commercial du contrat), motif obligatoire, journal du contrat
 //   (REMPLACEMENT), sous le verrou partagé des arrêtés (un arrêté en cours attend).
 // - Le contrat qui désigne : abonnement ou location financée, actif, avec un commercial, et pas encore compté à un arrêté (sinon
-//   sa commission est figée). La désignation se retire aux mêmes conditions, sauf le statut.
+//   sa commission est figée). La désignation se retire aux mêmes conditions, sauf le commercial. Un contrat terminé ou annulé ne
+//   se modifie plus (déclencheur contrat_recurrent_fige) : l'annulation d'un contrat pas encore compté retire d'office sa
+//   désignation (retirerRemplacementAvantAnnulation), pour que le contrat remplacé redevienne désignable.
 // - Le contrat désigné : annulé, compté à un arrêté avec un montant, pour le même commercial (la différence se calcule entre deux
 //   commissions du même commercial), remplacé par aucun autre contrat. Aucune condition sur le client, le type ou la date de
 //   signature : l'annulation sert justement à changer ces données.
@@ -32,10 +34,11 @@ import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerCont
 export const REFUS_CLE_REMPLACEMENT = 'Une clé d’intégration ne désigne pas le contrat remplacé : il se désigne en session.';
 export const REFUS_REMPLACEMENT_INVALIDE = 'Contrat remplacé invalide.';
 export const REFUS_REMPLACEMENT_TYPE = 'Seuls un abonnement ou une location financée désignent le contrat qu’ils remplacent : les commissions sur contrat ne valent que pour eux.';
-export const REFUS_REMPLACEMENT_STATUT = 'Un contrat récurrent terminé ou annulé ne désigne pas de contrat remplacé.';
+export const REFUS_REMPLACEMENT_STATUT = 'Un contrat récurrent terminé ou annulé ne se modifie plus : le contrat qu’il remplace ne se désigne ni ne se retire.';
 export const REFUS_REMPLACEMENT_SANS_COMMERCIAL = 'Choisissez d’abord le commercial de ce contrat : le contrat remplacé doit avoir été compté pour le même commercial.';
 export const REFUS_REMPLACEMENT_FIGE = 'La commission de ce contrat est déjà comptée et figée à un arrêté : le contrat qu’il remplace ne se désigne plus. Une erreur se corrige par une régularisation motivée.';
 export const REFUS_REMPLACEMENT_INCHANGE = 'Ce contrat désigne déjà ce contrat remplacé.';
+export const REFUS_REMPLACEMENT_AUCUN = 'Ce contrat ne désigne aucun contrat remplacé.';
 export const REFUS_REMPLACEMENT_CIBLE = 'Le contrat remplacé doit être un contrat annulé, compté à un arrêté pour le même commercial, et remplacé par aucun autre contrat.';
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
 const REFUS_INTROUVABLE = 'Contrat récurrent introuvable.';
@@ -92,9 +95,9 @@ export function enregistrerRouteRemplacementContrat(app: Express): void {
         const avant = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: { ...CONTRAT_RECURRENT_INCLUDE, remplaceContrat: { select: { id: true, libelle: true } } } });
         if (!avant) throw new RefusRemplacement(404, REFUS_INTROUVABLE);
         if (!(TYPES_CONTRATS_COMMISSIONNES as readonly string[]).includes(avant.type)) throw new RefusRemplacement(409, REFUS_REMPLACEMENT_TYPE);
-        if (demande !== null && avant.statut !== 'ACTIF') throw new RefusRemplacement(409, REFUS_REMPLACEMENT_STATUT);
+        if (avant.statut !== 'ACTIF') throw new RefusRemplacement(409, REFUS_REMPLACEMENT_STATUT);
         if (await tx.ligneContratCommission.findUnique({ where: { contratCompteId: avant.id }, select: { id: true } })) throw new RefusRemplacement(409, REFUS_REMPLACEMENT_FIGE);
-        if (demande === avant.remplaceContratId) throw new RefusRemplacement(409, REFUS_REMPLACEMENT_INCHANGE);
+        if (demande === avant.remplaceContratId) throw new RefusRemplacement(409, demande === null ? REFUS_REMPLACEMENT_AUCUN : REFUS_REMPLACEMENT_INCHANGE);
         let cible: { id: string; libelle: string } | null = null;
         if (demande !== null) {
           if (!avant.commercialId) throw new RefusRemplacement(409, REFUS_REMPLACEMENT_SANS_COMMERCIAL);
@@ -117,4 +120,21 @@ export function enregistrerRouteRemplacementContrat(app: Express): void {
       res.status(500).json({ error: 'Désignation du contrat remplacé impossible.' });
     }
   });
+}
+
+// Annulation d'un contrat qui désigne un contrat remplacé sans avoir été compté (route du statut, routes.ts, et annulation d'un
+// devis, devis/annulation.ts) : la désignation est retirée dans la même transaction, avant le passage à ANNULE (un contrat annulé
+// ne s'écrit plus), avec son entrée de journal sous le motif de l'annulation ; le contrat remplacé redevient désignable par le
+// contrat qui le recrée vraiment. Un contrat compté garde sa désignation : sa ligne figée ne porte que la différence, et un contrat
+// qui le remplacerait à son tour déduit toute la chaîne (commissions/contrats.ts). L'appelant tient le verrou partagé des arrêtés
+// (un arrêté en cours ne compte pas le contrat entre cette lecture et l'annulation), puis celui du contrat.
+export async function retirerRemplacementAvantAnnulation(
+  tx: Prisma.TransactionClient, req: AuthRequest | null, contrat: { id: string; remplaceContratId: string | null }, motif: string,
+): Promise<void> {
+  if (!contrat.remplaceContratId) return;
+  if (await tx.ligneContratCommission.findUnique({ where: { contratCompteId: contrat.id }, select: { id: true } })) return;
+  const remplace = await tx.contratRecurrent.findUnique({ where: { id: contrat.remplaceContratId }, select: { libelle: true } });
+  await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { remplaceContratId: null } });
+  await journaliserContratRecurrent(tx, req, 'REMPLACEMENT', contrat.id,
+    { remplaceContratId: contrat.remplaceContratId, remplaceLibelle: remplace?.libelle ?? null }, { remplaceContratId: null, remplaceLibelle: null }, motif);
 }

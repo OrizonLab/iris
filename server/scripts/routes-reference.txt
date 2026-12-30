@@ -100,7 +100,7 @@ GET /api/contrats-recurrents requireAuth#a7a161b93d66 > requireGestionContratsRe
 GET /api/contrats-recurrents/remises requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#aaf98939bdd1
 GET /api/contrats-recurrents/augmentations requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#104c65d80b49
 PATCH /api/contrats-recurrents/:id/commercial requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#3280f08dc4ad
-PATCH /api/contrats-recurrents/:id/remplacement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#be094603ed8c
+PATCH /api/contrats-recurrents/:id/remplacement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#2c1caa067359
 GET /api/contrats-recurrents/facturation-automatique requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#de64f67e16cb
 POST /api/contrats-recurrents/facturation-automatique/passages requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#104b2d41be33
 GET /api/contrats-recurrents/reconductions requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#860181260f9a
@@ -117,7 +117,7 @@ GET /api/contrats-recurrents/:id/journal-saisies requireAuth#a7a161b93d66 > requ
 POST /api/contrats-recurrents requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#b6169851c6a0
 PATCH /api/contrats-recurrents/:id requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#dee87ef9419e
 PATCH /api/contrats-recurrents/:id/taux-augmentation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#94aa0d605fe4
-PATCH /api/contrats-recurrents/:id/statut requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#78a999b89e09
+PATCH /api/contrats-recurrents/:id/statut requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#8d6c86cd58eb
 POST /api/contrats-recurrents/:id/rattachement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#e40b27561e40
 POST /api/contrats-recurrents/:id/detachement requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#746160291cd1
 GET /api/financeurs requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > <anonymous>#85edad0d196d

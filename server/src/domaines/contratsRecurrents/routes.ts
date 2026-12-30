@@ -48,7 +48,7 @@ import {
   signatureDansMoisArrete,
 } from './commercial';
 import { verrouillerArretesPartage } from '../utilisateurs/finContrat';
-import { enregistrerRouteRemplacementContrat, remplacementDeLaFiche } from './remplacement';
+import { enregistrerRouteRemplacementContrat, remplacementDeLaFiche, retirerRemplacementAvantAnnulation } from './remplacement';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -391,6 +391,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const motif = motifContratValide(req.body?.motif);
       if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
       const resultat = await transactionVerifiee(async (tx) => {
+        // Annulation : verrou partagé des arrêtés en tête, avant celui du contrat (retirerRemplacementAvantAnnulation, I-4b-2b).
+        if (statut === 'ANNULE') await verrouillerArretesPartage(tx);
         await verrouillerContratRecurrent(tx, paramId(req));
         // Lu avec les mêmes jointures que la réponse : l'avant et l'après du journal ont la même forme.
         const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, include: CONTRAT_RECURRENT_INCLUDE });
@@ -480,6 +482,8 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
             await journaliserContratRecurrent(tx, req, 'CLOTURE_LIGNE', contrat.id, ligne, close, motif);
           }
         }
+        // Contrat remplacé (I-4b-2b) : l'annulation d'un contrat pas encore compté retire sa désignation (remplacement.ts).
+        if (statut === 'ANNULE') await retirerRemplacementAvantAnnulation(tx, req, contrat, motif);
         const maj = await tx.contratRecurrent.update({ where: { id: contrat.id }, data: { statut }, include: CONTRAT_RECURRENT_INCLUDE });
         await journaliserContratRecurrent(tx, req, statut === 'TERMINE' ? 'CLOTURE' : 'ANNULATION', contrat.id, contrat, maj, motif);
         return { contrat: maj };

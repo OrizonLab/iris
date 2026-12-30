@@ -11,7 +11,8 @@ import type { ContratRecurrent } from '../lib/contratsRecurrents';
 // Contrat remplacé, sur la fiche d'un abonnement ou d'une location financée (lot (i), sous-lot I-4b-2b ; lib/remplacementContrat.ts).
 // Désignation et retrait, chacun avec un motif (PATCH /api/contrats-recurrents/:id/remplacement, mêmes droits que le registre). La
 // liste est celle que rend la fiche (contrats annulés comptés pour le même commercial, remplacés par aucun autre) ; le serveur
-// contrôle tout. Rien ne s'affiche sur un contrat qui ne désigne aucun contrat et n'a aucun contrat désignable.
+// contrôle tout. Rien ne s'affiche sur un contrat qui ne désigne aucun contrat et n'a aucun contrat désignable. Un contrat terminé
+// ou annulé ne se modifie plus : la désignation s'y lit seulement (l'annulation d'un contrat pas encore compté la retire d'office).
 // ---------------------------------------------------------------------------
 
 const url = (contrat: ContratRecurrent) => `/contrats-recurrents/${encodeURIComponent(contrat.id)}/remplacement`;
@@ -77,6 +78,7 @@ export function RemplacementContrat({ contrat, onModifie }: { contrat: ContratRe
   const possibles = contrat.remplacementsPossibles ?? [];
   if (!remplace && !possibles.length) return null;
   const fige = Boolean(contrat.commissionCompteeMois);
+  const actif = contrat.statut === 'ACTIF';
   return (
     <div aria-labelledby="titre-remplacement" className="space-y-2">
       <h2 id="titre-remplacement" className="text-base font-semibold m-0">{LIBELLE_REMPLACEMENT}</h2>
@@ -86,7 +88,7 @@ export function RemplacementContrat({ contrat, onModifie }: { contrat: ContratRe
       {remplace && fige && <p className="text-sm text-gray-600 m-0">{TEXTE_REMPLACEMENT_FIGE}</p>}
       {!designation && <div className="flex flex-wrap gap-2">
         {!remplace && <button type="button" className="btn btn-secondary" onClick={() => setDesignation(true)}>Désigner le contrat remplacé</button>}
-        {remplace && !fige && <button type="button" className="btn btn-secondary" onClick={() => setRetrait(true)}>Retirer la désignation</button>}
+        {remplace && !fige && actif && <button type="button" className="btn btn-secondary" onClick={() => setRetrait(true)}>Retirer la désignation</button>}
       </div>}
       {designation && !remplace && <Designer contrat={contrat} onFermer={() => setDesignation(false)} onFait={() => { setDesignation(false); onModifie(); }} />}
       {retrait && remplace && <DialogueMotif
