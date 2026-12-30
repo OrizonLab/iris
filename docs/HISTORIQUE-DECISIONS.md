@@ -18690,9 +18690,9 @@ Les questions, les libellés et le contenu des options sont des textes de Claude
 
 La suite annoncée est livrée par [#1140](https://github.com/OrizonLab/iris/pull/1140).
 
-## Question posée à Nelson le 30-12-2026 sur la date de signature après la première facture (N-1140-4), en attente
+## Réponse de Nelson du 30-12-2026 sur la date de signature après la première facture (N-1140-4)
 
-Extrait mot pour mot du [commentaire 8227989906](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8227989906), texte de Claude Code ; Nelson n'a pas répondu.
+Extrait mot pour mot du [commentaire 8227989906](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8227989906), texte de Claude Code.
 
 > **Carte posée à Nelson le 30-12-2026 (texte de Claude Code)**, d'après N-1140-4 de l'avis de l'expert-comptable :
 > - Question : « Autoriser la correction de la date de signature après la première facture ? »
@@ -18700,6 +18700,8 @@ Extrait mot pour mot du [commentaire 8227989906](https://github.com/OrizonLab/ir
 > - Option B, « Corriger aussi après facture » : la seule date de signature reste corrigeable, avec motif et journal, sans recompte ; les factures déjà émises restent figées.
 > - Raison de la recommandation : l'option A est la plus simple et garde la réponse du 28-11-2026 (question 12, « A ») ; l'expert-comptable juge les deux options licites (la date de signature n'est imprimée sur aucune pièce émise) et l'option B plus exacte pour la commission, l'exercice et l'aide au délai de rétractation.
 > - Information jointe (N-1140-1) : corriger ou vider la date d'un contrat non compté rouvre le changement de son commercial ; aucun double paiement possible, la trace est au journal.
+
+**Réponse de Nelson du 30-12-2026 (16:59:44 UTC)** : option A, « Garder la date figée », telle que la carte la décrivait (choix sur la carte ; consignée au [commentaire 8228261053](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8228261053)). Aucun code à changer : le comportement livré par [#1140](https://github.com/OrizonLab/iris/pull/1140) est retenu (date corrigeable tant qu'aucune facture d'échéance n'existe, puis figée par le déclencheur `garder_contrat_recurrent_facture` ; une commission erronée se corrige par une régularisation motivée). N-1140-4 de [#1141](https://github.com/OrizonLab/iris/issues/1141) est tranchée.
 
 ## Textes retirés de la passation du 30-12-2026 (copiés)
 
