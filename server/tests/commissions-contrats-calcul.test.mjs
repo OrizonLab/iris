@@ -22,9 +22,8 @@
 //  - Q-I-16 : signature après la fin du contrat du commercial : listé sans montant (T22) ;
 //  - règle 15 : le commercial lit ses contrats dans « Mes commissions », sans accès au registre des contrats ;
 //  - règle 16 : l'abonnement porté par un devis est hors du total du devis : aucun double compte avec l'affaire (K-5) ;
-//  - règle 12 et choix par défaut du code (en attendant l'arrêté des contrats, I-4b-2) : premier arrêté refusé tant qu'un mois
-//    plus ancien a un contrat signé d'un commercial ; un mois qui compte une commission de contrat ne s'arrête pas encore ; un
-//    contrat listé sans montant ne bloque pas.
+//  - règle 12 : premier arrêté refusé tant qu'un mois plus ancien a un contrat signé d'un commercial ; depuis le sous-lot I-4b-2a,
+//    le mois s'arrête et fige ses contrats (l'arrêté des contrats est éprouvé par commissions-contrats-arrete.test.mjs).
 //
 // Montants : les exemples de l'avis sont repris à 1 % (unité de calcul de l'avis, aucun taux proposé), à 150 % et à 33,33 % à la
 // prise de commande ; chaque attendu est choisi pour qu'une autre lecture plausible donne un autre résultat, nommée dans le
@@ -48,7 +47,6 @@ const TITRE = 'Sous-lot I-4b-1 : commissions sur contrats récurrents en lecture
 // Messages exacts (commissions/arreteRoutes.ts, plansCommerciaux/metier.ts, http/gardes.ts, plansCommerciaux et versions figées).
 const REFUS = {
   caseRetractation: 'La case « la rétractation du client annule la commission » attend vrai ou faux.',
-  arreteContrats: 'Ce mois compte des commissions sur contrats, que l\'arrêté ne sait pas encore figer : il pourra s\'arrêter quand l\'arrêté des contrats sera livré.',
   premierArrete: (mmaaaa) => `Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d'un commercial ou une prime de suivi marquée : arrêtez d'abord le mois ${mmaaaa}.`,
   administrateurs: 'Accès réservé aux administrateurs',
   registre: 'Accès réservé à l’administration et à l’assistante technique.',
@@ -159,15 +157,16 @@ if (!process.env.TEST_DATABASE_URL) {
     };
     const mesCommissions = (k, mois) => b.sansEcriture(() => b.appeler('get', `/commissions/mes-commissions${mois ? `?mois=${mois}` : ''}`, undefined, k.auth), 200, `Mes commissions ${mois ?? 'du jour'}`);
     const client = () => ({ id: b.client.id, nom: b.client.raisonSociale });
-    // Ligne attendue d'un contrat compté.
-    const compte = (contrat, k, { rang = 0, signature, mode, valeur, detail, commission }) => ({
+    // Ligne attendue d'un contrat compté ; moisOrigine (sous-lot I-4b-2a) : null pour un contrat du mois, le mois de commission
+    // d'origine pour un contrat tardif.
+    const compte = (contrat, k, { rang = 0, signature, mode, valeur, detail, commission, moisOrigine = null }) => ({
       contratId: contrat.id, libelle: contrat.libelle, type: contrat.type, client: client(), jourSignature: iso(signature), jourDebut: contrat.dateDebut.slice(0, 10),
-      version: versionLue(k, rang), mode, valeur, detail, commission,
+      version: versionLue(k, rang), mode, valeur, detail, commission, moisOrigine,
     });
     // Ligne attendue d'un contrat listé sans montant.
-    const sansMontant = (contrat, k, { rang = 0, signature = null, motif, levable }) => ({
+    const sansMontant = (contrat, k, { rang = 0, signature = null, motif, levable, moisOrigine = null }) => ({
       contratId: contrat.id, libelle: contrat.libelle, type: contrat.type, client: client(), jourSignature: signature ? iso(signature) : null, jourDebut: contrat.dateDebut.slice(0, 10),
-      version: rang === null ? null : versionLue(k, rang), motif, levable,
+      version: rang === null ? null : versionLue(k, rang), motif, levable, moisOrigine,
     });
     const ids = (liste) => liste.map((c) => c.contratId);
     const tousLesContrats = (corps) => corps.commerciaux.flatMap((c) => [...c.contrats, ...c.contratsSansMontant].map((x) => x.contratId));
@@ -799,16 +798,15 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------------
-    // 6. Premier arrêté et arrêté d'un mois qui compte une commission de contrat (règle 12 ; choix par défaut du code, en attendant
-    //    I-4b-2). Dernier test du fichier : un arrêté ne s'annule jamais.
+    // 6. Premier arrêté (règle 12). Dernier test du fichier : un arrêté ne s'annule jamais. Depuis le sous-lot I-4b-2a, le mois qui
+    //    compte une commission de contrat s'arrête et la fige (le refus provisoire d'I-4b-1 est retiré).
     // ------------------------------------------------------------------------------------------------------------------------
     // Juin 2024 (du 21-05 au 20-06, coupure du 20) : contrat du commercial sans plan à cette date (SANS_PLAN, attribution du
     // 01-01-2025) et contrat compté d'un autre commercial (100,00 × 12 → 12,00). Juillet 2024 : un contrat compté. Mars 2024 : un
     // contrat sans commercial et un contrat annulé, qui ne bloquent pas le premier arrêté.
-    // Écarte : premier mois proposé ou exigé selon un contrat annulé ou sans commercial (03-2024) ; mois ouvert arrêté avec une
-    // commission de contrat qui ne serait pas figée (perdue) ; contrat sans montant qui bloquerait l'arrêté ; relevé figé qui
-    // inventerait des lignes de contrat.
-    test('premier arrêté : proposé et exigé au mois le plus ancien qui a un contrat signé d’un commercial (sans montant compris, ni annulé ni sans commercial) ; un mois qui compte une commission de contrat est refusé (409, rien d’écrit) ; le relevé figé n’a aucune ligne de contrat', async () => {
+    // Écarte : premier mois proposé ou exigé selon un contrat annulé ou sans commercial (03-2024) ; mois qui compte une commission
+    // de contrat refusé (lecture d'I-4b-1) ou arrêté sans la figer (perdue) ; contrat sans montant non figé.
+    test('premier arrêté : proposé et exigé au mois le plus ancien qui a un contrat signé d’un commercial (sans montant compris, ni annulé ni sans commercial) ; depuis I-4b-2a, le mois s’arrête et son relevé figé garde le contrat compté et le contrat sans montant', async () => {
       await horsDuPassageDeMinuit();
       assert.equal(Number((await b.sql.query('SELECT count(*) AS n FROM "ArreteCommission"')).rows[0].n), 0, 'aucun arrêté avant ce test');
       const kSansPlan = await nouveauCommercial('Premier arrêté, sans plan', [{ abonnement: ['DEVELOPPE', '1'] }], { attribution: '2025-01-01' });
@@ -827,22 +825,14 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(prochain, { mois: '2024-06', premierJour: '2024-05-21', dernierJour: '2024-06-20', termine: true, moisDuJour: moisDe(J(0)), premier: true });
       const arreter = (mois) => () => b.appeler('post', '/commissions/arretes', { mois });
       await b.refuse(arreter('2024-07'), 409, REFUS.premierArrete('06-2024'), 'premier arrêté d’un mois postérieur');
-      await b.refuse(arreter('2024-06'), 409, REFUS.arreteContrats, 'mois qui compte une commission de contrat');
-      // Le contrat compté de juin annulé : juin n'a plus qu'un contrat sans montant, qui ne bloque pas l'arrêté.
-      await b.ok(b.changerStatut(compteJuin.id, 'ANNULE'));
-      assert.equal((await b.sansEcriture(() => b.appeler('get', '/commissions/prochain-arrete'), 200, 'prochain arrêté')).mois, '2024-06', 'contrat sans montant : toujours le premier mois');
       await b.ok(arreter('2024-06')(), 201);
       const releve = await lireMois('2024-06');
       assert.equal(releve.statut, 'ARRETE');
-      for (const k of [kSansPlan, kCompte]) {
-        const ligne = de(releve, k);
-        assert.ok(ligne, `${k.name} : relevé figé`);
-        assert.deepEqual([ligne.contrats, ligne.contratsSansMontant, ligne.totalContrats, ligne.montantDu], [[], [], 0, 0], `${k.name} : aucune ligne de contrat figée`);
-      }
+      assert.deepEqual([de(releve, kSansPlan).contrats, de(releve, kSansPlan).contratsSansMontant, de(releve, kSansPlan).montantDu], [[], de(juin, kSansPlan).contratsSansMontant, 0], 'sans montant figé');
+      assert.deepEqual([de(releve, kCompte).contrats, de(releve, kCompte).totalContrats, de(releve, kCompte).montantDu], [de(juin, kCompte).contrats, 12, 12], 'contrat compté figé');
       assert.equal((await b.sansEcriture(() => b.appeler('get', '/commissions/prochain-arrete'), 200, 'prochain arrêté')).mois, '2024-07');
       const juillet = await lireMois('2024-07');
-      assert.deepEqual([juillet.premierJour, de(juillet, kCompte).contrats.map((c) => c.contratId)], ['2024-06-21', [compteJuillet.id]]);
-      await b.refuse(arreter('2024-07'), 409, REFUS.arreteContrats, 'juillet : commission de contrat');
+      assert.deepEqual([juillet.premierJour, de(juillet, kCompte).contrats.map((c) => c.contratId)], ['2024-06-21', [compteJuillet.id]], 'le contrat compté de juin n’est pas relu en juillet');
     });
   });
 }

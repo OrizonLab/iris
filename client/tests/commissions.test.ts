@@ -6,7 +6,8 @@ import { AffairesComptees } from '../src/components/commissions/AffairesCommissi
 import { BandeauMois } from '../src/components/commissions/BandeauMois.tsx';
 import { ContratsCommissions } from '../src/components/commissions/ContratsCommissions.tsx';
 import {
-  LIBELLES_TYPE_CONTRAT, TEXTE_ARRONDI_CONTRATS, texteContratSansMontant, texteLigneContrat, texteLignesRetenues, type LigneContrat, type LigneContratSansMontant,
+  LIBELLES_TYPE_CONTRAT, TEXTE_ARRONDI_CONTRATS, TEXTE_CONTRAT_FIGE, texteContratSansMontant, texteContratTardif, texteLigneContrat, texteLignesRetenues, type LigneContrat,
+  type LigneContratSansMontant,
 } from '../src/lib/commissionsContrats.ts';
 import { LIBELLES_TYPE } from '../src/lib/contratsRecurrents.ts';
 import {
@@ -123,7 +124,8 @@ test('textes rédigés par Claude Code, corrigés par l’avis sur #1110, mot po
   assert.equal(texteDateFin('2025-04-15'), 'Date de fin appliquée aux commissions : 15-04-2025.');
   assert.equal(texteTransition('2025-06-01', '2025-06-20'), 'Mois de transition, après un changement du jour de coupure : du 01-06-2025 au 20-06-2025 ; les objectifs restent entiers.');
   assert.equal(TEXTE_MONTANT_DU_NEGATIF, 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.');
-  assert.equal(texteConfirmationArrete('2025-04'), 'Arrêter les commissions de 04-2025 ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.');
+  // Depuis I-4b-2a : T26 de l’avis de l’expert-comptable sur le cadrage d’I-4 (§ 5), ajouté mot pour mot. Écarte : confirmation sans les contrats.
+  assert.equal(texteConfirmationArrete('2025-04'), 'Arrêter les commissions de 04-2025 ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois. La base de chaque contrat est prise de même ; un contrat signé ce mois et connu plus tard est compté au premier mois ouvert.');
   // Sous-lot I-4b-1 : le premier arrêté part aussi d'un contrat signé d'un commercial (règle 12 du cadrage d'I-4, version 2).
   assert.equal(TEXTE_PREMIER_ARRETE, 'Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d’un commercial ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.');
 });
@@ -450,6 +452,7 @@ test('lignes retenues d’un abonnement : début du contrat JJ-MM-AAAA, prix de 
 // financée (elle n'a pas de ligne) ; note T25 absente ; contrat sans signature écrit avec une date vide ; table vide affichée.
 test('contrats d’un relevé : table des contrats comptés (signature, client, type, plan, version JJ-MM-AAAA, base, lignes retenues de l’abonnement, commission), note T25, table des contrats sans montant ; rien sans contrat', () => {
   const html = renderToStaticMarkup(React.createElement(ContratsCommissions, {
+    mois: '2025-07', fige: false,
     lignes: [exemple1(), exemple5()],
     sansMontant: [sansMontantContrat('SIGNATURE_A_SAISIR', { jourSignature: null }), sansMontantContrat('SANS_ENGAGEMENT'), sansMontantContrat('RETRACTATION')],
   }));
@@ -469,8 +472,37 @@ test('contrats d’un relevé : table des contrats comptés (signature, client, 
     ['10-07-2025', 'TEST ClientAbonnement · TEST Sans montant RETRACTATION', 'Aucune commission : rétractation du client, selon le plan.'],
   ]);
   // Une seule des deux listes : une seule table ; sans contrat, rien.
-  const seuleSansMontant = renderToStaticMarkup(React.createElement(ContratsCommissions, { lignes: [], sansMontant: [sansMontantContrat('SANS_PLAN', { version: null })] }));
+  const seuleSansMontant = renderToStaticMarkup(React.createElement(ContratsCommissions, { mois: '2025-07', fige: false, lignes: [], sansMontant: [sansMontantContrat('SANS_PLAN', { version: null })] }));
   assert.deepEqual([...seuleSansMontant.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]), ['Contrats sans montant']);
   assert.ok(!seuleSansMontant.includes('role="note"'), 'note T25 avec les seuls contrats comptés');
-  assert.equal(renderToStaticMarkup(React.createElement(ContratsCommissions, { lignes: [], sansMontant: [] })), '');
+  assert.equal(renderToStaticMarkup(React.createElement(ContratsCommissions, { mois: '2025-07', fige: false, lignes: [], sansMontant: [] })), '');
+  assert.ok(!html.includes('Contrat tardif') && !html.includes('Figée à l’arrêté'), 'ni T23 sans contrat tardif, ni T24 au mois ouvert');
+});
+
+// Sous-lot I-4b-2a : T23 (contrat tardif) et T24 (ligne figée) de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080,
+// commentaire 8185077143, § 5), mot pour mot, les crochets remplis par l'écran : jour de signature JJ-MM-AAAA, mois d'origine du
+// contrat (moisOrigine, mois arrêté ou réputé arrêté) et mois du relevé qui le compte, en MM-AAAA. Écarte : mois d'origine et mois
+// du relevé intervertis ; mois écrits AAAA-MM ; jour de signature AAAA-MM-JJ ; T23 sous un contrat du mois ; T24 au mois ouvert ou
+// sous les seuls contrats sans montant.
+test('T23 et T24 mot pour mot : contrat tardif (signé le JJ-MM-AAAA, dans le mois MM-AAAA déjà arrêté, compté au mois du relevé) ; ligne figée sous les contrats comptés d’un relevé arrêté', () => {
+  const tardif = exemple1({ moisOrigine: '2025-01' });
+  assert.equal(texteContratTardif(tardif, '2025-03'), 'Contrat tardif : signé le 10-01-2025, dans le mois 01-2025 déjà arrêté ; compté au mois 03-2025, selon la version du plan du jour de signature, hors barème.');
+  assert.equal(texteContratTardif(exemple5({ jourSignature: '2024-12-15', moisOrigine: '2024-12' }), '2025-02'),
+    'Contrat tardif : signé le 15-12-2024, dans le mois 12-2024 déjà arrêté ; compté au mois 02-2025, selon la version du plan du jour de signature, hors barème.');
+  assert.equal(TEXTE_CONTRAT_FIGE, 'Figée à l’arrêté : ni une résiliation ni une modification du contrat ne la changent ensuite. Une erreur se corrige par une régularisation motivée.');
+  const rendu = (fige: boolean, lignes: LigneContrat[], sansMontant: LigneContratSansMontant[] = []) =>
+    renderToStaticMarkup(React.createElement(ContratsCommissions, { mois: '2025-03', fige, lignes, sansMontant }));
+  // Relevé ouvert : T23 sous le seul contrat tardif, pas de T24.
+  const ouvert = rendu(false, [exemple2(), tardif]);
+  const lignesOuvertes = rangees(`<table>${(ouvert.match(/<table[^>]*aria-label="Contrats comptés"[^>]*>(.*?)<\/table>/) ?? ['', ''])[1]}</table>`);
+  assert.deepEqual(lignesOuvertes.map((r) => r[3]), [
+    `${texteLigneContrat(exemple2())}${texteLignesRetenues(exemple2())}`,
+    `${texteLigneContrat(tardif)}${texteLignesRetenues(tardif)}${texteContratTardif(tardif, '2025-03')}`,
+  ]);
+  assert.ok(!ouvert.includes(TEXTE_CONTRAT_FIGE), 'mois ouvert : pas de T24');
+  // Relevé arrêté : T24 après T25, une seule fois ; rien sans contrat compté.
+  const fige = rendu(true, [exemple2(), tardif]);
+  const notes = [...fige.matchAll(/<p role="note"[^>]*>(.*?)<\/p>/g)].map((m) => m[1]);
+  assert.deepEqual(notes, [TEXTE_ARRONDI_CONTRATS, TEXTE_CONTRAT_FIGE]);
+  assert.ok(!rendu(true, [], [sansMontantContrat('SANS_PLAN', { version: null })]).includes(TEXTE_CONTRAT_FIGE), 'T24 sous les contrats comptés seulement');
 });

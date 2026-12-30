@@ -65,7 +65,8 @@ const REFUS_MOIS_ORIGINE = 'Le mois d\'origine doit être un mois arrêté ou r�
 // que saisi, sans l'arrondir (audit des montants de #1112).
 const REFUS_MONTANT = 'Montant invalide : un montant non nul, positif ou négatif, au centime.';
 const alerteNegatif = (nom: string, cle: string, montant: string) => `Le montant dû de ${nom} pour le mois ${libelleMois(cle)} est négatif à ce jour (\u2212${montant} €) : l'arrêté de ce mois sera refusé s'il le reste.`;
-const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
+// Depuis I-4b-2a : T26 de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5) ajouté à la confirmation.
+const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois. La base de chaque contrat est prise de même ; un contrat signé ce mois et connu plus tard est compté au premier mois ouvert.`;
 
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const fr = (iso: string) => iso.split('-').reverse().join('-');

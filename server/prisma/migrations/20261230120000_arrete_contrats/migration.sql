@@ -36,10 +36,12 @@ CREATE TABLE "LigneContratCommission" (
     CONSTRAINT "LigneContratCommission_source_check" CHECK ("source" IN ('MOIS', 'TARDIF')),
     CONSTRAINT "LigneContratCommission_origine_check" CHECK (("source" = 'TARDIF') = ("moisOrigine" IS NOT NULL)),
     CONSTRAINT "LigneContratCommission_montant_ou_motif_check" CHECK (("commission" IS NULL) = ("motifSansMontant" IS NOT NULL)),
+    -- Chaque terme est écrit IS NOT NULL : une comparaison avec NULL laisserait passer le CHECK.
     CONSTRAINT "LigneContratCommission_compte_check" CHECK (
       ("commission" IS NULL AND "contratCompteId" IS NULL)
-      OR ("commission" >= 0 AND "contratCompteId" = "contratRecurrentId" AND "jourSignature" IS NOT NULL AND "versionId" IS NOT NULL
-          AND "mode" IN ('DEVELOPPE', 'PRISE_COMMANDE') AND "valeur" > 0 AND "detailBase" IS NOT NULL)
+      OR ("commission" IS NOT NULL AND "commission" >= 0 AND "contratCompteId" IS NOT NULL AND "contratCompteId" = "contratRecurrentId"
+          AND "jourSignature" IS NOT NULL AND "versionId" IS NOT NULL AND "mode" IS NOT NULL AND "mode" IN ('DEVELOPPE', 'PRISE_COMMANDE')
+          AND "valeur" IS NOT NULL AND "valeur" > 0 AND "detailBase" IS NOT NULL)
     ),
     CONSTRAINT "LigneContratCommission_motif_check" CHECK ("motifSansMontant" IS NULL OR "motifSansMontant" IN
       ('SIGNATURE_A_SAISIR', 'LOYER_A_SAISIR', 'SANS_PLAN', 'APRES_FIN_CONTRAT', 'SANS_ENGAGEMENT', 'RETRACTATION'))
