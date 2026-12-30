@@ -40,6 +40,8 @@ export function texteCalculRemplacement(r: DetailRemplacement): string {
 // Alerte d'un contrat compté au mois ouvert qui ne désigne aucun contrat remplacé, quand un contrat annulé du même client, compté
 // pour le même commercial et remplacé par aucun autre, existe : peut-être le même contrat, recréé. L'arrêté n'est pas refusé.
 // Lue aussi par le commercial (« Mes commissions »), sans accès au registre des contrats : le texte ne lui demande pas d'agir.
+// Tournure neutre postérieure à l'avis sur #1138, qui acceptait « désignez-le » pour l'administration et proposait une variante
+// pour le commercial (N-1138-4) : texte de Claude Code, accepté par la vérification de l'expert-comptable sur #1138 (tête 3b4dabbe).
 export const texteAlerteRemplacement = (a: AlerteRemplacement): string =>
   `Un contrat annulé du même client, ${a.libelle}, a déjà été compté au mois ${moisLisible(a.mois)} : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.`;
 

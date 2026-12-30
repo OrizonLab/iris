@@ -20,6 +20,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //  4. Le relevé du mois suivant ne compte que la différence, avec son détail, et plus d'alerte.
 //  5. Il retire la désignation avec un motif : la fiche revient à l'aide, l'historique note le retrait, le relevé recompte B entier
 //     avec l'alerte.
+//  6. B est annulé par l'API : aucune alerte ne reste au mois ouvert, qu'un autre fichier arrête en lisant la confirmation de
+//     l'arrêté mot pour mot (commissions-ecran.spec.ts ; rappel des alertes de R-1138-1).
 //
 // Montants (lus tels que le serveur les rend, affichés au centime) :
 //  - A : 2 × 24,95 € par mois, engagement de 24 mois : base 1 197,60 € ; 1 % : 11,976, arrondi au centime : 11,98 € (figé à l'arrêté).
@@ -238,5 +240,10 @@ test.describe('Commissions sur contrats : contrat annulé puis recréé (sous-lo
     const retire = await releveApi();
     expect(retire.contrats.map((c) => [c.contratId, c.commission, c.alerteRemplacement ?? null, c.detail.remplacement ?? null]))
       .toEqual([[B.id, 18, { libelle: A.libelle, mois: cible.mois }, null]]);
+
+    // 6. B annulé (pas encore compté) : le mois suivant ne garde ni B ni son alerte pour les fichiers joués ensuite sur la même base.
+    await appel('patch', `/contrats-recurrents/${B.id}/statut`, { statut: 'ANNULE', motif: 'TEST fin du parcours, aucune alerte laissée' });
+    const fin = (await appel<MoisLu>('get', `/commissions?mois=${moisSuivant}`)).commerciaux.find((c) => c.commercial.id === K.id);
+    expect(fin?.contrats ?? []).toEqual([]);
   });
 });

@@ -24,7 +24,9 @@
 // chaque différence se lit dans le total. Lectures écartées écrites au-dessus de chaque test.
 //
 // Scénario joué dans l'ordre (les arrêtés ne s'annulent pas) : mois civils (« Commande », sans jour de coupure) ; arrêté de 01-2024,
-// annulation des contrats comptés ; contrats recréés en 02-2024 (mois ouvert), désignations, arrêté de 02-2024 ; chaîne en 03-2024.
+// annulation des contrats comptés ; contrats recréés en 02-2024 (mois ouvert), désignations, arrêté de 02-2024 ; chaîne en 03-2024 ;
+// chaîne de trois maillons, arrêtés de 03-2024, 04-2024 et 05-2024, contrat tardif lu en 06-2024 (test 12) ; verrou partagé des
+// arrêtés (test 13).
 //
 // Fichier propre au lot, avec sa base jetable (copie du modèle migré, banc d'aides/facture-echeance.mjs). Sans TEST_DATABASE_URL,
 // il s'annonce ignoré : un SKIP n'est pas une réussite.
