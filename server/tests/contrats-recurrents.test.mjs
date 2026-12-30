@@ -140,7 +140,7 @@ const CLES_CONTRAT = ['client', 'clientId', 'commercial', 'commercialId', 'contr
 // Lot K-6d-1 : la fiche (GET /api/contrats-recurrents/:id) porte aussi `facturesFinanceur` (factures au financeur d'une location,
 // null pour un autre type), que la réponse de la création ne porte pas.
 const CLES_CREATION = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
-const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement.
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete', 'commissionCompteeMois'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement ; sous-lot I-4b-2a : mois de l'arrêté qui a compté le contrat (R-1136-1).
 // Lot K-6b (N-2 de #1051) : un contrat de la liste et la réponse de la modification portent la date de fin d'une location (null
 // pour un autre type), sans les lignes.
 const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
@@ -233,7 +233,7 @@ if (!TEST_DATABASE_URL) {
       // Lot K-6a : ni la date de fin d'une location (null ici), que ces entrées ne portent pas. Lot K-6d-1 : ni les factures au
       // financeur d'une location (null hors location), calculées à la lecture.
       assert.equal(fiche.facturesFinanceur, null, `fiche ${id} : hors location, aucune facture au financeur`);
-      return sans(sansFinLocation(fiche), ['lignes', 'facturesFinanceur', 'signatureMoisArrete']);
+      return sans(sansFinLocation(fiche), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']);
     };
 
     // Un refus : statut et message attendus, empreinte de toute la base inchangée.
@@ -680,7 +680,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(fiche.lignes, [], `${compte} : aucune ligne de prix`);
         // Lot K-6d-1 : la fiche porte en plus les factures au financeur d'une location, null hors location, que la liste ne porte pas.
         assert.equal(fiche.facturesFinanceur, null, `${compte} : hors location, aucune facture au financeur`);
-        assert.deepEqual(sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (depuis K-6b, la date de fin d’une location est dans les deux)`);
+        assert.deepEqual(sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (depuis K-6b, la date de fin d’une location est dans les deux)`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${second.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['MODIFICATION', 'RATTACHEMENT_MAINTENANCE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
         assert.ok(journal.every((e) => e.cible === 'CONTRAT_RECURRENT' && e.contratRecurrentId === second.id && e.cibleId === second.id), `${compte} : seules les entrées du contrat`);

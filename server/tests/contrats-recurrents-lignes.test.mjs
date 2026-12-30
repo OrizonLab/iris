@@ -124,7 +124,7 @@ const CLES_CONTRAT = ['client', 'clientId', 'commercial', 'commercialId', 'contr
 // La fiche (GET /api/contrats-recurrents/:id) porte aussi `facturesFinanceur` (null hors location), que la réponse de la création ne
 // porte pas.
 const CLES_CREATION = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
-const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement.
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete', 'commissionCompteeMois'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement ; sous-lot I-4b-2a : mois de l'arrêté qui a compté le contrat (R-1136-1).
 // Lot K-6b (N-2 de l'issue #1051) : un contrat de la liste et la réponse de la modification portent aussi la date de fin d'une
 // location (null pour un autre type), sans les lignes.
 const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
@@ -1060,7 +1060,7 @@ if (!TEST_DATABASE_URL) {
         assert.equal(lu.dateFinLocation, null, `${compte} : hors location, aucune date de fin de location dans la liste`);
         // Lot K-6d-1 : ni les factures au financeur d'une location (null ici), que la fiche seule porte.
         assert.equal(fiche.facturesFinanceur, null, `${compte} : hors location, aucune facture au financeur`);
-        assert.deepEqual(lu, sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete']), `${compte} : la liste est la fiche sans ses lignes`);
+        assert.deepEqual(lu, sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), `${compte} : la liste est la fiche sans ses lignes`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${contrat.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['CLOTURE_LIGNE', 'AJOUT_LIGNE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
       }

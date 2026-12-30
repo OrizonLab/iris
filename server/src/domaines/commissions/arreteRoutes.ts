@@ -34,7 +34,7 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 //   commercial (abonnement ou location financée, non annulé, avec ou sans montant), comme une affaire (règle 12 du cadrage d'I-4,
 //   version 2). Depuis I-4b-2a (règles 11 et 12) : les contrats du mois et les contrats tardifs sont figés sur les relevés
 //   (releve.ts). En attendant que le nouveau contrat désigne celui qu'il remplace (réponse de Nelson du 30-12-2026 à R-I4-4, sous-lot
-//   I-4b-2b ; choix par défaut, à confirmer) : refus (409, texte T27 b de l'avis sur le cadrage) d'un mois qui compte un contrat
+//   I-4b-2b ; choix par défaut, à confirmer) : refus (409, texte de N-1136-3 de l'avis sur #1136) d'un mois qui compte un contrat
 //   tardif quand un contrat annulé du même client, signé le même jour, a déjà été compté.
 // - GET /api/commissions/arretes : l'administration (super administrateur, administrateur, directeur ; droit cible
 //   remuneration.consulter), liste des arrêtés.
@@ -47,8 +47,9 @@ export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : i
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${libelleMois(cle)}.`;
 export const refusPremierArrete = (cle: string) => `Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d'un commercial ou une prime de suivi marquée : arrêtez d'abord le mois ${libelleMois(cle)}.`;
-// Texte T27 b de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), mot pour mot.
-export const refusContratRemplace = (cle: string) => `Un contrat annulé du même client, signé le même jour, a déjà été compté au mois ${libelleMois(cle)} : vérifiez qu’il ne s’agit pas du même contrat avant d’arrêter.`;
+// Texte de refus de la garde provisoire, proposé par l'avis de l'expert-comptable sur #1136 (N-1136-3) à la place de T27 b, qui
+// supposait une confirmation ; mot pour mot.
+export const refusContratRemplace = (cle: string) => `Un contrat annulé du même client, signé le même jour, a déjà été compté au mois ${libelleMois(cle)} : s’il s’agit du même contrat, sa commission serait versée deux fois. L’arrêté reste refusé tant que le nouveau contrat ne peut pas désigner celui qu’il remplace.`;
 const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
 
 // Commercial parti (compte désactivé) : aucune commission à venir, la répartition sur les mois suivants est impossible (texte de
@@ -149,7 +150,8 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         const mois = await calculerMoisExact(cle, arretes, { reglages });
         // Montant dû négatif (réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois ») : seules les régularisations
         // négatives peuvent le rendre négatif ; le refus nomme chaque commercial et son excédent.
-        // Contrat tardif peut-être recréé après l'annulation d'un contrat déjà compté (R-I4-4, garde provisoire jusqu'à I-4b-2b).
+        // Contrat tardif peut-être recréé après l'annulation d'un contrat déjà compté (R-I4-4, garde provisoire jusqu'à I-4b-2b ; un
+        // contrat recréé à une autre date de signature lui échappe, ce qu'I-4b-2b couvrira).
         for (const k of mois.commerciaux.flatMap((c) => c.contrats.filter((t) => t.moisOrigine))) {
           const deja = await tx.ligneContratCommission.findFirst({
             where: { contratCompteId: { not: null }, clientId: k.contrat.client.id, jourSignature: new Date(`${k.contrat.jourSignature}T00:00:00.000Z`), contratRecurrent: { statut: 'ANNULE' } },

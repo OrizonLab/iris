@@ -35,9 +35,10 @@ import { banc } from './aides/facture-echeance.mjs';
 
 const TITRE = 'Sous-lot I-4b-2a : arrêté des commissions sur contrats (lignes figées, contrat tardif au premier mois ouvert, garde du contrat recréé, relevé figé, Mes commissions, déclencheurs)';
 
-// Messages exacts (commissions/arreteRoutes.ts : T27 b de l'avis, mot pour mot ; déclencheurs des arrêtés).
+// Messages exacts (commissions/arreteRoutes.ts : texte de la garde provisoire proposé par l'avis de l'expert-comptable sur #1136,
+// N-1136-3, à la place de T27 b, mot pour mot ; déclencheurs des arrêtés).
 const REFUS = {
-  contratRemplace: (mmaaaa) => `Un contrat annulé du même client, signé le même jour, a déjà été compté au mois ${mmaaaa} : vérifiez qu’il ne s’agit pas du même contrat avant d’arrêter.`,
+  contratRemplace: (mmaaaa) => `Un contrat annulé du même client, signé le même jour, a déjà été compté au mois ${mmaaaa} : s’il s’agit du même contrat, sa commission serait versée deux fois. L’arrêté reste refusé tant que le nouveau contrat ne peut pas désigner celui qu’il remplace.`,
 };
 const MESSAGE_FIGE = { modification: 'Un arrêté des commissions ne se modifie pas.', suppression: 'Un arrêté des commissions ne se supprime pas.' };
 
@@ -116,6 +117,8 @@ if (!process.env.TEST_DATABASE_URL) {
       return ligne;
     };
     const mesCommissions = (k, mois) => b.sansEcriture(() => b.appeler('get', `/commissions/mes-commissions?mois=${mois}`, undefined, k.auth), 200, `Mes commissions ${mois}`);
+    // Mois de l'arrêté qui a compté le contrat, lu sur sa fiche (R-1136-1 de l'avis sur #1136 ; null sinon).
+    const compteeMois = (c) => b.sansEcriture(() => b.appeler('get', `/contrats-recurrents/${c.id}`, undefined, SA()), 200, `fiche ${c.libelle}`).then((f) => f.commissionCompteeMois);
     const prochain = () => b.sansEcriture(() => b.appeler('get', '/commissions/prochain-arrete', undefined, SA()), 200, 'prochain arrêté');
     const arreter = (mois) => () => b.appeler('post', '/commissions/arretes', { mois }, SA());
     const ids = (liste) => liste.map((c) => c.contratId);
@@ -149,7 +152,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // figé comme compté (contratCompteId renseigné) ; total des contrats absent du relevé (0) ou du montant dû (45,50) ; montant
     // calculé qui garde les contrats (239,94) ; relevé de K2 absent ; relevé figé qui diffère de ce que montrait le mois ouvert ;
     // « Mes commissions » qui montrerait les contrats d'un autre commercial.
-    test('premier arrêté : les contrats comptés (contratCompteId) et sans montant du mois sont figés tels que le relevé les montrait, total des contrats 194,44 € compris au montant dû (239,94 €), montant calculé 45,50 € ; le commercial qui n’a qu’un contrat sans plan a son relevé ; chacun lit le sien dans « Mes commissions »', async () => {
+    test('premier arrêté : les contrats comptés (contratCompteId) et sans montant du mois sont figés tels que le relevé les montrait, total des contrats 194,44 € compris au montant dû (239,94 €), montant calculé 45,50 € ; le commercial qui n’a qu’un contrat sans plan a son relevé ; chacun lit le sien dans « Mes commissions » ; la fiche d’un contrat compté rend le mois de l’arrêté, après l’arrêté seulement', async () => {
       const k1 = await nouveauCommercial('K1', [
         { dateEffet: '2023-01-01', abonnement: ['DEVELOPPE', '1'], location: ['PRISE_COMMANDE', '150'], primeSuiviAdministratif: '45.50' },
         { dateEffet: '2024-02-01', abonnement: ['DEVELOPPE', '2'], location: ['PRISE_COMMANDE', '100'] },
@@ -174,8 +177,12 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([o1.totalContrats, o1.montantCalcule, o1.montantDu], [194.44, 45.5, 239.94]);
       const o2 = de(ouvert, k2);
       assert.deepEqual([o2.contrats, o2.contratsSansMontant.map((c) => [c.contratId, c.motif, c.version]), o2.montantDu], [[], [[s.c20.id, 'SANS_PLAN', null]], 0]);
+      // Fiche (R-1136-1) : compté au mois ouvert, mais pas encore figé : aucun mois.
+      assert.deepEqual(await Promise.all([s.c1, s.c3].map(compteeMois)), [null, null], 'fiche avant l’arrêté');
 
       await b.ok(arreter('2024-01')(), 201);
+      // Fiche après l'arrêté : le mois de l'arrêté pour un contrat compté ; rien pour un contrat listé sans montant.
+      assert.deepEqual(await Promise.all([s.c0, s.c1, s.c2, s.c3, s.c4, s.c20].map(compteeMois)), ['2024-01', '2024-01', '2024-01', null, null, null], 'fiche après l’arrêté');
 
       // Relevé figé : mêmes lignes que le mois ouvert, totaux, montant calculé hors contrats.
       const fige = await lireMois('2024-01');
@@ -327,6 +334,30 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual([commissions(mars.contrats), mars.contrats.map((c) => c.version.id), mars.contratsSansMontant], [[[s.c13.id, 24, '2024-02']], [k1.plan.versions[1].id], []]);
       const avril = await releveDe(k1, '2024-04');
       assert.deepEqual([avril.contrats, avril.contratsSansMontant, avril.totalContrats], [[], [], 0]);
+    });
+
+    // Borne du contrat tardif (règle 12) : un contrat signé le dernier jour arrêté (29-02-2024, dernier jour de 02-2024) et créé après
+    // l'arrêté est un contrat tardif du premier mois ouvert (03-2024), mois d'origine 02-2024, selon V2 (2 %) : 75,00 × 12 = 900,00
+    // → 18,00 ; avec C13 (24,00), total des contrats 42,00 en 03-2024. Écarte : dernier jour arrêté exclu des tardifs (le contrat,
+    // hors des bornes du mois ouvert qui commencent le 01-03-2024, ne serait compté nulle part : 24,00).
+    test('borne du contrat tardif : signé le dernier jour arrêté (29-02-2024), le contrat est compté au premier mois ouvert (03-2024, 18,00 €, mois d’origine 02-2024) et non perdu', async () => {
+      const { k1 } = s;
+      s.c14 = await abonnement({ commercial: k1, signature: '29-02-2024', debut: '01-04-2024', lignes: [L('75')] });
+      const corps = await lireMois('2024-03');
+      assert.deepEqual([corps.premierJour, corps.dernierJour], ['2024-03-01', '2024-03-31'], 'le mois ouvert commence le lendemain du dernier jour arrêté');
+      const mars = de(corps, k1);
+      assert.deepEqual([commissions(mars.contrats), mars.contrats.map((c) => c.version.id)], [[[s.c13.id, 24, '2024-02'], [s.c14.id, 18, '2024-02']], [1, 1].map((rang) => k1.plan.versions[rang].id)]);
+      assert.deepEqual([mars.totalContrats, mars.montantDu], [42, 42]);
+    });
+
+    // Fiche d'un contrat (R-1136-1 de l'avis de l'expert-comptable sur #1136) : commissionCompteeMois, mois de l'arrêté dont le relevé
+    // porte la ligne comptée du contrat, null sinon. Écarte : mois d'origine d'un contrat tardif (C7 : 12-2023 et non 02-2024) ; mois
+    // de la première ligne, même sans montant (C4 : 01-2024 et non 02-2024) ; mois de la signature ou mois réputé arrêté du jour
+    // (C1, signature déplacée en base au 05-03-2024 : rien, ou 03-2024) ; contrat compté au mois ouvert sans arrêté (C13, C14) ; contrat
+    // listé sans montant, figé ou non (C3, C6, C20) ; contrat annulé jamais compté (C8) ; compte perdu par l'annulation (C0).
+    test('fiche du contrat : le mois de l’arrêté qui a compté le contrat (tardif compris, et non son mois d’origine ; ligne comptée seule, et non une ligne sans montant antérieure ; annulé ensuite compris), null pour un contrat compté au seul mois ouvert, listé sans montant ou jamais compté', async () => {
+      assert.deepEqual(await Promise.all([s.c0, s.c1, s.c7, s.c4, s.c12, s.c13, s.c14, s.c3, s.c6, s.c20, s.c8].map(compteeMois)),
+        ['2024-01', '2024-01', '2024-02', '2024-02', '2024-02', null, null, null, null, null, null]);
     });
 
     // ------------------------------------------------------------------------------------------------------------------------

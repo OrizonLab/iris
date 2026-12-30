@@ -1,10 +1,11 @@
 -- Lot (i), sous-lot I-4b-2a : arrêté des commissions sur contrats récurrents (cadrage d'I-4, version 2, règles 11 et 12, #1080,
 -- commentaire 8185095911 ; R-I4-3 de l'avis de l'expert-comptable sur ce cadrage, commentaire 8185077143). L'arrêté d'un mois
--- fige, sur le relevé de chaque commercial, ses contrats comptés et ceux listés sans montant ; un contrat signé dans un mois
+-- fige, sur le relevé de chaque commercial, ses contrats comptés, et y inscrit pour mémoire ceux listés sans montant (la ligne est
+-- figée, le contrat ne l'est pas) ; un contrat signé dans un mois
 -- arrêté ou réputé arrêté, jamais compté, l'est au premier mois ouvert (source TARDIF, avec son mois d'origine). Un contrat n'est
 -- figé que s'il est compté avec un montant : contratCompteId, unique, ne se renseigne que sur une ligne comptée, et une ligne
 -- sans montant n'empêche pas un compte plus tard. Aucune donnée reprise (règle 4 de la méthode) : aucun mois arrêté n'a de contrat
--- (l'arrêté refusait jusqu'ici un mois qui en comptait).
+-- compté (l'arrêté refusait jusqu'ici un mois qui en comptait).
 
 -- 1. Total des contrats du relevé, compris dans le montant dû.
 ALTER TABLE "ReleveCommission" ADD COLUMN "totalContrats" DECIMAL(12,2) NOT NULL DEFAULT 0;

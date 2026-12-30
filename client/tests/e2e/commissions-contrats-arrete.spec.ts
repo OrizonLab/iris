@@ -18,6 +18,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 //     comptés, les totaux ; en base, le relevé et la ligne figée du contrat (source MOIS).
 //  3. Un abonnement B, signé le 20e jour du mois cible mais créé après l'arrêté (règle 12) : au mois suivant, ouvert, B est compté
 //     entier, selon la version du jour de signature, avec T23 ; A n'y est pas recompté ; aucune ligne écrite par la lecture.
+//  4. Fiches des contrats (R-1136-1 de l'avis de l'expert-comptable sur #1136) : A, compté et figé à l'arrêté, montre T34 avec le
+//     mois de l'arrêté, et non T28 ; B, signé dans le mois arrêté et pas encore compté, montre T28, et non T34.
 //
 // Montants (lus tels que le serveur les rend, affichés au centime) :
 //  - A : 2 × 24,95 € par mois, engagement de 24 mois, 1 % en développé : prix de la période 49,90 € ; base 49,90 × 24 = 1 197,60 € ;
@@ -41,6 +43,7 @@ type Reglages = { faitGenerateur: string | null; jourCoupure: number | null };
 type Prochain = { mois: string; premierJour: string; dernierJour: string; termine: boolean; moisDuJour: string; premier: boolean };
 type Cible = { mois: string; premierJour: string; dernierJour: string; premier: boolean };
 type Contrat = { id: string; libelle: string };
+type Fiche = { signatureMoisArrete: boolean; commissionCompteeMois: string | null };
 type ReleveApi = {
   commercial: { id: string }; montantCalcule: number; totalContrats: number; montantDu: number;
   contrats: Array<{ contratId: string; commission: number; mode: string; valeur: number; moisOrigine: string | null; version: { id: string }; detail: { base: number | null } }>;
@@ -54,6 +57,9 @@ const texteTardif = (signeLe: string, moisOrigine: string, mois: string) =>
   `Contrat tardif : signé le ${fr(signeLe)}, dans le mois ${libelleMois(moisOrigine)} déjà arrêté ; compté au mois ${libelleMois(mois)}, selon la version du plan du jour de signature, hors barème.`;
 const T24 = 'Figée à l’arrêté : ni une résiliation ni une modification du contrat ne la changent ensuite. Une erreur se corrige par une régularisation motivée.';
 const T25 = 'Une commission de contrat est arrondie au centime, contrat par contrat, puis ajoutée au montant dû du mois.';
+// Fiche du contrat (lib/commercialContrat.ts) : T28 de l'avis sur le cadrage d'I-4 et T34 de l'avis sur #1136 (R-1136-1).
+const T28 = 'Contrat signé dans un mois déjà arrêté : sa commission sera comptée au premier mois ouvert. Vérifiez qu’elle n’a pas déjà été versée hors d’Iris.';
+const texteT34 = (cle: string) => `Commission de ce contrat comptée au mois ${libelleMois(cle)} et figée à son arrêté : elle ne sera plus comptée.`;
 const confirmationArrete = (cle: string) => `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois. La base de chaque contrat est prise de même ; un contrat signé ce mois et connu plus tard est compté au premier mois ouvert.`;
 
 const echapper = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -155,7 +161,7 @@ test.describe('Commissions sur contrats : arrêté et contrat tardif (sous-lot I
     reglagesInitiaux = null;
   });
 
-  test('le super administrateur arrête un mois qui compte un abonnement (11,98 €, confirmation avec T26) et lit le relevé figé (T24, totaux, ligne figée en base) ; un abonnement signé dans ce mois et créé après l’arrêté est compté entier au mois suivant, selon la version du jour de signature (12,00 €, T23), sans que le premier soit recompté', async ({ request, session, connexion, creerClient }) => {
+  test('le super administrateur arrête un mois qui compte un abonnement (11,98 €, confirmation avec T26) et lit le relevé figé (T24, totaux, ligne figée en base) ; un abonnement signé dans ce mois et créé après l’arrêté est compté entier au mois suivant, selon la version du jour de signature (12,00 €, T23), sans que le premier soit recompté ; fiches : T34 pour le contrat compté et figé, T28 pour le contrat tardif pas encore compté', async ({ request, session, connexion, creerClient }) => {
     test.slow();
     await horsDuPassageDeMinuit();
     const appel = clientApi(request, session.token);
@@ -190,6 +196,8 @@ test.describe('Commissions sur contrats : arrêté et contrat tardif (sous-lot I
       lignes: [{ designation: ligne.designation, nature: 'PRESTATION', quantite: ligne.quantite, prixUnitaireHt: ligne.prix, periodePrix: 'MOIS', tauxTva: '20', dateDebut: fr(suivantPremierJour) }],
     });
     const A = await abonnement(`TEST Vidéosurveillance du mois ${s}`, j(9), 24, { designation: 'Caméra connectée', quantite: '2', prix: '24,95' });
+    const fiche = (c: Contrat) => appel<Fiche>('get', `/contrats-recurrents/${c.id}`).then((f) => ({ signatureMoisArrete: f.signatureMoisArrete, commissionCompteeMois: f.commissionCompteeMois }));
+    expect(await fiche(A), 'fiche de A avant l’arrêté').toEqual({ signatureMoisArrete: false, commissionCompteeMois: null });
     expect(await appel<Prochain>('get', '/commissions/prochain-arrete')).toMatchObject({ mois: cible.mois, termine: true, premier: cible.premier });
 
     // Relevé de K au mois cible, ouvert (lecture du serveur, que l'écran affiche telle quelle).
@@ -257,9 +265,11 @@ test.describe('Commissions sur contrats : arrêté et contrat tardif (sous-lot I
     const releveFige = fige.commerciaux.find((c) => c.commercial.id === K.id)!;
     expect({ contrats: releveFige.contrats.map((c) => [c.contratId, c.commission]), totalContrats: releveFige.totalContrats, montantDu: releveFige.montantDu, montantCalcule: releveFige.montantCalcule })
       .toEqual({ contrats: [[A.id, 11.98]], totalContrats: 11.98, montantDu: 11.98, montantCalcule: 0 });
+    expect(await fiche(A), 'fiche de A après l’arrêté : mois de l’arrêté').toEqual({ signatureMoisArrete: true, commissionCompteeMois: cible.mois });
 
     // 3. Abonnement B signé le 20e jour du mois arrêté, créé après l'arrêté (règle 12) : compté au mois suivant, premier mois ouvert.
     const B = await abonnement(`TEST Télésurveillance connue après l’arrêté ${s}`, j(19), 12, { designation: 'Télésurveillance', quantite: '1', prix: '100' });
+    expect(await fiche(B), 'fiche de B : signé dans le mois arrêté, pas encore compté').toEqual({ signatureMoisArrete: true, commissionCompteeMois: null });
     const prochain = await appel<Prochain>('get', '/commissions/prochain-arrete');
     expect(prochain).toMatchObject({ mois: moisSuivant, premierJour: suivantPremierJour, premier: false });
     const releveSuivant = (await appel<MoisLu>('get', `/commissions?mois=${moisSuivant}`)).commerciaux.find((c) => c.commercial.id === K.id)!;
@@ -294,5 +304,16 @@ test.describe('Commissions sur contrats : arrêté et contrat tardif (sous-lot I
     // La lecture n'écrit rien : toujours la seule ligne figée de A, sur le seul relevé du mois arrêté.
     expect(await relevesFiges(K.id)).toEqual([{ mois: cible.mois, montantDu: '11.98', totalContrats: '11.98' }]);
     expect((await lignesFigees(K.id)).map((l) => l.contratRecurrentId)).toEqual([A.id]);
+
+    // 4. Fiches (R-1136-1) : A, compté et figé, montre T34 (mois de l'arrêté, MM-AAAA) et non T28 ; B, pas encore compté, T28 et non T34.
+    const commissionComptee = /^Commission de ce contrat comptée au mois /;
+    await page.goto(`/contrats-recurrents/${A.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1, name: A.libelle, exact: true })).toBeVisible();
+    await expect(page.getByText(texteT34(cible.mois), { exact: true })).toBeVisible();
+    await expect(page.getByText(T28, { exact: true })).toHaveCount(0);
+    await page.goto(`/contrats-recurrents/${B.id}`, { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1, name: B.libelle, exact: true })).toBeVisible();
+    await expect(page.getByText(T28, { exact: true })).toBeVisible();
+    await expect(page.getByText(commissionComptee)).toHaveCount(0);
   });
 });
