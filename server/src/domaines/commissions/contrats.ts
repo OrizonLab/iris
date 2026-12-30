@@ -30,7 +30,11 @@ import type { Version } from './calcul';
 //   et hors objectifs (règle 8).
 // - Sans montant (T21, T22) : signature à saisir ; loyer HT à saisir (location financée) ; aucun plan en vigueur à la signature ;
 //   commercial parti avant la signature ; contrat sans engagement en mode « en développé ».
-// Fonctions pures, en entiers exacts (BigInt), comme remise.ts ; la lecture en base est faite par contratsDuMois.
+// - Arrêté (sous-lot I-4b-2a ; règles 11 et 12 ; R-I4-3) : un contrat compté avec un montant à un arrêté est figé
+//   (LigneContratCommission.contratCompteId) et n'est plus jamais lu ici ; un contrat signé dans un mois arrêté ou réputé arrêté,
+//   jamais compté, est compté entier au premier mois ouvert, avec son mois d'origine, selon la version et le commercial du jour de
+//   signature (contratsTardifs, T23) ; sans montant, il n'y est listé que s'il n'a encore figuré sur aucun relevé figé.
+// Fonctions pures, en entiers exacts (BigInt), comme remise.ts ; la lecture en base est faite par contratsDuMois et contratsTardifs.
 // ---------------------------------------------------------------------------
 
 export const TYPES_CONTRATS_COMMISSIONNES = ['ABONNEMENT', 'LOCATION'] as const;
@@ -123,8 +127,9 @@ export function calculerCommissionContrat(contrat: ContratLu, reglage: { mode: M
   };
 }
 
-export type ContratCompte = { contrat: ContratLu; version: Version; mode: ModeContrat; valeur: Prisma.Decimal; detail: DetailBaseContrat; commission: Prisma.Decimal };
-export type ContratSansMontant = { contrat: ContratLu; version: Version | null; motif: MotifContratSansMontant };
+// moisOrigine : mois de commission d'un contrat tardif (signé dans un mois arrêté ou réputé arrêté), null sinon.
+export type ContratCompte = { contrat: ContratLu; version: Version; mode: ModeContrat; valeur: Prisma.Decimal; detail: DetailBaseContrat; commission: Prisma.Decimal; moisOrigine?: string | null };
+export type ContratSansMontant = { contrat: ContratLu; version: Version | null; motif: MotifContratSansMontant; moisOrigine?: string | null };
 
 // Sort d'un contrat signé d'un commercial dans son mois (règles 5 et 10) : ignoré (null : mode « Aucune »), compté, ou listé sans
 // montant ; une rétractation exclue par la case du plan est listée avec un motif définitif (recommandation 2 de l'avis de
@@ -158,15 +163,18 @@ const contratLu = (c: ContratBrut): ContratLu => ({
   lignes: c.lignes,
 });
 
+// Filtre commun : type commissionné, non annulé, avec un commercial (le sien si demandé), jamais compté à un arrêté.
+const filtreContrats = (commercialId?: string) => ({
+  type: { in: [...TYPES_CONTRATS_COMMISSIONNES] }, statut: { not: 'ANNULE' },
+  commercialId: commercialId ? commercialId : { not: null },
+  lignesCommission: { none: { contratCompteId: { not: null } } },
+});
+
 // Contrats d'un mois non arrêté : signés entre ses bornes (premier mois ouvert compris, depuis le lendemain du dernier jour
 // arrêté), et, pour le mois de référence de la saisie (avecNonSignes), ceux qui n'ont pas de date de signature. Un contrat signé
-// dans un mois arrêté ou réputé arrêté n'est pas lu ici : son compte au premier mois ouvert vient avec l'arrêté des contrats
-// (sous-lot I-4b-2, règle 12).
+// dans un mois arrêté ou réputé arrêté est lu par contratsTardifs.
 export async function contratsDuMois(bornes: { premierJour: string; dernierJour: string }, options: { commercialId?: string; avecNonSignes: boolean }) {
-  const commun = {
-    type: { in: [...TYPES_CONTRATS_COMMISSIONNES] }, statut: { not: 'ANNULE' },
-    commercialId: options.commercialId ? options.commercialId : { not: null },
-  };
+  const commun = filtreContrats(options.commercialId);
   const signature = { gte: new Date(`${bornes.premierJour}T00:00:00.000Z`), lte: new Date(`${bornes.dernierJour}T00:00:00.000Z`) };
   const [signes, nonSignes] = await Promise.all([
     prisma.contratRecurrent.findMany({ where: { ...commun, dateSignature: signature }, select: SELECT_CONTRAT, orderBy: [{ dateSignature: 'asc' }, { libelle: 'asc' }] }),
@@ -175,4 +183,14 @@ export async function contratsDuMois(bornes: { premierJour: string; dernierJour:
       : Promise.resolve([] as ContratBrut[]),
   ]);
   return { signes: signes.map(contratLu), nonSignes: nonSignes.map(contratLu) };
+}
+
+// Contrats tardifs du premier mois ouvert (règle 12) : signés au plus tard le dernier jour arrêté (mois arrêtés et réputés arrêtés),
+// jamais comptés ; dejaListe : le contrat figure déjà, sans montant, sur un relevé figé.
+export async function contratsTardifs(dernierJourArrete: string, options: { commercialId?: string }) {
+  const lus = await prisma.contratRecurrent.findMany({
+    where: { ...filtreContrats(options.commercialId), dateSignature: { lte: new Date(`${dernierJourArrete}T00:00:00.000Z`) } },
+    select: { ...SELECT_CONTRAT, lignesCommission: { select: { id: true }, take: 1 } }, orderBy: [{ dateSignature: 'asc' }, { libelle: 'asc' }],
+  });
+  return lus.map((c) => ({ contrat: contratLu(c), dejaListe: c.lignesCommission.length > 0 }));
 }

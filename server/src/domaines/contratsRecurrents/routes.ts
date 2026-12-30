@@ -133,7 +133,12 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const facturesFinanceur = estLocation(contrat) ? await piecesDuFinanceur(prisma, contrat.id, req.user?.role) : null;
       // Signature dans un mois de commission arrêté (sous-lot I-4a, texte T28 de l'avis de l'expert-comptable sur le cadrage d'I-4).
       const signatureMoisArrete = contrat.type === 'MAINTENANCE' ? false : await signatureDansMoisArrete(contrat.dateSignature);
-      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete }));
+      // Commission déjà comptée et figée à un arrêté (sous-lot I-4b-2a ; R-1136-1 de l'avis de l'expert-comptable sur #1136) : mois
+      // de l'arrêté, sans montant ; T28 ne s'affiche plus, T34 le remplace.
+      const compte = contrat.type === 'MAINTENANCE' ? null
+        : await prisma.ligneContratCommission.findUnique({ where: { contratCompteId: contrat.id }, select: { releve: { select: { arrete: { select: { mois: true } } } } } });
+      const commissionCompteeMois = compte?.releve.arrete.mois ?? null;
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete, commissionCompteeMois }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }

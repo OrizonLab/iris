@@ -340,7 +340,7 @@ if (!process.env.TEST_DATABASE_URL) {
       // Lot K-6d-1 : la fiche porte aussi les factures au financeur d'une location (`facturesFinanceur`, null pour un abonnement,
       // calculées à la lecture), que la réponse de la conversion ne porte pas.
       assert.equal(ficheLue.facturesFinanceur, null, 'fiche : un abonnement n’a pas de facture au financeur');
-      assert.deepEqual(contrat, Object.fromEntries(Object.entries(ficheLue).filter(([cle]) => !['dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete'].includes(cle))), 'réponse : la fiche du contrat, prix affichés compris');
+      assert.deepEqual(contrat, Object.fromEntries(Object.entries(ficheLue).filter(([cle]) => !['dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois'].includes(cle))), 'réponse : la fiche du contrat, prix affichés compris');
       assert.deepEqual(await contratEnBase(contrat.id), {
         ...CONDITIONS_A_EN_BASE, libelle: devis.objet, clientId: b.client.id, createdById: b.secours.id, regimeConsommateur: false,
         dateSignature: jourSociete(new Date(devis.signature.signeLe)),

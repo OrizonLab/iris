@@ -6,10 +6,10 @@ import { getParametres } from '../parametres/metier';
 import { enVigueur, jourDe } from '../plansCommerciaux/metier';
 import { auCentime, commissionExacte, montantParDifferenceAffiche, tranchesExactes } from './bareme';
 import { type AffaireDuMois, type AffaireTardive, type FaitGenerateur, affairesDuMois } from './affaires';
-import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisDeTransition, moisOuvert, statutMois } from './arretes';
+import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, dernierJourArrete, moisDeLAffaire, moisDeTransition, moisOrigineTardive, moisOuvert, statutMois } from './arretes';
 import { type ComplementExact, complementsDuMois, origineDesTardives } from './complements';
 import { AIDE_REGULARISATION_NEGATIVE, regularisationLue, regularisationsOuvertes, totalRegularisations } from './regularisations';
-import { type ContratCompte, type ContratSansMontant, MOTIFS_LEVABLES, commissionDuContrat, contratsDuMois, estCompte, exclusParRetractation, reglageDuType } from './contrats';
+import { type ContratCompte, type ContratSansMontant, MOTIFS_LEVABLES, commissionDuContrat, contratsDuMois, contratsTardifs, estCompte, exclusParRetractation, reglageDuType } from './contrats';
 import { moisDuJour } from './moisCommission';
 
 // ---------------------------------------------------------------------------
@@ -45,7 +45,9 @@ import { moisDuJour } from './moisCommission';
 // - Contrats récurrents (I-4b-1, contrats.ts) : la commission de chaque contrat signé dans le mois, arrondie au centime, s'ajoute au
 //   montant dû, hors barème, hors objectifs et hors du total exact des affaires (règles 8 et 9 du cadrage d'I-4, version 2) ; les
 //   contrats sans signature sont listés au mois de commission du jour (premier mois ouvert s'il le dépasse). L'état à une date
-//   (etat.ts) ne les lit pas encore (sous-lot I-4b-3) ; un mois qui en compte ne s'arrête pas encore (arreteRoutes.ts, I-4b-2).
+//   (etat.ts) ne les lit pas encore (sous-lot I-4b-3). Depuis I-4b-2a : un contrat compté à un arrêté n'est plus lu ; au premier
+//   mois ouvert, les contrats tardifs (signés dans un mois arrêté ou réputé arrêté, jamais comptés) s'ajoutent avec leur mois
+//   d'origine (contratsTardifs).
 // ---------------------------------------------------------------------------
 
 export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
@@ -184,13 +186,16 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
   const ouvert = moisOuvert(arretes);
   const civil = moisDuJour(aujourdhui, jourCoupure);
   const moisDeReference = ouvert && ouvert > civil ? ouvert : civil;
-  const [{ affaires, tardives, affairesTardives }, contratsLus] = await Promise.all([
+  // Contrats tardifs (I-4b-2a, règle 12) : lus pour le premier mois ouvert seulement, comme les affaires tardives.
+  const finArretee = arretes.length && cle === moisOuvert(arretes) ? dernierJourArrete(arretes) : null;
+  const [{ affaires, tardives, affairesTardives }, contratsLus, tardifsLus] = await Promise.all([
     affairesDuMois({
       cle, faitGenerateur, fuseau, parametres, commercialId: options.commercialId,
       moisDe: (jour) => moisDeLAffaire(jour, faitGenerateur, jourCoupure, arretes),
       origineTardive: arretes.length && cle === moisOuvert(arretes) ? origineDesTardives(arretes) : undefined,
     }),
     contratsDuMois({ premierJour, dernierJour }, { commercialId: options.commercialId, avecNonSignes: cle === moisDeReference }),
+    finArretee ? contratsTardifs(finArretee, { commercialId: options.commercialId }) : Promise.resolve([]),
   ]);
   // Comptes calculés (M3) : tout commercial d'une affaire du mois ou titulaire d'une attribution, actif ou non.
   const attributionsBrutes = await prisma.attributionPlanCommercial.findMany({
@@ -198,7 +203,7 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
   });
   const ids = [...new Set([
     ...affaires.map((a) => a.commercialId), ...tardives.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId), ...regularisations.map((r) => r.commercialId),
-    ...contratsLus.signes.map((c) => c.commercialId), ...contratsLus.nonSignes.map((c) => c.commercialId),
+    ...contratsLus.signes.map((c) => c.commercialId), ...contratsLus.nonSignes.map((c) => c.commercialId), ...tardifsLus.map((t) => t.contrat.commercialId),
   ])];
   if (!ids.length) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
   const [comptes, versionsBrutes, suivis] = await Promise.all([
@@ -258,6 +263,14 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
     for (const contrat of contratsLus.nonSignes.filter((c) => c.commercialId === compte.id)) {
       const version = versionDuJour(attributions, versionsParPlan, aujourdhui);
       if (version && reglageDuType(version, contrat.type) && !exclusParRetractation(contrat, version)) contratsSansMontant.push({ contrat, version, motif: 'SIGNATURE_A_SAISIR' });
+    }
+    // Contrats tardifs (I-4b-2a, règle 12) : comptés entiers ici, avec leur mois d'origine ; sans montant, listés seulement s'ils
+    // n'ont encore figuré sur aucun relevé figé (ils restent comptés dès que leur motif est levé).
+    for (const { contrat, dejaListe } of tardifsLus.filter((t) => t.contrat.commercialId === compte.id)) {
+      const sort = commissionDuContrat(contrat, versionDuJour(attributions, versionsParPlan, contrat.jourSignature!), finContrat);
+      const moisOrigine = moisOrigineTardive(contrat.jourSignature!, arretes).mois;
+      if (sort && estCompte(sort)) contrats.push({ ...sort, moisOrigine });
+      else if (sort && !dejaListe) contratsSansMontant.push({ ...sort, moisOrigine });
     }
     const totalContrats = contrats.reduce((s, c) => s.plus(c.commission), new Prisma.Decimal(0));
     return {
@@ -338,9 +351,11 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       totalRegularisations: nombre(totalRegul),
       contrats: contrats.map((c) => ({
         ...contratLisible(c.contrat), version: versionLue(c.version, nomPlan), mode: c.mode, valeur: nombre(c.valeur), detail: c.detail, commission: nombre(c.commission),
+        moisOrigine: c.moisOrigine ?? null,
       })),
       contratsSansMontant: contratsSansMontant.map((c) => ({
         ...contratLisible(c.contrat), version: c.version ? versionLue(c.version, nomPlan) : null, motif: c.motif, levable: MOTIFS_LEVABLES.includes(c.motif),
+        moisOrigine: c.moisOrigine ?? null,
       })),
       totalContrats: nombre(totalContrats),
       montantDu: nombre(montantDu),

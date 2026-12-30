@@ -1,14 +1,14 @@
 import { jourFrancais } from '../../lib/dateFormatting';
 import { fmtEuroCentime } from '../../lib/formats';
 import {
-  LIBELLES_TYPE_CONTRAT, TEXTE_ARRONDI_CONTRATS, texteContratSansMontant, texteLigneContrat, texteLignesRetenues,
+  LIBELLES_TYPE_CONTRAT, TEXTE_ARRONDI_CONTRATS, TEXTE_CONTRAT_FIGE, texteContratSansMontant, texteContratTardif, texteLigneContrat, texteLignesRetenues,
   type LigneContrat, type LigneContratSansMontant,
 } from '../../lib/commissionsContrats';
 
 // Contrats récurrents d'un relevé de commissions (lot (i), sous-lot I-4b-1 ; cadrage d'I-4, version 2, #1080) : contrats comptés,
 // avec le détail de leur base (T19, T20) et leur commission au centime, et contrats sans montant (T21, T22). Montants du serveur ;
 // aucun total n'est calculé ici. Commun à l'administration et au commercial, qui lit le client, le libellé, la signature et le
-// détail de la base de ses contrats (règle 15).
+// détail de la base de ses contrats (règle 15). Depuis I-4b-2a : contrat tardif (T23) et, au relevé arrêté, lignes figées (T24).
 
 const cellule = 'px-2 py-1.5 align-top';
 
@@ -24,7 +24,7 @@ function Contrat({ ligne }: { ligne: LigneContrat | LigneContratSansMontant }) {
   );
 }
 
-export function ContratsCommissions({ lignes, sansMontant }: { lignes: LigneContrat[]; sansMontant: LigneContratSansMontant[] }) {
+export function ContratsCommissions({ lignes, sansMontant, mois, fige }: { lignes: LigneContrat[]; sansMontant: LigneContratSansMontant[]; mois: string; fige: boolean }) {
   if (!lignes.length && !sansMontant.length) return null;
   return (
     <div className="space-y-3">
@@ -51,6 +51,7 @@ export function ContratsCommissions({ lignes, sansMontant }: { lignes: LigneCont
                   <td className={`${cellule} text-xs text-gray-700`}>
                     {texteLigneContrat(l)}
                     {l.type === 'ABONNEMENT' && <div className="text-gray-400 mt-0.5">{texteLignesRetenues(l)}</div>}
+                    {l.moisOrigine && <div className="text-amber-700 mt-0.5">{texteContratTardif(l, mois)}</div>}
                   </td>
                   <td className={`${cellule} text-right whitespace-nowrap`}>{fmtEuroCentime(l.commission)}</td>
                 </tr>
@@ -58,6 +59,7 @@ export function ContratsCommissions({ lignes, sansMontant }: { lignes: LigneCont
             </tbody>
           </table>
           <p role="note" className="text-xs text-gray-500 mt-2">{TEXTE_ARRONDI_CONTRATS}</p>
+          {fige && <p role="note" className="text-xs text-gray-500 mt-1">{TEXTE_CONTRAT_FIGE}</p>}
         </div>
       )}
       {sansMontant.length > 0 && (

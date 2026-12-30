@@ -98,7 +98,7 @@ export const texteDateFin = (jour: string): string => `Date de fin appliquée au
 export const texteTransition = (premierJour: string, dernierJour: string): string =>
   `Mois de transition, après un changement du jour de coupure : ${bornesLisibles(premierJour, dernierJour)} ; les objectifs restent entiers.`;
 export const texteConfirmationArrete = (cle: string): string =>
-  `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois.`;
+  `Arrêter les commissions de ${libelleMois(cle)} ? Le relevé de chaque commercial sera figé. La base de chaque affaire est prise à cet instant : les avoirs et coûts saisis ensuite ne la changent plus. Un arrêté ne s’annule pas : une erreur se corrige ensuite par une régularisation motivée ; une affaire de ce mois connue plus tard est reprise dans un complément calculé pour ce mois. La base de chaque contrat est prise de même ; un contrat signé ce mois et connu plus tard est compté au premier mois ouvert.`;
 
 // R-1106-2 (a) : libellé du complément, avec ses quatre montants rendus par le serveur.
 export const texteComplement = (k: Complement): string =>

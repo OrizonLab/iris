@@ -45,7 +45,7 @@ export type ContratRecurrent = {
   locationMateriel?: boolean;
   // Commercial du contrat (sous-lot I-4a ; lib/commercialContrat.ts) : null sans commercial ; signature dans un mois de commission
   // arrêté (fiche seulement).
-  commercial?: { id: string; name: string } | null; signatureMoisArrete?: boolean;
+  commercial?: { id: string; name: string } | null; signatureMoisArrete?: boolean; commissionCompteeMois?: string | null;
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
   resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;

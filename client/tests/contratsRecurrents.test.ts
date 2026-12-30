@@ -1421,6 +1421,17 @@ test('commercial du contrat : texte T28 mot pour mot, libellé et aide de la fic
   assert.equal(commercialContrat.commercialLisible(undefined), 'Aucun');
 });
 
+// --- Sous-lot I-4b-2a : commission du contrat comptée et figée à un arrêté (R-1136-1 de l'avis de l'expert-comptable sur #1136) ---
+// Texte T34 de l'avis, repris mot pour mot, recopié ici en littéral : la fiche rend commissionCompteeMois (AAAA-MM), affiché
+// MM-AAAA ; T28 ne s'affiche plus (parcours commissions-contrats-arrete.spec.ts). Écarte : mois affiché au format technique
+// (2024-02) ou mois et année intervertis ; texte qui reprendrait T28.
+test('commission comptée (T34) : texte mot pour mot, mois de l’arrêté au format MM-AAAA', async () => {
+  const commercialContrat = await import('../src/lib/commercialContrat.ts');
+  assert.equal(commercialContrat.texteCommissionComptee('2024-02'), 'Commission de ce contrat comptée au mois 02-2024 et figée à son arrêté : elle ne sera plus comptée.');
+  assert.equal(commercialContrat.texteCommissionComptee('2001-11'), 'Commission de ce contrat comptée au mois 11-2001 et figée à son arrêté : elle ne sera plus comptée.');
+  assert.notEqual(commercialContrat.texteCommissionComptee('2024-02'), commercialContrat.TEXTE_SIGNATURE_MOIS_ARRETE);
+});
+
 // --- #1130 (N1 de l'audit des droits de #1129) : date de signature figée dans un mois de commission arrêté ---
 // Le serveur refuse (409) de déplacer ou de vider la date d'un abonnement ou d'une location signé dans un mois arrêté ; la fiche
 // rend `signatureMoisArrete` (faux pour une maintenance). Les deux formulaires de modification (FormulaireContratRecurrent,

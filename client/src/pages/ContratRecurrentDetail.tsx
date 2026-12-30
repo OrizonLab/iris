@@ -14,7 +14,7 @@ import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
 import { ChangerCommercialContrat } from '../components/CommercialContrat';
-import { avecCommercial, commercialLisible, LIBELLE_COMMERCIAL_CONTRAT, TEXTE_COMMERCIAL_FIGE, TEXTE_SIGNATURE_MOIS_ARRETE } from '../lib/commercialContrat';
+import { avecCommercial, commercialLisible, LIBELLE_COMMERCIAL_CONTRAT, TEXTE_COMMERCIAL_FIGE, TEXTE_SIGNATURE_MOIS_ARRETE, texteCommissionComptee } from '../lib/commercialContrat';
 import { AnnulerResiliation, AvertissementsResiliation, CorrigerDateEffet, NoterResiliation } from '../components/ResiliationContrat';
 import { InformationReconduction } from '../components/InformationReconduction';
 import { ConfirmationResiliation } from '../components/ConfirmationResiliation';
@@ -150,8 +150,9 @@ export default function ContratRecurrentDetail() {
         {notation && <p className="text-sm text-gray-600 m-0">{notation}</p>}
         {correction && <p className="text-sm text-gray-600 m-0 break-words">{correction}</p>}
       </div>}
-      {commercialPorte && contrat.statut !== 'ANNULE' && contrat.signatureMoisArrete === true && contrat.commercial
+      {commercialPorte && contrat.statut !== 'ANNULE' && contrat.signatureMoisArrete === true && contrat.commercial && !contrat.commissionCompteeMois
         && <p className="text-sm text-amber-800 m-0">{TEXTE_SIGNATURE_MOIS_ARRETE}</p>}
+      {commercialPorte && contrat.commissionCompteeMois && <p className="text-sm text-gray-600 m-0">{texteCommissionComptee(contrat.commissionCompteeMois)}</p>}
       {actif && commercialPorte && contrat.signatureMoisArrete === true && <p className="text-sm text-gray-600 m-0">{TEXTE_COMMERCIAL_FIGE}</p>}
       {location && <p className="text-sm text-gray-600 m-0">{MENTION_LOYERS_LOCATION}</p>}
       {/* Lot K-6d-2 (R-1055-1, point 5) : pièces au financeur liées, que le compte voit, sous un libellé distinct du loyer indicatif. */}
