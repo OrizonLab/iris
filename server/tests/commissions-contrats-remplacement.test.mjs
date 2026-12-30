@@ -2,8 +2,9 @@
 // R-I4-4, « Le nouveau désigne l'ancien », option (a) de l'avis de l'expert-comptable sur le cadrage d'I-4, § 3.6 ; texte T27 a du
 // § 5 : « Remplace le contrat [libellé], déjà compté au mois [MM-AAAA] : seule la différence est versée. »).
 //
-// Règle appliquée : « le nouveau contrat désigne celui qu'il remplace ; Iris verse la différence, nouveau montant moins montant
-// figé, jamais négative d'office ; une différence négative passe par une régularisation motivée ». Choix de mise en œuvre du code
+// Règle appliquée (option (a), mot pour mot) : « le nouveau contrat désigne celui qu'il remplace. Iris verse alors la
+// différence, nouveau montant moins montant figé, jamais négative d'office ; une différence négative passe par une régularisation
+// motivée ». Choix de mise en œuvre du code
 // (choix par défaut, à confirmer, en-tête de contratsRecurrents/remplacement.ts) éprouvés ici :
 //  - PATCH /api/contrats-recurrents/:id/remplacement { remplaceContratId (null pour retirer), motif } : comptes qui gèrent les
 //    contrats récurrents (administration et assistante technique), en session seulement, motif obligatoire, journal REMPLACEMENT ;
@@ -548,6 +549,94 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(journal.filter((e) => e.action === 'REMPLACEMENT' && e.motif === texte), [entreeRemplacement(contrat.id, 'AD', A10, null, texte)], 'retrait sous le motif du devis');
       assert.deepEqual(journal.filter((e) => e.action === 'ANNULATION').map((e) => e.motif), [texte]);
       assert.deepEqual((await fiche('C8')).remplacementsPossibles.map((c) => nom(c.id)), ['A10'], 'A10 de nouveau désignable');
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 12. Chaîne de trois maillons, et contrat désigné qui a d'abord figuré sans montant (audit des montants de #1138).
+    // ------------------------------------------------------------------------------------------------------------------------
+    // E (client D, signé le 10-03-2024, sans engagement) figure sans montant au relevé arrêté de 03-2024 ; son engagement saisi
+    // ensuite (12 mois, 100,00 → 12,00), il est compté au premier mois ouvert (04-2024, contrat tardif) et figé à l'arrêté de 04-2024 :
+    // il a alors deux lignes figées, l'une sans montant, l'autre comptée. C8 (compté 6,00 à l'arrêté de 03-2024, après B8 0,00 et A8
+    // 6,00) est annulé ; D8 (05-04-2024, 150,00 → 18,00) le désigne : déjà compté 12,00 (C8 + B8 + A8), versé 6,00. E est annulé ;
+    // E2 (06-05-2024, 200,00 → 24,00) le désigne : 24,00 − 12,00 = 12,00. E2, figé à l'arrêté de 05-2024, est annulé ; E3, signé le
+    // 20-05-2024 et créé après cet arrêté (contrat tardif de 06-2024, 300,00 → 36,00), le désigne : déjà compté 24,00 (E2 12,00 +
+    // E 12,00), versé 12,00.
+    // Écarte : chaîne lue sur deux maillons seulement (D8 12,00) ; ligne sans montant du contrat désigné prise pour sa ligne comptée
+    // (E2 : lecture en échec, ou 24,00) ; ligne sans montant d'un maillon prise pour sa ligne comptée (E3 24,00) ; chaîne non suivie
+    // pour un contrat tardif (E3 24,00).
+    test('chaîne de trois maillons : la commission déjà comptée est celle de tous les maillons (6,00 €) ; un contrat désigné qui a d’abord figuré sans montant est déduit de sa seule ligne comptée, comme premier maillon (12,00 €) ou plus loin dans la chaîne, pour un contrat tardif (12,00 €)', async () => {
+      const { K1 } = autres;
+      const client = autres.clientD;
+      await abonnement('E', { client, signature: '10-03-2024', debut: '01-04-2024', engagement: null });
+      await b.ok(b.appeler('post', '/commissions/arretes', { mois: '2024-03' }, SA()), 201);
+      const lignesMars = await lignesFigees('2024-03', K1);
+      assert.deepEqual(lignesMars.filter((l) => l.contratRecurrentId === n.E.id).map((l) => [l.contratCompteId, l.commission]), [[null, null]], 'E figé sans montant en 03-2024');
+      assert.deepEqual(lignesMars.filter((l) => l.contratRecurrentId === n.C8.id).map((l) => [l.contratCompteId, l.commission]), [[n.C8.id, '6.00']], 'C8 figé à 6,00 en 03-2024');
+
+      await b.ok(b.modifierContrat(n.E.id, { dureeEngagementMois: 12, reconductionTacite: false }));
+      await annuler('C8');
+      await abonnement('D8', { client, signature: '05-04-2024', debut: '01-05-2024', prix: '150' });
+      await b.ok(designer(n.D8, n.C8));
+      const avril = await releveDe(K1, '2024-04');
+      assert.deepEqual(parNom(avril), { D8: 6, E: 12 });
+      assert.deepEqual([ligneDe(avril, 'D8').detail.remplacement, ligneDe(avril, 'E').moisOrigine], [remplacement('C8', '2024-03', 18, 12, 6), '2024-03']);
+      assert.deepEqual([avril.totalContrats, avril.montantDu], [18, 18]);
+      await b.ok(b.appeler('post', '/commissions/arretes', { mois: '2024-04' }, SA()), 201);
+
+      await annuler('E');
+      await abonnement('E2', { client, signature: '06-05-2024', debut: '01-06-2024', prix: '200' });
+      await b.ok(designer(n.E2, n.E));
+      const mai = await releveDe(K1, '2024-05');
+      assert.deepEqual([parNom(mai), ligneDe(mai, 'E2').detail.remplacement], [{ E2: 12 }, remplacement('E', '2024-04', 24, 12, 12)]);
+      await b.ok(b.appeler('post', '/commissions/arretes', { mois: '2024-05' }, SA()), 201);
+
+      await annuler('E2');
+      await abonnement('E3', { client, signature: '20-05-2024', debut: '01-07-2024', prix: '300' });
+      await b.ok(designer(n.E3, n.E2));
+      const juin = await releveDe(K1, '2024-06');
+      assert.deepEqual([parNom(juin), ligneDe(juin, 'E3').moisOrigine, ligneDe(juin, 'E3').detail.remplacement], [{ E3: 12 }, '2024-05', remplacement('E2', '2024-05', 36, 24, 12)]);
+      assert.deepEqual([juin.totalContrats, juin.montantDu], [12, 12]);
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 13. Verrou partagé des arrêtés (audit des droits de #1138, T1) : une connexion distincte tient le verrou exclusif d'un arrêté
+    // en cours (pg_advisory_xact_lock(hashtext('commissions-arretes')), celui d'arreteRoutes.ts). La route de la désignation (même
+    // un retrait refusé, le verrou étant pris avant tout contrôle), l'annulation d'un contrat par le registre et celle d'un devis
+    // l'attendent (toujours en cours après 800 ms), puis aboutissent. Écarte : une désignation posée pendant qu'un arrêté compte le
+    // contrat en entier (commission versée deux fois) ; une annulation qui retire la désignation d'un contrat que l'arrêté en cours
+    // fige avec la seule différence.
+    const attendUnArrete = async (appel, quoi) => {
+      const verrou = await b.pool.connect();
+      try {
+        await verrou.query('BEGIN');
+        await verrou.query(`SELECT pg_advisory_xact_lock(hashtext('commissions-arretes'))`);
+        let fini = false;
+        const enCours = appel().then((res) => { fini = true; return res; });
+        await new Promise((r) => setTimeout(r, 800));
+        const pendant = fini;
+        await verrou.query('ROLLBACK');
+        const res = await enCours;
+        assert.equal(pendant, false, `${quoi} attend le verrou des arrêtés`);
+        return res;
+      } finally {
+        await verrou.query('ROLLBACK').catch(() => {});
+        verrou.release();
+      }
+    };
+    test('verrou partagé des arrêtés : la désignation (même un retrait refusé), l’annulation d’un contrat et celle d’un devis attendent un arrêté en cours, puis aboutissent', async () => {
+      const { K1 } = autres;
+      const contrat = await abonnement('V1', { signature: null, debut: '01-03-2024' });
+      const retrait = await attendUnArrete(() => designer(contrat, null, SA(), motif('retrait pendant un arrêté')), 'le retrait de la désignation');
+      assert.deepEqual([retrait.status, retrait.body.error], [409, REFUS.aucun]);
+      const annulation = await attendUnArrete(() => b.changerStatut(contrat.id, 'ANNULE'), 'l’annulation du contrat');
+      assert.equal(annulation.status, 200, JSON.stringify(annulation.body));
+      const devis = await b.ok(b.appeler('post', '/devis', {
+        clientId: b.client.id, objet: `TEST Devis verrou I-4b-2b ${b.suffixe()}`, commercialId: K1.id,
+        lignes: [{ designation: 'TEST Pose du transmetteur', nature: 'MAIN_OEUVRE', quantite: 1, prixUnitaireHt: 45, tauxTva: 20 }],
+      }), 201);
+      await b.ok(b.appeler('post', `/devis/${devis.id}/signature`, { signataire: 'TEST Signataire I-4b-2b', confirme: true }), 201);
+      const annulationDevis = await attendUnArrete(() => b.appeler('post', `/devis/${devis.id}/annulation`, { motif: 'TEST pendant un arrêté' }, b.par('AD')), 'l’annulation du devis');
+      assert.equal(annulationDevis.status, 200, JSON.stringify(annulationDevis.body));
     });
   });
 }

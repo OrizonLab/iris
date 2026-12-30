@@ -527,12 +527,12 @@ test('contrat remplacé : T27 a mot pour mot, calcul de la différence (positive
   assert.equal(texteCalculRemplacement(r(1234.5, 2000.04, -765.54)),
     `Commission calculée 1${F}234,50${N}€, inférieure à celle déjà comptée (2${F}000,04${N}€) : rien n’est versé. Différence négative de 765,54${N}€ : elle n’est pas reprise d’office ; une régularisation motivée la corrige si besoin.`);
   assert.equal(texteAlerteRemplacement({ libelle: 'TEST Télésurveillance annulée', mois: '2024-11' }),
-    'Un contrat annulé du même client, TEST Télésurveillance annulée, a déjà été compté au mois 11-2024 : s’il s’agit du même contrat, désignez-le sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.');
+    'Un contrat annulé du même client, TEST Télésurveillance annulée, a déjà été compté au mois 11-2024 : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.');
   assert.equal(optionRemplacable({ id: 'a', libelle: 'TEST Télésurveillance annulée', client: 'TEST Client', jourSignature: '2024-11-05', mois: '2024-11' }),
     'TEST Télésurveillance annulée · TEST Client · signé le 05-11-2024 · compté au mois 11-2024');
   assert.equal(optionRemplacable({ id: 'a', libelle: 'TEST Télésurveillance annulée', client: 'TEST Client', jourSignature: null, mois: null }), 'TEST Télésurveillance annulée · TEST Client');
   assert.equal(LIBELLE_REMPLACEMENT, 'Contrat remplacé');
-  assert.equal(AIDE_REMPLACEMENT, 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté du mois de ce contrat : seule la différence de commission sera versée.');
+  assert.equal(AIDE_REMPLACEMENT, 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté qui comptera sa commission : seule la différence de commission sera versée.');
   assert.equal(TEXTE_REMPLACEMENT_FIGE, 'La commission de ce contrat est comptée et figée : le contrat remplacé ne se change plus. Une erreur se corrige par une régularisation motivée.');
   assert.equal(TEXTE_COMMERCIAL_REMPLACEMENT, 'Ce contrat désigne le contrat qu’il remplace : retirez d’abord la désignation pour changer de commercial.');
   for (const texte of [AIDE_REMPLACEMENT, TEXTE_REMPLACEMENT_FIGE, TEXTE_COMMERCIAL_REMPLACEMENT, texteAlerteRemplacement({ libelle: 'x', mois: '2024-11' })]) assert.ok(!texte.includes('\''), `apostrophe typographique : ${texte}`);

@@ -21,9 +21,10 @@ const moisLisible = (cle: string | null): string => (cle ? `${cle.slice(5, 7)}-$
 export const texteContratRemplace = (r: { libelle: string; mois: string | null }): string =>
   `Remplace le contrat ${r.libelle}, déjà compté au mois ${moisLisible(r.mois)} : seule la différence est versée.`;
 
-// Textes de Claude Code (choix par défaut, à confirmer ; soumis à l'expert-comptable avec le lot).
+// Textes de Claude Code (choix par défaut, à confirmer), acceptés par l'avis de l'expert-comptable sur #1138, sauf l'aide : texte de
+// R-1138-2 de cet avis, mot pour mot (l'arrêté qui comptera la commission, et non celui du mois du contrat : cas du contrat tardif).
 export const LIBELLE_REMPLACEMENT = 'Contrat remplacé';
-export const AIDE_REMPLACEMENT = 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté du mois de ce contrat : seule la différence de commission sera versée.';
+export const AIDE_REMPLACEMENT = 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté qui comptera sa commission : seule la différence de commission sera versée.';
 export const TEXTE_REMPLACEMENT_FIGE = 'La commission de ce contrat est comptée et figée : le contrat remplacé ne se change plus. Une erreur se corrige par une régularisation motivée.';
 export const TEXTE_COMMERCIAL_REMPLACEMENT = 'Ce contrat désigne le contrat qu’il remplace : retirez d’abord la désignation pour changer de commercial.';
 export const optionRemplacable = (c: ContratRemplacable): string =>
@@ -38,5 +39,11 @@ export function texteCalculRemplacement(r: DetailRemplacement): string {
 
 // Alerte d'un contrat compté au mois ouvert qui ne désigne aucun contrat remplacé, quand un contrat annulé du même client, compté
 // pour le même commercial et remplacé par aucun autre, existe : peut-être le même contrat, recréé. L'arrêté n'est pas refusé.
+// Lue aussi par le commercial (« Mes commissions »), sans accès au registre des contrats : le texte ne lui demande pas d'agir.
 export const texteAlerteRemplacement = (a: AlerteRemplacement): string =>
-  `Un contrat annulé du même client, ${a.libelle}, a déjà été compté au mois ${moisLisible(a.mois)} : s’il s’agit du même contrat, désignez-le sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.`;
+  `Un contrat annulé du même client, ${a.libelle}, a déjà été compté au mois ${moisLisible(a.mois)} : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.`;
+
+// Rappel à l'arrêté (R-1138-1 de l'avis de l'expert-comptable sur #1138) : contrats du mois qui portent l'alerte, ajouté à la
+// confirmation de l'arrêté, sans le bloquer. Texte de l'avis, mot pour mot, le nombre et l'accord remplis par l'écran.
+export const texteAlertesArrete = (n: number): string =>
+  `${n} ${n > 1 ? 'contrats de ce mois ressemblent' : 'contrat de ce mois ressemble'} à un contrat annulé déjà compté : s’il s’agit du même contrat, désignez le contrat remplacé avant d’arrêter, sinon sa commission sera versée deux fois.`;

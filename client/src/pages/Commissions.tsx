@@ -13,6 +13,7 @@ import {
   TEXTE_PREMIER_ARRETE, dernierMoisNavigable, libelleMois, moisDecale, texteConfirmationArrete, type MoisCommissions, type ProchainArrete,
   type ReleveCommercial,
 } from '../lib/commissions';
+import { texteAlertesArrete } from '../lib/remplacementContrat';
 import { useModules } from '../modules';
 import { getCurrentUser } from '../roles';
 
@@ -118,7 +119,9 @@ const Commissions = () => {
   }, [mois, chargerMois, chargerProchain]);
 
   const arreter = async () => {
-    if (!mois || !window.confirm(texteConfirmationArrete(mois))) return;
+    // Contrats peut-être recréés (I-4b-2b, R-1138-1 de l'avis de l'expert-comptable sur #1138) : rappelés dans la confirmation.
+    const alertes = (donnees?.commerciaux ?? []).flatMap((c) => c.contrats ?? []).filter((l) => l.alerteRemplacement).length;
+    if (!mois || !window.confirm(alertes ? `${texteConfirmationArrete(mois)}\n\n${texteAlertesArrete(alertes)}` : texteConfirmationArrete(mois))) return;
     setErreur(''); setMessage(''); setArretEnCours(true);
     try {
       const res = await apiFetch('/commissions/arretes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mois }) });

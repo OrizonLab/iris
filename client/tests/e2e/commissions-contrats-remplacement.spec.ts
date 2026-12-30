@@ -50,8 +50,8 @@ type MoisLu = { mois: string; statut: string; commerciaux: ReleveApi[] };
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const fr = (iso: string) => iso.split('-').reverse().join('-');
 const texteT27a = (libelle: string, cle: string) => `Remplace le contrat ${libelle}, déjà compté au mois ${libelleMois(cle)} : seule la différence est versée.`;
-const AIDE = 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté du mois de ce contrat : seule la différence de commission sera versée.';
-const texteAlerte = (libelle: string, cle: string) => `Un contrat annulé du même client, ${libelle}, a déjà été compté au mois ${libelleMois(cle)} : s’il s’agit du même contrat, désignez-le sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.`;
+const AIDE = 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté qui comptera sa commission : seule la différence de commission sera versée.';
+const texteAlerte = (libelle: string, cle: string) => `Un contrat annulé du même client, ${libelle}, a déjà été compté au mois ${libelleMois(cle)} : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.`;
 
 const echapper = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const exactement = (texte: string) => new RegExp(`^${echapper(texte)}$`);
