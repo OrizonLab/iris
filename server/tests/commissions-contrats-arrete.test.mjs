@@ -1,6 +1,6 @@
 // Sous-lot I-4b-2a : arrêté des commissions sur contrats récurrents et contrat tardif (cadrage d'I-4, version 2, #1080,
 // commentaire 8185095911, règles 11 et 12 ; avis de l'expert-comptable sur le cadrage, commentaire 8185077143, R-I4-3 et
-// textes T23, T24, T26 et T27 b du § 5).
+// textes T23, T24 et T26 du § 5 ; texte de refus N-1136-3 de l'avis sur #1136, à la place de T27 b).
 //
 // Règles appliquées :
 //  - règle 11 (R-I4-3, M5) : l'arrêté fige, sur le relevé de chaque commercial, ses contrats comptés (base et détail, version,
@@ -12,8 +12,8 @@
 //    du jour de signature, puis figé à l'arrêté suivant (source TARDIF) ; corriger la date de signature d'un contrat figé ne crée
 //    aucun second compte ;
 //  - R-I4-4 (réponse de Nelson du 30-12-2026, « Le nouveau désigne l'ancien », livrée en I-4b-2b) : garde provisoire du code
-//    (choix par défaut, à confirmer) : l'arrêté refuse (409, T27 b) un mois qui compte un contrat tardif quand un contrat annulé
-//    du même client, signé le même jour, a déjà été compté ;
+//    (choix par défaut, à confirmer) : l'arrêté refuse (409, texte N-1136-3) un mois qui compte un contrat tardif quand un
+//    contrat annulé du même client, signé le même jour, a déjà été compté ;
 //  - lecture d'un mois arrêté (administration et « Mes commissions ») : contrats et contrats sans montant figés, total des
 //    contrats ; montant calculé = montant dû − régularisations − compléments − contrats.
 //
@@ -248,7 +248,7 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // ------------------------------------------------------------------------------------------------------------------------
-    // 3. Contrats tardifs au premier mois ouvert (02-2024), garde du contrat recréé (T27 b), arrêté qui les fige (TARDIF).
+    // 3. Contrats tardifs au premier mois ouvert (02-2024), garde du contrat recréé (N-1136-3), arrêté qui les fige (TARDIF).
     // ------------------------------------------------------------------------------------------------------------------------
     // Créés après l'arrêté de 01-2024, signés dans un mois arrêté ou réputé arrêté (version V1, 1 % et 150 %) :
     //  - C7 signé le 15-12-2023 (réputé arrêté, avant le premier arrêté) : 50,00 × 12 = 600,00 → 6,00, mois d'origine 12-2023 ;
@@ -259,13 +259,13 @@ if (!process.env.TEST_DATABASE_URL) {
     //  - C4, loyer saisi après l'arrêté (motif levé) : 144,75 (V2 donnerait 96,50) ; il figure déjà, sans montant, au relevé de
     //    01-2024 ;
     //  - C11 créé sans signature, puis signé au 28-01-2024 : 80,00 × 12 = 960,00 → 9,60 ;
-    //  - C8 signé le 08-01-2024, même client et même jour que C0, compté puis annulé : 100,00 × 12 → 12,00, garde T27 b ;
+    //  - C8 signé le 08-01-2024, même client et même jour que C0, compté puis annulé : 100,00 × 12 → 12,00, garde (N-1136-3) ;
     // et C12, signé le 05-02-2024 dans le mois (V2, 2 %) : 60,00 × 12 = 720,00 → 14,40 (V1 donnerait 7,20). C3 (sans montant, déjà
     // figé) n'est pas relisté. Total avec C8 : 232,35 ; arrêté refusé ; C8 annulé : 220,35, arrêté, lignes TARDIF figées.
     // Écarte : contrat tardif ignoré, compté sans mois d'origine, ou selon la version du mois ouvert ; contrat sans montant déjà
     // figé relisté (C3) ; nouveau sans montant (C6) non listé ; motif levé après l'arrêté jamais compté (C4) ; garde absente, ou
     // déclenchée par un contrat non annulé (C9) ou jamais compté (C10) ; refus qui écrirait ; lignes figées en source MOIS.
-    test('contrats tardifs au premier mois ouvert : comptés entiers avec leur mois d’origine (12-2023 réputé arrêté, 01-2024), selon la version du jour de signature, motif levé après l’arrêté compté, sans montant listé une fois ; contrat recréé après l’annulation d’un contrat compté : arrêté refusé (T27 b, rien d’écrit) ; puis figés en source TARDIF', async () => {
+    test('contrats tardifs au premier mois ouvert : comptés entiers avec leur mois d’origine (12-2023 réputé arrêté, 01-2024), selon la version du jour de signature, motif levé après l’arrêté compté, sans montant listé une fois ; contrat recréé après l’annulation d’un contrat compté : arrêté refusé (texte N-1136-3, rien d’écrit) ; puis figés en source TARDIF', async () => {
       const { k1 } = s;
       const debut = '01-03-2024';
       s.c7 = await abonnement({ commercial: k1, signature: '15-12-2023', debut: '01-01-2024', lignes: [L('50')] });
@@ -293,7 +293,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const prochainFev = await prochain();
       assert.deepEqual([prochainFev.mois, prochainFev.premier], ['2024-02', false]);
 
-      // Garde T27 b : C8 recréé le même jour que C0, compté en 01-2024 puis annulé.
+      // Garde du contrat recréé (N-1136-3) : C8 recréé le même jour que C0, compté en 01-2024 puis annulé.
       await b.refuse(arreter('2024-02'), 409, REFUS.contratRemplace('01-2024'), 'contrat tardif recréé après un contrat compté annulé');
       await b.ok(b.changerStatut(s.c8.id, 'ANNULE'));
       const avant = await releveDe(k1, '2024-02');
