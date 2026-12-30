@@ -13,9 +13,10 @@ export const TEXTE_SIGNATURE_MOIS_ARRETE = 'Contrat signé dans un mois déjà a
 // un arrêté ; T28 ne s'affiche plus.
 export const texteCommissionComptee = (mois: string): string =>
   `Commission de ce contrat comptée au mois ${mois.slice(5, 7)}-${mois.slice(0, 4)} et figée à son arrêté : elle ne sera plus comptée.`;
-// Date de signature d'un contrat signé dans un mois arrêté (#1130, N1 de l'audit des droits de #1129) : elle ne se déplace ni ne
-// se vide plus (refus 409 du serveur) ; le champ est verrouillé dans le formulaire de modification.
-export const TEXTE_DATE_SIGNATURE_FIGEE = 'Le mois de commission de la signature est arrêté : la date de signature ne se change plus.';
+// Date de signature d'un contrat signé dans un mois arrêté : verrouillée par #1132, elle se corrige depuis la réponse de Nelson du
+// 30-12-2026, « Correction motivée, sans second compte » (#1080, commentaire 8225451675). Avertissement sous le champ du formulaire
+// de modification, qui exige déjà un motif ; texte de Claude Code, d'après l'option de la carte (choix par défaut, à confirmer).
+export const TEXTE_DATE_SIGNATURE_CORRIGEE = 'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.';
 // Le commercial ne se change plus : mois de commission de la signature arrêté (même règle que le refus du serveur).
 export const TEXTE_COMMERCIAL_FIGE = 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { apiFetch } from '../api';
 import { SelecteurClient } from './SelecteurClient';
 import { SelecteurCommercialContrat } from './CommercialContrat';
-import { TEXTE_DATE_SIGNATURE_FIGEE } from '../lib/commercialContrat';
+import { TEXTE_DATE_SIGNATURE_CORRIGEE } from '../lib/commercialContrat';
 import { MOTIF_ENTIER_POSITIF, TITRE_ENTIER_POSITIF } from '../lib/saisiesDecimales';
 import { motifInterventionValide, MOTIF_INTERVENTION_MAX, MOTIF_INTERVENTION_MIN } from '../lib/motifIntervention';
 import { LIBELLES_PERIODICITE, LIBELLES_TERME, type ContratRecurrent, type TermeContrat } from '../lib/contratsRecurrents';
@@ -33,8 +33,9 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
   const [dateDebut, setDateDebut] = useState('');
   // Commercial du contrat (sous-lot I-4a) : à la création seulement (changé ensuite depuis la fiche, avec un motif) ; vide : aucun.
   const [commercialId, setCommercialId] = useState('');
-  // Date de signature dans un mois de commission arrêté (#1130) : verrouillée en modification, comme le refuse le serveur.
-  const dateSignatureFigee = contrat?.signatureMoisArrete === true;
+  // Date de signature dans un mois de commission arrêté : corrigée avec le motif de la modification (réponse de Nelson du 30-12-2026,
+  // « Correction motivée, sans second compte ») ; l'avertissement dit ce que la correction change ou non.
+  const signatureArretee = contrat?.signatureMoisArrete === true;
   const [motif, setMotif] = useState('');
   const [financeurs, setFinanceurs] = useState<Financeur[] | null>(null);
   const [erreurFinanceurs, setErreurFinanceurs] = useState('');
@@ -142,9 +143,8 @@ export function FormulaireLocation({ contrat, onFait, onAnnuler }: {
           <input required maxLength={50} className="form-input mt-1" value={saisie.numeroDossier} onChange={(e) => champ('numeroDossier', e.target.value)} />
         </label>
         <label className="text-sm text-gray-700">Date de signature (facultative, JJ-MM-AAAA)
-          <input inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={saisie.dateSignature} onChange={(e) => champ('dateSignature', e.target.value)}
-            disabled={dateSignatureFigee} />
-          {dateSignatureFigee && <span className="block text-xs text-gray-600 mt-1">{TEXTE_DATE_SIGNATURE_FIGEE}</span>}
+          <input inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={saisie.dateSignature} onChange={(e) => champ('dateSignature', e.target.value)} />
+          {signatureArretee && <span className="block text-xs text-amber-800 mt-1">{TEXTE_DATE_SIGNATURE_CORRIGEE}</span>}
         </label>
         <label className="text-sm text-gray-700">{LIBELLE_DUREE_LOCATION} (mois)
           <input required inputMode="numeric" pattern={MOTIF_ENTIER_POSITIF} title={TITRE_ENTIER_POSITIF} className="form-input mt-1" value={saisie.dureeEngagementMois} onChange={(e) => champ('dureeEngagementMois', e.target.value)} />

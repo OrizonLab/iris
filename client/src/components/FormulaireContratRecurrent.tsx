@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { SelecteurCommercialContrat } from './CommercialContrat';
-import { TEXTE_DATE_SIGNATURE_FIGEE } from '../lib/commercialContrat';
+import { TEXTE_DATE_SIGNATURE_CORRIGEE } from '../lib/commercialContrat';
 import { apiFetch } from '../api';
 import { SelecteurClient } from './SelecteurClient';
 import { SaisieLigneContrat } from './SaisieLigneContrat';
@@ -63,8 +63,9 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
   const [tauxAugmentation, setTauxAugmentation] = useState('');
   // Commercial du contrat (sous-lot I-4a) : abonnement seulement ici (la location financée a son propre formulaire) ; vide : aucun.
   const [commercialId, setCommercialId] = useState('');
-  // Date de signature dans un mois de commission arrêté (#1130) : verrouillée en modification, comme le refuse le serveur.
-  const dateSignatureFigee = contrat?.signatureMoisArrete === true;
+  // Date de signature dans un mois de commission arrêté : corrigée avec le motif de la modification (réponse de Nelson du 30-12-2026,
+  // « Correction motivée, sans second compte ») ; l'avertissement dit ce que la correction change ou non.
+  const signatureArretee = contrat?.signatureMoisArrete === true;
   // Même garde pour l'augmentation annuelle : une saisie n'est jamais écrasée par l'arrivée du taux des paramètres.
   const augmentationSaisie = useRef(false);
   const option = <K extends keyof OptionsSaisies>(cle: K, valeur: OptionsSaisies[K]) => setOptions((o) => ({ ...o, [cle]: valeur }));
@@ -191,9 +192,8 @@ export function FormulaireContratRecurrent({ contrat, onFait, onAnnuler }: {
           <input required minLength={3} maxLength={200} className="form-input mt-1" value={options.libelle} onChange={(e) => option('libelle', e.target.value)} />
         </label>
         <label className="text-sm text-gray-700">Date de signature (facultative, JJ-MM-AAAA)
-          <input inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={options.dateSignature} onChange={(e) => option('dateSignature', e.target.value)}
-            disabled={dateSignatureFigee} />
-          {dateSignatureFigee && <span className="block text-xs text-gray-600 mt-1">{TEXTE_DATE_SIGNATURE_FIGEE}</span>}
+          <input inputMode="numeric" pattern="\d{2}-\d{2}-\d{4}" className="form-input mt-1" value={options.dateSignature} onChange={(e) => option('dateSignature', e.target.value)} />
+          {signatureArretee && <span className="block text-xs text-amber-800 mt-1">{TEXTE_DATE_SIGNATURE_CORRIGEE}</span>}
         </label>
         <label className="text-sm text-gray-700">Périodicité de facturation
           <select required className="form-input mt-1" value={options.periodiciteFacturationMois} onChange={(e) => changerFacturation('periodiciteFacturationMois', e.target.value)}>
