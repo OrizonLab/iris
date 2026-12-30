@@ -6,8 +6,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { FormulaireVersionPlan } from '../src/components/FormulaireVersionPlan.tsx';
 import { ReglagesRecurrentsVersion, type SaisieRecurrente } from '../src/components/ReglagesRecurrentsVersion.tsx';
 import {
-  LIBELLES_MODE_RECURRENT, MODES_RECURRENTS, TEXTE_RECURRENT_COMMUN, TEXTE_RECURRENT_DEVELOPPE, TEXTE_RECURRENT_PRISE_COMMANDE, TYPES_RECURRENTS,
-  reglageRecurrentLisible,
+  AIDE_RETRACTATION, LIBELLE_RETRACTATION, LIBELLES_MODE_RECURRENT, MODES_RECURRENTS, TEXTE_RECURRENT_COMMUN, TEXTE_RECURRENT_DEVELOPPE,
+  TEXTE_RECURRENT_PRISE_COMMANDE, TYPES_RECURRENTS, reglageRecurrentLisible, retractationLisible,
 } from '../src/lib/plansCommerciaux.ts';
 import {
   AIDE_DATE_EFFET_ATTRIBUTION, AIDE_DATE_EFFET_VERSION, ALERTE_COUPURE_SANS_ARRETE, CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_ATTRIBUTION,
@@ -566,7 +566,8 @@ test('reglageRecurrentLisible : « Aucune » sans mode ou sans valeur ; en déve
 (globalThis as { React?: typeof React }).React = React;
 const texteRendu = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '\'').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 test('formulaire d’une version : réglage « Commissions sur contrats » pour les deux types, T18 affiché, champ de valeur et texte (T16 ou T17) du seul mode choisi, valeur à la virgule', () => {
-  const rendu = (saisie: SaisieRecurrente) => renderToStaticMarkup(React.createElement(ReglagesRecurrentsVersion, { saisie, onChange: () => {} }));
+  // Sous-lot I-4b-1 : la case de la rétractation est rendue avec les réglages (test suivant) ; elle n'est pas un champ de valeur.
+  const rendu = (saisie: SaisieRecurrente) => renderToStaticMarkup(React.createElement(ReglagesRecurrentsVersion, { saisie, onChange: () => {}, retractation: false, onRetractation: () => {} }));
   const aucune = rendu({ recurrentAbonnement: { mode: 'AUCUNE', valeur: '' }, recurrentLocation: { mode: 'AUCUNE', valeur: '' } });
   const texteAucune = texteRendu(aucune);
   assert.match(aucune, /<legend[^>]*>Commissions sur contrats<\/legend>/);
@@ -574,7 +575,7 @@ test('formulaire d’une version : réglage « Commissions sur contrats » pour 
   assert.ok(texteAucune.includes('Abonnements (location de matériel en propre comprise)') && texteAucune.includes('Locations financées'));
   assert.equal((aucune.match(/<select/g) ?? []).length, 2, 'un mode par type');
   assert.equal((aucune.match(/<option/g) ?? []).length, 6, 'trois modes par type');
-  assert.ok(!/<input/.test(aucune), 'aucun champ de valeur sous « Aucune »');
+  assert.ok(!/<input(?![^>]*type="checkbox")/.test(aucune), 'aucun champ de valeur sous « Aucune » (seule la case de la rétractation)');
   assert.ok(!texteAucune.includes(TEXTE_RECURRENT_DEVELOPPE) && !texteAucune.includes(TEXTE_RECURRENT_PRISE_COMMANDE));
 
   const choisis = rendu({ recurrentAbonnement: { mode: 'DEVELOPPE', valeur: 12.5 }, recurrentLocation: { mode: 'PRISE_COMMANDE', valeur: '150' } });
@@ -604,4 +605,38 @@ test('formulaire d’une version : réglages des contrats repris de la version d
   const vierge = formulaire(null);
   assert.ok(!/id="plan-recurrent(Abonnement|Location)-valeur"/.test(vierge), 'aucun champ de valeur sans référence');
   assert.equal((vierge.match(/<option value="AUCUNE" selected="">Aucune<\/option>/g) ?? []).length, 2);
+});
+
+// Sous-lot I-4b-1 : case « la rétractation du client annule la commission » d'une version (réponse de Nelson du 30-12-2026 à la
+// carte C-5, « Selon une case du plan », #1080, commentaire 8213041674 ; règle 10 du cadrage d'I-4, version 2 : « une case du plan,
+// décochée par défaut »). Libellé de la carte, aide de lib/plansCommerciaux.ts (soumise à l'avis de l'expert-comptable), case
+// rendue dans le cadre « Commissions sur contrats », cochée selon la saisie ; la nouvelle version la reprend de la version de
+// référence, décochée sans référence ou pour une version d'avant I-4b-1 (clé absente). Lectures écartées : une case cochée par
+// défaut ; une nouvelle version qui la décocherait en silence ; une case hors du cadre des réglages des contrats.
+test('version d’un plan : case de la rétractation, libellé et aide exacts, dans le cadre des commissions sur contrats, cochée selon la saisie, reprise de la version de référence, décochée par défaut', () => {
+  assert.equal(LIBELLE_RETRACTATION, 'La rétractation du client annule la commission');
+  assert.equal(AIDE_RETRACTATION, 'À cocher seulement si le plan écrit remis au commercial le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.');
+  for (const texte of [LIBELLE_RETRACTATION, AIDE_RETRACTATION]) assert.ok(!texte.includes('\''), texte);
+  assert.deepEqual([retractationLisible(true), retractationLisible(false), retractationLisible(undefined)], ['oui', 'non', 'non']);
+  const saisie: SaisieRecurrente = { recurrentAbonnement: { mode: 'DEVELOPPE', valeur: '5' }, recurrentLocation: { mode: 'AUCUNE', valeur: '' } };
+  const rendu = (retractation: boolean) => renderToStaticMarkup(React.createElement(ReglagesRecurrentsVersion, { saisie, onChange: () => {}, retractation, onRetractation: () => {} }));
+  for (const coche of [false, true]) {
+    const html = rendu(coche);
+    const cadre = html.slice(html.indexOf('<fieldset'), html.indexOf('</fieldset>'));
+    const cases = cadre.match(/<input[^>]*type="checkbox"[^>]*>/g) ?? [];
+    assert.equal(cases.length, 1, `une seule case dans le cadre : ${cadre}`);
+    assert.match(cases[0], /id="plan-retractation"/);
+    assert.equal(/checked=""/.test(cases[0]), coche, `case ${coche ? 'cochée' : 'décochée'} : ${cases[0]}`);
+    assert.match(cadre, new RegExp(`<label[^>]*for="plan-retractation"[^>]*>(?:(?!</label>).)*${LIBELLE_RETRACTATION}`), 'libellé lié à la case');
+    assert.ok(texteRendu(cadre).includes(AIDE_RETRACTATION), 'aide sous la case');
+  }
+  const formulaire = (reference: VersionPlan | null) => renderToStaticMarkup(React.createElement(FormulaireVersionPlan, {
+    titre: 'TEST', avecNom: false, reference, jour: '2027-01-15', envoyer: async () => null, annuler: () => {},
+  }));
+  const caseDe = (html: string) => (html.match(/<input[^>]*id="plan-retractation"[^>]*>/) ?? [''])[0];
+  assert.match(caseDe(formulaire({ ...version('v1', 'p1', '2027-01-01'), retractationAnnuleCommission: true })), /checked=""/, 'reprise cochée');
+  assert.doesNotMatch(caseDe(formulaire({ ...version('v1', 'p1', '2027-01-01'), retractationAnnuleCommission: false })), /checked=""/, 'reprise décochée');
+  assert.doesNotMatch(caseDe(formulaire(version('v1', 'p1', '2027-01-01'))), /checked=""/, 'version d’avant I-4b-1 : décochée');
+  assert.doesNotMatch(caseDe(formulaire(null)), /checked=""/, 'sans référence : décochée');
+  assert.notEqual(caseDe(formulaire(null)), '', 'la case est rendue');
 });

@@ -556,8 +556,10 @@ if (!TEST_DATABASE_URL) {
         baremeStandard: [{ plafond: 1500.5, taux: 12.5 }, { plafond: null, taux: 20 }],
         baremeReduit: [{ plafond: 800.25, taux: 7.25 }, { plafond: null, taux: 15 }],
         objectifCaMensuel: 1250.5, primeObjectifCa: 0.01, objectifMargeMensuel: 9999999999.99, primeObjectifMarge: 100, primeSuiviAdministratif: 0,
-        // Commissions sur contrats (sous-lot I-4a) : non envoyées, « Aucune » sans valeur.
+        // Commissions sur contrats (sous-lot I-4a) : non envoyées, « Aucune » sans valeur. Sous-lot I-4b-1 : case de la rétractation
+        // (réponse de Nelson du 30-12-2026 à la carte C-5) non envoyée, décochée.
         recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null,
+        retractationAnnuleCommission: false,
       };
       const lue = (liste) => liste.versions.find((v) => v.dateEffet === corps.dateEffet);
       const { id: _id, createdAt: _c, ...version } = lue(reponse);

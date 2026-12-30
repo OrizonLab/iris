@@ -52,7 +52,8 @@ const REFUS = {
   desactive: 'Ce compte est désactivé.',
   administration: 'Accès réservé aux administrateurs',
   // R-1102-2 (arreteRoutes.ts, refusPremierArrete) : mois nommé en MM-AAAA.
-  premierArrete: (mmaaaa) => `Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée : arrêtez d'abord le mois ${mmaaaa}.`,
+  // Sous-lot I-4b-1 : le refus nomme aussi un contrat signé d'un commercial (arreteRoutes.ts, refusPremierArrete).
+  premierArrete: (mmaaaa) => `Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d'un commercial ou une prime de suivi marquée : arrêtez d'abord le mois ${mmaaaa}.`,
   // arreteRoutes.ts, refusNonTermine : lendemain du dernier jour, en JJ-MM-AAAA.
   nonTermine: (jjmmaaaa) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jjmmaaaa}.`,
 };

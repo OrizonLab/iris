@@ -1302,7 +1302,7 @@ AD | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commerci
 AD | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
 AD | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
 AD | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
-AD | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+AD | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 AD | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
 AD | GET /api/plans-commerciaux | — | défaut | clés .reglages | commercialObligatoireDevis, faitGenerateur, jourCoupure
 AD | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
@@ -2553,7 +2553,7 @@ AD-COM | GET /api/plans-commerciaux | — | défaut | clés .attributions[].comm
 AD-COM | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
 AD-COM | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
 AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
-AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 AD-COM | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
 AD-COM | GET /api/plans-commerciaux | — | défaut | clés .reglages | commercialObligatoireDevis, faitGenerateur, jourCoupure
 AD-COM | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
@@ -2565,9 +2565,9 @@ AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attributio
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attribution.plan | id, nom
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .attributionsAVenir[] | dateEffet, plan
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .reglages | faitGenerateur, jourCoupure
-AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .version | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .version | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .version.baremeStandard[] | plafond, taux
-AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .versionsAVenir[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .versionsAVenir[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, planId, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | clés .versionsAVenir[].baremeStandard[] | plafond, taux
 AD-COM | GET /api/plans-commerciaux/mon-plan | — | défaut | éléments .versionsAVenir[] | version-plan-a-venir
 AD-COM | GET /api/reglements | — | défaut | clés . | items, page, pageSize, total
@@ -6008,7 +6008,7 @@ DIR | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commerc
 DIR | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
 DIR | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
 DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
-DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 DIR | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
 DIR | GET /api/plans-commerciaux | — | défaut | clés .reglages | commercialObligatoireDevis, faitGenerateur, jourCoupure
 DIR | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour
@@ -7579,7 +7579,7 @@ SA | GET /api/plans-commerciaux | — | défaut | clés .attributions[].commerci
 SA | GET /api/plans-commerciaux | — | défaut | clés .attributions[].plan | id, nom
 SA | GET /api/plans-commerciaux | — | défaut | clés .commerciaux[] | actif, id, name
 SA | GET /api/plans-commerciaux | — | défaut | clés .plans[] | actif, createdAt, id, nom, versions
-SA | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur
+SA | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[] | baremeReduit, baremeStandard, createdAt, dateEffet, id, objectifCaMensuel, objectifMargeMensuel, primeObjectifCa, primeObjectifMarge, primeSuiviAdministratif, recurrentAbonnementMode, recurrentAbonnementValeur, recurrentLocationMode, recurrentLocationValeur, retractationAnnuleCommission
 SA | GET /api/plans-commerciaux | — | défaut | clés .plans[].versions[].baremeStandard[] | plafond, taux
 SA | GET /api/plans-commerciaux | — | défaut | clés .reglages | commercialObligatoireDevis, faitGenerateur, jourCoupure
 SA | GET /api/plans-commerciaux | — | défaut | éléments .attributions[] | attribution-plan-a-venir, attribution-plan-du-jour

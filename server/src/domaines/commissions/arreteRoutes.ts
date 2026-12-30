@@ -86,8 +86,9 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
   });
 
   // Prochain mois à arrêter, pour l'écran des commissions (I-3a ; cadrage d'I-3, version 2, #1080, § 3, B1 du contrôle de
-  // cohérence) : avec un arrêté, le mois qui suit le dernier ; sans arrêté, le mois le plus ancien qui a une affaire ou une prime
-  // de suivi marquée (règle du refus du premier arrêté), à défaut le mois de commission du jour (fuseau et coupure de la société).
+  // cohérence) : avec un arrêté, le mois qui suit le dernier ; sans arrêté, le mois le plus ancien qui a une affaire, un contrat
+  // signé d'un commercial (I-4b-1) ou une prime de suivi marquée (règle du refus du premier arrêté), à défaut le mois de commission
+  // du jour (fuseau et coupure de la société).
   // Lecture indicative : l'arrêté refait chaque contrôle sous verrou.
   app.get('/api/commissions/prochain-arrete', requireAuth, requireAdmin, async (_req, res) => {
     try {

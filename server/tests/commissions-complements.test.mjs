@@ -53,7 +53,8 @@ const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 // existantes (utilisateurs/equipes.ts, migrations 20261019120000 et 20261228120000).
 const REFUS = {
   // R-1102-2 (arreteRoutes.ts, refusPremierArrete) : mois nommé en MM-AAAA.
-  premierArrete: (mmaaaa) => `Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée : arrêtez d'abord le mois ${mmaaaa}.`,
+  // Sous-lot I-4b-1 : le refus nomme aussi un contrat signé d'un commercial (arreteRoutes.ts, refusPremierArrete).
+  premierArrete: (mmaaaa) => `Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d'un commercial ou une prime de suivi marquée : arrêtez d'abord le mois ${mmaaaa}.`,
   primeArretee: 'Ce mois de commission est arrêté, ou réputé arrêté : sa prime de suivi ne se modifie plus.',
 };
 // Choix 12 : mention d'un mois réputé arrêté.
