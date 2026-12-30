@@ -12,8 +12,8 @@ import type { Version } from './calcul';
 // début, tout l'engagement ») et C-5 (« Selon une case du plan »).
 // - Contrats : abonnements (location de matériel en propre comprise) et locations financées, jamais la maintenance ; un contrat
 //   annulé (statut ANNULE) n'est ni compté ni listé ; un contrat résilié, de toute nature, reste compté (R-I4-2), sauf une
-//   rétractation quand la version applicable porte la case « la rétractation du client annule la commission » (C-5) : il est alors
-//   traité comme annulé, ni compté ni listé.
+//   rétractation quand la version applicable porte la case « la rétractation du client annule la commission » (C-5) : il n'est
+//   alors pas compté et se liste sans montant, au motif définitif RETRACTATION (recommandation 2 de l'avis sur #1134).
 // - Date : le jour de signature, rangé dans son mois de commission selon le jour de coupure ; le fait générateur des affaires ne
 //   s'applique pas (règle 4). Version : celle du plan du commercial du contrat au jour de signature (règle 5), sans le repli des
 //   affaires sur le fait générateur. Sans commercial : ni compté ni listé. Mode « Aucune » pour ce type : ni compté ni listé.
