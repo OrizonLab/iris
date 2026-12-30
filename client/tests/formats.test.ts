@@ -741,6 +741,8 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   // écartée : l'euro près (fmtEuro, « 3 769 € » pour une base de 3 769,20 €).
   ['components/commissions/ContratsCommissions.tsx', 'centime en devise'],
   ['lib/commissionsContrats.ts', 'centime en devise'],
+  // Sous-lot I-4b-2b : détail de la différence d'un contrat qui en remplace un autre, au centime comme le relevé (fmtEuroCentime).
+  ['lib/remplacementContrat.ts', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

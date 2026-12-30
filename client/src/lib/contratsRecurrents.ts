@@ -13,6 +13,7 @@ import { valeurSaisie } from './mainOeuvre';
 import { LIBELLE_LOCATION_MATERIEL } from './locationMateriel';
 import type { FamilleCatalogue, FicheCatalogueDevis } from './catalogueDevis';
 import type { FactureDeLaPeriode, FactureDeLEcheance, StatutFacturation } from './factureEcheance';
+import type { ContratRemplacable, ContratRemplace } from './remplacementContrat';
 
 // LOCATION : location financée (lot K-6a ; écrans K-6b, lib/financeurs.ts), sans ligne, échéancier ni facture de loyer ; factures
 // au financeur liées depuis K-6d (vente du matériel).
@@ -46,6 +47,8 @@ export type ContratRecurrent = {
   // Commercial du contrat (sous-lot I-4a ; lib/commercialContrat.ts) : null sans commercial ; signature dans un mois de commission
   // arrêté (fiche seulement).
   commercial?: { id: string; name: string } | null; signatureMoisArrete?: boolean; commissionCompteeMois?: string | null;
+  // Contrat remplacé et contrats désignables (sous-lot I-4b-2b ; lib/remplacementContrat.ts), fiche seulement, sans montant.
+  remplacement?: ContratRemplace | null; remplacementsPossibles?: ContratRemplacable[];
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).
   resiliationDemandeLe?: string | null; resiliationInitiative?: InitiativeResiliation | null; resiliationNature?: NatureResiliation | null;
   resiliationEffetLe?: string | null; resiliationMotif?: string | null; resiliationNoteeLe?: string | null;
@@ -182,7 +185,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne',
   MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
   RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation', CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
-  CHANGEMENT_COMMERCIAL: 'Changement du commercial',
+  CHANGEMENT_COMMERCIAL: 'Changement du commercial', REMPLACEMENT: 'Désignation du contrat remplacé',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -627,6 +630,9 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
     // Commercial du contrat (sous-lot I-4a) : nom lu dans l'instantané, « Aucun » sans commercial.
     case 'CHANGEMENT_COMMERCIAL':
       return [`Commercial : ${texte(avant?.commercialNom) || 'Aucun'} → ${texte(apres?.commercialNom) || 'Aucun'}`];
+    // Contrat remplacé (sous-lot I-4b-2b) : libellé lu dans l'instantané, « Aucun » sans désignation.
+    case 'REMPLACEMENT':
+      return [`Contrat remplacé : ${texte(avant?.remplaceLibelle) || 'Aucun'} → ${texte(apres?.remplaceLibelle) || 'Aucun'}`];
     case 'MODIFICATION_TAUX_AUGMENTATION':
       return [`${LIBELLE_AUGMENTATION} : ${augmentationLisible(nombreOuNul(avant?.tauxAugmentation))} → ${augmentationLisible(nombreOuNul(apres?.tauxAugmentation))}`];
     case 'RESILIATION': {

@@ -221,7 +221,7 @@ if (!process.env.TEST_DATABASE_URL) {
     };
     // Contrat tel que le journal le garde : la fiche sans ses lignes ni sa date de fin (calculée à la lecture).
     // Lot K-6d-1 : ni les factures au financeur (`facturesFinanceur`, fiche seulement), calculées à la lecture.
-    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']);
+    const commeAuJournal = (contrat) => sans(contrat, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']);
     let cleIntegration = null;
     const cle = async () => {
       if (!cleIntegration) {
@@ -526,7 +526,7 @@ if (!process.env.TEST_DATABASE_URL) {
             // Lot K-6d-1 : la fiche porte en plus les factures au financeur de la location (aucune ici), que la réponse de la
             // création ne porte pas.
             assert.deepEqual(lue.facturesFinanceur, [], `${code} : fiche lue par ${lecteur}, aucune facture au financeur`);
-            assert.deepEqual(sans(lue, ['facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), c, `${code} : fiche lue par ${lecteur}, égale à la réponse de la création`);
+            assert.deepEqual(sans(lue, ['facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']), c, `${code} : fiche lue par ${lecteur}, égale à la réponse de la création`);
           }
         }
         const liste = await b.ok(b.appeler('get', '/contrats-recurrents', undefined, b.par('AT')));
@@ -1076,7 +1076,7 @@ if (!process.env.TEST_DATABASE_URL) {
         const lue = liste.find((c) => c.id === location.id);
         assert.equal(lue.dateFinLocation, '2028-02-28', `${code} : date de fin de la location dans la liste`);
         // Lot K-6d-1 : ni ses factures au financeur, que la fiche seule porte.
-        assert.deepEqual(lue, sans(await fiche(location.id, b.par(code)), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), `${code} : la liste est la fiche sans ses lignes, date de fin comprise`);
+        assert.deepEqual(lue, sans(await fiche(location.id, b.par(code)), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']), `${code} : la liste est la fiche sans ses lignes, date de fin comprise`);
         for (const [quoi, autre] of [['abonnement engagé', abonnementEngage], ['maintenance', maintenance]]) {
           const l = liste.find((c) => c.id === autre.id);
           assert.ok(Object.prototype.hasOwnProperty.call(l, 'dateFinLocation'), `${code} : ${quoi}, clé présente`);
@@ -1105,7 +1105,7 @@ if (!process.env.TEST_DATABASE_URL) {
         const res = await b.ok(modifier(c.id, { ...corps, motif: `TEST K-6b réponse du PATCH par ${code}` }, b.par(code)));
         assert.equal(res.dateFinLocation, fin, `${code} : date de fin de la réponse`);
         // Lot K-6d-1 : ni ses factures au financeur, que la fiche seule porte.
-        assert.deepEqual(res, sans(await fiche(c.id, b.par(code)), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), `${code} : la réponse est la fiche relue, sans ses lignes`);
+        assert.deepEqual(res, sans(await fiche(c.id, b.par(code)), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']), `${code} : la réponse est la fiche relue, sans ses lignes`);
       }
       for (const [quoi, contrat] of [
         ['abonnement engagé', await b.creerContrat({ dateDebut: '01-01-2027', dureeEngagementMois: 24, reconductionTacite: false })],

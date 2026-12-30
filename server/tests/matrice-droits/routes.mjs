@@ -208,6 +208,12 @@ export const ROUTES_SESSION = {
   // validation-avant-droit : le gestionnaire ne fait aucun contrôle de droit ni de périmètre après la garde. Réponses éprouvées par
   // commissions-contrats-donnees.test.mjs.
   'PATCH /api/contrats-recurrents/:id/commercial': A('contrat-recurrent'),
+  // Contrat remplacé d'un contrat récurrent (sous-lot I-4b-2b ; réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne
+  // l'ancien » ; route dédiée, motif obligatoire, comme le commercial du contrat) : même garde, en session seulement. Écriture (a) : un
+  // corps vide est refusé (400, remplaceContratId absent du corps) avant toute lecture, même sur un contrat inexistant ; non marquée
+  // validation-avant-droit : le gestionnaire ne fait aucun contrôle de droit ni de périmètre après la garde. Réponses éprouvées par
+  // commissions-contrats-remplacement.test.mjs.
+  'PATCH /api/contrats-recurrents/:id/remplacement': A('contrat-recurrent'),
   'PATCH /api/contrats-recurrents/:id/statut': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/rattachement': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/detachement': A('contrat-recurrent'),

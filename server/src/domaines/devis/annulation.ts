@@ -5,6 +5,8 @@ import { verrouillerIntervention } from '../interventions/comptesRendus';
 import { journaliserContrat, verrouillerContratMaintenance } from '../contrats/metier';
 import { journaliserChangementChantier } from '../chantiers/metier';
 import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerContratRecurrent } from '../contratsRecurrents/metier';
+import { retirerRemplacementAvantAnnulation } from '../contratsRecurrents/remplacement';
+import { verrouillerArretesPartage } from '../utilisateurs/finContrat';
 import { contratAUneEcheanceFacturee, contratAUneFactureEngagementRestantVivante } from '../contratsRecurrents/facturation';
 import { DevisConflitError, DevisIntrouvableError, DevisSaisieError, devisInclude, verrouillerDevis } from './metier';
 import { journaliserStatutDevis } from './journal';
@@ -49,7 +51,9 @@ import { journaliserStatutDevis } from './journal';
 // un chantier ne se supprime pas (DELETE /api/chantiers/:id répond 410). Tous les contrôles
 // précèdent toute écriture.
 //
-// Ordre des verrous, toujours le même : le devis (comme la conversion, qui l'attend), puis les
+// Ordre des verrous, toujours le même : le verrou partagé des arrêtés de commissions (sous-lot I-4b-2b : l'abonnement annulé
+// peut perdre la désignation de son contrat remplacé, contratsRecurrents/remplacement.ts), puis le devis (comme la conversion,
+// qui l'attend), puis les
 // interventions (SAV du devis, ses suites et visites du contrat, par identifiant croissant), puis
 // l'abonnement (lot K-5a-2), puis le contrat de maintenance du devis et celui rattaché à l'abonnement (par
 // identifiant croissant), enfin le chantier (FOR NO KEY UPDATE, le verrou que prenait sa mise à jour).
@@ -84,6 +88,7 @@ export const lireSuites = (tx: Prisma.TransactionClient, interventionId: string 
 
 export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisId: string, motif: string, req: AuthRequest) {
   const auteur = req.user!;
+  await verrouillerArretesPartage(tx);
   if (!await verrouillerDevis(tx, devisId)) throw new DevisIntrouvableError();
   const devis = await tx.devis.findUnique({ where: { id: devisId }, include: { conversions: { orderBy: { rang: 'asc' } } } });
   if (!devis) throw new DevisIntrouvableError();
@@ -219,6 +224,7 @@ export async function annulerDevisEnCascade(tx: Prisma.TransactionClient, devisI
   // rattaché qu'un contrat terminé ou annulé (comme l'annulation directe).
   let abonnementAnnule: string | null = null;
   if (abonnement?.statut === 'ACTIF') {
+    await retirerRemplacementAvantAnnulation(tx, req, abonnement, motifCible);
     const annule = await tx.contratRecurrent.update({ where: { id: abonnement.id }, data: { statut: 'ANNULE' }, include: CONTRAT_RECURRENT_INCLUDE });
     await journaliserContratRecurrent(tx, req, 'ANNULATION', abonnement.id, abonnement, annule, motifCible);
     abonnementAnnule = abonnement.id;

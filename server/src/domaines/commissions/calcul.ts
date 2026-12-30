@@ -290,6 +290,26 @@ const contratLisible = (c: ContratCompte['contrat']) => ({
   contratId: c.id, libelle: c.libelle, type: c.type, client: c.client, jourSignature: c.jourSignature, jourDebut: c.jourDebut,
 });
 
+// Alerte d'un contrat compté au mois ouvert qui ne désigne aucun contrat remplacé (I-4b-2b ; R-I4-4 de l'avis de l'expert-comptable
+// sur le cadrage d'I-4, choix par défaut, à confirmer) : un contrat annulé du même client et du même commercial, déjà compté à un
+// arrêté et remplacé par aucun contrat, est peut-être le même : l'écran invite à le désigner avant l'arrêté. Simple alerte : deux
+// contrats distincts du même client restent possibles, et l'arrêté n'est pas refusé.
+async function alertesRemplacement(contrats: readonly ContratCompte[]): Promise<Map<string, { libelle: string; mois: string }>> {
+  const sans = contrats.filter((c) => !c.contrat.remplace);
+  const alertes = new Map<string, { libelle: string; mois: string }>();
+  if (!sans.length) return alertes;
+  const candidats = await prisma.ligneContratCommission.findMany({
+    where: { contratCompteId: { not: null }, clientId: { in: [...new Set(sans.map((c) => c.contrat.client.id))] }, contratRecurrent: { statut: 'ANNULE', remplacePar: { is: null } } },
+    select: { clientId: true, libelle: true, releve: { select: { commercialId: true, arrete: { select: { mois: true } } } } },
+    orderBy: [{ jourSignature: 'desc' }, { id: 'asc' }],
+  });
+  for (const c of sans) {
+    const trouve = candidats.find((k) => k.clientId === c.contrat.client.id && k.releve.commercialId === c.contrat.commercialId);
+    if (trouve) alertes.set(c.contrat.id, { libelle: trouve.libelle, mois: trouve.releve.arrete.mois });
+  }
+  return alertes;
+}
+
 // Lecture indicative d'un mois (route GET /api/commissions) ; un mois arrêté se lit par lireReleveArrete (releve.ts).
 export async function calculerCommissions(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string } = {}) {
   if (statutMois(cle, arretes) === 'REPUTE_ARRETE') {
@@ -305,6 +325,7 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
   if (!mois.faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
   const plans = await prisma.planCommercial.findMany({ select: { id: true, nom: true } });
   const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
+  const alertes = await alertesRemplacement(mois.commerciaux.flatMap((c) => c.contrats));
   const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives, complements, totalComplements, regularisations, totalRegularisations: totalRegul, contrats, contratsSansMontant, totalContrats, montantDu }) => {
     const ligneAffaire = (a: AffaireDuMois) => ({
       chantierId: a.chantierId, chantier: a.chantier, devis: a.devis, faitGenerateur: a.faitGenerateur, jourFaitGenerateur: a.jourFaitGenerateur,
@@ -352,6 +373,8 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       contrats: contrats.map((c) => ({
         ...contratLisible(c.contrat), version: versionLue(c.version, nomPlan), mode: c.mode, valeur: nombre(c.valeur), detail: c.detail, commission: nombre(c.commission),
         moisOrigine: c.moisOrigine ?? null,
+        // Alerte du contrat peut-être recréé (I-4b-2b), seulement quand elle existe : la ligne garde la forme de la ligne figée.
+        ...(alertes.has(c.contrat.id) ? { alerteRemplacement: alertes.get(c.contrat.id) } : {}),
       })),
       contratsSansMontant: contratsSansMontant.map((c) => ({
         ...contratLisible(c.contrat), version: c.version ? versionLue(c.version, nomPlan) : null, motif: c.motif, levable: MOTIFS_LEVABLES.includes(c.motif),

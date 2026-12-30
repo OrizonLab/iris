@@ -284,6 +284,11 @@ const CORPS = {
   // Commercial du contrat (sous-lot I-4a, cadrage d'I-4 v2, règle 3) : sa propre action, motivée ; contrat-recurrent-actif est un
   // abonnement sans commercial ni date de signature dans un mois arrêté, donc le commercial COM (actif) s'écrit.
   'PATCH /api/contrats-recurrents/:id/commercial': (_cible, d) => [{ nom: 'commercial COM et motif', corps: () => ({ commercialId: d.comptes.COM.id, motif: motif('changement du commercial') }) }],
+  // Contrat remplacé (sous-lot I-4b-2b ; réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne l'ancien ») : sa propre
+  // action, motivée. Les fixtures n'ont aucun contrat annulé déjà compté à un arrêté, seul désignable : le corps retire une
+  // désignation (remplaceContratId null), refusé 409 sur un contrat qui n'en porte pas, 409 sur une maintenance ; la désignation
+  // admise (200) est éprouvée par commissions-contrats-remplacement.test.mjs.
+  'PATCH /api/contrats-recurrents/:id/remplacement': () => [{ nom: 'retrait de la désignation et motif', corps: () => ({ remplaceContratId: null, motif: motif('retrait de la désignation') }) }],
   // Résiliation notée (lot K-3a-2a ; réponses de Nelson du 22-12-2026, « Oui, motifs légaux compris », « Au jour près ») :
   // demande et effet du jour, faute du prestataire (motif légal, sans préavis), à l'initiative du client, motivée (sur
   // contrat-recurrent-actif : écrit). Annulation avant l'effet, avec l'accord du client noté (« Avant l'effet, accord noté ») :
@@ -882,11 +887,12 @@ if (!TEST_DATABASE_URL) {
     // d'un plan commercial, son nom et son activation, sa nouvelle version et l'attribution d'un plan (114, dont 101 jouées) ; sous-lot
     // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées) ; sous-lot I-2b-2a (cadrage
     // d'I-2b, version 4, choix 2) : la saisie d'une régularisation des commissions (116, dont 103 jouées) ; sous-lot I-4a (cadrage
-    // d'I-4, version 2, règle 3) : le changement motivé du commercial d'un contrat récurrent (117, dont 104 jouées).
-    testPrepare('périmètre : les 117 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 117, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // d'I-4, version 2, règle 3) : le changement motivé du commercial d'un contrat récurrent (117, dont 104 jouées) ; sous-lot I-4b-2b
+    // (réponse de Nelson du 30-12-2026 à R-I4-4) : la désignation motivée du contrat remplacé (118, dont 105 jouées).
+    testPrepare('périmètre : les 118 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 118, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 104, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 105, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

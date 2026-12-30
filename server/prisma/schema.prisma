@@ -1795,6 +1795,12 @@ model ContratRecurrent {
   engagementsRestants        EngagementRestantFacture[]
   // Lignes des relevés de commissions arrêtés (sous-lot I-4b-2a) : une seule comptée au plus (contratCompteId unique).
   lignesCommission           LigneContratCommission[] @relation("LigneContratCommissionContrat")
+  // Contrat remplacé (sous-lot I-4b-2b ; réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne l'ancien », #1080,
+  // commentaire 8213041674) : contrat annulé dont la commission a déjà été comptée à un arrêté ; seule la différence positive est
+  // versée sur ce contrat. Un contrat n'est remplacé qu'une fois (unique), jamais par lui-même (CHECK) ; désigné par sa route.
+  remplaceContratId          String?   @unique
+  remplaceContrat            ContratRecurrent? @relation("ContratRemplace", fields: [remplaceContratId], references: [id], onDelete: Restrict)
+  remplacePar                ContratRecurrent? @relation("ContratRemplace")
 
   @@index([clientId, statut])
   @@index([statut, createdAt])

@@ -134,13 +134,13 @@ const COMPTE_SYSTEME = '00000000-0000-4000-8000-000000000001';
 // Lot K-6c : la location de matériel en propre d'un abonnement (`locationMateriel`, faux pour un autre type), éprouvée par
 // contrats-recurrents-location-materiel.test.mjs.
 // Sous-lot I-4a (cadrage d'I-4, version 2, règle 3) : commercial du contrat, identifiant et { id, name }, rendus par chaque réponse.
-const CLES_CONTRAT = ['client', 'clientId', 'commercial', 'commercialId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
+const CLES_CONTRAT = ['client', 'clientId', 'commercial', 'commercialId', 'contratMaintenance', 'createdAt', 'createdById', 'dateDebut', 'dateSignature', 'dureeEngagementMois', 'dureeReconductionMois', 'financeur', 'financeurId', 'id', 'libelle', 'locationMateriel', 'loyerHt', 'numeroDossier', 'periodiciteFacturationMois', 'preavisMois', 'reconductionTacite', 'regimeConsommateur', 'remplaceContratId', 'resiliationCanal', 'resiliationCanalPrecision', 'resiliationCorrigeeLe', 'resiliationCorrigeeParId', 'resiliationDemandeLe', 'resiliationEffetLe', 'resiliationEnvoyeeLe', 'resiliationInitiative', 'resiliationJusquAuTerme', 'resiliationMotif', 'resiliationNature', 'resiliationNoteeLe', 'resiliationNoteeParId', 'resiliationTermeLe', 'siteLivraison', 'siteLivraisonId', 'statut', 'tauxAugmentation', 'tauxRemise', 'terme', 'type', 'updatedAt'];
 // Clés de la fiche et de la réponse de la création depuis le lot K-1a-2 : le contrat et ses lignes de prix. Lot K-6a : et la
 // date de fin d'une location (null pour un autre type), calculée à la lecture.
 // Lot K-6d-1 : la fiche (GET /api/contrats-recurrents/:id) porte aussi `facturesFinanceur` (factures au financeur d'une location,
 // null pour un autre type), que la réponse de la création ne porte pas.
 const CLES_CREATION = [...CLES_CONTRAT, 'dateFinLocation', 'lignes'].sort();
-const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete', 'commissionCompteeMois'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement ; sous-lot I-4b-2a : mois de l'arrêté qui a compté le contrat (R-1136-1).
+const CLES_FICHE = [...CLES_CONTRAT, 'dateFinLocation', 'facturesFinanceur', 'lignes', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles'].sort(); // Sous-lot I-4a : signature dans un mois de commission arrêté (texte T28), fiche seulement ; sous-lot I-4b-2a : mois de l'arrêté qui a compté le contrat (R-1136-1) ; sous-lot I-4b-2b : contrat remplacé et contrats désignables (remplaceContratId est une colonne du contrat).
 // Lot K-6b (N-2 de #1051) : un contrat de la liste et la réponse de la modification portent la date de fin d'une location (null
 // pour un autre type), sans les lignes.
 const CLES_LISTE = [...CLES_CONTRAT, 'dateFinLocation'].sort();
@@ -233,7 +233,7 @@ if (!TEST_DATABASE_URL) {
       // Lot K-6a : ni la date de fin d'une location (null ici), que ces entrées ne portent pas. Lot K-6d-1 : ni les factures au
       // financeur d'une location (null hors location), calculées à la lecture.
       assert.equal(fiche.facturesFinanceur, null, `fiche ${id} : hors location, aucune facture au financeur`);
-      return sans(sansFinLocation(fiche), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']);
+      return sans(sansFinLocation(fiche), ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']);
     };
 
     // Un refus : statut et message attendus, empreinte de toute la base inchangée.
@@ -511,7 +511,7 @@ if (!TEST_DATABASE_URL) {
         // Lot K-6d-1 : ni site de livraison hors location.
         assert.equal(res.body.siteLivraison, null, `${compte} : hors location, aucun site de livraison`);
         const relu = json(await ligneContrat(res.body.id));
-        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, financeurId: null, numeroDossier: null, loyerHt: null, siteLivraisonId: null, locationMateriel: false, commercialId: null, ...attendus[i] }, `${compte} : ligne relue en base`);
+        assert.deepEqual(sans(relu, ['id', 'createdAt', 'updatedAt']), { clientId: client.id, statut: 'ACTIF', libelle, createdById: auteur.id, ...sansResiliation, financeurId: null, numeroDossier: null, loyerHt: null, siteLivraisonId: null, locationMateriel: false, commercialId: null, remplaceContratId: null, ...attendus[i] }, `${compte} : ligne relue en base`);
         // Sous-lot I-4a : le commercial lisible ({ id, name }) n'est pas une colonne.
         assert.deepEqual(sans(res.body, ['client', 'contratMaintenance', 'lignes', 'financeur', 'dateFinLocation', 'siteLivraison', 'commercial']), enNombres(relu), `${compte} : la réponse est la ligne en base`);
         assert.equal(nouvelles.length, 1, `${compte} : une seule entrée nouvelle, toutes cibles comprises`);
@@ -680,7 +680,7 @@ if (!TEST_DATABASE_URL) {
         assert.deepEqual(fiche.lignes, [], `${compte} : aucune ligne de prix`);
         // Lot K-6d-1 : la fiche porte en plus les factures au financeur d'une location, null hors location, que la liste ne porte pas.
         assert.equal(fiche.facturesFinanceur, null, `${compte} : hors location, aucune facture au financeur`);
-        assert.deepEqual(sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (depuis K-6b, la date de fin d’une location est dans les deux)`);
+        assert.deepEqual(sans(fiche, ['lignes', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']), lu, `${compte} : la fiche est le contrat de la liste, avec ses lignes (depuis K-6b, la date de fin d’une location est dans les deux)`);
         const journal = await ok(appeler('get', `/contrats-recurrents/${second.id}/journal-saisies`, undefined, auth));
         assert.deepEqual(journal.map((e) => e.action), ['MODIFICATION', 'RATTACHEMENT_MAINTENANCE', 'CREATION'], `${compte} : journal du contrat, plus récentes d’abord`);
         assert.ok(journal.every((e) => e.cible === 'CONTRAT_RECURRENT' && e.contratRecurrentId === second.id && e.cibleId === second.id), `${compte} : seules les entrées du contrat`);

@@ -178,6 +178,10 @@ for (const route of ROUTES_COMME_AD_K4A) ROUTES_COMME_AD.add(route);
 // motivé du commercial d'un contrat récurrent, par AT comme par l'administration.
 const ROUTES_COMME_AD_I4A = ['PATCH /api/contrats-recurrents/:id/commercial'];
 for (const route of ROUTES_COMME_AD_I4A) ROUTES_COMME_AD.add(route);
+// Sous-lot I-4b-2b (réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne l'ancien » ; même garde que le registre,
+// réponse « 10.A » du 28-11-2026) : la désignation motivée du contrat remplacé, par AT comme par l'administration.
+const ROUTES_COMME_AD_I4B2B = ['PATCH /api/contrats-recurrents/:id/remplacement'];
+for (const route of ROUTES_COMME_AD_I4B2B) ROUTES_COMME_AD.add(route);
 // Lot K-4b (réponses de Nelson du 21-12-2026, dont « Oui, les huit choix prudents » ; même garde que le registre, réponse
 // « 10.A » du 28-11-2026) : la liste des augmentations annuelles à venir des abonnements, lue par AT comme par l'administration.
 const ROUTES_COMME_AD_K4B = ['GET /api/contrats-recurrents/augmentations'];

@@ -11,6 +11,10 @@ import {
 } from '../src/lib/commissionsContrats.ts';
 import { LIBELLES_TYPE } from '../src/lib/contratsRecurrents.ts';
 import {
+  AIDE_REMPLACEMENT, LIBELLE_REMPLACEMENT, TEXTE_COMMERCIAL_REMPLACEMENT, TEXTE_REMPLACEMENT_FIGE, optionRemplacable, texteAlerteRemplacement, texteCalculRemplacement,
+  texteContratRemplace, type DetailRemplacement,
+} from '../src/lib/remplacementContrat.ts';
+import {
   LIBELLES_NATURE, LIBELLES_STATUT_MOIS, TEXTE_APRES_FIN_CONTRAT, TEXTE_CALCUL_SEUL, TEXTE_MES_COMMISSIONS, TEXTE_MONTANT_DU_NEGATIF, TEXTE_PERTE, TEXTE_PERTE_COMPLEMENT,
   TEXTE_MOIS_ORIGINE_INVALIDE, TEXTE_PREMIER_ARRETE, TEXTE_PRESCRIPTION, TEXTE_RETENUE, TEXTE_SANS_PLAN, TEXTE_TARDIVE, aRegularisationNegative,
   bornesLisibles, chantiersDuReleve, cleDuMoisSaisi, dernierMoisNavigable, estEnPerte, libelleBareme, libelleMois, moisDecale,
@@ -505,4 +509,43 @@ test('T23 et T24 mot pour mot : contrat tardif (signé le JJ-MM-AAAA, dans le mo
   const notes = [...fige.matchAll(/<p role="note"[^>]*>(.*?)<\/p>/g)].map((m) => m[1]);
   assert.deepEqual(notes, [TEXTE_ARRONDI_CONTRATS, TEXTE_CONTRAT_FIGE]);
   assert.ok(!rendu(true, [], [sansMontantContrat('SANS_PLAN', { version: null })]).includes(TEXTE_CONTRAT_FIGE), 'T24 sous les contrats comptés seulement');
+});
+
+// --- Sous-lot I-4b-2b : contrat annulé puis recréé (réponse de Nelson du 30-12-2026 à R-I4-4, « Le nouveau désigne l'ancien » ;
+// option (a) de R-I4-4, avis de l'expert-comptable sur le cadrage d'I-4, § 3.6 : « Iris verse alors la différence, nouveau montant
+// moins montant figé, jamais négative d'office ; une différence négative passe par une régularisation motivée ») ---
+// T27 a de l'avis (§ 5), mot pour mot ; textes de Claude Code (lib/remplacementContrat.ts : calcul, différence négative, alerte,
+// aide, fiche). Montants lus tels que le serveur les rend (detail.remplacement), au centime en devise. Écarte : mois AAAA-MM ;
+// différence négative affichée comme un montant versé (« = −765,54 € ») ou avec son signe dans le texte (« de −765,54 € ») ;
+// différence nulle traitée comme négative (« rien n'est versé ») ; montant arrondi à l'euro ; option de liste avec un champ vide
+// (« · · ») ; T27 a ou alerte absents du relevé, ou alerte sous un contrat qui n'en a pas.
+test('contrat remplacé : T27 a mot pour mot, calcul de la différence (positive, nulle, négative non reprise), alerte du contrat peut-être recréé, option de la liste, textes de la fiche ; rendu sous la ligne du relevé', () => {
+  assert.equal(texteContratRemplace({ libelle: 'TEST Télésurveillance annulée', mois: '2025-01' }), 'Remplace le contrat TEST Télésurveillance annulée, déjà compté au mois 01-2025 : seule la différence est versée.');
+  const r = (commissionCalculee: number, commissionComptee: number, difference: number): DetailRemplacement => ({ contratId: 'a', libelle: 'TEST Télésurveillance annulée', mois: '2025-01', commissionCalculee, commissionComptee, difference });
+  assert.equal(texteCalculRemplacement(r(37.69, 12, 25.69)), `Commission calculée 37,69${N}€ − déjà comptée 12,00${N}€ = 25,69${N}€.`);
+  assert.equal(texteCalculRemplacement(r(12, 12, 0)), `Commission calculée 12,00${N}€ − déjà comptée 12,00${N}€ = 0,00${N}€.`, 'différence nulle : rien de négatif');
+  assert.equal(texteCalculRemplacement(r(1234.5, 2000.04, -765.54)),
+    `Commission calculée 1${F}234,50${N}€, inférieure à celle déjà comptée (2${F}000,04${N}€) : rien n’est versé. Différence négative de 765,54${N}€ : elle n’est pas reprise d’office ; une régularisation motivée la corrige si besoin.`);
+  assert.equal(texteAlerteRemplacement({ libelle: 'TEST Télésurveillance annulée', mois: '2024-11' }),
+    'Un contrat annulé du même client, TEST Télésurveillance annulée, a déjà été compté au mois 11-2024 : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.');
+  assert.equal(optionRemplacable({ id: 'a', libelle: 'TEST Télésurveillance annulée', client: 'TEST Client', jourSignature: '2024-11-05', mois: '2024-11' }),
+    'TEST Télésurveillance annulée · TEST Client · signé le 05-11-2024 · compté au mois 11-2024');
+  assert.equal(optionRemplacable({ id: 'a', libelle: 'TEST Télésurveillance annulée', client: 'TEST Client', jourSignature: null, mois: null }), 'TEST Télésurveillance annulée · TEST Client');
+  assert.equal(LIBELLE_REMPLACEMENT, 'Contrat remplacé');
+  assert.equal(AIDE_REMPLACEMENT, 'Si ce contrat remplace un contrat annulé déjà compté pour le même commercial (contrat recréé pour changer une donnée qui ne se modifie plus), désignez-le avant l’arrêté qui comptera sa commission : seule la différence de commission sera versée.');
+  assert.equal(TEXTE_REMPLACEMENT_FIGE, 'La commission de ce contrat est comptée et figée : le contrat remplacé ne se change plus. Une erreur se corrige par une régularisation motivée.');
+  assert.equal(TEXTE_COMMERCIAL_REMPLACEMENT, 'Ce contrat désigne le contrat qu’il remplace : retirez d’abord la désignation pour changer de commercial.');
+  for (const texte of [AIDE_REMPLACEMENT, TEXTE_REMPLACEMENT_FIGE, TEXTE_COMMERCIAL_REMPLACEMENT, texteAlerteRemplacement({ libelle: 'x', mois: '2024-11' })]) assert.ok(!texte.includes('\''), `apostrophe typographique : ${texte}`);
+
+  // Relevé : T27 a et le calcul sous le contrat qui remplace ; l'alerte (note) sous le seul contrat qui en porte une.
+  const remplacant = exemple1({ commission: 25.69, detail: { ...exemple1().detail, remplacement: r(37.69, 12, 25.69) } });
+  const alerte = exemple2({ alerteRemplacement: { libelle: 'TEST Autre annulé', mois: '2024-11' } });
+  const html = renderToStaticMarkup(React.createElement(ContratsCommissions, { mois: '2025-03', fige: false, lignes: [remplacant, alerte, exemple5()], sansMontant: [] }));
+  const lignes = rangees(`<table>${(html.match(/<table[^>]*aria-label="Contrats comptés"[^>]*>(.*?)<\/table>/) ?? ['', ''])[1]}</table>`);
+  assert.deepEqual(lignes.map((l) => [l[3], l[4]]), [
+    [`${texteLigneContrat(remplacant)}${texteLignesRetenues(remplacant)}${texteContratRemplace(r(37.69, 12, 25.69))} ${texteCalculRemplacement(r(37.69, 12, 25.69))}`, `25,69${N}€`],
+    [`${texteLigneContrat(alerte)}${texteLignesRetenues(alerte)}${texteAlerteRemplacement({ libelle: 'TEST Autre annulé', mois: '2024-11' })}`, `75,45${N}€`],
+    [texteLigneContrat(exemple5()), `57,90${N}€`],
+  ]);
+  assert.deepEqual([...html.matchAll(/<div role="note"[^>]*>(.*?)<\/div>/g)].map((m) => m[1]), [texteAlerteRemplacement({ libelle: 'TEST Autre annulé', mois: '2024-11' })]);
 });

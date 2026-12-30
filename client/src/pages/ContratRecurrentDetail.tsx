@@ -14,6 +14,8 @@ import { RattachementMaintenance } from '../components/RattachementMaintenance';
 import { EcheancierContrat } from '../components/EcheancierContrat';
 import { AugmentationContrat } from '../components/AugmentationContrat';
 import { ChangerCommercialContrat } from '../components/CommercialContrat';
+import { RemplacementContrat } from '../components/RemplacementContrat';
+import { TEXTE_COMMERCIAL_REMPLACEMENT } from '../lib/remplacementContrat';
 import { avecCommercial, commercialLisible, LIBELLE_COMMERCIAL_CONTRAT, TEXTE_COMMERCIAL_FIGE, TEXTE_SIGNATURE_MOIS_ARRETE, texteCommissionComptee } from '../lib/commercialContrat';
 import { AnnulerResiliation, AvertissementsResiliation, CorrigerDateEffet, NoterResiliation } from '../components/ResiliationContrat';
 import { InformationReconduction } from '../components/InformationReconduction';
@@ -112,7 +114,8 @@ export default function ContratRecurrentDetail() {
   const formulaireOuvert = edition || editionAugmentation || editionCommercial || formulaireResiliation !== null;
   // Commercial du contrat (sous-lot I-4a) : jamais sur un contrat de maintenance ; changé tant que le mois de la signature n'est pas arrêté.
   const commercialPorte = avecCommercial(contrat);
-  const commercialModifiable = actif && commercialPorte && contrat.signatureMoisArrete !== true;
+  // Depuis I-4b-2b : pas sur un contrat qui désigne le contrat qu'il remplace (refus du serveur) ; la désignation se retire d'abord.
+  const commercialModifiable = actif && commercialPorte && contrat.signatureMoisArrete !== true && !contrat.remplacement;
   const notation = resilie ? notationResiliation(journal, fuseau) : null;
   const correction = resilie ? correctionNotee(journal, fuseau, contrat) : null;
   const ligneCommercial: [string, string][] = commercialPorte ? [[LIBELLE_COMMERCIAL_CONTRAT, commercialLisible(contrat.commercial)]] : [];
@@ -154,6 +157,8 @@ export default function ContratRecurrentDetail() {
         && <p className="text-sm text-amber-800 m-0">{TEXTE_SIGNATURE_MOIS_ARRETE}</p>}
       {commercialPorte && contrat.commissionCompteeMois && <p className="text-sm text-gray-600 m-0">{texteCommissionComptee(contrat.commissionCompteeMois)}</p>}
       {actif && commercialPorte && contrat.signatureMoisArrete === true && <p className="text-sm text-gray-600 m-0">{TEXTE_COMMERCIAL_FIGE}</p>}
+      {actif && commercialPorte && contrat.signatureMoisArrete !== true && contrat.remplacement && <p className="text-sm text-gray-600 m-0">{TEXTE_COMMERCIAL_REMPLACEMENT}</p>}
+      {commercialPorte && !formulaireOuvert && <RemplacementContrat contrat={contrat} onModifie={() => void charger()} />}
       {location && <p className="text-sm text-gray-600 m-0">{MENTION_LOYERS_LOCATION}</p>}
       {/* Lot K-6d-2 (R-1055-1, point 5) : pièces au financeur liées, que le compte voit, sous un libellé distinct du loyer indicatif. */}
       {location && <div aria-labelledby="titre-factures-financeur" className="space-y-1">
