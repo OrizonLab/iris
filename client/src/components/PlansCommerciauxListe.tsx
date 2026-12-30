@@ -4,7 +4,8 @@ import { messageRefus } from '../lib/appelServeur';
 import { jourFrancais } from '../lib/dateFormatting';
 import { FormulaireVersionPlan, type CorpsVersion } from './FormulaireVersionPlan';
 import {
-  CHAMPS_MONTANTS_VERSION, LIBELLES_ETAT_VERSION, MENTION_VERSION, TYPES_RECURRENTS, baremeLisible, etatVersion, montantLisible, reglageRecurrentLisible,
+  CHAMPS_MONTANTS_VERSION, LIBELLE_RETRACTATION, LIBELLES_ETAT_VERSION, MENTION_VERSION, TYPES_RECURRENTS, baremeLisible, etatVersion, montantLisible,
+  reglageRecurrentLisible, retractationLisible,
   versionDeReference,
   type PlanCommercial, type VersionPlan,
 } from '../lib/plansCommerciaux';
@@ -27,6 +28,8 @@ export function ContenuVersion({ version, libelleBaremeReduit }: { version: Vers
         <div key={type} className="contents"><dt className="text-muted">Commissions sur contrats : {libelle.charAt(0).toLowerCase() + libelle.slice(1)}</dt>
           <dd>{reglageRecurrentLisible(version[`${type}Mode`], version[`${type}Valeur`])}</dd></div>
       ))}
+      {/* Case de la rétractation (sous-lot I-4b-1, carte C-5). */}
+      <dt className="text-muted">{LIBELLE_RETRACTATION}</dt><dd>{retractationLisible(version.retractationAnnuleCommission)}</dd>
     </dl>
   );
 }

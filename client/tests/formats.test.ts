@@ -496,6 +496,9 @@ const FAMILLES_MONTANT: Record<string, string> = {
   // montant » pour zéro), au centime en devise (lib/commissions.ts).
   texteComplement: 'centime en devise',
   montantParDifferenceLisible: 'centime en devise',
+  // Sous-lot I-4b-1 : détail des lignes retenues d'un abonnement et prix de la période de chacune (lib/commissionsContrats.ts),
+  // au centime en devise, comme le relevé qui l'affiche.
+  texteLignesRetenues: 'centime en devise',
 };
 // Relevé par le parseur TypeScript : seuls les identifiants du code comptent (N9 de la vérification de l'audit de #500).
 // Un commentaire, une chaîne, une expression régulière ou un texte JSX peuvent nommer une famille, ou contenir « /* » et
@@ -732,6 +735,12 @@ const FAMILLE_PAR_FICHIER: [string, string][] = [
   ['pages/MesCommerciaux.tsx', 'centime en devise'],
   ['pages/ResultatCommercial.tsx', 'centime en devise'],
   ['components/AffairesPeriode.tsx', 'centime en devise'],
+  // Sous-lot I-4b-1 (commissions sur contrats récurrents ; cadrage d'I-3, version 2, § 3, point 7, « ici et dans les lots
+  // suivants ») : base, prix de la période, montant mensuel et commission de chaque contrat (textes T19 et T20, détail des lignes
+  // retenues) et section « Contrats du mois » du relevé, au centime en devise, comme les autres écrans des commissions. Lecture
+  // écartée : l'euro près (fmtEuro, « 3 769 € » pour une base de 3 769,20 €).
+  ['components/commissions/ContratsCommissions.tsx', 'centime en devise'],
+  ['lib/commissionsContrats.ts', 'centime en devise'],
 ];
 
 test('famille de montant de chaque fichier : celle de son texte d’avant #205 (ou choisie par #499), et elle seule ; tout fichier qui met en forme un montant est lié à la sienne', () => {

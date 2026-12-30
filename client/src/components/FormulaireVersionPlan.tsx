@@ -15,6 +15,7 @@ export type CorpsVersion = {
   dateEffet: string; baremeStandard: Tranche[]; baremeReduit: Tranche[];
   recurrentAbonnementMode: ModeRecurrent; recurrentAbonnementValeur: string | number | null;
   recurrentLocationMode: ModeRecurrent; recurrentLocationValeur: string | number | null;
+  retractationAnnuleCommission: boolean;
 } & Record<ChampMontantVersion, string | number>;
 
 export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', reference, jour, mention, libelleBaremeReduit, envoyer, annuler }: {
@@ -39,6 +40,8 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
   const [recurrentes, setRecurrentes] = useState<SaisieRecurrente>(() => Object.fromEntries(TYPES_RECURRENTS.map(([type]) => [type, {
     mode: reference?.[`${type}Mode`] ?? 'AUCUNE', valeur: reference?.[`${type}Valeur`] ?? '',
   }])) as SaisieRecurrente);
+  // Case de la rétractation (sous-lot I-4b-1), reprise de la version de référence, sinon décochée.
+  const [retractation, setRetractation] = useState(reference?.retractationAnnuleCommission ?? false);
   const [erreur, setErreur] = useState('');
   const [enCours, setEnCours] = useState(false);
 
@@ -54,6 +57,7 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
       recurrentAbonnementValeur: recurrentes.recurrentAbonnement.mode === 'AUCUNE' ? null : recurrentes.recurrentAbonnement.valeur,
       recurrentLocationMode: recurrentes.recurrentLocation.mode,
       recurrentLocationValeur: recurrentes.recurrentLocation.mode === 'AUCUNE' ? null : recurrentes.recurrentLocation.valeur,
+      retractationAnnuleCommission: retractation,
     };
     const refus = await envoyer(corps, nom);
     setEnCours(false);
@@ -91,7 +95,7 @@ export function FormulaireVersionPlan({ titre, avecNom, nomInitial = '', referen
           </div>
         ))}
       </div>
-      <ReglagesRecurrentsVersion saisie={recurrentes} onChange={setRecurrentes} />
+      <ReglagesRecurrentsVersion saisie={recurrentes} onChange={setRecurrentes} retractation={retractation} onRetractation={setRetractation} />
       {erreur && <p role="alert" className="text-sm text-red-600">{erreur}</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={enCours}>Enregistrer</button>

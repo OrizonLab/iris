@@ -19,6 +19,8 @@ export type VersionPlan = {
   // Commissions sur contrats récurrents (sous-lot I-4a) : absentes d'une réponse antérieure, lues « Aucune ».
   recurrentAbonnementMode?: ModeRecurrent; recurrentAbonnementValeur?: number | null;
   recurrentLocationMode?: ModeRecurrent; recurrentLocationValeur?: number | null;
+  // Case de la rétractation (sous-lot I-4b-1, carte C-5) : absente d'une réponse antérieure, lue décochée.
+  retractationAnnuleCommission?: boolean;
 };
 export type PlanCommercial = { id: string; nom: string; actif: boolean; versions: VersionPlan[] };
 export type AttributionPlan = { id: string; dateEffet: string; commercial: { id: string; name: string; actif: boolean }; plan: { id: string; nom: string } | null };
@@ -38,11 +40,17 @@ export const TYPES_RECURRENTS = [
 ] as const;
 export type TypeRecurrent = typeof TYPES_RECURRENTS[number][0];
 // Textes de l'avis de l'expert-comptable sur le cadrage d'I-4 (#1080, commentaire 8185077143, § 5), repris mot pour mot : T16
-// (en développé), T17 (à la prise de commande), T18 (commun aux deux modes). Ils supposent les options recommandées des cartes posées
-// à Nelson le 29-12-2026 (C-1, lignes retenues) et les lectures retenues du cadrage v2 (C-2 à C-4).
-export const TEXTE_RECURRENT_DEVELOPPE = 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise ; location financée : loyer HT multiplié par le nombre de loyers. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.';
-export const TEXTE_RECURRENT_PRISE_COMMANDE = 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois (location financée : loyer HT divisé par ses mois). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.';
+// (en développé), T17 (à la prise de commande), T18 (commun aux deux modes). Ils suivent les réponses de Nelson du 30-12-2026 aux
+// cartes C-1 et C-5 (#1080, commentaire 8213041674) et les lectures retenues du cadrage v2 (C-2 à C-4). T16 et T17 sont remplacés
+// par T16 bis et T17 bis de l'avis sur #1134 (R-1134-1, option b : l'arrondi au centime du calcul est écrit dans le plan).
+export const TEXTE_RECURRENT_DEVELOPPE = 'En développé : un pourcentage des paiements prévus sur l’engagement, calculés ainsi : prix de la période de chaque ligne en vigueur au début du contrat, tel que le contrat l’affiche (remise ou prix saisi compris), multiplié par le nombre de périodes de l’engagement, fraction comprise, et arrondi au centime ; location financée : loyer HT multiplié par le nombre de loyers, arrondi de même. L’augmentation annuelle et les lignes qui commencent après le début n’y entrent pas. Ce total peut différer de la somme des factures, qui coupent la première et la dernière période au prorata. Aucune commission sans engagement ni à la reconduction.';
+export const TEXTE_RECURRENT_PRISE_COMMANDE = 'À la prise de commande : un nombre de mois du montant mensuel, soit le prix de la période des mêmes lignes, remise déduite, divisé par ses mois et arrondi au centime (location financée : loyer HT divisé par ses mois, arrondi de même). 1,5 mois vaut 150 % du montant mensuel. Possible sans engagement ; aucune commission à la reconduction.';
 export const TEXTE_RECURRENT_COMMUN = 'La commission d’un contrat est due à sa signature, pour son montant entier, dans le mois de commission de cette date, quel que soit le fait générateur réglé pour les affaires. Elle s’ajoute au montant dû du mois, hors barème et hors objectifs. Une résiliation, avant ou après l’arrêté, ne la change pas : rien n’est repris. Ce réglage doit figurer dans le plan écrit remis au commercial.';
+// Case de la rétractation (sous-lot I-4b-1 ; réponse de Nelson du 30-12-2026 à la carte C-5, « Selon une case du plan », #1080,
+// commentaire 8213041674) : libellé repris de la carte ; aide de l'avis de l'expert-comptable sur #1134 (R-1134-2), mot pour mot.
+export const LIBELLE_RETRACTATION = 'La rétractation du client annule la commission';
+export const AIDE_RETRACTATION = 'À cocher seulement si le plan écrit, remis au commercial et accepté par lui, le prévoit. Décochée, une rétractation vaut résiliation : la commission du contrat reste due.';
+export const retractationLisible = (coche: boolean | undefined): string => (coche ? 'oui' : 'non');
 // Réglage lisible d'un type de contrat : « Aucune », « En développé : 5 % des paiements prévus » ou « À la prise de commande :
 // 150 % du montant mensuel (1,5 mois) ».
 export function reglageRecurrentLisible(mode: ModeRecurrent | undefined, valeur: number | null | undefined): string {

@@ -576,3 +576,12 @@ test('au journal, les réglages des commissions sur contrat d’une version se l
   // Témoin : hors de son champ, le code reste tel quel.
   assert.equal(lisible('DEVELOPPE', 'nom'), 'DEVELOPPE');
 });
+
+// Sous-lot I-4b-1 (réponse de Nelson du 30-12-2026 à la carte C-5) : la case de la rétractation d'une version entre au journal
+// d'administration (CREATION, VERSION_PLAN, SUPPRESSION) ; elle se lit sous le libellé de l'écran, cochée « oui », décochée « non ».
+// Lectures écartées : « retractationAnnuleCommission » affiché tel quel ; « true » ou « false ».
+test('au journal, la case de la rétractation d’une version se lit sous son libellé, « oui » ou « non » (I-4b-1)', () => {
+  assert.equal(CHAMPS_JOURNAL.retractationAnnuleCommission, 'La rétractation du client annule la commission');
+  assert.deepEqual(Object.keys(CHAMPS_JOURNAL).filter((c) => CHAMPS_JOURNAL[c] === CHAMPS_JOURNAL.retractationAnnuleCommission), ['retractationAnnuleCommission']);
+  assert.deepEqual([lisible(true, 'retractationAnnuleCommission'), lisible(false, 'retractationAnnuleCommission')], ['oui', 'non']);
+});

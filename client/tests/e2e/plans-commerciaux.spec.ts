@@ -136,8 +136,12 @@ const attributionDuJour = (commercialId: string, planId: string, j0: string) => 
   [commercialId, planId, j0],
 );
 
-// Réglages des commissions sur contrats (sous-lot I-4a) que le formulaire envoie quand ils restent à « Aucune ».
-const SANS_RECURRENTES = { recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null };
+// Réglages des commissions sur contrats (sous-lot I-4a) que le formulaire envoie quand ils restent à « Aucune », et case de la
+// rétractation (sous-lot I-4b-1, réponse de Nelson C-5 du 30-12-2026 « Selon une case du plan »), décochée par défaut.
+const SANS_RECURRENTES = {
+  recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null,
+  retractationAnnuleCommission: false,
+};
 
 const contenu = (standard: Tranche[], reduit: Tranche[], montants: [number, number, number, number, number]): Contenu => ({
   baremeStandard: standard, baremeReduit: reduit, objectifCaMensuel: montants[0], primeObjectifCa: montants[1], objectifMargeMensuel: montants[2],

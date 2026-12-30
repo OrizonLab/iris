@@ -4,6 +4,7 @@
 // l'expert-comptable sur #1102) et affiché au centime (B6), jamais à l'euro.
 import { jourFrancais } from './dateFormatting';
 import { fmtEuroCentime } from './formats';
+import type { LigneContrat, LigneContratSansMontant } from './commissionsContrats';
 
 export type StatutMoisCommission = 'OUVERT' | 'ARRETE' | 'REPUTE_ARRETE';
 export type MotifSansMontant = 'SANS_PLAN' | 'APRES_FIN_CONTRAT';
@@ -37,6 +38,8 @@ export type ReleveCommercial = {
   };
   commission: number; montantCalcule: number; complements: Complement[]; totalComplements: number;
   regularisations: RegularisationLue[]; totalRegularisations: number; montantDu: number;
+  // Commissions sur contrats (I-4b-1), absentes d'une réponse antérieure : lues vides.
+  contrats?: LigneContrat[]; contratsSansMontant?: LigneContratSansMontant[]; totalContrats?: number;
 };
 export type EnteteMois = {
   mois: string; statut: StatutMoisCommission; indicatif: boolean; mention?: string; intitule?: string;
@@ -90,7 +93,7 @@ export const TEXTE_CALCUL_SEUL = 'Chaque montant indicatif d’une affaire post�
 export const TEXTE_SANS_PLAN = 'Aucun plan commercial attribué ni au jour du plan (signature du devis, à défaut création du chantier), ni au jour du fait générateur : aucune commission.';
 export const TEXTE_MES_COMMISSIONS = 'Votre relevé par mois de commission, selon votre plan commercial : indicatif tant que le mois n’est pas arrêté, figé ensuite.';
 export const TEXTE_MONTANT_DU_NEGATIF = 'Montant dû négatif : l’arrêté de ce mois sera refusé tant qu’il le reste.';
-export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
+export const TEXTE_PREMIER_ARRETE = 'Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d’un commercial ou une prime de suivi marquée, même ancienne ; les mois suivants s’arrêtent ensuite un par un, dans l’ordre. Avant ce premier arrêté, vérifiez les commissions de ces mois déjà versées hors d’Iris : le relevé les compterait à nouveau.';
 export const texteDateFin = (jour: string): string => `Date de fin appliquée aux commissions : ${jourFrancais(jour)}.`;
 export const texteTransition = (premierJour: string, dernierJour: string): string =>
   `Mois de transition, après un changement du jour de coupure : ${bornesLisibles(premierJour, dernierJour)} ; les objectifs restent entiers.`;

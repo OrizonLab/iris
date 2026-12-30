@@ -1,16 +1,18 @@
 import { affichageSaisie } from '../lib/saisiesDecimales';
 import {
-  LIBELLES_MODE_RECURRENT, MODES_RECURRENTS, TEXTE_RECURRENT_COMMUN, TEXTE_RECURRENT_DEVELOPPE, TEXTE_RECURRENT_PRISE_COMMANDE, TYPES_RECURRENTS,
+  AIDE_RETRACTATION, LIBELLE_RETRACTATION, LIBELLES_MODE_RECURRENT, MODES_RECURRENTS, TEXTE_RECURRENT_COMMUN, TEXTE_RECURRENT_DEVELOPPE, TEXTE_RECURRENT_PRISE_COMMANDE, TYPES_RECURRENTS,
   type ModeRecurrent, type TypeRecurrent,
 } from '../lib/plansCommerciaux';
 
 // Commissions sur contrats récurrents d'une version de plan (lot (i), sous-lot I-4a ; Q-I-7, « Dans le plan, hors maintenance ») :
 // pour l'abonnement et pour la location financée, un mode (« Aucune » par défaut) et sa valeur, avec les textes T16 à T18 de l'avis
 // de l'expert-comptable. Le serveur contrôle les bornes (en développé : plus de 0 et au plus 100 ; à la prise de commande : plus
-// de 0) ; aucune commission n'est calculée à l'écran.
+// de 0) ; aucune commission n'est calculée à l'écran. Depuis I-4b-1 : la case de la rétractation (carte C-5), décochée par défaut.
 export type SaisieRecurrente = Record<TypeRecurrent, { mode: ModeRecurrent; valeur: string | number }>;
 
-export function ReglagesRecurrentsVersion({ saisie, onChange }: { saisie: SaisieRecurrente; onChange: (saisie: SaisieRecurrente) => void }) {
+export function ReglagesRecurrentsVersion({ saisie, onChange, retractation, onRetractation }: {
+  saisie: SaisieRecurrente; onChange: (saisie: SaisieRecurrente) => void; retractation: boolean; onRetractation: (coche: boolean) => void;
+}) {
   return (
     <fieldset className="space-y-3 border rounded p-3">
       <legend className="text-sm font-semibold text-primary-dark px-1">Commissions sur contrats</legend>
@@ -41,6 +43,13 @@ export function ReglagesRecurrentsVersion({ saisie, onChange }: { saisie: Saisie
             </div>
           );
         })}
+      </div>
+      <div>
+        <label className="flex items-center gap-2 text-sm" htmlFor="plan-retractation">
+          <input id="plan-retractation" type="checkbox" checked={retractation} onChange={(e) => onRetractation(e.target.checked)} />
+          {LIBELLE_RETRACTATION}
+        </label>
+        <p className="text-xs text-muted mt-1">{AIDE_RETRACTATION}</p>
       </div>
     </fieldset>
   );

@@ -2,10 +2,12 @@ import type { ReactNode } from 'react';
 import { fmtEuroCentime } from '../../lib/formats';
 import { TEXTE_MONTANT_DU_NEGATIF, texteComplement, texteDateFin, type ReleveCommercial, type StatutMoisCommission } from '../../lib/commissions';
 import { AffairesComptees, AffairesSansMontant } from './AffairesCommissions';
+import { ContratsCommissions } from './ContratsCommissions';
 import { type EditionRegularisations, RegularisationsReleve } from './RegularisationsReleve';
 
 // Relevé de commissions d'un commercial pour un mois (lot (i), sous-lot I-3a ; cadrage d'I-3, version 2, #1080) : affaires
-// comptées et sans montant, objectifs et primes, compléments des affaires tardives, régularisations en lecture, montant dû.
+// comptées et sans montant, objectifs et primes, contrats récurrents (I-4b-1), compléments des affaires tardives, régularisations en
+// lecture, montant dû.
 // Les montants sont lus tels que le serveur les rend, au centime ; aucun total n'est calculé ici (M12 du contrôle de cohérence).
 // Composant commun à l'administration (I-3a) et au commercial (I-3c).
 
@@ -34,6 +36,8 @@ function Total({ libelle, montant, fort }: { libelle: string; montant: number; f
 export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit, noteRegularisationNegative, actionSuivi, edition, sansAlerteArrete }: Props) {
   const o = releve.objectifs;
   const rien = !releve.lignes.length && !releve.sansMontant.length && !releve.complements.length;
+  const contrats = releve.contrats ?? [];
+  const contratsSansMontant = releve.contratsSansMontant ?? [];
   return (
     <div className="text-sm">
       {releve.dateFinContrat && <p className="text-xs text-gray-600 mb-2">{texteDateFin(releve.dateFinContrat)}</p>}
@@ -62,6 +66,13 @@ export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit,
         </li>
       </ul>
 
+      {(contrats.length > 0 || contratsSansMontant.length > 0) && (
+        <>
+          <Titre>Contrats du mois</Titre>
+          <ContratsCommissions lignes={contrats} sansMontant={contratsSansMontant} />
+        </>
+      )}
+
       {releve.complements.length > 0 && (
         <>
           <Titre>Compléments des affaires tardives</Titre>
@@ -80,6 +91,7 @@ export function ReleveCommissions({ releve, statut, fuseau, libelleBaremeReduit,
       <Titre>Montant dû</Titre>
       <div className="max-w-md">
         <Total libelle="Montant calculé (commission et primes)" montant={releve.montantCalcule} />
+        {contrats.length > 0 && <Total libelle="Commissions sur contrats" montant={releve.totalContrats ?? 0} />}
         {releve.complements.length > 0 && <Total libelle="Compléments" montant={releve.totalComplements} />}
         {releve.regularisations.length > 0 && <Total libelle="Régularisations" montant={releve.totalRegularisations} />}
         <Total libelle="Montant dû (brut)" montant={releve.montantDu} fort />

@@ -681,19 +681,25 @@ if (!process.env.TEST_DATABASE_URL) {
     // signature d'avril 2025 serait admis) ; refus de la création avec commercial dans un mois arrêté (la règle la garde).
     test('mois arrêté : signature au plus tard au dernier jour arrêté (mois réputés arrêtés compris, jour de coupure suivi) refusée en 409 sans rien écrire, même pour un retrait, avant le contrôle du commercial et de l’inchangé ; le lendemain admis ; sans date de signature admis ; création dans un mois arrêté avec son commercial admise ; signatureMoisArrete de la fiche', async () => {
       const signes = {};
-      for (const [cle, jour] of [['reputé', '15-01-2025'], ['dernierJour', '20-04-2025'], ['lendemain', '21-04-2025'], ['finAvril', '30-04-2025']]) {
+      for (const [cle, jour] of [['dernierJour', '20-04-2025'], ['lendemain', '21-04-2025'], ['finAvril', '30-04-2025']]) {
         signes[cle] = await abonnement({ dateSignature: jour, commercialId: b.comptes.COM.id });
       }
+      // Depuis le sous-lot I-4b-1 (arreteRoutes.ts, moisAnterieurNonVide ; règle 12 du cadrage d'I-4, version 2), un contrat signé
+      // d'un commercial dans un mois plus ancien refuse le premier arrêté, comme une affaire : le contrat signé le 15-01-2025 (mois
+      // réputé arrêté) n'a pas de commercial avant l'arrêté ; celui qui en porte un est créé après (contrat tardif, admis).
+      const reputeSansCommercial = await abonnement({ dateSignature: '15-01-2025' });
       const sansSignature = await abonnement({ commercialId: b.comptes.COM.id });
       const maintenance = await abonnement({ type: 'MAINTENANCE', dateSignature: '15-01-2025' });
       // Avant tout arrêté : rien n'est arrêté.
-      for (const [cle, contrat] of Object.entries({ ...signes, sansSignature, maintenance })) {
+      for (const [cle, contrat] of Object.entries({ ...signes, reputeSansCommercial, sansSignature, maintenance })) {
         assert.equal((await fiche(contrat.id)).signatureMoisArrete, false, `${cle} : avant tout arrêté`);
       }
       await b.ok(b.appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: 20 }));
       await b.ok(b.appeler('post', '/commissions/arretes', { mois: '2025-04' }), 201);
       const [arrete] = (await b.sql.query('SELECT "mois", "premierJour"::text AS p, "dernierJour"::text AS d FROM "ArreteCommission"')).rows;
       assert.deepEqual(arrete, { mois: '2025-04', p: '2025-03-21', d: '2025-04-20' }, 'bornes du premier arrêté');
+      assert.equal((await fiche(reputeSansCommercial.id)).signatureMoisArrete, true, 'mois réputé arrêté, sans commercial');
+      signes['reputé'] = await abonnement({ dateSignature: '15-01-2025', commercialId: b.comptes.COM.id });
       // Refusés : mois réputé arrêté et dernier jour arrêté.
       for (const cle of ['reputé', 'dernierJour']) {
         assert.equal((await fiche(signes[cle].id)).signatureMoisArrete, true, `${cle} : fiche`);

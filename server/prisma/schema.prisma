@@ -2230,6 +2230,9 @@ model VersionPlanCommercial {
   recurrentAbonnementValeur Decimal?     @db.Decimal(7, 2)
   recurrentLocationMode     String       @default("AUCUNE")
   recurrentLocationValeur   Decimal?     @db.Decimal(7, 2)
+  // Rétractation (sous-lot I-4b-1 ; réponse de Nelson du 30-12-2026 à la carte C-5, « Selon une case du plan ») : cochée, un contrat
+  // dont la résiliation notée est une rétractation n'a aucune commission ; décochée (défaut), la rétractation vaut résiliation.
+  retractationAnnuleCommission Boolean @default(false)
   createdById             String
   createdBy               User           @relation("VersionPlanCommercialCreePar", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt               DateTime       @default(now())

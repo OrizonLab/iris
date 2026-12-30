@@ -133,7 +133,9 @@ const contenu = (extra = {}) => ({
   objectifCaMensuel: '9999999999,99', primeObjectifCa: '1234,56', objectifMargeMensuel: 0.07, primeObjectifMarge: '0',
   ...extra,
 });
-const SANS_RECURRENTES = { recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null };
+// Sous-lot I-4b-1 : case de la rétractation (réponse de Nelson du 30-12-2026 à la carte C-5), décochée par défaut, rendue avec les
+// réglages des contrats.
+const SANS_RECURRENTES = { recurrentAbonnementMode: 'AUCUNE', recurrentAbonnementValeur: null, recurrentLocationMode: 'AUCUNE', recurrentLocationValeur: null, retractationAnnuleCommission: false };
 const CONTENU_LU = {
   baremeStandard: BAREME_STANDARD_LU, baremeReduit: [{ plafond: null, taux: 0.5 }],
   objectifCaMensuel: 9999999999.99, primeObjectifCa: 1234.56, objectifMargeMensuel: 0.07, primeObjectifMarge: 0, primeSuiviAdministratif: 0,
