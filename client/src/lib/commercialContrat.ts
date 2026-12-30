@@ -15,8 +15,10 @@ export const texteCommissionComptee = (mois: string): string =>
   `Commission de ce contrat comptée au mois ${mois.slice(5, 7)}-${mois.slice(0, 4)} et figée à son arrêté : elle ne sera plus comptée.`;
 // Date de signature d'un contrat signé dans un mois arrêté : verrouillée par #1132, elle se corrige depuis la réponse de Nelson du
 // 30-12-2026, « Correction motivée, sans second compte » (#1080, commentaire 8225451675). Avertissement sous le champ du formulaire
-// de modification, qui exige déjà un motif ; texte de Claude Code, d'après l'option de la carte (choix par défaut, à confirmer).
-export const TEXTE_DATE_SIGNATURE_CORRIGEE = 'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.';
+// de modification, qui exige déjà un motif. Texte de la version recommandée par l'avis de l'expert-comptable sur #1140, avec la
+// condition de la facture d'échéance (C2 du contrôle de cohérence de #1140).
+// La date reste figée dès la première facture d'échéance (réponse de Nelson du 28-11-2026, question 12) : le texte le dit.
+export const TEXTE_DATE_SIGNATURE_CORRIGEE = 'Le mois de commission de la signature est arrêté : tant qu’aucune facture d’échéance n’existe, une date erronée se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon, la commission est comptée selon la nouvelle date.';
 // Le commercial ne se change plus : mois de commission de la signature arrêté (même règle que le refus du serveur).
 export const TEXTE_COMMERCIAL_FIGE = 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 

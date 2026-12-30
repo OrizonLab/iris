@@ -1455,7 +1455,7 @@ test('commission comptée (T34) : texte mot pour mot, mois de l’arrêté au fo
 test('date de signature corrigée (réponse de Nelson du 30-12-2026) : texte exact de l’avertissement ; champ de la date jamais désactivé ; avertissement sous le champ à la seule condition « signé dans un mois arrêté », dans les formulaires d’un abonnement et d’une location ; commercial non modifiable sur un contrat compté', async () => {
   const commercialContrat = await import('../src/lib/commercialContrat.ts');
   assert.equal(commercialContrat.TEXTE_DATE_SIGNATURE_CORRIGEE,
-    'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.');
+    'Le mois de commission de la signature est arrêté : tant qu’aucune facture d’échéance n’existe, une date erronée se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon, la commission est comptée selon la nouvelle date.');
   assert.ok(!commercialContrat.TEXTE_DATE_SIGNATURE_CORRIGEE.includes('\''), 'apostrophe typographique');
   assert.ok(!('TEXTE_DATE_SIGNATURE_FIGEE' in commercialContrat), 'l’ancien texte du verrou n’est plus exporté');
   const LIBELLE = 'Date de signature (facultative, JJ-MM-AAAA)';

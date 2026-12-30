@@ -45,7 +45,7 @@ const LIGNE_LOCATIONS = 'Commissions sur contrats : locations financées';
 const COMMERCIAL_FIGE = 'Le mois de commission de la signature est arrêté : le commercial ne se change plus. Une erreur se corrige par une régularisation motivée.';
 // Avertissement sous le champ de la date d'un contrat signé dans un mois arrêté (lib/commercialContrat.ts, TEXTE_DATE_SIGNATURE_CORRIGEE ;
 // réponse de Nelson du 30-12-2026 à la question N1 de #1133).
-const DATE_CORRIGEE = 'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.';
+const DATE_CORRIGEE = 'Le mois de commission de la signature est arrêté : tant qu’aucune facture d’échéance n’existe, une date erronée se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon, la commission est comptée selon la nouvelle date.';
 const LIBELLE_DATE_SIGNATURE = 'Date de signature (facultative, JJ-MM-AAAA)';
 
 type Compte = { id: string; name: string };

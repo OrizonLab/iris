@@ -54,7 +54,7 @@ type MoisLu = { mois: string; statut: string; commerciaux: ReleveApi[] };
 
 // Textes de l'écran, recopiés mot pour mot (lib/commercialContrat.ts) : avertissement de la correction, T28 (avis sur le cadrage
 // d'I-4) et T34 (avis sur #1136, R-1136-1).
-const DATE_CORRIGEE = 'Le mois de commission de la signature est arrêté : la date se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon le contrat compte selon la nouvelle date.';
+const DATE_CORRIGEE = 'Le mois de commission de la signature est arrêté : tant qu’aucune facture d’échéance n’existe, une date erronée se corrige avec le motif de la modification. Une commission déjà comptée reste figée et n’est jamais recomptée ; sinon, la commission est comptée selon la nouvelle date.';
 const T28 = 'Contrat signé dans un mois déjà arrêté : sa commission sera comptée au premier mois ouvert. Vérifiez qu’elle n’a pas déjà été versée hors d’Iris.';
 const texteT34 = (cle: string) => `Commission de ce contrat comptée au mois ${libelleMois(cle)} et figée à son arrêté : elle ne sera plus comptée.`;
 const LIBELLE_DATE_SIGNATURE = 'Date de signature (facultative, JJ-MM-AAAA)';

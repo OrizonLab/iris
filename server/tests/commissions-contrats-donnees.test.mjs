@@ -68,7 +68,8 @@ const REFUS = {
   authentification: 'Authentification requise',
   session: 'Session expirée ou invalide',
   versionModif: 'Une version de plan commercial ne se modifie pas : créez une nouvelle version à partir d\'une date à venir.',
-  // Date de signature figée (#1130 ; contratsRecurrents/commercial.ts, routes.ts, metier.ts, location.ts, facturation.ts).
+  // Refus restants de la modification, date de signature comprise (section 7 ; contratsRecurrents/routes.ts, metier.ts, location.ts,
+  // facturation.ts).
   contratInchange: 'Le contrat est inchangé.',
   dateInvalide: 'La date de signature doit être valide au format JJ-MM-AAAA, ou vide.',
   resiliation: 'Une résiliation est notée : le contrat ne se modifie plus. Annulez d’abord la résiliation.',

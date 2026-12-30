@@ -260,6 +260,9 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.equal(await commercialEnBase(c.id), K1.id, `${quoi} : commercial inchangé`);
       }
       await b.refuse(() => changer(s.P2, K2), 409, REFUS.moisArrete, 'P2 : date dans un mois arrêté, refus du mois arrêté d’abord');
+      // Ordre des refus : « compté » avant la lecture du commercial demandé (même commercial, compte inconnu), rien n'est écrit.
+      await b.refuse(() => changer(s.P1, K1), 409, REFUS.compte, 'P1 : même commercial, refus « compté » d’abord');
+      await b.refuse(() => changer(s.P1, { id: randomUUID() }), 409, REFUS.compte, 'P1 : commercial inconnu, refus « compté » d’abord');
     });
 
     // ------------------------------------------------------------------------------------------------------------------------

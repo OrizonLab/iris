@@ -23,8 +23,9 @@ import { CONTRAT_RECURRENT_INCLUDE, journaliserContratRecurrent, verrouillerCont
 //   reçoit 401 de requireAuth) ; le refus 403 d'une clé ci-dessous n'est qu'une défense en profondeur, comme sur le devis.
 // - Il ne s'ajoute, ne se change ni ne se retire plus une fois arrêté le mois de commission de la signature (B1 du contrôle de
 //   cohérence du cadrage ; lecture la plus restrictive, règle 5 de la méthode) : jour de signature au plus tard au dernier jour
-//   arrêté, mois réputés arrêtés compris. Sans date de signature, il reste modifiable. Un contrat figé par un arrêté (I-4b-2a) a
-//   toujours sa signature dans un mois arrêté : la règle le couvre.
+//   arrêté, mois réputés arrêtés compris. Sans date de signature, il reste modifiable, sauf sur un contrat compté (plus bas).
+//   Un contrat figé par un arrêté (I-4b-2a) n'a plus toujours sa signature dans un mois arrêté (date corrigée ou vidée depuis la
+//   réponse de Nelson du 30-12-2026) : le refus propre au contrat compté, plus bas, le couvre.
 //   Un contrat créé après l'arrêté de son mois garde le commercial saisi à sa création : il sera compté comme contrat tardif.
 // - Il ne se fige pas avec les options à la première facture : la commission ne dépend pas de la facturation.
 // - Il ne se change plus sur un contrat compté à un arrêté, même si sa date de signature a été corrigée vers un mois ouvert
