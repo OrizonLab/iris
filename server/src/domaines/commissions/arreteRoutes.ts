@@ -11,6 +11,7 @@ import { formatMontantFacture } from '../factures/metier';
 import { type FaitGenerateur, joursDesAffaires } from './affaires';
 import { AVERTISSEMENT_SANS_FAIT_GENERATEUR, calculerMoisExact } from './calcul';
 import { METHODE_REPARTITION, VERROU_ARRETES, bornesMoisOuvert, lendemain, moisOuvert } from './arretes';
+import { TYPES_CONTRATS_COMMISSIONNES } from './contrats';
 import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCommission';
 import { figerMois, lireArretes, listerArretes } from './releve';
 
@@ -29,6 +30,10 @@ import { figerMois, lireArretes, listerArretes } from './releve';
 //   mois plus ancien a une affaire (fait générateur dans ce mois, avec ou sans montant) ou une prime de suivi marquée (réponse
 //   de Nelson du 28-12-2026 à R-1102-2, « Refuser ce premier arrêté », #1080, commentaire 8151612621) : on arrête alors depuis
 //   ce mois-là, et rien ne se perd.
+//   Depuis I-4b-1 (contrats.ts ; choix par défaut, à confirmer, en attendant l'arrêté des contrats du sous-lot I-4b-2) : refus
+//   (409) d'un mois qui compte une commission sur contrat, que l'arrêté ne sait pas encore figer ; un contrat listé sans montant ne
+//   bloque pas. Le premier arrêté est aussi refusé tant qu'un mois plus ancien a un contrat signé d'un commercial (abonnement ou
+//   location financée, non annulé, avec ou sans montant), comme une affaire (règle 12 du cadrage d'I-4, version 2).
 // - GET /api/commissions/arretes : l'administration (super administrateur, administrateur, directeur ; droit cible
 //   remuneration.consulter), liste des arrêtés.
 // - GET /api/commissions/prochain-arrete (I-3a) : l'administration, prochain mois à arrêter, avec ses bornes et l'indication
@@ -39,7 +44,8 @@ export const REFUS_ARRETE_DEJA = 'Ce mois de commission est déjà arrêté.';
 export const REFUS_ARRETE_ANTERIEUR = 'Ce mois précède le premier arrêté : il est réputé arrêté, sans relevé.';
 const libelleMois = (cle: string) => `${cle.slice(5, 7)}-${cle.slice(0, 4)}`;
 const refusOrdre = (cle: string) => `Les mois s'arrêtent dans l'ordre : le prochain mois à arrêter est ${libelleMois(cle)}.`;
-export const refusPremierArrete = (cle: string) => `Le premier arrêté part du mois le plus ancien qui a une affaire ou une prime de suivi marquée : arrêtez d'abord le mois ${libelleMois(cle)}.`;
+export const refusPremierArrete = (cle: string) => `Le premier arrêté part du mois le plus ancien qui a une affaire, un contrat signé d'un commercial ou une prime de suivi marquée : arrêtez d'abord le mois ${libelleMois(cle)}.`;
+export const REFUS_ARRETE_CONTRATS = 'Ce mois compte des commissions sur contrats, que l\'arrêté ne sait pas encore figer : il pourra s\'arrêter quand l\'arrêté des contrats sera livré.';
 const refusNonTermine = (jour: string) => `Ce mois de commission n'est pas terminé : il s'arrête à partir du ${jour.slice(8, 10)}-${jour.slice(5, 7)}-${jour.slice(0, 4)}.`;
 
 // Commercial parti (compte désactivé) : aucune commission à venir, la répartition sur les mois suivants est impossible (texte de
@@ -53,14 +59,20 @@ const refusMontantNegatif = (liste: { nom: string; excedent: number; parti: bool
 class RefusArrete extends Error {}
 
 // Mois le plus ancien, avant `cle`, qui a une affaire jamais figée (jour de son fait générateur avant le premier jour de `cle`,
-// mois selon la coupure du jour) ou une prime de suivi marquée ; null sinon. Pour le premier arrêté seulement (R-1102-2).
+// mois selon la coupure du jour), un contrat signé d'un commercial (I-4b-1, même règle, jour de signature) ou une prime de suivi
+// marquée ; null sinon. Pour le premier arrêté seulement (R-1102-2).
 async function moisAnterieurNonVide(tx: Prisma.TransactionClient, cle: string, premierJour: string, faitGenerateur: FaitGenerateur, jourCoupure: number | null, fuseau: string) {
-  const [{ jours }, suivi] = await Promise.all([
+  const [{ jours }, suivi, contrat] = await Promise.all([
     joursDesAffaires({ faitGenerateur, fuseau }),
     tx.primeMensuelleCommercial.findFirst({ where: { suiviAdministratif: true, periode: { lt: cle } }, orderBy: { periode: 'asc' }, select: { periode: true } }),
+    tx.contratRecurrent.findFirst({
+      where: { type: { in: [...TYPES_CONTRATS_COMMISSIONNES] }, statut: { not: 'ANNULE' }, commercialId: { not: null }, dateSignature: { lt: new Date(`${premierJour}T00:00:00.000Z`) } },
+      orderBy: { dateSignature: 'asc' }, select: { dateSignature: true },
+    }),
   ]);
   const anterieurs = jours.filter((j) => j.jour < premierJour).map((j) => moisDuJour(j.jour, jourCoupure));
   if (suivi) anterieurs.push(suivi.periode);
+  if (contrat?.dateSignature) anterieurs.push(moisDuJour(contrat.dateSignature.toISOString().slice(0, 10), jourCoupure));
   return anterieurs.length ? anterieurs.sort()[0] : null;
 }
 
@@ -133,6 +145,8 @@ export function enregistrerRoutesArretesCommissions(app: Express): void {
         const mois = await calculerMoisExact(cle, arretes, { reglages });
         // Montant dû négatif (réponse de Nelson du 28-12-2026 à Q-I-21, « Refuser l'arrêté du mois ») : seules les régularisations
         // négatives peuvent le rendre négatif ; le refus nomme chaque commercial et son excédent.
+        // Commissions sur contrats (I-4b-1) : leur arrêté vient avec I-4b-2 ; un mois qui en compte attend.
+        if (mois.commerciaux.some((c) => c.contrats.length)) throw new RefusArrete(REFUS_ARRETE_CONTRATS);
         const negatifs = mois.commerciaux.filter((c) => c.montantDu.isNegative());
         if (negatifs.length) throw new RefusArrete(refusMontantNegatif(negatifs.map((c) => ({ nom: c.compte.name, excedent: c.montantDu.negated().toNumber(), parti: !c.compte.actif }))));
         const compte = await tx.user.findUnique({ where: { id: auteur.id }, select: { name: true } });

@@ -30,6 +30,7 @@ const SELECT_VERSION = {
   id: true, planId: true, dateEffet: true, baremeStandard: true, baremeReduit: true, objectifCaMensuel: true, primeObjectifCa: true,
   objectifMargeMensuel: true, primeObjectifMarge: true, primeSuiviAdministratif: true, createdAt: true,
   recurrentAbonnementMode: true, recurrentAbonnementValeur: true, recurrentLocationMode: true, recurrentLocationValeur: true,
+  retractationAnnuleCommission: true,
 } as const;
 
 function dateColonne(jour: string): Date {
@@ -283,7 +284,8 @@ export function enregistrerRoutesPlansCommerciaux(app: Express): void {
           domaine: 'REGLAGES', type: 'REMUNERATION', action: 'SUPPRESSION', cibleId: plan.id, cibleLibelle: plan.nom,
           avant: { dateEffet: lisible.dateEffet, baremeStandard: lisible.baremeStandard, baremeReduit: lisible.baremeReduit, objectifCaMensuel: lisible.objectifCaMensuel, primeObjectifCa: lisible.primeObjectifCa, objectifMargeMensuel: lisible.objectifMargeMensuel, primeObjectifMarge: lisible.primeObjectifMarge, primeSuiviAdministratif: lisible.primeSuiviAdministratif,
             recurrentAbonnementMode: lisible.recurrentAbonnementMode, recurrentAbonnementValeur: lisible.recurrentAbonnementValeur,
-            recurrentLocationMode: lisible.recurrentLocationMode, recurrentLocationValeur: lisible.recurrentLocationValeur },
+            recurrentLocationMode: lisible.recurrentLocationMode, recurrentLocationValeur: lisible.recurrentLocationValeur,
+            retractationAnnuleCommission: lisible.retractationAnnuleCommission },
           detail: `Version à venir du plan commercial « ${plan.nom} » supprimée (elle devait prendre effet le ${lisible.dateEffet.split('-').reverse().join('-')}).`,
         });
       });

@@ -207,6 +207,9 @@ export async function lireReleveArrete(cle: string, options: { commercialId?: st
       totalComplements: nombre(r.totalComplements),
       regularisations: r.regularisations.map(regularisationLue),
       totalRegularisations: nombre(r.totalRegularisations),
+      // Commissions sur contrats (I-4b-1) : aucun mois qui en compte ne s'arrête avant l'arrêté des contrats (sous-lot I-4b-2,
+      // arreteRoutes.ts) ; un relevé figé n'en a donc aucune.
+      contrats: [] as unknown[], contratsSansMontant: [] as unknown[], totalContrats: 0,
       montantDu: nombre(r.montantDu),
     };
   });

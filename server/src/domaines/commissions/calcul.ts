@@ -1,6 +1,6 @@
 import { Prisma, type RegularisationCommission } from '@prisma/client';
 import { prisma } from '../../db';
-import { FUSEAU_HORAIRE_PAR_DEFAUT } from '../../commun/dates';
+import { FUSEAU_HORAIRE_PAR_DEFAUT, aujourdHuiEntreprise } from '../../commun/dates';
 import { getCompanySettings } from '../administration/metier';
 import { getParametres } from '../parametres/metier';
 import { enVigueur, jourDe } from '../plansCommerciaux/metier';
@@ -9,6 +9,8 @@ import { type AffaireDuMois, type AffaireTardive, type FaitGenerateur, affairesD
 import { type ArreteResume, MENTION_REPUTE_ARRETE, bornesMoisOuvert, moisDeLAffaire, moisDeTransition, moisOuvert, statutMois } from './arretes';
 import { type ComplementExact, complementsDuMois, origineDesTardives } from './complements';
 import { AIDE_REGULARISATION_NEGATIVE, regularisationLue, regularisationsOuvertes, totalRegularisations } from './regularisations';
+import { type ContratCompte, type ContratSansMontant, MOTIFS_LEVABLES, commissionDuContrat, contratsDuMois, estCompte, exclusParRetractation, reglageDuType } from './contrats';
+import { moisDuJour } from './moisCommission';
 
 // ---------------------------------------------------------------------------
 // Calcul des commissions d'un mois, en lecture (lot (i), sous-lot I-2a-2 ; cadrage d'I-2a sur #1080, versions 1 et 2). Réponses
@@ -40,6 +42,10 @@ import { AIDE_REGULARISATION_NEGATIVE, regularisationLue, regularisationsOuverte
 //   complements.ts).
 // - Montant par différence (R-1096-3, méthode de l'avis de l'expert-comptable sur #1096) : pour une affaire listée après la
 //   date de fin du contrat, avec une version applicable, total exact du mois recalculé avec l'affaire, moins le même sans elle.
+// - Contrats récurrents (I-4b-1, contrats.ts) : la commission de chaque contrat signé dans le mois, arrondie au centime, s'ajoute au
+//   montant dû, hors barème, hors objectifs et hors du total exact des affaires (règles 8 et 9 du cadrage d'I-4, version 2) ; les
+//   contrats sans signature sont listés au mois de commission du jour (premier mois ouvert s'il le dépasse). L'état à une date
+//   (etat.ts) ne les lit pas encore (sous-lot I-4b-3) ; un mois qui en compte ne s'arrête pas encore (arreteRoutes.ts, I-4b-2).
 // ---------------------------------------------------------------------------
 
 export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
@@ -49,6 +55,9 @@ export type Attribution = { planId: string | null; dateEffet: string };
 export type Version = {
   id: string; planId: string; dateEffet: string; baremeStandard: Prisma.JsonValue; baremeReduit: Prisma.JsonValue;
   objectifCaMensuel: Prisma.Decimal; primeObjectifCa: Prisma.Decimal; objectifMargeMensuel: Prisma.Decimal; primeObjectifMarge: Prisma.Decimal; primeSuiviAdministratif: Prisma.Decimal;
+  // Commissions sur contrats (I-4a, I-4b-1) : mode et valeur par type, case de la rétractation (C-5).
+  recurrentAbonnementMode: string; recurrentAbonnementValeur: Prisma.Decimal | null; recurrentLocationMode: string; recurrentLocationValeur: Prisma.Decimal | null;
+  retractationAnnuleCommission: boolean;
 };
 // Ce que le calcul lit d'une affaire : barème, base et CA ; le recalcul d'un complément y passe aussi des lignes figées.
 export type AffaireCalculee = Pick<AffaireDuMois, 'baremeReduit' | 'base' | 'chiffreAffaires'>;
@@ -143,7 +152,11 @@ export type CommercialExact = {
   // Régularisations du mois ouvert (I-2b-2a), annulées comprises.
   regularisations: RegularisationCommission[];
   totalRegularisations: Prisma.Decimal;
-  // Montant dû = montant calculé du mois au centime + compléments + régularisations non annulées.
+  // Contrats récurrents du mois (I-4b-1) : comptés, chacun au centime, et listés sans montant ; total des commissions comptées.
+  contrats: ContratCompte[];
+  contratsSansMontant: ContratSansMontant[];
+  totalContrats: Prisma.Decimal;
+  // Montant dû = montant calculé du mois au centime + commissions sur contrats + compléments + régularisations non annulées.
   montantDu: Prisma.Decimal;
 };
 
@@ -165,17 +178,27 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
 
   // Régularisations non figées : celles du mois ouvert seulement (cadrage d'I-2b, version 4, § 2.1).
   const regularisations = arretes.length && cle === moisOuvert(arretes) ? await regularisationsOuvertes(prisma, options.commercialId) : [];
-  const { affaires, tardives, affairesTardives } = await affairesDuMois({
-    cle, faitGenerateur, fuseau, parametres, commercialId: options.commercialId,
-    moisDe: (jour) => moisDeLAffaire(jour, faitGenerateur, jourCoupure, arretes),
-    origineTardive: arretes.length && cle === moisOuvert(arretes) ? origineDesTardives(arretes) : undefined,
-  });
+  // Mois de référence des contrats sans signature (T21) : le mois de commission du jour, ou le premier mois ouvert s'il le dépasse
+  // (même règle que « Mes commissions », calculRoutes.ts).
+  const aujourdhui = aujourdHuiEntreprise(fuseau);
+  const ouvert = moisOuvert(arretes);
+  const civil = moisDuJour(aujourdhui, jourCoupure);
+  const moisDeReference = ouvert && ouvert > civil ? ouvert : civil;
+  const [{ affaires, tardives, affairesTardives }, contratsLus] = await Promise.all([
+    affairesDuMois({
+      cle, faitGenerateur, fuseau, parametres, commercialId: options.commercialId,
+      moisDe: (jour) => moisDeLAffaire(jour, faitGenerateur, jourCoupure, arretes),
+      origineTardive: arretes.length && cle === moisOuvert(arretes) ? origineDesTardives(arretes) : undefined,
+    }),
+    contratsDuMois({ premierJour, dernierJour }, { commercialId: options.commercialId, avecNonSignes: cle === moisDeReference }),
+  ]);
   // Comptes calculés (M3) : tout commercial d'une affaire du mois ou titulaire d'une attribution, actif ou non.
   const attributionsBrutes = await prisma.attributionPlanCommercial.findMany({
     where: options.commercialId ? { commercialId: options.commercialId } : {}, select: { commercialId: true, planId: true, dateEffet: true },
   });
   const ids = [...new Set([
     ...affaires.map((a) => a.commercialId), ...tardives.map((a) => a.commercialId), ...attributionsBrutes.map((a) => a.commercialId), ...regularisations.map((r) => r.commercialId),
+    ...contratsLus.signes.map((c) => c.commercialId), ...contratsLus.nonSignes.map((c) => c.commercialId),
   ])];
   if (!ids.length) return { ...entete, faitGenerateur, commerciaux: [] as CommercialExact[] };
   const [comptes, versionsBrutes, suivis] = await Promise.all([
@@ -223,15 +246,36 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
     const total = totalRegularisations(siennes);
     const sesComplements = complements.get(compte.id) ?? [];
     const totalComplements = sesComplements.reduce((s, k) => s.plus(k.montant), new Prisma.Decimal(0));
+    // Contrats (I-4b-1) : version au jour de signature ; un contrat sans signature, listé au mois de référence si la version du jour
+    // en commissionne le type (motif levable, T21).
+    const contrats: ContratCompte[] = [];
+    const contratsSansMontant: ContratSansMontant[] = [];
+    for (const contrat of contratsLus.signes.filter((c) => c.commercialId === compte.id)) {
+      const sort = commissionDuContrat(contrat, versionDuJour(attributions, versionsParPlan, contrat.jourSignature!), finContrat);
+      if (sort && estCompte(sort)) contrats.push(sort);
+      else if (sort) contratsSansMontant.push(sort);
+    }
+    for (const contrat of contratsLus.nonSignes.filter((c) => c.commercialId === compte.id)) {
+      const version = versionDuJour(attributions, versionsParPlan, aujourdhui);
+      if (version && reglageDuType(version, contrat.type) && !exclusParRetractation(contrat, version)) contratsSansMontant.push({ contrat, version, motif: 'SIGNATURE_A_SAISIR' });
+    }
+    const totalContrats = contrats.reduce((s, c) => s.plus(c.commission), new Prisma.Decimal(0));
     return {
       compte, finContrat, exact, sansMontant, tardives: tardives.filter((t) => t.commercialId === compte.id),
-      complements: sesComplements, totalComplements, regularisations: siennes, totalRegularisations: total, montantDu: exact.montantDu.plus(totalComplements).plus(total),
+      complements: sesComplements, totalComplements, regularisations: siennes, totalRegularisations: total,
+      contrats, contratsSansMontant, totalContrats,
+      montantDu: exact.montantDu.plus(totalContrats).plus(totalComplements).plus(total),
     };
   });
   return { ...entete, faitGenerateur, commerciaux };
 }
 
 const versionLue = (v: Version, nomPlan: ReadonlyMap<string, string>) => ({ id: v.id, dateEffet: v.dateEffet, plan: { id: v.planId, nom: nomPlan.get(v.planId) ?? '' } });
+// Contrat d'une ligne du relevé (I-4b-1) : le commercial lit le client, le libellé, la signature et le détail de la base de ses
+// contrats, sans accès au registre des contrats (règle 15 du cadrage d'I-4, version 2).
+const contratLisible = (c: ContratCompte['contrat']) => ({
+  contratId: c.id, libelle: c.libelle, type: c.type, client: c.client, jourSignature: c.jourSignature, jourDebut: c.jourDebut,
+});
 
 // Lecture indicative d'un mois (route GET /api/commissions) ; un mois arrêté se lit par lireReleveArrete (releve.ts).
 export async function calculerCommissions(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string } = {}) {
@@ -248,7 +292,7 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
   if (!mois.faitGenerateur) return { ...entete, avertissements: [AVERTISSEMENT_SANS_FAIT_GENERATEUR], commerciaux: [] };
   const plans = await prisma.planCommercial.findMany({ select: { id: true, nom: true } });
   const nomPlan = new Map(plans.map((p) => [p.id, p.nom]));
-  const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives, complements, totalComplements, regularisations, totalRegularisations: totalRegul, montantDu }) => {
+  const commerciaux = mois.commerciaux.map(({ compte, finContrat, exact, sansMontant, tardives, complements, totalComplements, regularisations, totalRegularisations: totalRegul, contrats, contratsSansMontant, totalContrats, montantDu }) => {
     const ligneAffaire = (a: AffaireDuMois) => ({
       chantierId: a.chantierId, chantier: a.chantier, devis: a.devis, faitGenerateur: a.faitGenerateur, jourFaitGenerateur: a.jourFaitGenerateur,
       jourPlan: a.jourPlan, nature: a.nature, base: masquable(a.base), avoirsPartielsHt: nombre(a.avoirsPartielsHt), chiffreAffaires: nombre(a.chiffreAffaires),
@@ -292,6 +336,13 @@ export async function calculerCommissions(cle: string, arretes: readonly ArreteR
       totalComplements: nombre(totalComplements),
       regularisations: regularisations.map(regularisationLue),
       totalRegularisations: nombre(totalRegul),
+      contrats: contrats.map((c) => ({
+        ...contratLisible(c.contrat), version: versionLue(c.version, nomPlan), mode: c.mode, valeur: nombre(c.valeur), detail: c.detail, commission: nombre(c.commission),
+      })),
+      contratsSansMontant: contratsSansMontant.map((c) => ({
+        ...contratLisible(c.contrat), version: c.version ? versionLue(c.version, nomPlan) : null, motif: c.motif, levable: MOTIFS_LEVABLES.includes(c.motif),
+      })),
+      totalContrats: nombre(totalContrats),
       montantDu: nombre(montantDu),
     };
   });

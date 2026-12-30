@@ -57,6 +57,7 @@ export const REFUS_MODE_RECURRENT = 'Le mode des commissions sur contrat est « 
 export const REFUS_VALEUR_DEVELOPPE = 'En développé, le taux est un pourcentage de plus de 0 et d’au plus 100, à deux décimales au plus.';
 export const REFUS_VALEUR_PRISE_COMMANDE = 'À la prise de commande, le pourcentage du montant mensuel est un nombre de plus de 0, à deux décimales au plus (150 pour 1,5 mois).';
 export const REFUS_VALEUR_SANS_MODE = 'Sans commission sur contrat (« Aucune »), aucune valeur n’est attendue.';
+export const REFUS_CASE_RETRACTATION = 'La case « la rétractation du client annule la commission » attend vrai ou faux.';
 
 export class RefusPlanCommercial extends Error {
   constructor(readonly statut: number, message: string) { super(message); }
@@ -92,7 +93,16 @@ export function lireContenuVersion(corps: Record<string, unknown>) {
     primeSuiviAdministratif: montantPositif(corps.primeSuiviAdministratif, 'Prime de suivi administratif'),
     ...lireReglageRecurrent(corps.recurrentAbonnementMode, corps.recurrentAbonnementValeur, 'recurrentAbonnement'),
     ...lireReglageRecurrent(corps.recurrentLocationMode, corps.recurrentLocationValeur, 'recurrentLocation'),
+    retractationAnnuleCommission: lireCaseRetractation(corps.retractationAnnuleCommission),
   };
+}
+
+// Case de la rétractation (sous-lot I-4b-1 ; réponse de Nelson du 30-12-2026 à la carte C-5, « Selon une case du plan ») : un booléen ;
+// absente ou vide, décochée (versions créées avant I-4b-1, écrans qui ne l'envoient pas).
+function lireCaseRetractation(valeur: unknown): boolean {
+  if (valeur === undefined || valeur === null || valeur === '') return false;
+  if (typeof valeur !== 'boolean') throw new RefusPlanCommercial(400, REFUS_CASE_RETRACTATION);
+  return valeur;
 }
 
 // Mode et valeur d'un type de contrat. Mode absent ou vide : AUCUNE (versions créées avant I-4a, écrans qui ne l'envoient pas).
@@ -138,6 +148,7 @@ type VersionLue = {
   objectifCaMensuel: Prisma.Decimal; primeObjectifCa: Prisma.Decimal; objectifMargeMensuel: Prisma.Decimal; primeObjectifMarge: Prisma.Decimal;
   primeSuiviAdministratif: Prisma.Decimal; createdAt: Date;
   recurrentAbonnementMode: string; recurrentAbonnementValeur: Prisma.Decimal | null; recurrentLocationMode: string; recurrentLocationValeur: Prisma.Decimal | null;
+  retractationAnnuleCommission: boolean;
 };
 
 // Version rendue par l'API : date d'effet en AAAA-MM-JJ, montants en nombres, barèmes au format d'écriture (plafond null pour la
@@ -158,6 +169,7 @@ export function versionLisible(v: VersionLue) {
     recurrentAbonnementValeur: v.recurrentAbonnementValeur === null ? null : montant(v.recurrentAbonnementValeur),
     recurrentLocationMode: v.recurrentLocationMode as ModeRecurrent,
     recurrentLocationValeur: v.recurrentLocationValeur === null ? null : montant(v.recurrentLocationValeur),
+    retractationAnnuleCommission: v.retractationAnnuleCommission,
     createdAt: v.createdAt,
   };
 }

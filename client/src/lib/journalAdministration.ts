@@ -143,6 +143,7 @@ export const CHAMPS_JOURNAL: Record<string, string> = {
   recurrentAbonnementValeur: 'Commissions sur abonnements (pourcentage)',
   recurrentLocationMode: 'Commissions sur locations financées (mode)',
   recurrentLocationValeur: 'Commissions sur locations financées (pourcentage)',
+  retractationAnnuleCommission: 'La rétractation du client annule la commission',
   libelleBaremeReduit: 'Libellé du barème réduit',
   journalConservationJours: 'Conservation (jours)',
   conservationSansLienComptableAns: 'Conservation des entrées de journal sans lien comptable (années)',
