@@ -13,7 +13,8 @@ import { lireModeleCanonique, type LigneCanonique, type ModeleCanonique } from '
 // - BT-24 : urn:cen.eu:en16931:2017 (profil EN 16931 de Factur-X ; cadrage, § 1).
 // - BT-8 : code 5 de la syntaxe CII (UNTDID 2475 : date d'émission de la facture) quand la pièce porte l'option pour les
 //   débits (avis sur le cadrage, question 1).
-// - BT-81 : CODES_MOYEN_PAIEMENT, UNTDID 4461 (avis, questions 2 et 3, R-FE3-2). Sans moyen de paiement, aucun BG-16.
+// - BT-81 : CODES_MOYEN_PAIEMENT, UNTDID 4461 (avis, questions 2 et 3, R-FE3-2 ; code du virement : réponse de Nelson).
+//   Sans moyen de paiement, aucun BG-16.
 // - Identifiants de schéma (R-FE3-2) : BT-29 et BT-46 (SIRET) en 0009 (BR-FR-09) ; BT-30 et BT-47 (SIREN) en 0002 (BR-FR-10,
 //   BR-FR-11, BR-FR-32) ; BT-49 en 0225 (BR-FR-21, BR-FR-23 ; format contrôlé à la saisie de la fiche client) ; BT-34 en EM
 //   pour un courriel, sinon 0225 (BR-FR-13, liste EAS ; l'adresse de réception des statuts n'est pas contrôlée à la saisie).
@@ -30,9 +31,10 @@ import { lireModeleCanonique, type LigneCanonique, type ModeleCanonique } from '
 
 export const PROFIL_EN16931 = 'urn:cen.eu:en16931:2017';
 export const CODE_BT8_DEBITS = '5';
-// UNTDID 4461 : 30 virement (VIREMENT, recommandation de l'avis ; question à Nelson posée le 31-12-2026, 30 par défaut en
-// attendant), 20 chèque, 48 carte, 10 espèces, 49 prélèvement (et non 59 : la référence du mandat BT-89 et l'identifiant du
-// créancier BT-90 manquent). Avec 30, BT-84 est exigé (BR-61) : manque de donneesObligatoiresManquantes.
+// UNTDID 4461 : 30 virement (réponse de Nelson du 31-12-2026, 10:45:32 UTC, carte « Code 30, virement », recommandation de
+// l'avis de l'expert-comptable ; #1146), 20 chèque, 48 carte, 10 espèces, 49 prélèvement (et non 59 : la référence du mandat
+// BT-89 et l'identifiant du créancier BT-90 manquent). Avec 30, BT-84 est exigé (BR-61) : manque de
+// donneesObligatoiresManquantes.
 export const CODES_MOYEN_PAIEMENT: Readonly<Record<string, string>> = { VIREMENT: '30', CHEQUE: '20', CARTE: '48', ESPECES: '10', PRELEVEMENT: '49' };
 const CODES_VIREMENT = ['30', '58'];
 

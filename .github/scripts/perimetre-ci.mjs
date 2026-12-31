@@ -46,8 +46,9 @@ export const toucheLeWorkflow = (fichiers) => fichiers.some((chemin) => chemin.s
 // facturation change ») : le générateur du fichier structuré (server/src/domaines/factures/fichierCii.ts) et tout ce qu'il
 // importe, ce qui produit les copies figées d'une pièce (factures, échéances des contrats récurrents), le schéma et les
 // migrations, l'outil de validation, les tests qui écrivent les fichiers et leurs aides, les dépendances et la compilation du
-// serveur, et la CI elle-même. perimetre-ci.test.mjs vérifie que chaque import du générateur est couvert. Un préfixe
-// terminé par « / » couvre un dossier ; sinon, un fichier ou un début de nom.
+// serveur, et la CI elle-même ; plus les modules métier que l'émission lit (cas de TVA à 0 % et unités, interventions,
+// comptabilité). perimetre-ci.test.mjs vérifie que chaque import du générateur et des tests qui écrivent les fichiers est
+// couvert. Un préfixe terminé par « / » couvre un dossier ; sinon, un fichier ou un début de nom.
 export const CHEMINS_FACTURATION = [
   '.github/',
   'server/package.json', 'server/package-lock.json', 'server/tsconfig.json',
@@ -56,11 +57,14 @@ export const CHEMINS_FACTURATION = [
   'server/src/commun/',
   'server/src/domaines/administration/identiteFiscale.ts', 'server/src/domaines/administration/saisieSociete.ts',
   'server/src/domaines/clients/',
+  'server/src/domaines/comptabilite/metier.ts',
   'server/src/domaines/contratsRecurrents/',
   'server/src/domaines/documents/',
   'server/src/domaines/factures/',
+  'server/src/domaines/interventions/metier.ts',
   'server/src/domaines/reglements/metier.ts',
-  'server/tests/aides/', 'server/tests/fichier-cii',
+  'server/src/domaines/tvaZeroUnites/',
+  'server/tests/aides/', 'server/tests/fichier-cii', 'server/tests/matrice-droits/outils.mjs',
 ];
 export const toucheLaFacturation = (fichiers) => fichiers.some((chemin) => CHEMINS_FACTURATION.some((prefixe) => chemin.startsWith(prefixe)));
 
