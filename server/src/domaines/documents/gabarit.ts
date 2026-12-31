@@ -178,6 +178,21 @@ function textePolicesIncorporees(pdf: PDFKit.PDFDocument): Normaliseur {
   }).join('');
 }
 
+// Normaliseur du Factur-X hors de tout document (lot FE-3c-3) : le même que celui de ouvrirDocumentPdf({ pdfA }), pour que le
+// refus avant le numéro des signes que le Factur-X imprimerait « ? » (factures/signesFacturX.ts) ne puisse pas diverger de
+// l'impression. Les polices ne changent pas en cours de route : il est construit une fois.
+let normaliseurFacturXConstruit: Normaliseur | null = null;
+export function normaliseurFacturX(): Normaliseur {
+  if (!normaliseurFacturXConstruit) {
+    // Police par défaut incorporée, comme le PDF/A : sinon la Helvetica standard (AFM), chargée d'office sous ce nom, masquerait
+    // la police incorporée enregistrée sous le même nom.
+    const pdf = new PDFDocument({ autoFirstPage: false, font: cheminPolice('Helvetica') });
+    normaliseurFacturXConstruit = textePolicesIncorporees(pdf);
+    pdf.end();
+  }
+  return normaliseurFacturXConstruit;
+}
+
 // pdfA : PDF/A-3b du Factur-X (lot FE-3b), daté de l'instant d'émission pour que deux lectures de la pièce donnent le même
 // document ; polices incorporées sous les noms des polices standard (./polices.ts), profil sRGB et métadonnées XMP de PDFKit.
 export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: string; identite: IdentiteImprimee | null; pdfA?: { date: Date } | null }): DocumentPdf {

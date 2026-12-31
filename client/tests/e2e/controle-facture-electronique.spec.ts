@@ -28,10 +28,14 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 const CASE = 'Contrôler les données de la facture électronique avant le numéro';
 // Aide de la case : texte de FE-2d-3c (N8 du contrôle du cadrage : les avoirs, et les refus toujours actifs), complété par le lot
 // FE-3c-2 (précisions v2 de FE-3c, C3 : « la case fait aussi valider chaque pièce « B2B France » par le validateur officiel
-// installé avec Iris ; s'il ne répond pas, la pièce n'est pas émise » ; micro-arbitrage d'affichage, choix par défaut, à confirmer).
-const AIDE = 'Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Activé, la pièce est aussi soumise au validateur officiel de la facture électronique, qui doit la juger conforme avant le numéro ; s’il ne répond pas, elle reste en brouillon, à émettre de nouveau à son retour. Le signal du brouillon et « Prêt à facturer » ne l’interrogent pas. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.';
+// installé avec Iris ; s'il ne répond pas, la pièce n'est pas émise » ; micro-arbitrage d'affichage, choix par défaut, à confirmer),
+// puis par le lot FE-3c-3 (carte R-1149-1, « Refus à l'émission avec remplacement » : signes que le Factur-X n'imprime pas, avec le
+// remplacement proposé ; même choix d'affichage).
+const AIDE = 'Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Activé, une telle pièce portant un signe que le Factur-X n’imprime pas (⌀, ℃, ㎡, émoji) est aussi refusée, avec le remplacement proposé (Ø, °C, m²) ; un avoir, seulement pour un signe absent de sa facture. La pièce est ensuite soumise au validateur officiel de la facture électronique, qui doit la juger conforme avant le numéro ; s’il ne répond pas, elle reste en brouillon, à émettre de nouveau à son retour. Le signal du brouillon et « Prêt à facturer » ne l’interrogent pas. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.';
 const REFUS_BT49_BT130 = 'Contrôle de la facture électronique : émission refusée, données manquantes : adresse électronique de facturation du client (BT-49) ; code d’unité de la ligne 1 (BT-130). À compléter : fiche du client ; unités des lignes du brouillon et leur correspondance (« TVA à 0 % et unités », administration).';
 const DEBUT_REFUS = 'Contrôle de la facture électronique';
+// Lot FE-3c-3 : refus d'une ligne portant ⌀ (texte du serveur, server/src/domaines/factures/signesFacturX.ts, refusSignes).
+const REFUS_SIGNE_DIAMETRE = 'Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ce signe : « ⌀ » (ligne 1), à remplacer par « Ø ». Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.';
 
 type Client = { id: string; raisonSociale: string; siren: string };
 type Piece = { id: string; statut: string; numero: string | null; lignes: { id: string }[] };
@@ -71,12 +75,13 @@ function outilsApi(request: APIRequestContext, token: string): Api {
 const suffixeUnique = () => `${Date.now()}-${randomInt(1_000_000)}`;
 const sirenAuHasard = () => String(randomInt(100_000_000, 1_000_000_000));
 
-// Client « B2B France » sans adresse électronique de facturation (BT-49), avec son site de facturation en France ; SIREN tiré
-// au hasard (un tirage déjà pris est retenté).
-async function clientB2bFrance(a: Api, libelle: string): Promise<Client> {
+// Client « B2B France » sans adresse électronique de facturation (BT-49), sauf `bt49` (lot FE-3c-3 : client complet), avec son
+// site de facturation en France ; SIREN tiré au hasard (un tirage déjà pris est retenté).
+async function clientB2bFrance(a: Api, libelle: string, { bt49 = false } = {}): Promise<Client> {
   let cree: Client | null = null;
   for (let essai = 1; !cree; essai += 1) {
-    const { status, body } = await a.creer<Client>('/clients', { raisonSociale: `E2E FE-2d-3b ${libelle}`, typeClient: 'B2B_FRANCE', siren: sirenAuHasard() });
+    const siren = sirenAuHasard();
+    const { status, body } = await a.creer<Client>('/clients', { raisonSociale: `E2E FE-2d-3b ${libelle}`, typeClient: 'B2B_FRANCE', siren, ...(bt49 ? { adresseFacturationElectronique: siren } : {}) });
     if (status === 201) cree = body;
     else expect(status === 409 && essai < 5, `création du client : ${status} ${JSON.stringify(body)}`).toBeTruthy();
   }
@@ -240,6 +245,74 @@ test.describe('Contrôle de la facture électronique avant le numéro (lot FE-2d
         expect([emisePiece.statut, emisePiece.numero]).toEqual(['EMISE', numero]);
         expect(await actionsDuJournal(a, brouillon.id)).toContain('EMISSION');
         await expect((await ligneDe(page, pro.raisonSociale)).locator('td').nth(6)).toHaveText(/^Émise/);
+        expect(erreursPage, 'aucune erreur de la page').toEqual([]);
+      });
+    } finally {
+      await a.envoyer('delete', `/correspondances-unites/${correspondance.id}`, undefined, 204);
+    }
+  });
+
+  // Lot FE-3c-3 (#1146, précisions du cadrage de FE-3c-3, c. 8265591217, critère 1 ; réponse de Nelson du 31-12-2026 à la carte
+  // R-1149-1, « Refus à l'émission avec remplacement »). Réglage activé, un brouillon « B2B France » complet (BT-49, unité) dont la
+  // ligne porte « Tube ⌀ 22 » : « Émettre » affiche en tête de page le refus du serveur, mot pour mot (le signe, son lieu et « Ø »
+  // proposé) ; la ligne reste « Brouillon », sans numéro, et aucune émission n'est journalisée. Le brouillon ressaisi en « Ø » (la
+  // désignation d'une ligne ne se modifie pas sur un brouillon) s'émet depuis le même écran. Les règles (lieux, plafonds, émojis,
+  // équivalents admis, avoirs, ordre avec le validateur) sont prouvées par l'API (server/tests/signes-facturx-fe3c3.test.mjs).
+  // Lectures écartées : refus absent ou recomposé par l'écran ; brouillon numéroté malgré le refus ; Ø refusé à son tour.
+  test('réglage activé, l’émission d’un brouillon « B2B France » dont la ligne porte « ⌀ » affiche le refus qui propose « Ø » et le brouillon reste brouillon ; ressaisi en « Ø », il s’émet', async ({ connexion, request, session }) => {
+    test.slow();
+    await horsDuPassageDeMinuit();
+    const a = outilsApi(request, session.token);
+    const suffixe = suffixeUnique();
+    const unite = `E2E heure FE-3c-3 ${suffixe}`.slice(0, 40);
+    const correspondance = await a.envoyer<{ id: string }>('post', '/correspondances-unites', { unite, uniteCode: 'HUR' }, 201);
+    try {
+      await avecSocieteComplete(a, async () => {
+        await a.envoyer('put', '/company', { controleFactureElectronique: true });
+        const pro = await clientB2bFrance(a, `B2B France signes ${suffixe}`, { bt49: true });
+        const brouillon = (designation: string, prixUnitaireHt: number) => a.envoyer<Piece>('post', '/factures', {
+          clientId: pro.id, origine: 'HORS_AFFAIRE', motifHorsAffaire: `FE-3c-3 signes ${suffixe}`, dateEmission: dateDuJour(), dateEcheance: dateDuJour(),
+          lignes: [{ designation, nature: 'PRESTATION', quantite: 1, prixUnitaireHt, tauxTva: 20, unite }],
+        }, 201);
+        const fautif = await brouillon('Tube ⌀ 22', 100);
+        const page = await connexion('SA');
+        const erreursPage: string[] = [];
+        page.on('pageerror', (erreur) => erreursPage.push(erreur.message));
+
+        // 1. « Émettre » sur le brouillon à ⌀ : refus du serveur affiché, brouillon resté brouillon.
+        await ouvrirFactures(page);
+        const ligne = (await ligneDe(page, pro.raisonSociale)).filter({ hasText: /120,00\s€/ });
+        await expect(ligne).toHaveCount(1);
+        await expect(ligne).toContainText('Brouillon');
+        await expect(ligne).toContainText(dateDuJour());
+        const refus = reponseEmission(page, fautif.id);
+        await ligne.getByRole('button', { name: 'Émettre', exact: true }).click();
+        expect((await refus).status()).toBe(409);
+        await expect(page.getByRole('alert').filter({ hasText: DEBUT_REFUS })).toHaveText(REFUS_SIGNE_DIAMETRE);
+        await expect(page.getByText(/émise et figée/)).toHaveCount(0);
+        const apresRefus = (await ligneDe(page, pro.raisonSociale)).filter({ hasText: /120,00\s€/ });
+        await expect(apresRefus).toHaveCount(1);
+        await expect(apresRefus.locator('td').first()).not.toContainText(/F\d{4}-\d{4}/);
+        await expect(apresRefus.locator('td').nth(6)).toHaveText(/^Brouillon/);
+        await expect(apresRefus.getByRole('button', { name: 'Émettre', exact: true })).toBeEnabled();
+        expect(await pieceLue(a, fautif.id).then((p) => [p.statut, p.numero])).toEqual(['BROUILLON', null]);
+        expect(await actionsDuJournal(a, fautif.id)).not.toContain('EMISSION');
+
+        // 2. Le brouillon ressaisi en « Ø » (8,00 € HT, 9,60 € TTC) s'émet depuis le même écran, avec un numéro.
+        const corrige = await brouillon('Tube Ø 22', 8);
+        await ouvrirFactures(page);
+        const ligneCorrigee = (await ligneDe(page, pro.raisonSociale)).filter({ hasText: /9,60\s€/ });
+        await expect(ligneCorrigee).toHaveCount(1);
+        const emission = reponseEmission(page, corrige.id);
+        await ligneCorrigee.getByRole('button', { name: 'Émettre', exact: true }).click();
+        const emise = await emission;
+        expect(emise.status()).toBe(200);
+        const { numero } = await emise.json() as { numero: string };
+        expect(numero).toMatch(/^F\d{4}-\d{4}$/);
+        await expect(page.getByText(`Facture ${numero} émise et figée.`, { exact: true })).toBeVisible();
+        await expect(page.getByRole('alert').filter({ hasText: DEBUT_REFUS })).toHaveCount(0);
+        expect(await pieceLue(a, corrige.id).then((p) => [p.statut, p.numero])).toEqual(['EMISE', numero]);
+        expect(await pieceLue(a, fautif.id).then((p) => [p.statut, p.numero])).toEqual(['BROUILLON', null]);
         expect(erreursPage, 'aucune erreur de la page').toEqual([]);
       });
     } finally {
