@@ -48,7 +48,7 @@ const MODULE = '../dist/src/domaines/factures/signesFacturX.js';
 // Textes attendus, écrits en clair (cadrage de FE-3c-3 : signe, lieu, remplacement ; texte du code, apostrophe typographique)
 // ---------------------------------------------------------------------------------------------------------------------------
 const DEBUT = 'Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas';
-const FIN = 'Corrigez le texte, puis émettez de nouveau.';
+const FIN = 'Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.';
 const TEXTES = {
   // Un seul signe (« ce signe »), une entrée.
   un: (entree) => `${DEBUT} ce signe : ${entree}. ${FIN}`,
@@ -108,9 +108,9 @@ describe(TITRE_PUR, () => {
     };
     assert.deepEqual([...s.signesNonImprimes(modele)], [
       ['⌀', ['pièce', 'société', 'client', 'lieu de livraison', 'paiement', 'ventilation de la TVA', 'ligne 2']],
-      ['㎡', ['référence d’achat']],
+      ['㎡', ['référence du bon de commande']],
       ['℃', ['catégorie d’opération']],
-      ['㎥', ['mentions']],
+      ['㎥', ['conditions d’escompte']],
       ['🔧', ['facture d’origine']],
     ]);
   });
@@ -419,13 +419,13 @@ if (!process.env.TEST_DATABASE_URL) {
     // Société : raison sociale de l'émetteur, copiée à l'émission (« société ») ; référence d'achat du brouillon (« référence
     // d’achat »), corrigée par PATCH /brouillon : même brouillon émis. Lectures écartées : identité de la société ou référence
     // d'achat non contrôlées (émises avec « ? » imprimé) ; remplacement de ℃ ou de ㎡ autre que celui de l'avis.
-    test('lieux : « société » (raison sociale de l’émetteur, ℃ → °C) et « référence d’achat » (㎡ → m², corrigée sur le brouillon : même brouillon émis)', async () => {
+    test('lieux : « société » (raison sociale de l’émetteur, ℃ → °C) et « référence du bon de commande » (㎡ → m², corrigée sur le brouillon : même brouillon émis)', async () => {
       const p = await brouillon(client, [L()]);
       await regler({ raisonSociale: 'TEST Émetteur ℃ FE-3c-3' });
       await emissionRefusee(p.id, TEXTES.un(entree('℃', 'société', VERS('°C'))), '℃ dans la raison sociale de la société');
       await regler({ raisonSociale: RAISON_SOCIALE_BANC });
       await b.ok(b.modifierBrouillon(p.id, { referenceAchat: `BC ㎡ ${b.suffixe()}` }));
-      await emissionRefusee(p.id, TEXTES.un(entree('㎡', 'référence d’achat', VERS('m²'))), '㎡ dans la référence d’achat');
+      await emissionRefusee(p.id, TEXTES.un(entree('㎡', 'référence du bon de commande', VERS('m²'))), '㎡ dans la référence du bon de commande');
       await b.ok(b.modifierBrouillon(p.id, { referenceAchat: `BC m² ${b.suffixe()}` }));
       await emissionAdmise(p.id, 'référence d’achat corrigée : même brouillon émis');
       await sansTrou();
@@ -433,11 +433,11 @@ if (!process.env.TEST_DATABASE_URL) {
 
     // Mentions : un texte des mentions légales publiées (escompte), copié en note du fichier (BG-1) : « mentions », ㎥ → m³.
     // Lecture écartée : notes du fichier non contrôlées. Les mentions du banc sont republiées ensuite, même en cas d'échec.
-    test('lieux : « mentions » (texte d’escompte des mentions publiées, ㎥ → m³) ; mentions republiées : émise', async () => {
+    test('lieux : « conditions d’escompte » (texte d’escompte des mentions publiées, ㎥ → m³) ; mentions republiées : émise', async () => {
       const p = await brouillon(client, [L()]);
       try {
         await b.publierMentions({ escompte: 'TEST Escompte de 2 % par ㎥ réglé comptant.', nom: 'mentions FE-3c-3' });
-        await emissionRefusee(p.id, TEXTES.un(entree('㎥', 'mentions', VERS('m³'))), '㎥ dans les mentions');
+        await emissionRefusee(p.id, TEXTES.un(entree('㎥', 'conditions d’escompte', VERS('m³'))), '㎥ dans les mentions');
       } finally {
         await b.republier(b.mentions);
       }
