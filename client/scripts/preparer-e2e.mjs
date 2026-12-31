@@ -41,6 +41,7 @@ const portOccupe = (port) => new Promise((resolve) => {
 
 const ports = [
   ['API', Number(process.env.E2E_API_PORT || '3001')],
+  ['validateur factice de la facture électronique', Number(process.env.E2E_API_PORT || '3001') + 1000],
   ['frontend', Number(new URL(process.env.E2E_BASE_URL || 'http://127.0.0.1:5199').port)],
 ];
 for (const [role, port] of ports) {

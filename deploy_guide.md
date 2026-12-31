@@ -98,7 +98,23 @@ docker compose up -d --build
 ```
 *Note : Le réseau externe `nginx-proxy` doit déjà exister sur votre VPS, car il est géré par votre NPM.*
 
-*Note : Depuis le lot FE-3c-1, `docker compose up -d --build` construit aussi le service de validation de la facture électronique (`iris_efacture_validateur`, `server/scripts/efacture/Dockerfile.validateur`). Sa construction tire deux images de base figées par leur empreinte (`node:20-slim` et `eclipse-temurin`, depuis Docker Hub), installe `curl` dans la première (`deb.debian.org`), puis télécharge les référentiels officiels (XSD Factur-X, schematrons EN 16931, Factur-X et BR-FR, Saxon-HE et xmlresolver) depuis `repo1.maven.org` et `raw.githubusercontent.com`, et s'arrête si l'un d'eux n'a pas l'empreinte attendue. Ces accès sortants ne servent qu'à la construction. À l'exécution, il n'a aucun port publié ni accès extérieur (réseau interne `efacture-net`, créé par Compose) ; le backend ne l'appelle pas encore (lot FE-3c-2).*
+*Note : Depuis le lot FE-3c-1, `docker compose up -d --build` construit aussi le service de validation de la facture électronique (`iris_efacture_validateur`, `server/scripts/efacture/Dockerfile.validateur`). Sa construction tire deux images de base figées par leur empreinte (`node:20-slim` et `eclipse-temurin`, depuis Docker Hub), installe `curl` dans la première (`deb.debian.org`), puis télécharge les référentiels officiels (XSD Factur-X, schematrons EN 16931, Factur-X et BR-FR, Saxon-HE et xmlresolver) depuis `repo1.maven.org` et `raw.githubusercontent.com`, et s'arrête si l'un d'eux n'a pas l'empreinte attendue. Ces accès sortants ne servent qu'à la construction. À l'exécution, il n'a aucun port publié ni accès extérieur (réseau interne `efacture-net`, créé par Compose) ; le backend, seul autre service de ce réseau, l'appelle à l'émission d'une facture ou d'un avoir du circuit « B2B France » quand le contrôle de la facture électronique est activé (lot FE-3c-2 ; `EFACTURE_VALIDATEUR_URL` imposée par `docker-compose.yml`).*
+
+*Panne du validateur (lot FE-3c-2 ; réponse de Nelson du 31-12-2026, « Suspendre l'émission B2B ») : contrôle activé, une facture ou un avoir du circuit « B2B France » est refusé à l'émission (« le validateur officiel ne répond pas »), sans être émis et sans prendre de numéro ; les autres pièces et le reste d'Iris fonctionnent. Un validateur lent, et non arrêté, retarde aussi les autres émissions, qui attendent le verrou de la numérotation : au-delà du délai, elles sont refusées (« réessayez »), sans numéro. Il n'y a pas d'interrupteur de secours : ne pas décocher le contrôle pour passer outre. Diagnostic et reprise :*
+```bash
+docker compose ps efacture-validateur
+docker compose logs --tail 50 efacture-validateur
+docker compose restart efacture-validateur
+# Réponse du service vue du backend (référentiels attendus : XSD-Factur-X-1.09.2,EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04)
+docker compose exec backend node -e "fetch('http://efacture-validateur:8080/sante').then(r=>r.text()).then(console.log,console.error)"
+```
+*Après une mise à jour d'Iris qui change un référentiel, reconstruire l'image (`docker compose up -d --build`) : une image ancienne annonce d'autres référentiels et le backend la tient pour muette.*
+
+*Pendant la panne et au retour du service (réserve R-1155-1 de l'avis de l'expert-comptable du 31-12-2026, à lever par un nouvel avis) :*
+- *la suspension ne suspend pas l'obligation d'émettre la facture dans le délai légal (dès la réalisation de l'opération ; pour une facture périodique, au plus tard à la fin de la période) : une panne se traite sans attendre, avec une vigilance particulière avant une fin de mois ou d'année ;*
+- *qui prévenir, et au bout de combien de temps, n'est pas encore fixé : question ouverte à Nelson ;*
+- *au retour du service, émettre les pièces restées en brouillon, et lancer à la main la facturation automatique des contrats récurrents (écran Contrats récurrents, « Lancer la facturation maintenant », un jour ouvré) : sinon, les périodes refusées attendent le passage automatique du prochain jour ouvré ;*
+- *un brouillon daté avant une facture émise entre-temps ne peut plus être numéroté (chronologie de la numérotation) : au retour du service, émettre les brouillons en attente dans l'ordre de leurs dates, avant toute nouvelle facture. Un brouillon bloqué d'une facture d'échéance ou d'engagement restant se redate ; une facture libre se recrée à la date du jour. Une facture au temps passé, unique par intervention, ne peut être ni redatée, ni abandonnée, ni recréée : elle reste bloquée (limite connue).*
 
 *Note : Le réseau externe `backup-net` doit également exister avant le premier démarrage — il permet à pgBackWeb (autre stack Docker sur le même VPS) d'atteindre le service `db` pour les sauvegardes. Créez-le une seule fois avec :*
 ```bash

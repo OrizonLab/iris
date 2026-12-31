@@ -65,8 +65,10 @@ function optionsRegles(racine) {
 export function optionsValidateur(racine, fichiers, temoins) {
   return [...optionsRegles(racine), '--fichiers', fichiers, ...[temoins].flat().flatMap((temoin) => ['--temoin-invalide', temoin])];
 }
-// Service de validation (lot FE-3c-1) : mêmes règles, référentiels nommés dans les réponses (/sante, /valider).
-export const REFERENTIELS_SERVICE = Object.keys(BLOQUANTS).join(','); // sans espace : un argument par ligne dans service.args
+// Service de validation (lot FE-3c-1) : mêmes règles, référentiels nommés dans les réponses (/sante, /valider), schéma XSD
+// compris (lot FE-3c-2, P-1152-3). Le serveur d'Iris exige cette même liste (REFERENTIELS_VALIDATEUR de
+// src/domaines/factures/validateurOfficiel.ts) : une image non reconstruite après un changement de référentiel est muette.
+export const REFERENTIELS_SERVICE = ['XSD-Factur-X-1.09.2', ...Object.keys(BLOQUANTS)].join(','); // sans espace : un argument par ligne dans service.args
 export const PORT_SERVICE = 8080;
 export const RACINE_IMAGE = '/referentiels';
 export function argumentsService(racine, port = PORT_SERVICE, source = join(ICI, 'ValiderFactures.java')) {

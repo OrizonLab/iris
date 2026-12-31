@@ -19,6 +19,9 @@ const celluleStatut = (ligne: Locator) => ligne.locator('td').nth(6);
 const DEBUT_SIGNAL_FE = 'Données manquantes pour la facture électronique : ';
 const SIGNAL_FE_SANS_ADRESSE_CLIENT = /^Données manquantes pour la facture électronique : .*adresse électronique de facturation du client \(BT-49\)/;
 const celluleOrigine = (ligne: Locator) => ligne.locator('td').nth(3);
+// Refus 503 du serveur quand le validateur officiel de la facture électronique ne répond pas (lot FE-3c-2,
+// server/src/domaines/factures/validateurOfficiel.ts), apostrophe typographique.
+const VALIDATEUR_MUET = 'Contrôle de la facture électronique : le validateur officiel ne répond pas ; la pièce n’est pas émise et aucun numéro n’est pris.';
 const enExpression = (texte: string) => texte.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Texte de la cellule « Origine » sans le signal FE-2d-3a (retiré d'une copie de la cellule), espaces réduits comme toHaveText.
 const origineSansSignalFe = (ligne: Locator) => celluleOrigine(ligne).evaluate((cellule, debut) => {
@@ -659,12 +662,20 @@ test.describe('Facturation — parcours utilisateur', () => {
     { cas: 'une réponse perdue', client: 'avoir-reponse-perdue', relectureEchouee: true, cause: /impossible de joindre le serveur/, perdre: (route: Route) => route.abort('connectionreset') },
     { cas: 'une erreur de passerelle sans message', client: 'avoir-reponse-passerelle', relectureEchouee: true, cause: /réponse inattendue du serveur \(502\)/, perdre: (route: Route) => route.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }) },
     { cas: 'une erreur serveur avec message', client: 'avoir-reponse-erreur-serveur', relectureEchouee: false, cause: /réponse inattendue du serveur \(500\)/, perdre: (route: Route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Création de l’avoir impossible.' }) }) },
+    // Lot FE-3c-2 (correction d'audit de #1155, Factures.tsx) : un 503 d'Iris porteur de son message (validateur officiel muet,
+    // ou délai de l'émission dépassé) s'affiche tel quel, sans « réponse inattendue » ; la demande reste renvoyable avec sa clé.
+    // La réponse est remplacée après l'émission par le serveur : le renvoi de même clé prouve qu'aucun second avoir n'est émis,
+    // même si le 503 arrivait d'une demande qui avait abouti. Lectures écartées : 503 traité comme une issue inconnue
+    // (« réponse inattendue du serveur (503) ») ; 503 traité comme un refus 4xx (demande close, clé renouvelée : second avoir).
+    { cas: 'une erreur 503 avec le message d’Iris', client: 'avoir-reponse-503-iris', relectureEchouee: false, messageIris: VALIDATEUR_MUET, perdre: (route: Route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: VALIDATEUR_MUET }) }) },
   ];
   // Lot X (#247 ; cadrage v2 du 23-11-2026, § 3, « Tests à adapter ») : la demande en suspens garde sa clé et ses lignes, qui ne
   // se modifient plus ; le nouvel envoi par le formulaire porte la même clé et les mêmes lignes, et le serveur rend l'avoir déjà
   // émis (200), que l'écran nomme (note N5 de l'audit de #242). Avant le lot, ce nouvel envoi émettait un second avoir ([12, 12] :
   // lecture écartée).
-  for (const { cas, client: nomClient, cause, perdre } of reponsesSansIssue) test(`${cas} à la création d’un avoir partiel relit la liste, libère le formulaire, et le nouvel envoi nomme l’avoir déjà émis sans en émettre un second`, async ({ allerSurPageAdmin, creerClient, apiAdmin }) => {
+  for (const { cas, client: nomClient, cause, messageIris, perdre } of reponsesSansIssue) test(messageIris
+    ? `${cas} à la création d’un avoir partiel s’affiche tel quel, garde la demande renvoyable, et le nouvel envoi nomme l’avoir déjà émis sans en émettre un second`
+    : `${cas} à la création d’un avoir partiel relit la liste, libère le formulaire, et le nouvel envoi nomme l’avoir déjà émis sans en émettre un second`, async ({ allerSurPageAdmin, creerClient, apiAdmin }) => {
     const client = await creerClient(nomClient);
     const page = await allerSurPageAdmin('/factures');
     const facture = await emettreFactureSource(page, client, [['1', '100', '20']]);
@@ -686,14 +697,21 @@ test.describe('Facturation — parcours utilisateur', () => {
     });
     const bouton = page.getByRole('button', { name: /Créer l’avoir partiel/ });
     await bouton.click();
-    const message = page.getByText(/La création de l’avoir n’a pas pu être confirmée/);
-    await expect(message).toBeVisible();
-    await expect(message).toContainText(cause);
-    await expect(message).toContainText('Renvoyez la demande : l’avoir ne sera pas émis deux fois.');
+    if (messageIris) {
+      await expect(page.getByText(messageIris, { exact: true })).toBeVisible();
+      await expect(page.getByText(/réponse inattendue du serveur/)).toHaveCount(0);
+      await expect(page.getByText(/La création de l’avoir n’a pas pu être confirmée/)).toHaveCount(0);
+    } else {
+      const message = page.getByText(/La création de l’avoir n’a pas pu être confirmée/);
+      await expect(message).toBeVisible();
+      await expect(message).toContainText(cause!);
+      await expect(message).toContainText('Renvoyez la demande : l’avoir ne sera pas émis deux fois.');
+    }
     const enSuspens = page.getByRole('status').filter({ hasText: 'en attente de confirmation' });
     await expect(enSuspens).toContainText(`Demande d’avoir sur la facture ${numeroFacture} en attente de confirmation.`);
     await expect(enSuspens.getByRole('button', { name: 'Renvoyer la demande' })).toBeEnabled();
-    await expect(facture).toContainText(/Annulation totale impossible : 1 avoir\(s\) partiel\(s\)/);
+    // Issue inconnue : la liste relue montre l'avoir peut-être émis (#247). Le 503 d'Iris dit l'avoir non émis : pas de relecture.
+    if (!messageIris) await expect(facture).toContainText(/Annulation totale impossible : 1 avoir\(s\) partiel\(s\)/);
     await expect(page.getByRole('heading', { name: /Nouvel avoir partiel/ })).toBeVisible();
     await expect(bouton).toBeEnabled();
     // Lignes non modifiables tant que la demande est en suspens (cadrage v2, § 3) : ni saisie, ni ligne ajoutée ou retirée.

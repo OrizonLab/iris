@@ -100,6 +100,22 @@ Conditions de fonctionnement :
 
 L'envoi par Microsoft 365 n'est proposé (`proposition.microsoft365` des routes `GET …/envois`) que si trois conditions sont réunies : le mode d'envoi des documents vaut Microsoft 365 (paramètre `modeEnvoi`, Microsoft 365 par défaut, réglé par le super administrateur seul avec les modules, à l'écran (Administration > Modules, « Microsoft 365 » ou « Messagerie seule », avec un avertissement si la connexion Microsoft n'est pas configurée) depuis le lot 6b-2, ou par `PUT /api/modules`), `AZURE_TENANT_ID` et `AZURE_CLIENT_ID` sont renseignées, et `MICROSOFT_GRAPH_URL` est absente ou admise.
 
+### Contrôle de la facture électronique
+
+| Variable | Requise | Défaut réel | Usage |
+|---|---:|---|---|
+| `EFACTURE_VALIDATEUR_URL` | hors Docker, pour émettre une pièce du circuit avec le contrôle activé ; imposée par `docker-compose.yml` | aucun | adresse de `POST /valider` du service `efacture-validateur`, qui juge le fichier CII avant l'émission (lot FE-3c-2) |
+| `EFACTURE_VALIDATEUR_DELAI_MS` | non | `5000` | délai d'attente de chaque appel au validateur, entier de 500 à 10 000 ms |
+
+Quand le contrôle de la facture électronique est activé (Administration > Société, réglage `controleFactureElectronique`), une facture ou un avoir du circuit « B2B France » n'est émis qu'après un verdict valide du validateur officiel, dans la transaction de l'émission (réponse de Nelson du 31-12-2026 à N-15, « Service dédié, refus si absent »). Sous Docker Compose, `docker-compose.yml` impose `EFACTURE_VALIDATEUR_URL=http://efacture-validateur:8080/valider` et place le backend sur le réseau interne `efacture-net` du service ; une valeur écrite dans `server/.env` est ignorée. Hors Docker, on la renseigne vers un service lancé à la main (`node scripts/efacture/valider-factures.mjs --construire-service`, puis l'image, ou le mode `--service <port>` de `ValiderFactures.java`).
+
+- **Absente**, contrôle activé : chaque pièce du circuit est refusée en 503 (« le validateur officiel ne répond pas »), sans être émise et sans prendre de numéro ; contrôle désactivé, elle n'est pas lue.
+- **Service muet** (refus de connexion, délai dépassé, réponse autre que 200 ou 413, corps illisible, référentiels annoncés différents de ceux de cette version d'Iris) : même refus 503. Une image non reconstruite après un changement de référentiel est donc tenue pour muette.
+- **Hors Docker**, préférer `https://` ou une adresse de la boucle locale : le fichier envoyé porte l'identité de la société (SIREN, IBAN et BIC) et les montants, en clair sur `http://`.
+- **Mal formée** (ni `http://` ni `https://`, ou porteuse d'identifiants) ou **délai hors bornes ou illisible** : le serveur refuse de démarrer, sans recopier la valeur dans le message.
+- Les deux variables sont lues à chaque appel. La transaction de l'émission attend au plus deux appels et une marge (2 × délai + 10 s) ; au-delà, l'émission est refusée en 503 (« réessayez »), sans numéro. L'appel se fait sous le verrou de la numérotation : un validateur lent, et non arrêté, retarde aussi les émissions hors circuit qui attendent ce verrou, et peut les faire refuser de même.
+- Pendant une panne du validateur, l'émission des pièces du circuit reste suspendue : aucun interrupteur de secours (réponse de Nelson du 31-12-2026, « Suspendre l'émission B2B »). Procédure : [guide de déploiement](../deploy_guide.md) et [déploiement de la facturation électronique](FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md), § 4.4.
+
 ### Frontend et développement
 
 | Variable | Requise | Défaut réel | Usage |
@@ -116,7 +132,7 @@ Les variables préfixées `VITE_` sont intégrées dans le JavaScript du navigat
 | `TEST_DATABASE_URL` | seulement tests API locaux | PostgreSQL jetable pour les tests HTTP/backend, sur `localhost` ou `127.0.0.1` ; les tests de migration et les fichiers de tests propres à un lot y créent leurs propres bases (droit CREATEDB) ; les matrices des écritures réelles du lot D1a-5 (`matrice-droits-ecritures-*.test.mjs`, `matrice-droits-journaux.test.mjs`, `matrice-droits-factures.test.mjs`, `matrice-droits-montants.test.mjs` et `matrice-droits-cles-montants.test.mjs`) remettent en plus leur base à l'état de référence sous `session_replication_role` : rôle super-utilisateur, ou qui a reçu `GRANT SET ON PARAMETER session_replication_role` (PostgreSQL 15 et plus) ; sinon ces fichiers échouent avec un message clair, sans `SKIP` ; les fichiers à base propre copient leur base d'un modèle migré une fois (mesure 3, paragraphe « Base modèle des tests serveur », ci-dessous) : le nom de la base de `TEST_DATABASE_URL` s'écrit alors en `[a-z0-9_]` et tient en 21 octets au plus, sinon ces fichiers échouent avec un message clair, sans `SKIP` |
 | `E2E_DATABASE_URL` | seulement E2E locaux | PostgreSQL jetable Playwright |
 | `E2E_BASE_URL` | non | URL frontend E2E, défaut `http://127.0.0.1:5199` |
-| `E2E_API_PORT` | non | port API E2E, défaut `3001` |
+| `E2E_API_PORT` | non | port API E2E, défaut `3001` ; le validateur factice de la facture électronique des parcours (lot FE-3c-2) écoute sur ce port + 1000 (défaut `4001`) |
 | `TZ` | non | fuseau du processus des tests unitaires du client : `npm run test:unit` l'impose à `Pacific/Gambier`, et `client/tests/echeancePaiement.test.ts` le change le temps d'un test (calculs de date sous d'autres fuseaux), puis le rétablit ; non lu par l'application, qui suit le fuseau de la société |
 | `CI` | non localement | fourni par GitHub Actions; modifie le reporter et l’isolation Playwright |
 | `RELEVE_DATABASE_URL` | seulement comparaison du rendu | PostgreSQL jetable de l'outil de comparaison du rendu |

@@ -759,7 +759,8 @@ describe('Lot FE-3c-1 : outil du service de validation (deux témoins, service.a
   const RACINE_DEPOT = join(SERVEUR, '..');
   const IMAGE_SERVICE = 'iris-efacture-validateur:test';
   // Écrits en dur : un schematron bloquant retiré, renommé ou réordonné change ce que le service annonce et ce qu'il juge.
-  const REFERENTIELS_ATTENDUS = 'EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04';
+  // Schéma XSD en tête depuis le lot FE-3c-2 (P-1152-3 : « ce champ nomme aussi le schéma XSD »), puis les schematrons bloquants.
+  const REFERENTIELS_ATTENDUS = 'XSD-Factur-X-1.09.2,EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04';
   const MARQUE_INVALIDE = 'TEST-INVALIDE-POUR-LE-FAUX-VALIDATEUR';
   const MARQUE_BAR = 'TEST-REFUSE-SOUS-NOTE-BAR';
   const cii = (id, marque = '') => `<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice><rsm:ExchangedDocument><ram:ID>${id}</ram:ID>${marque ? `<ram:Note>${marque}</ram:Note>` : ''}</rsm:ExchangedDocument></rsm:CrossIndustryInvoice>\n`;
@@ -1028,7 +1029,11 @@ globalThis.setTimeout = (fonction, delai, ...args) => attendre(fonction, delai =
   // Arguments du service : mêmes règles que la ligne de commande, port et référentiels annoncés. Écrits en dur.
   test('argumentsService : classpath, source, schéma, quatre schematrons bloquants, avertissements BR-FR, --service et --referentiels sans espace', () => {
     assert.equal(outil.REFERENTIELS_SERVICE, REFERENTIELS_ATTENDUS);
-    assert.equal(outil.REFERENTIELS_SERVICE, Object.keys(ref.BLOQUANTS).join(','));
+    // Lot FE-3c-2 (P-1152-3) : le schéma XSD, nommé d'après la version du dossier de referentiels.mjs (un schéma changé sans
+    // changer son nom annoncé ferait passer une image non reconstruite), puis les schematrons bloquants.
+    const versionXsd = /^facturx-([0-9.]+)-xsd\//.exec(ref.XSD)?.[1];
+    assert.ok(versionXsd, `version du schéma lue dans ${ref.XSD}`);
+    assert.equal(outil.REFERENTIELS_SERVICE, [`XSD-Factur-X-${versionXsd}`, ...Object.keys(ref.BLOQUANTS)].join(','));
     assert.equal(outil.PORT_SERVICE, 8080);
     assert.equal(outil.RACINE_IMAGE, '/referentiels');
     assert.deepEqual(outil.argumentsService('/referentiels', 8080, '/service/ValiderFactures.java'), [
@@ -1117,11 +1122,11 @@ globalThis.setTimeout = (fonction, delai, ...args) => attendre(fonction, delai =
     assert.equal(service[service.length - 1][0], 'ENTRYPOINT');
   });
 
-  // Précisions, version 1, point 4, et version 2, N5 : service sans port publié, système de fichiers en lecture seule, seul sur
-  // le réseau interne `efacture-net`. Le backend n'y est pas raccordé dans FE-3c-1 (il le sera par FE-3c-2, qui changera ce
-  // test). Lectures écartées : port publié, réseau avec passerelle (iris-network, nginx-proxy), secrets de server/.env reçus,
-  // capacité ajoutée, mode privilégié, volume monté.
-  test('docker-compose.yml : efacture-validateur construit depuis server/ et Dockerfile.validateur, lecture seule, /tmp en mémoire, sans capacité ni privilège, sans port, seul sur le réseau interne efacture-net', () => {
+  // Précisions, version 1, point 4, et version 2, N5 : service sans port publié, système de fichiers en lecture seule, sur le
+  // seul réseau interne `efacture-net`, où il n'a pour voisin que le backend (raccordé par le lot FE-3c-2, test suivant).
+  // Lectures écartées : port publié, réseau avec passerelle (iris-network, nginx-proxy), secrets de server/.env reçus,
+  // capacité ajoutée, mode privilégié, volume monté, autre service (frontend, base) joignable sur efacture-net.
+  test('docker-compose.yml : efacture-validateur construit depuis server/ et Dockerfile.validateur, lecture seule, /tmp en mémoire, sans capacité ni privilège, sans port, sur le seul réseau interne efacture-net, avec le backend pour seul voisin', () => {
     const { services, reseaux } = compose();
     const service = services.get('efacture-validateur');
     assert.ok(service, 'service efacture-validateur');
@@ -1136,10 +1141,29 @@ globalThis.setTimeout = (fonction, delai, ...args) => attendre(fonction, delai =
     assert.deepEqual(elements(service.get('networks')), ['efacture-net']);
     for (const interdit of ['ports', 'volumes', 'env_file', 'privileged', 'cap_add', 'network_mode', 'devices', 'user']) assert.equal(service.has(interdit), false, `efacture-validateur sans ${interdit}`);
     assert.equal(reseaux.get('efacture-net')?.get('internal')?.valeur, 'true', 'efacture-net interne, sans passerelle');
-    for (const [nom, autre] of services) {
-      if (nom !== 'efacture-validateur') assert.ok(!elements(autre.get('networks')).includes('efacture-net'), `${nom} hors de efacture-net`);
-    }
-    assert.ok(services.has('backend') && !elements(services.get('backend').get('networks')).includes('efacture-net'), 'backend non raccordé (FE-3c-2)');
+    const surLeReseau = [...services].filter(([, autre]) => elements(autre.get('networks')).includes('efacture-net')).map(([nom]) => nom).sort();
+    assert.deepEqual(surLeReseau, ['backend', 'efacture-validateur'], 'efacture-net : le service de validation et le backend, et eux seuls');
+  });
+
+  // Lot FE-3c-2 (précisions v2, N5, N6 et N7 ; v1, point 4) : le backend joint le service sur efacture-net et reçoit son adresse
+  // de docker-compose.yml, écrite en clair (le service, le port de l'image, POST /valider), qui l'emporte sur server/.env ; il
+  // garde iris-network (base, frontend). Pas de dépendance au validateur (commentaire du lot : en panne, seules les pièces du
+  // circuit sont refusées, « Suspendre l'émission B2B », réponse de Nelson du 31-12-2026). Lectures écartées : backend absent
+  // de efacture-net (adresse injoignable : chaque pièce du circuit refusée en 503) ou retiré d'iris-network ; adresse
+  // interpolée (`${…}`, que server/.env ou l'hôte pourraient changer ou vider) ; autre port que celui du service ; délai imposé ;
+  // démarrage d'Iris suspendu à celui du validateur.
+  test('docker-compose.yml : backend sur iris-network et efacture-net, EFACTURE_VALIDATEUR_URL imposée en clair (http://efacture-validateur:8080/valider, sans interpolation), sans dépendance au validateur', () => {
+    const { services } = compose();
+    const backend = services.get('backend');
+    assert.ok(backend, 'service backend');
+    assert.deepEqual(elements(backend.get('networks')).sort(), ['efacture-net', 'iris-network']);
+    const environnement = elements(backend.get('environment'));
+    const adresses = environnement.filter((e) => e.startsWith('EFACTURE_VALIDATEUR_URL'));
+    assert.deepEqual(adresses, [`EFACTURE_VALIDATEUR_URL=http://efacture-validateur:${outil.PORT_SERVICE}/valider`], 'une seule adresse, écrite en clair');
+    assert.ok(!adresses[0].includes('$'), 'sans interpolation');
+    assert.deepEqual(environnement.filter((e) => e.startsWith('EFACTURE_VALIDATEUR_DELAI_MS')), [], 'délai non imposé (5 000 ms par défaut, ou server/.env)');
+    assert.ok(services.has('efacture-validateur'), 'le nom d’hôte de l’adresse est celui du service');
+    assert.ok(!(backend.get('depends_on')?.lignes ?? []).some((l) => l.includes('efacture-validateur')), 'aucune dépendance du backend au validateur');
   });
 
   test('--construire-service : image construite depuis server/ avec Dockerfile.validateur, sans téléchargement ni validation ; étiquette par défaut', () => {

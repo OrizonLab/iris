@@ -17,6 +17,8 @@ import {
   type AvoirAnterieur, AvoirResiliationIncalculable, calculerAvoirResiliation, traceAvoirResiliation,
 } from '../contratsRecurrents/avoirResiliationCalcul';
 import { ControleFactureElectroniqueRefuse } from './controleFactureElectronique';
+import { transactionEmission } from './emission';
+import { REFUS_DELAI_EMISSION, ValidateurOfficielMuet, estTransactionExpiree } from './validateurOfficiel';
 import { NumerotationRefusee } from './numerotation';
 import { FactureRattachementRefuse, factureInclude, ventilationFacture } from './metier';
 import { pieceVisible } from './droits';
@@ -229,7 +231,7 @@ export function enregistrerRoutesAvoirResiliation(app: Express): void {
       return { corps: { avoir: null, sansAvoir: true, echeancesCreditees: credits.length, dejaEnregistre: true } };
     };
     try {
-      const resultat = await transactionVerifiee(async (tx) => {
+      const resultat = await transactionEmission(async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${factureId} FOR UPDATE`;
         if (!(await tx.facture.findFirst({ where: pieceVisible(factureId, auteur.role), select: { id: true } }))) return refuser(404, 'Facture introuvable.');
         const deja = await rejeu(tx);
@@ -264,6 +266,8 @@ export function enregistrerRoutesAvoirResiliation(app: Express): void {
     } catch (error) {
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
       if (error instanceof AvoirResiliationIncalculable) return res.status(409).json({ error: error.message });
+      if (error instanceof ValidateurOfficielMuet) return res.status(503).json({ error: error.message });
+      if (estTransactionExpiree(error)) return res.status(503).json({ error: REFUS_DELAI_EMISSION });
       if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
       if (error instanceof FactureInvalideError) return res.status(400).json({ error: error.message });
       // Même clé sur deux factures en même temps : la seconde bute sur l'index unique de la clé, puis relit la demande.

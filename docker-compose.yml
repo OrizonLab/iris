@@ -31,14 +31,21 @@ services:
       - NODE_ENV=production
       # URL de connexion construite à partir des identifiants obligatoires du service "db".
       - DATABASE_URL=postgresql://${POSTGRES_USER:?POSTGRES_USER est obligatoire}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD est obligatoire}@db:5432/${POSTGRES_DB:?POSTGRES_DB est obligatoire}?schema=public
+      # Validateur officiel de la facture électronique (lot FE-3c-2), joint sur le réseau interne efacture-net ;
+      # cette valeur l'emporte sur server/.env.
+      - EFACTURE_VALIDATEUR_URL=http://efacture-validateur:8080/valider
     # Secrets applicatifs (JWT_SECRET obligatoire en prod, paramètres SSO et accès de secours).
     env_file:
       - ./server/.env
     depends_on:
       db:
         condition: service_healthy
+    # Pas de dépendance au validateur : en panne, les pièces du circuit B2B sont refusées (« Suspendre l'émission B2B »,
+    # réponse de Nelson du 31-12-2026) ; le reste d'Iris démarre et fonctionne. Un validateur lent, et non arrêté, retarde
+    # aussi les autres émissions, qui attendent le verrou de la numérotation (503 « réessayez » au-delà du délai).
     networks:
       - iris-network
+      - efacture-net
 
   frontend:
     build:
@@ -56,8 +63,8 @@ services:
 
   # Service de validation de la facture électronique (lot FE-3c-1 ; server/scripts/efacture/Dockerfile.validateur) :
   # référentiels officiels figés dans l'image, réponses sur le port 8080 du réseau interne `efacture-net`, aucun port
-  # publié ni accès extérieur. Le backend ne l'appelle pas encore : son raccordement et sa variable viennent avec le
-  # contrôle à l'émission (lot FE-3c-2).
+  # publié ni accès extérieur. Le backend l'appelle à l'émission d'une pièce du circuit quand le contrôle est activé
+  # (lot FE-3c-2) : il est le seul autre service de efacture-net.
   efacture-validateur:
     build:
       context: ./server

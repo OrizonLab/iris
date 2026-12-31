@@ -133,7 +133,8 @@ export function lireOptionDebits(valeur: unknown): boolean | null {
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; FE-2 Q1 A : réglage de la société désactivé par
 // défaut, journalisé ; le connecteur FE-4 l'activera) : deux états, oui (true) ou non (false), sans « non renseigné » (la
-// colonne est NOT NULL, false par défaut). Effet : factures/controleFactureElectronique.ts.
+// colonne est NOT NULL, false par défaut). Effet : factures/controleFactureElectronique.ts ; depuis le lot FE-3c-2, il soumet
+// aussi le fichier CII de la pièce au validateur officiel (factures/validateurOfficiel.ts), qui doit répondre.
 export function lireControleFactureElectronique(valeur: unknown): boolean {
   return typeof valeur === 'boolean' ? valeur : refuser(REFUS_CONTROLE_FACTURE_ELECTRONIQUE);
 }

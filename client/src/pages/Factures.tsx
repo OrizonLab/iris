@@ -307,6 +307,11 @@ export default function Factures() {
           setCleAvoir(nouvelleCleEnvoi());
           setErreur(data.error);
           relire = res.status === 409;
+        } else if (data.error && res.status === 503) {
+          // Lot FE-3c-2 : validateur officiel muet ou délai de l'émission dépassé ; Iris dit l'avoir non émis. Son message
+          // s'affiche tel quel ; la demande reste renvoyable avec sa clé, comme pour une issue inconnue (#247).
+          setDemandeAvoirEnSuspens({ factureId, numeroFacture, corps });
+          setErreur(data.error);
         } else await issueInconnue(`réponse inattendue du serveur (${res.status})`);
       } else {
         clore();

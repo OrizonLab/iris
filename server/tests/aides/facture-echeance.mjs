@@ -29,6 +29,7 @@ import { empreinteBase, tablesChangees, tablesDeLaBase } from '../matrice-droits
 import { creerBaseMigree } from './base-modele.mjs';
 import { desactiverCommercialObligatoireDevis } from './commercial-devis.mjs';
 import { avecOptionsCycleDeVie } from './options-cycle-de-vie.mjs';
+import { brancherValidateurFactice } from './validateur-factice.mjs';
 
 export const FUSEAU = 'Europe/Paris';
 
@@ -435,6 +436,12 @@ export function banc(nomCourt) {
   };
   b.republier = (version) => b.ok(b.appeler('post', `/mentions-legales/${version.version}/publier`));
   b.reglerDebits = (optionDebits) => b.ok(b.appeler('put', '/company', { optionDebits }));
+
+  // Lot FE-3c-2 (précisions v2 de FE-3c, N4) : faux validateur officiel de la facture électronique, « valide », démarré pour le
+  // fichier, EFACTURE_VALIDATEUR_URL posée sur lui et délai par défaut (aides/validateur-factice.mjs) : un fichier qui active le
+  // contrôle de la facture électronique émet une pièce du circuit comme avant le lot. Les tests du lot le règlent par
+  // `b.validateur` (validateur-officiel-fe3c2.test.mjs).
+  b.validateur = brancherValidateurFactice();
 
   before(async () => {
     assert.ok(['127.0.0.1', 'localhost'].includes(source.hostname), 'seul un PostgreSQL local est autorisé');

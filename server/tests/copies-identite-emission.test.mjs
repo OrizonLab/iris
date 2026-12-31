@@ -34,6 +34,7 @@ import pg from 'pg';
 import { PDFParse } from 'pdf-parse';
 import { attendreArbre, tenirVerrou } from './aides/verrous.mjs';
 import { desactiverCommercialObligatoireDevis } from './aides/commercial-devis.mjs';
+import { brancherValidateurFactice } from './aides/validateur-factice.mjs';
 
 const TITRE = 'FE-2a-2 : copies figées des identités de l’émetteur et du client à l’émission d’une facture et d’un avoir';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -205,6 +206,9 @@ if (!TEST_DATABASE_URL) {
     let dossierMigrations = null;
     const environnementAvant = {};
     const NOMS_ENVIRONNEMENT = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID'];
+    // Lot FE-3c-2 (précisions v2 de FE-3c, N4) : faux validateur officiel « valide » pour ce bloc, EFACTURE_VALIDATEUR_URL posée
+    // sur lui (aides/validateur-factice.mjs) : le contrôle de la facture électronique activé émet comme avant le lot.
+    brancherValidateurFactice();
 
     // Pièces et lignes d'avant le lot (identifiants posés en SQL), et l'état relevé juste après la migration du lot.
     const AVANT = { identite: randomUUID(), client: randomUUID(), site: randomUUID(), annuler: randomUUID(), regler: randomUUID(), partiel: randomUUID(), brouillon: randomUUID() };
