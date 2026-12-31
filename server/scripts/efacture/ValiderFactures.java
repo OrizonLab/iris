@@ -4,7 +4,7 @@
 // - en ligne de commande, lancé par valider-factures.mjs dans l'image Java figée du job « Facturation électronique —
 //   validation » (ou en local) :
 //   java -cp <Saxon-HE>:<xmlresolver> ValiderFactures.java --xsd <schéma> --bloquant <nom>=<xslt> … --avertissement
-//     <nom>=<xslt> … --fichiers <dossier> [--temoin-invalide <fichier>]
+//     <nom>=<xslt> … --fichiers <dossier> [--temoin-invalide <fichier> …]
 // - en service HTTP (`--service <port>` au lieu de `--fichiers`), dans le conteneur `efacture-validateur` de
 //   docker-compose.yml (./Dockerfile.validateur), que le serveur d'Iris appellera à l'émission (FE-3c-2) :
 //   GET /sante : 200 quand le schéma et les schematrons sont compilés ;
@@ -75,7 +75,8 @@ public class ValiderFactures {
   static final Pattern DOCTYPE = Pattern.compile("<!DOCTYPE", Pattern.CASE_INSENSITIVE);
 
   public static void main(String[] args) throws Exception {
-    String xsd = null, fichiers = null, temoin = null, referentiels = "";
+    String xsd = null, fichiers = null, referentiels = "";
+    List<String> temoins = new ArrayList<>();
     Integer port = null;
     Map<String, String> bloquants = new LinkedHashMap<>(), avertissements = new LinkedHashMap<>();
     for (int i = 0; i < args.length; i += 2) {
@@ -84,7 +85,7 @@ public class ValiderFactures {
       switch (option) {
         case "--xsd" -> xsd = valeur;
         case "--fichiers" -> fichiers = valeur;
-        case "--temoin-invalide" -> temoin = valeur;
+        case "--temoin-invalide" -> temoins.add(valeur);
         case "--service" -> port = Integer.parseInt(valeur);
         case "--referentiels" -> referentiels = valeur;
         case "--bloquant", "--avertissement" -> {
@@ -114,7 +115,7 @@ public class ValiderFactures {
     System.out.printf("%n%d fichier(s) validé(s), %d en erreur.%n", liste.length, enErreur);
     if (liste.length == 0) { System.out.println("ÉCHEC : aucun fichier à valider dans " + fichiers + " (aucune pièce validée ne vaut pas réussite)."); echec = true; }
     if (enErreur > 0) echec = true;
-    if (temoin != null) {
+    for (String temoin : temoins) {
       List<Constat> erreursTemoin = valider(Files.readAllBytes(new File(temoin).toPath()), v, "fichier").erreurs();
       if (erreursTemoin.isEmpty()) { System.out.println("ÉCHEC : le témoin invalide " + temoin + " passe la validation."); echec = true; }
       else System.out.printf("Témoin invalide refusé comme attendu (%d erreur(s), dont %s).%n", erreursTemoin.size(), erreursTemoin.get(0).ligne());
