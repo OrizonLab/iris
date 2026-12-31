@@ -39,18 +39,24 @@ function parcourir(valeur: unknown, chemin: (string | number)[], rappel: (texte:
   }
 }
 
-// Signes que le Factur-X imprimerait « ? », chacun avec ses lieux, dans l'ordre du modèle.
-export function signesNonImprimes(modele: ModeleCanonique): Map<string, string[]> {
+// Texte imprimé au Factur-X pour une donnée du fichier sans y être écrit tel quel : le libellé d'unité d'une ligne, qui
+// représente BT-130 dans le lisible de FE-3b (le modèle ne porte que son code UN/ECE).
+export type TexteImprime = { texte: string; lieu: string };
+
+// Signes que le Factur-X imprimerait « ? », chacun avec ses lieux, dans l'ordre du modèle, puis des autres textes imprimés.
+export function signesNonImprimes(modele: ModeleCanonique, autres: TexteImprime[] = []): Map<string, string[]> {
   const normaliser = normaliseurFacturX();
   const signes = new Map<string, string[]>();
-  parcourir(modele, [], (texte, chemin) => {
+  const relever = (texte: string, ou: string) => {
     for (const { segment } of segmenteur.segment(texte.normalize('NFC').replace(/\r\n?/g, '\n'))) {
       if (segment === '?' || !normaliser(segment).includes('?')) continue;
       const lieux = signes.get(segment) ?? [];
-      if (!lieux.includes(lieu(chemin))) lieux.push(lieu(chemin));
+      if (!lieux.includes(ou)) lieux.push(ou);
       signes.set(segment, lieux);
     }
-  });
+  };
+  parcourir(modele, [], (texte, chemin) => relever(texte, lieu(chemin)));
+  for (const { texte, lieu: ou } of autres) relever(texte, ou);
   return signes;
 }
 
@@ -75,9 +81,9 @@ export function refusSignes(signes: Map<string, string[]>): string {
 }
 
 // Signes de la pièce absents de sa facture d'origine (règle de Q1 A pour un avoir) ; tous, sans origine.
-export function signesPropres(modele: ModeleCanonique, origine: ModeleCanonique | null): Map<string, string[]> {
-  const signes = signesNonImprimes(modele);
+export function signesPropres(modele: ModeleCanonique, origine: ModeleCanonique | null, autres: TexteImprime[] = [], autresOrigine: TexteImprime[] = []): Map<string, string[]> {
+  const signes = signesNonImprimes(modele, autres);
   if (!origine || !signes.size) return signes;
-  const connus = signesNonImprimes(origine);
+  const connus = signesNonImprimes(origine, autresOrigine);
   return new Map([...signes].filter(([signe]) => !connus.has(signe)));
 }

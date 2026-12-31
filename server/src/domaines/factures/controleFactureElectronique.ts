@@ -3,7 +3,7 @@ import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
 import { FichierCiiImpossible, ecrireCii } from './fichierCii';
 import { REFUS_FICHIER_TROP_VOLUMINEUX, refusFichierImpossible, refusValidateur, validerAupresDuValidateur } from './validateurOfficiel';
-import { refusSignes, signesPropres } from './signesFacturX';
+import { refusSignes, signesPropres, type TexteImprime } from './signesFacturX';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
 // cohérence appliquées). Appelé dans la transaction de l'émission d'une facture (POST /api/factures/:id/emettre), de l'avoir
@@ -109,7 +109,17 @@ export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId:
   const origine = origineId ? await lireModeleCanonique(tx, origineId) : null;
   const refus = refusControle(modele, origine, societe?.controleFactureElectronique === true);
   if (refus) throw new ControleFactureElectroniqueRefuse(refus);
-  if (societe?.controleFactureElectronique === true && dansLeCircuit(modele)) await validerParLeValidateurOfficiel(modele, origine);
+  if (societe?.controleFactureElectronique === true && dansLeCircuit(modele)) {
+    const unites = await unitesImprimees(tx, pieceId);
+    const unitesOrigine = origineId ? await unitesImprimees(tx, origineId) : [];
+    await validerParLeValidateurOfficiel(modele, origine, unites, unitesOrigine);
+  }
+}
+
+// Libellés d'unité des lignes, que le Factur-X imprime pour BT-130 (lot FE-3c-3 : « ㎡ » s'imprimerait « ? »).
+async function unitesImprimees(tx: Prisma.TransactionClient, factureId: string): Promise<TexteImprime[]> {
+  const lignes = await tx.factureLigne.findMany({ where: { factureId }, orderBy: { ordre: 'asc' }, select: { ordre: true, unite: true } });
+  return lignes.flatMap((ligne) => (ligne.unite ? [{ texte: ligne.unite, lieu: `ligne ${ligne.ordre + 1}` }] : []));
 }
 
 // Fichier CII de la pièce, ou le message du générateur s'il refuse de l'écrire (FichierCiiImpossible) ; toute autre
@@ -128,14 +138,14 @@ function fichierOuErreur(modele: ModeleCanonique): { xml: string } | { erreur: s
 // chacune de ses règles en échec (option la plus restrictive). Le refus du générateur sur l'avoir n'est toléré que s'il frappe aussi sa facture d'origine, au même
 // message (précisions v2, C1 : « une erreur […] qui frappe aussi sa facture d'origine ») ; un identifiant de règle
 // assaini en « ? » n'est jamais tenu pour connu de l'origine.
-async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null): Promise<void> {
+async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null, unites: TexteImprime[], unitesOrigine: TexteImprime[]): Promise<void> {
   const fichier = fichierOuErreur(modele);
   if ('erreur' in fichier) {
     const fichierOrigine = origine ? fichierOuErreur(origine) : null;
     if (fichierOrigine && 'erreur' in fichierOrigine && fichierOrigine.erreur === fichier.erreur) return;
     throw new ControleFactureElectroniqueRefuse(refusFichierImpossible(fichier.erreur));
   }
-  const signes = signesPropres(modele, origine);
+  const signes = signesPropres(modele, origine, unites, unitesOrigine);
   if (signes.size) throw new ControleFactureElectroniqueRefuse(refusSignes(signes));
   const verdict = await validerAupresDuValidateur(fichier.xml);
   if (verdict === 'TROP_VOLUMINEUX') throw new ControleFactureElectroniqueRefuse(REFUS_FICHIER_TROP_VOLUMINEUX);
