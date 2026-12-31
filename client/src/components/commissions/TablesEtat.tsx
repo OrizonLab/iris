@@ -72,6 +72,7 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
                 {LIBELLES_UNITE[u.type]}{u.annulee && ' (annulée, non comptée)'}
                 {u.motif && <div className="text-xs text-gray-500">{u.motif}</div>}
                 {u.type === 'REGULARISATION' && <div className="text-xs text-gray-500">{texteRegularisation(u.moisDu)}</div>}
+                {u.type === 'CONTRAT' && <div className="text-xs text-gray-500">{etat.contrats.find((k) => k.contratId === u.contratId)?.libelle}</div>}
                 {u.exerciceAnterieur && <Marque>Exercice antérieur</Marque>}
                 {u.type === 'MOIS' && u.aChevalSurDebut && debut && <Marque>{texteAChevalSurDebut(debut)}</Marque>}
                 {u.type === 'MOIS' && u.aChevalSurLaDate && <Marque>{TEXTE_MOIS_A_CHEVAL_DATE}</Marque>}

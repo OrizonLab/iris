@@ -37,7 +37,8 @@ const eur = (texte: string) => `${texte.replace(/ /g, F)}${N}€`;
 
 const AVIS = {
   T1: 'État des commissions acquises au JJ-MM-AAAA : état préparatoire à la clôture des comptes ; il ne vaut ni écriture comptable ni bulletin de paie.',
-  T2: 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, avoirs et coûts saisis ensuite.',
+  // T2, seconde phrase remplacée par T32 (avis sur le cadrage d'I-4, § 5 ; I-4b-3).
+  T2: 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, contrats, avoirs et coûts saisis ensuite.',
   T3: 'À la clôture d’un exercice, les commissions acquises et non versées, ainsi que les charges sociales qui s’y rapportent, s’inscrivent en charges à payer, que le mois soit arrêté ou non ; tant que leur montant n’est pas exactement déterminé, l’estimation peut relever d’une provision. Iris ne calcule ni ces charges sociales ni l’incidence éventuelle sur les congés payés : le cabinet de la société en arrête le montant.',
   T4: 'Part de l’affaire dans la commission du mois entier : figée si le mois est arrêté, sinon indicative, calculée avec toutes les affaires connues du mois, même postérieures à la date.',
   T5: 'Part de l’affaire dans une commission calculée sur les seules affaires du mois dont le fait générateur tombe au plus tard à la date. Elle ne diffère de la part du mois que pour un mois à cheval sur la date ; le choix de l’une ou de l’autre pour l’estimation revient au cabinet de la société.',
@@ -56,7 +57,8 @@ const AVIS = {
   T15: 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.',
   // Avis sur #1127, § 3.4 : retouches proposées (N1 à N3) et phrase des estimations égales, dite exacte.
   N1_ETAT_VIDE: 'Aucune commission retenue à cette date.',
-  N2_MOIS_A_CHEVAL_DATE: 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.',
+  // N2 remplacée par T31 (avis sur le cadrage d'I-4, § 5 ; I-4b-3).
+  N2_MOIS_A_CHEVAL_DATE: 'Mois à cheval sur la date : seuls ses affaires et ses contrats signés au plus tard à la date ; primes à part.',
   N3_ORIGINE_A_CHEVAL_DATE: 'Mois d’origine à cheval sur la date : comptée entière.',
   N3_PRIMES_LUES: 'mois non arrêté, données lues',
   ESTIMATIONS_EGALES: 'La part du mois et la part à la date donnent les mêmes totaux.',
