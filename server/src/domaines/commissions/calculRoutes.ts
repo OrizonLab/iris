@@ -40,7 +40,9 @@ import { REFUS_MOIS_COMMISSION, lireMoisCommission, moisDuJour } from './moisCom
 //   lignes de leurs affaires suivent le même masquage que celles du mois.
 // - GET /api/commissions/etat?date=JJ-MM-AAAA ou AAAA-MM-JJ (I-3c-3a, etat.ts) : état des commissions acquises à une date, mêmes lecteurs que
 //   GET /api/commissions ; sans date, clôture du dernier exercice clos, sinon le jour de la société ; date future refusée. Le
-//   détail des bases (dépenses, coût de main-d'œuvre) n'y est pas rendu.
+//   détail des bases des affaires (dépenses, coût de main-d'œuvre) n'y est pas rendu. Depuis I-4b-3 (etatContrats.ts), il rend
+//   aussi les commissions de contrats et les contrats sans montant : du contrat, ce que montre le relevé (client, libellé,
+//   signature, commission, détail de la base, alerte), et les contrats actifs sans commercial encore saisissable.
 // ---------------------------------------------------------------------------
 
 type LigneMasquable = { nature: string; base: number | null; detailBase: unknown; enPerte?: boolean };

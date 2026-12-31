@@ -1,6 +1,7 @@
 // État des commissions acquises à une date (lot (i), sous-lot I-3c-3b ; cadrage d'I-3c-3, version 2, #1080, commentaire
 // 8177113281) : forme de la réponse de GET /api/commissions/etat (I-3c-3a, #1125), libellés et textes. Aucun montant ne se
-// calcule ici : chaque montant est lu tel que le serveur le rend, au centime.
+// calcule ici : chaque montant est lu tel que le serveur le rend, au centime. Depuis le sous-lot I-4b-3 (cadrage version 2, #1080,
+// commentaire 8239484092) : commissions de contrats et contrats sans montant, textes T30 à T33 de l'avis sur le cadrage d'I-4.
 import { formatCompanyDateTime, jourCivilEntrepriseIso, jourFrancais } from './dateFormatting';
 import { libelleMois, type MotifSansMontant, type StatutMoisCommission } from './commissions';
 import { type DetailBaseContrat, type LigneContrat, type ModeContrat, type MotifContratSansMontant, texteContratSansMontant } from './commissionsContrats';
@@ -112,7 +113,7 @@ export const TEXTE_APRES_LA_DATE = 'fait générateur après la date';
 export const TITRE_CONTRATS_ETAT = 'Commissions de contrats, par date de signature';
 export const TITRE_CONTRATS_SANS_MONTANT_ETAT = 'Contrats sans montant';
 export const TEXTE_A_EXAMINER = 'à examiner';
-export const TEXTE_COMMERCIAL_A_SAISIR = 'Commission non calculée : commercial à saisir. Tant que le mois de commission de la signature n’est pas arrêté, un commercial peut encore être saisi sur le contrat ; sa commission sera alors comptée.';
+export const TEXTE_COMMERCIAL_A_SAISIR = 'Commission non calculée : commercial à saisir. Tant que le mois de commission de la signature n’est pas arrêté (ou que la date de signature manque), un commercial peut encore être saisi sur le contrat ; sa commission est alors calculée selon le plan de ce commercial, si ce plan en prévoit une pour ce type de contrat.';
 export const texteContratSansMontantEtat = (l: Pick<ContratSansMontantEtat, 'motif'>): string =>
   (l.motif === 'COMMERCIAL_A_SAISIR' ? TEXTE_COMMERCIAL_A_SAISIR : texteContratSansMontant({ motif: l.motif }));
 // Date de signature corrigée ou vidée sur le contrat après l'arrêté qui a figé sa commission (N-1140-3) ; null sinon.

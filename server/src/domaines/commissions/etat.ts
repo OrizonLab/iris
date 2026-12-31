@@ -266,7 +266,9 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
   for (const k of await contratsFiges(regleContrats)) uniteContrat(k);
 
   // 3. Mois non arrêtés : calcul indicatif du premier mois ouvert (compléments et régularisations), des mois des affaires non
-  //    figées dont le fait générateur tombe au plus tard à la date, du mois à cheval sur la date et des mois à prime de suivi.
+  //    figées dont le fait générateur tombe au plus tard à la date, du mois à cheval sur la date, des mois à prime de suivi et
+  //    (I-4b-3, règle 6) du mois de commission de chaque contrat non figé signé au plus tard à la date, ainsi que du mois de
+  //    référence des contrats sans date de signature.
   if (faitGenerateur) {
     const ouvert = moisOuvert(arretes);
     const candidats = new Set<string>(ouvert ? [ouvert] : []);

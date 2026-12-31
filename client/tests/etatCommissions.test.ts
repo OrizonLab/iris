@@ -429,7 +429,7 @@ test('libellés et textes des contrats de l’état : unité « Commission de co
   assert.equal(TITRE_CONTRATS_ETAT, 'Commissions de contrats, par date de signature');
   assert.equal(TITRE_CONTRATS_SANS_MONTANT_ETAT, 'Contrats sans montant');
   assert.equal(TEXTE_A_EXAMINER, 'à examiner');
-  assert.equal(TEXTE_COMMERCIAL_A_SAISIR, 'Commission non calculée : commercial à saisir. Tant que le mois de commission de la signature n’est pas arrêté, un commercial peut encore être saisi sur le contrat ; sa commission sera alors comptée.');
+  assert.equal(TEXTE_COMMERCIAL_A_SAISIR, 'Commission non calculée : commercial à saisir. Tant que le mois de commission de la signature n’est pas arrêté (ou que la date de signature manque), un commercial peut encore être saisi sur le contrat ; sa commission est alors calculée selon le plan de ce commercial, si ce plan en prévoit une pour ce type de contrat.');
   assert.equal(texteContratSansMontantEtat({ motif: 'COMMERCIAL_A_SAISIR' }), TEXTE_COMMERCIAL_A_SAISIR);
   assert.equal(texteContratSansMontantEtat({ motif: 'SIGNATURE_A_SAISIR' }), T21('date de signature à saisir'));
   assert.equal(texteContratSansMontantEtat({ motif: 'LOYER_A_SAISIR' }), T21('loyer HT à saisir'));

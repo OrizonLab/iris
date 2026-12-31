@@ -677,5 +677,124 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(sansHeure(corps), sansHeure(reference), `${code} : même état que le super administrateur`);
       }
     });
+
+    // Tests proposés par l'audit des droits et de la sécurité de #1143 (joués après le scénario, qu'ils ne modifient pas avant).
+    // Règle 9 : du contrat, l'état montre ce que montre le relevé, et rien d'autre. Chaque contrat compté porte exactement ces clés ;
+    // ses champs communs avec la ligne du relevé de son mois dû (indicatif ou figé) sont égaux (date de signature exceptée pour une
+    // ligne figée : l'état lit la date actuelle, N-1140-3) ; chaque contrat sans montant porte exactement ses clés.
+    // Écarte : un champ ajouté au contrat de l'état (donnée du client, du registre ou du compte) ; un détail de base différent du relevé.
+    test('audit des droits, règle 9 : du contrat, l’état rend exactement les champs prévus, égaux à ceux du relevé de son mois dû', async () => {
+      const e = await etat('2024-03-31');
+      const CLES_CONTRAT = ['arreteLe', 'client', 'commercial', 'commercialId', 'commission', 'contratId', 'detail', 'exerciceAnterieur', 'fige', 'groupe', 'jourDebut',
+        'jourSignature', 'jourSignatureFigee', 'libelle', 'mode', 'mois', 'moisDu', 'signatureVidee', 'statutMois', 'tardif', 'type', 'valeur', 'version'];
+      const CLES_SANS = ['client', 'commercial', 'commercialId', 'contratId', 'exerciceAnterieur', 'jourDebut', 'jourSignature', 'levable', 'libelle', 'mois', 'motif', 'type', 'version'];
+      const CLES_DETAIL = ['base', 'dureeEngagementMois', 'lignes', 'montantMensuel', 'periodes', 'periodiciteMois', 'prixPeriode', 'tauxRemise'];
+      assert.ok(e.contrats.some((k) => k.fige) && e.contrats.some((k) => !k.fige) && e.contratsSansMontant.length > 0, 'contrats figés, chiffrés et sans montant');
+      const releves = new Map();
+      for (const k of e.contrats) {
+        assert.deepEqual(Object.keys(k).filter((c) => c !== 'alerteRemplacement').sort(), CLES_CONTRAT, `${nom(k.contratId)} : clés du contrat`);
+        assert.deepEqual(Object.keys(k.client).sort(), ['id', 'nom'], `${nom(k.contratId)} : clés du client`);
+        assert.deepEqual(Object.keys(k.detail).filter((c) => c !== 'remplacement').sort(), CLES_DETAIL, `${nom(k.contratId)} : clés du détail de la base`);
+        if (!releves.has(k.moisDu)) releves.set(k.moisDu, await b.sansEcriture(() => b.appeler('get', `/commissions?mois=${k.moisDu}`, undefined, SA()), 200, `relevé ${k.moisDu}`));
+        const ligne = releves.get(k.moisDu).commerciaux.find((c) => c.commercial.id === k.commercialId)?.contrats.find((l) => l.contratId === k.contratId);
+        assert.ok(ligne, `${nom(k.contratId)} : ligne du relevé ${k.moisDu}`);
+        const communs = (l) => ({ libelle: l.libelle, type: l.type, client: l.client, jourDebut: l.jourDebut, version: l.version, mode: l.mode, valeur: l.valeur, detail: l.detail, commission: l.commission,
+          ...(k.fige ? {} : { jourSignature: l.jourSignature }) });
+        assert.deepEqual(communs(k), communs(ligne), `${nom(k.contratId)} : mêmes champs que le relevé ${k.moisDu}`);
+      }
+      for (const k of e.contratsSansMontant) {
+        assert.deepEqual(Object.keys(k).sort(), CLES_SANS, `${nom(k.contratId)} : clés du contrat sans montant`);
+        assert.deepEqual(Object.keys(k.client).sort(), ['id', 'nom'], `${nom(k.contratId)} : clés du client`);
+      }
+    });
+
+    // Règle 5 c : « son commercial peut encore se saisir ». Un contrat sans commercial terminé ne peut plus en recevoir (409, statut
+    // terminal) : il n'est pas listé, comme celui d'un mois arrêté ; un contrat de maintenance, jamais commissionné ni doté d'un
+    // commercial, ne l'est jamais. N5 et M5 : signés le 20-03-2024, dans le mois ouvert 03-2024.
+    // Écarte : un contrat terminé marqué « à examiner » avec un texte qui dit son commercial encore saisissable ; un contrat de
+    // maintenance listé « commercial à saisir ».
+    test('audit des droits, règle 5 c : contrat sans commercial terminé, puis contrat de maintenance, non listés « commercial à saisir »', async () => {
+      await abonnement('N5', { commercial: null, signature: '20-03-2024', debut: '01-04-2024' });
+      const avant = await etat('2024-03-31');
+      assert.deepEqual(sansMontant(avant).filter((k) => k.cle === 'N5'), [sans('N5', 'COMMERCIAL_A_SAISIR', { mois: '2024-03', commercial: null })], 'N5 actif : listé');
+      for (const l of s.N5.lignes) await b.ok(b.cloturerLigne(s.N5.id, l.id, '30-04-2024'));
+      await b.ok(b.changerStatut(s.N5.id, 'TERMINE'));
+      const saisie = await b.appeler('patch', `/contrats-recurrents/${s.N5.id}/commercial`, { commercialId: s.K1.id, motif: 'TEST commercial d’un contrat terminé' });
+      assert.deepEqual([saisie.status, saisie.body.error], [409, 'Un contrat récurrent terminé ou annulé ne se modifie plus.'], 'commercial d’un contrat terminé refusé');
+      const apres = await etat('2024-03-31');
+      assert.ok(!apres.contratsSansMontant.some((k) => k.contratId === s.N5.id), 'N5 terminé : plus listé');
+      const maintenance = await b.creerContrat({ type: 'MAINTENANCE', libelle: `TEST Maintenance I-4b-3 M5 ${b.suffixe()}`, dateSignature: '20-03-2024', dateDebut: '01-04-2024',
+        lignes: [b.ligne({ dateDebut: '01-04-2024' })] });
+      noms.set(maintenance.id, 'M5');
+      const e = await etat('2024-03-31');
+      assert.ok(!e.contratsSansMontant.some((k) => k.contratId === maintenance.id), 'contrat de maintenance jamais listé');
+      assert.deepEqual(sansMontant(e), sansMontant(apres), 'liste inchangée par le contrat de maintenance');
+    });
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // 5. Tests ajoutés par l'audit des montants (premier passage sur cb25598f) : règles de montant que les tests ci-dessus ne
+    //    séparaient pas d'une autre lecture plausible. Joués en dernier : ils arrêtent 03-2024, changent le jour de coupure le temps
+    //    d'un test et corrigent encore la date de D1.
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Critère 3 et règle 1 sur une ligne figée : arrêté de 03-2024 créé le 04-04-2024. R2 (qui remplace R1) et Q2 (qui remplace Q1)
+    // sont figés à leur différence (10,80 ; 0,00), qui est la commission de la ligne ; l'état la reprend telle quelle. Au
+    // 04-04-2024 : R1 + R2 = 25,20, la commission de R2 ; Q1 + Q2 = 36,00. Totaux de K1 : arrêté au plus tard 476,57 + 34,18 =
+    // 510,75 (aucune commission du mois pour 03-2024, mois sans affaire) ; rien de non arrêté (C5, signé le 15-04, suit la date).
+    // Écarte : la commission calculée du détail reprise pour une ligne figée (R2 à 25,20, Q2 à 12,00 : total 524,35) ; la commission
+    // déjà comptée déduite une seconde fois de la ligne figée (R2 à 0,00 : total 499,95).
+    test('critère 3 après l’arrêté : ligne figée d’un contrat qui en remplace un autre reprise à sa différence figée (10,80 €, 0,00 €), ni la commission calculée ni une seconde déduction', async () => {
+      await arreter('2024-03', '2024-04-04T10:00:00.000Z');
+      const e = await etat('2024-04-04');
+      const fige = (cle, commission) => attendu(cle, { mois: '2024-03', statut: 'ARRETE', fige: true, groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2024-04-04', commission });
+      assert.deepEqual(contrats(e).filter((k) => k.moisDu === '2024-03'), [fige('R2', 10.8), fige('Q2', 0), fige('C4', 9), fige('C3', 14.38)]);
+      const lu = (cle) => e.contrats.find((k) => k.contratId === s[cle].id);
+      assert.deepEqual(lu('R2').detail.remplacement, { contratId: s.R1.id, libelle: s.R1.libelle, mois: '2024-01', commissionCalculee: 25.2, commissionComptee: 14.4, difference: 10.8 });
+      assert.equal(centimes(lu('R1').commission, lu('R2').commission), 25.2, 'R1 + R2 figés : la commission de R2');
+      assert.equal(centimes(lu('Q1').commission, lu('Q2').commission), 36, 'Q1 + Q2 figés : la commission déjà comptée');
+      assert.deepEqual(unitesDe(e, s.K1, '2024-03'), [
+        ['CONTRAT', 'C3', '2024-03', 'ARRETE_AU_PLUS_TARD', 14.38, 14.38, false], ['CONTRAT', 'C4', '2024-03', 'ARRETE_AU_PLUS_TARD', 9, 9, false],
+        ['CONTRAT', 'Q2', '2024-03', 'ARRETE_AU_PLUS_TARD', 0, 0, false], ['CONTRAT', 'R2', '2024-03', 'ARRETE_AU_PLUS_TARD', 10.8, 10.8, false],
+      ]);
+      assert.deepEqual(totauxDe(e, s.K1), { partMois: totaux({ au: 510.75 }), partDate: totaux({ au: 510.75 }) });
+    });
+
+    // Règle 6 avec un jour de coupure (réglé à 20 le temps du test) : C6, abonnement de K1 signé le 25-05-2024, 85,00 × 12 = 1 020,00
+    // → 10,20, appartient au mois de commission 06-2024 (25 > 20). Au 15-08-2024 (mois de la date : 08-2024 ; premier mois ouvert :
+    // 04-2024), 06-2024 n'est calculé que pour C6 ; C6 y figure, non arrêté, à 10,20 = montant dû du relevé indicatif de 06-2024
+    // (critère 6). Totaux de K1 : arrêté au plus tard 510,75 ; non arrêté C5 7,92 + C6 10,20 = 18,12.
+    // Écarte : le mois des contrats pris au mois civil de la signature (05-2024 calculé à la place de 06-2024 : C6 absent, non
+    // arrêté 7,92).
+    test('règle 6 avec un jour de coupure : le mois calculé pour un contrat est son mois de commission (06-2024 pour une signature le 25-05 avec une coupure au 20), et non le mois civil', async () => {
+      try {
+        await b.ok(b.appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: 20 }));
+        await abonnement('C6', { commercial: s.K1, signature: '25-05-2024', debut: '01-07-2024', lignes: [L('85')] });
+        const e = await etat('2024-08-15');
+        assert.deepEqual(contrats(e).find((k) => k.cle === 'C6'), attendu('C6', { mois: '2024-06', statut: 'OUVERT', fige: false, groupe: 'NON_ARRETE', commission: 10.2 }));
+        assert.deepEqual(unitesDe(e, s.K1, '2024-06'), [['CONTRAT', 'C6', '2024-06', 'NON_ARRETE', 10.2, 10.2, false]]);
+        const r = await releve('2024-06', s.K1);
+        assert.deepEqual([r.montantDu, r.totalContrats, r.montantCalcule], [10.2, 10.2, 0]);
+        assert.equal(sommeDuMois(e, s.K1, '2024-06'), centimes(r.montantDu, -r.totalComplements, -r.totalRegularisations), 'critère 6');
+        assert.deepEqual(totauxDe(e, s.K1), { partMois: totaux({ au: 510.75, non: 18.12 }), partDate: totaux({ au: 510.75, non: 18.12 }) });
+      } finally {
+        await b.ok(b.appeler('put', '/plans-commerciaux/reglages', { faitGenerateur: 'COMMANDE', jourCoupure: null }));
+      }
+    });
+
+    // Règle 4 (date retenue : la date actuelle du contrat) pour le rattachement à l'exercice : D1, figé à l'arrêté de 01-2024 (relevé :
+    // 15-01-2024), date corrigée au 28-12-2023, avant le début de l'exercice. Au 04-02-2024 (01-2024 arrêté après la date), D1 est
+    // retenu et marqué « exercice antérieur », sa date figée signalée ; au 04-03-2024 (arrêté au plus tard), il n'est plus retenu.
+    // Totaux de K1 au 04-02-2024 : arrêté après 203,78 (01-2024) + 9,60 (T1) + 150,00 (T2) = 363,38, dont exercice antérieur
+    // 150,00 + 12,00 = 162,00.
+    // Écarte : la date figée au relevé retenue pour l'exercice (D1 sans marque, dont exercice antérieur 150,00 ; D1 retenu au
+    // 04-03-2024).
+    test('règle 4 et exercice : un contrat figé dont la date est corrigée avant le début de l’exercice est rattaché à sa date actuelle (« exercice antérieur », non retenu une fois son mois arrêté au plus tard à la date)', async () => {
+      await b.ok(b.modifierContrat(s.D1.id, { dateSignature: '28-12-2023' }));
+      const e = await etat('2024-02-04');
+      assert.deepEqual(contrats(e).find((k) => k.cle === 'D1'),
+        attendu('D1', { jour: '2023-12-28', figee: '2024-01-15', mois: '2024-01', statut: 'ARRETE', fige: true, groupe: 'ARRETE_APRES', arreteLe: '2024-02-05', anterieur: true, commission: 12 }));
+      assert.deepEqual(totauxDe(e, s.K1), { partMois: totaux({ apres: 363.38, anterieur: 162 }), partDate: totaux({ apres: 363.38, anterieur: 162 }) });
+      const e04 = await etat('2024-03-04');
+      assert.ok(!e04.contrats.some((k) => k.contratId === s.D1.id), 'D1, signé avant l’exercice, mois arrêté au plus tard à la date : non retenu');
+    });
   });
 }

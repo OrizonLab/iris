@@ -11,7 +11,8 @@ import {
 
 // Tableaux de l'état des commissions acquises à une date (lot (i), sous-lot I-3c-3b ; cadrage d'I-3c-3, version 2, #1080) :
 // totaux par groupe, montants dus, affaires triées par jour du fait générateur, primes du mois à cheval sur la date. Les montants
-// sont ceux du serveur, au centime ; aucun n'est calculé ici.
+// sont ceux du serveur, au centime ; aucun n'est calculé ici. Depuis I-4b-3, les montants dus comprennent les commissions de
+// contrats (une unité par contrat, libellé du contrat) ; leurs tableaux sont dans ContratsEtat.tsx.
 
 const cellule = 'px-2 py-1.5 align-top';
 const entete = 'px-2 py-1.5 text-left font-semibold text-gray-600';

@@ -21,8 +21,9 @@ import { moisDuJour } from './moisCommission';
 //   annulé, remplacé ou résilié ensuite (T24, Q-I-8 A). Date retenue : la date de signature actuelle du contrat, avec le montant
 //   figé ; la date figée au relevé est rendue quand elle diffère ; date vidée après le compte : la date figée, signalée (N-1140-3).
 // - Sans montant (T33, N-1136-2) : chaque contrat une fois, hors des totaux ; tardifs déjà listés compris (motif recalculé), contrats
-//   sans date de signature (filtre du calcul), et contrats sans commercial signés dans un mois non arrêté, au plus tard à la date, ou
-//   sans date de signature (motif COMMERCIAL_A_SAISIR : le commercial peut encore se saisir, règle 3 du cadrage d'I-4).
+//   sans date de signature (filtre du calcul), et contrats actifs sans commercial signés dans un mois non arrêté, au plus tard à la
+//   date, ou sans date de signature (motif COMMERCIAL_A_SAISIR : le commercial peut encore se saisir, règle 3 du cadrage d'I-4 ; un
+//   contrat terminé ne le peut plus, REFUS_COMMERCIAL_CONTRAT_TERMINAL de contratsRecurrents/commercial.ts).
 // ---------------------------------------------------------------------------
 
 export type GroupeEtat = 'ARRETE_AU_PLUS_TARD' | 'ARRETE_APRES' | 'NON_ARRETE';
@@ -147,13 +148,14 @@ export function contratsDuCalcul(r: RegleEtat, m: string, c: CommercialExact, no
   return { chiffres, sansMontant };
 }
 
-// Contrats sans commercial dont le commercial peut encore se saisir (règle 5 c du cadrage) : non annulés, signés dans un mois non
-// arrêté au plus tard à la date, ou sans date de signature. Un contrat sans commercial signé dans un mois arrêté n'est pas listé.
+// Contrats sans commercial dont le commercial peut encore se saisir (règle 5 c du cadrage) : actifs, signés dans un mois non arrêté
+// au plus tard à la date, ou sans date de signature. Un contrat sans commercial signé dans un mois arrêté n'est pas listé, ni un
+// contrat terminé : son commercial ne se saisit plus (PATCH /api/contrats-recurrents/:id/commercial, 409).
 export async function contratsSansCommercial(r: RegleEtat, faitGenerateur: FaitGenerateur, jourCoupure: number | null): Promise<ContratSansMontantEtat[]> {
   const dernier = dernierJourArrete(r.arretes);
   const signature = { lte: new Date(`${r.date}T00:00:00.000Z`), ...(dernier ? { gt: new Date(`${dernier}T00:00:00.000Z`) } : {}) };
   const lus = await prisma.contratRecurrent.findMany({
-    where: { ...filtreNonFige, commercialId: null, OR: [{ dateSignature: null }, { dateSignature: signature }] },
+    where: { ...filtreNonFige, statut: 'ACTIF', commercialId: null, OR: [{ dateSignature: null }, { dateSignature: signature }] },
     select: { id: true, libelle: true, type: true, dateSignature: true, dateDebut: true, client: { select: { id: true, raisonSociale: true, nomCommercial: true } } },
     orderBy: [{ dateSignature: 'asc' }, { libelle: 'asc' }, { id: 'asc' }],
   });
