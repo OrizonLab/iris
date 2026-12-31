@@ -422,6 +422,8 @@ Le `controleur-coherence` passe avant chaque lot et avant chaque fusion, selon l
 
 *Suite, 31-12-2026 (FE-3a et FE-3b, [#1147](https://github.com/OrizonLab/iris/pull/1147), [#1149](https://github.com/OrizonLab/iris/pull/1149)) :* le job de CI dédié « Facturation électronique — validation », son déclenchement par le périmètre, sa prise en compte par la « CI — synthèse » et les validateurs officiels en conteneur (XSD de Factur-X 1.09.2, EN 16931 1.3.17 et 1.3.16, Factur-X, BR-FR v1.4.0.04, veraPDF 1.30.4) sont **implémentés**, non validés comptablement ni pour mise en service. « Chaque test qui émet une pièce valide aussi son fichier » est **partiel** : seuls les tests de FE-3a et FE-3b écrivent les fichiers validés (N3 de cohérence de [#1148](https://github.com/OrizonLab/iris/issues/1148), pour FE-3c). Factur-X 1.10 (V-FE3-2) n'est pas encore validé.
 
+*Suite, 31-12-2026 (FE-3c-1, [#1152](https://github.com/OrizonLab/iris/pull/1152)) :* **FE-3c-1** (service de validation officiel en conteneur, qui juge aussi en CI les fichiers des tests comme la ligne de commande, sans effet sur l'émission) est **implémenté**, non validé comptablement ni pour mise en service. **FE-3c-2** (appel du service à l'émission, refus 409 et 503, avoirs) est **prévu** ; il attend la réponse de Nelson sur la [procédure de repli](HISTORIQUE-DECISIONS.md#question-posée-à-nelson-le-31-12-2026-sur-la-procédure-de-repli-de-fe-3c-en-attente).
+
 ### 8.3 Fiches des lots
 
 #### FE-0 : proposition (cette PR)
@@ -523,6 +525,7 @@ Le `controleur-coherence` passe avant chaque lot et avant chaque fusion, selon l
 - **Tests** : job de CI dédié ; API sur PostgreSQL (refus avant numéro, rollback de la séquence) ; tests de non-régression du PDF ; test de la TVA différentielle d'un avoir partiel (#522), qui s'écarte d'au plus 1 centime de `round(base × taux)`, dans la tolérance de BR-CO-17 et BR-S-09 (annexe, EX-18, « À valider »).
 - **Auditeurs** : `auditeur-montants` (montants du fichier), `auditeur-droits-securite` (dépendances).
 - *Suite, 31-12-2026 ([#1146](https://github.com/OrizonLab/iris/issues/1146)) : lot choisi par Nelson le 31-12-2026, mené en sous-lots. **FE-3a** (fichier CII, job de CI, [#1147](https://github.com/OrizonLab/iris/pull/1147)) et **FE-3b** (Factur-X PDF/A-3b, [#1149](https://github.com/OrizonLab/iris/pull/1149)) : **implémentés**, non validés comptablement ni pour mise en service. **FE-3c** (validation à l'émission par un service dédié, refus s'il est absent) et **FE-3d** (UBL 2.1) : **prévus**. Traductions : BT-81 VIREMENT 30 (réponse de Nelson), PRELEVEMENT 49 ; remise d'échéance en BT-147 et BT-148 ; aucun BG-15 déduit pour une ligne `K`. Générateur maison retenu après la comparaison chiffrée. Point M4 clos : voir le [corps de #1147](https://github.com/OrizonLab/iris/pull/1147).*
+- *Suite, 31-12-2026 ([#1152](https://github.com/OrizonLab/iris/pull/1152)) : FE-3c est mené en deux sous-lots : **FE-3c-1** (service de validation) **implémenté**, non validé comptablement ni pour mise en service ; **FE-3c-2** (appel à l'émission) **prévu**.*
 
 #### FE-4 : connecteur PA, annuaire et contrôle de compatibilité
 
