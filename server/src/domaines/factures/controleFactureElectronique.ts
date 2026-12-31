@@ -50,6 +50,9 @@ export const REFUS_INCOHERENCE_PARTICULIER_K = 'Catégorie de TVA incohérente :
 export const REFUS_CATEGORIE = 'Mention obligatoire manquante : catégorie d’opération (BT-23), que les lignes ne permettent pas de proposer : choisissez-la sur le brouillon (livraison de biens, prestation de services, ou livraison de biens et prestation de services) avant d’émettre.';
 export const PREFIXE_REFUS_CONTROLE = 'Contrôle de la facture électronique : émission refusée';
 const TYPE_CLIENT_CONTROLE = 'B2B_FRANCE';
+// Circuit de la facture électronique : type de client copié « B2B France ». Même borne pour le refus avant le numéro et pour
+// le fichier structuré (./fichierCii.ts ; cadrage v2 de FE-3, § 2, à revoir avec FE-8 selon N-6 de #897).
+export const dansLeCircuit = (modele: ModeleCanonique) => modele.contexte.typeClient === TYPE_CLIENT_CONTROLE;
 
 // Un avoir naît émis, sans brouillon : le code d'unité d'une ligne d'avoir partiel se complète sur le formulaire de l'avoir
 // (C1 du contrôle de cohérence avant fusion ; texte : choix par défaut, à confirmer).
@@ -71,7 +74,7 @@ export function refusControle(modele: ModeleCanonique, origine: ModeleCanonique 
   if (ri1Manquant(modele) && !(origine && ri1Manquant(origine))) toujours.push(modele.contexte.typeClient === TYPE_CLIENT_PARTICULIER ? REFUS_INCOHERENCE_PARTICULIER_K : REFUS_RI1);
   if (categorieManquante(modele) && !(origine && categorieManquante(origine))) toujours.push(REFUS_CATEGORIE);
   if (toujours.length) return toujours.join(' ');
-  if (!controleActive || modele.contexte.typeClient !== TYPE_CLIENT_CONTROLE) return null;
+  if (!controleActive || !dansLeCircuit(modele)) return null;
   const propres = <T extends { bt: string }>(liste: T[], deLOrigine: T[]) => {
     const connus = new Set(deLOrigine.map((x) => x.bt));
     return liste.filter((x) => !connus.has(x.bt));

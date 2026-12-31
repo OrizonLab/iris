@@ -11,6 +11,11 @@
 #   - tests     : migrations et suite complète contre un vrai PostgreSQL 16 ;
 #   - frontend  : compilation TypeScript stricte, build Vite et lint ;
 #   - parcours  : parcours navigateur contre la SPA, l'API et PostgreSQL.
+# Un travail dédié, après `tests` :
+#   - efacture  : validation officielle (XSD Factur-X, EN 16931, BR-FR) des fichiers de facture électronique écrits par
+#     les tests, seulement quand le périmètre le demande : travaux lourds lancés et chemin de la facturation touché, ou
+#     liste des fichiers vide (lot FE-3a ; cadrage de Nelson du
+#     19-11-2026 : « Job CI dédié, lancé seulement quand la facturation change »).
 # Encadrés par deux travaux légers :
 #   - perimetre : fichiers changés, contrôles d'une série de documentation seule, arbre déjà attesté ;
 #   - synthese  : statut unique de la série, celui que regarde la fusion (« CI — synthèse »).
@@ -61,6 +66,7 @@ jobs:
       documentation_seule: ${{ steps.perimetre.outputs.documentation_seule }}
       deja_validee: ${{ steps.perimetre.outputs.deja_validee }}
       lourds: ${{ steps.perimetre.outputs.lourds }}
+      facturation: ${{ steps.perimetre.outputs.facturation }}
     steps:
       # Profondeur 2 : pour une pull request, le commit testé est le commit de fusion de la PR dans sa base, dont le
       # premier parent est la base ; pour un push sur `main`, le second parent du commit de fusion est la tête de la PR.
@@ -287,11 +293,47 @@ jobs:
       # TEST_DATABASE_URL étant défini, les tests HTTP s'exécutent réellement au lieu
       # d'être ignorés.
       - run: npm test
+      # Fichiers de facture électronique écrits par les tests (FE-3a), repris par le travail `efacture`. Aucun fichier
+      # n'arrête pas ce travail-ci : le travail `efacture` refuse un dossier vide.
+      - name: Fichiers de facture électronique écrits par les tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: fichiers-efacture
+          path: server/tests/sortie-efacture/
+          if-no-files-found: warn
+          retention-days: 3
       # Un conteneur de service affichait le journal du serveur à son arrêt ; celui du runner
       # est montré en cas d'échec, pour le diagnostic.
       - name: Journal de PostgreSQL
         if: failure()
         run: sudo tail -n 300 /var/log/postgresql/postgresql-16-main.log
+
+  # Validation officielle des fichiers de facture électronique (FE-3a ; cadrage v2 de #1146, § 3) : référentiels figés
+  # par leur empreinte (server/scripts/efacture/referentiels.mjs), validateur Java (Saxon-HE) dans une image figée par la
+  # sienne, sans réseau. Lancé seulement si le périmètre le demande (« true » explicite) ; la synthèse exige alors sa
+  # réussite, et son saut sinon. Le témoin invalide doit être refusé et zéro fichier vaut échec.
+  efacture:
+    name: Facturation électronique — validation
+    needs: [perimetre, tests]
+    if: needs.perimetre.outputs.facturation == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fichiers-efacture
+          path: server/tests/sortie-efacture/
+      - name: Cache des référentiels
+        uses: actions/cache@v4
+        with:
+          path: server/.cache-efacture
+          key: efacture-${{ hashFiles('server/scripts/efacture/referentiels.mjs') }}
+      - name: Validation officielle (XSD, EN 16931, Factur-X, BR-FR)
+        run: node scripts/efacture/valider-factures.mjs
 
   frontend:
     name: Frontend — build et lint
@@ -411,11 +453,12 @@ jobs:
 
   # Statut unique de la série, fermé par défaut : vert seulement si le périmètre a réussi avec des sorties cohérentes,
   # si aucun travail n'a échoué ni été annulé, et si exactement un chemin est rempli : travaux lourds demandés et tous
-  # réussis ; documentation seule, travaux lourds sautés ; push sur `main` d'un arbre attesté, travaux lourds sautés.
+  # réussis ; documentation seule, travaux lourds sautés ; push sur `main` d'un arbre attesté, travaux lourds sautés. Le
+  # travail `efacture` doit avoir réussi si le périmètre l'a demandé, et avoir été sauté sinon.
   # `!cancelled()` : la synthèse tourne après un échec, pour le signaler, mais pas pour une série annulée.
   synthese:
     name: CI — synthèse
-    needs: [perimetre, compose, backend, tests, frontend, parcours]
+    needs: [perimetre, compose, backend, tests, frontend, parcours, efacture]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:

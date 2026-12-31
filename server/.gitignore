@@ -11,3 +11,7 @@ prisma/*.db
 .env
 
 /generated/prisma
+
+# Facture électronique (FE-3a) : référentiels téléchargés et fichiers écrits par les tests
+.cache-efacture/
+tests/sortie-efacture/

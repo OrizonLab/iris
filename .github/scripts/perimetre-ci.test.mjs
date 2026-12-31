@@ -16,11 +16,13 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
+  CHEMINS_FACTURATION,
+  TRAVAIL_FACTURATION,
   TRAVAUX_LOURDS,
   WORKFLOW,
   arbreAtteste,
@@ -30,6 +32,7 @@ import {
   doitAttester,
   estDocumentation,
   sortiesCoherentes,
+  toucheLaFacturation,
   toucheLeWorkflow,
   verdictSynthese,
 } from './perimetre-ci.mjs';
@@ -134,9 +137,12 @@ describe('CI — lecture de la sortie -z de git diff', () => {
   });
 });
 
-const LEGERE = { documentation_seule: true, deja_validee: false, lourds: false };
-const COMPLETE = { documentation_seule: false, deja_validee: false, lourds: true };
-const DEDOUBLONNEE = { documentation_seule: false, deja_validee: true, lourds: false };
+const LEGERE = { documentation_seule: true, deja_validee: false, lourds: false, facturation: false };
+const COMPLETE = { documentation_seule: false, deja_validee: false, lourds: true, facturation: false };
+const DEDOUBLONNEE = { documentation_seule: false, deja_validee: true, lourds: false, facturation: false };
+// Série complète qui lance aussi la validation de la facturation électronique (FE-3a) : chemin de la facturation touché,
+// liste de fichiers vide ou autre événement.
+const COMPLETE_FACTURATION = { ...COMPLETE, facturation: true };
 const DOC = ['docs/guide.md', 'README.md'];
 const CODE = ['server/index.ts', 'docs/guide.md'];
 const versTexte = (decision) => Object.fromEntries(Object.entries(decision).map(([cle, valeur]) => [cle, String(valeur)]));
@@ -173,12 +179,12 @@ describe('CI — décision du périmètre', () => {
     verifierDecision({ evenement: 'push', fichiers: CODE, avantAtteste: true, teteAttestee: true }, DEDOUBLONNEE);
   });
   it('push dont l\'arbre est attesté mais qui touche .github/** : série complète (C2)', () => {
-    verifierDecision({ evenement: 'push', fichiers: [...CODE, '.github/workflows/ci.yml'], teteAttestee: true }, COMPLETE);
-    verifierDecision({ evenement: 'push', fichiers: ['.github/scripts/perimetre-ci.mjs'], avantAtteste: true, teteAttestee: true }, COMPLETE);
+    verifierDecision({ evenement: 'push', fichiers: [...CODE, '.github/workflows/ci.yml'], teteAttestee: true }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: ['.github/scripts/perimetre-ci.mjs'], avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
   });
   it('liste de fichiers vide (SHA nulle, before introuvable, diff impossible) : série complète, même avec des arbres attestés', () => {
-    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [] }, COMPLETE);
-    verifierDecision({ evenement: 'push', fichiers: [], avantAtteste: true, teteAttestee: true }, COMPLETE);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: [], avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
   });
   it('documentation seule et arbre attesté ensemble : « déjà validée » prime et « documentation seule » vaut faux (N10)', () => {
     verifierDecision({ evenement: 'push', fichiers: DOC, avantAtteste: true, teteAttestee: true }, DEDOUBLONNEE);
@@ -192,9 +198,9 @@ describe('CI — décision du périmètre', () => {
   // une liste de documentation et des arbres attestés.
   it('un événement autre que pull_request ou push donne toujours la série complète', () => {
     for (const evenement of ['workflow_dispatch', 'schedule', undefined, '', 'pull_request_target', 'merge_group', 'PUSH']) {
-      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC }, COMPLETE);
-      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC, avantAtteste: true, teteAttestee: true }, COMPLETE);
-      verifierDecision({ evenement, fichiers: CODE, avantAtteste: true, teteAttestee: true }, COMPLETE);
+      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC }, COMPLETE_FACTURATION);
+      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC, avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
+      verifierDecision({ evenement, fichiers: CODE, avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
     }
   });
 });
@@ -295,7 +301,7 @@ describe('CI — attestation d\'un arbre par un artefact', () => {
 // R1 : chaque sortie vaut « true » ou « false », et `lourds` est la négation exacte de « documentation seule ou déjà
 // validée » ; N10 : jamais les deux ensemble.
 describe('CI — cohérence des sorties du périmètre', () => {
-  const sorties = (documentation_seule, deja_validee, lourds) => ({ documentation_seule, deja_validee, lourds });
+  const sorties = (documentation_seule, deja_validee, lourds, facturation = 'false') => ({ documentation_seule, deja_validee, lourds, facturation });
   it('seules trois combinaisons sur huit sont cohérentes', () => {
     const valides = new Set(['true,false,false', 'false,true,false', 'false,false,true']);
     for (const documentation of ['true', 'false']) {
@@ -339,9 +345,9 @@ describe('CI — cohérence des sorties du périmètre', () => {
 });
 
 const SORTIES = {
-  complete: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'false', lourds: 'true' },
-  documentation: { arbre: 'a1b2c3', documentation_seule: 'true', deja_validee: 'false', lourds: 'false' },
-  dedoublonnee: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'true', lourds: 'false' },
+  complete: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'false', lourds: 'true', facturation: 'false' },
+  documentation: { arbre: 'a1b2c3', documentation_seule: 'true', deja_validee: 'false', lourds: 'false', facturation: 'false' },
+  dedoublonnee: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'true', lourds: 'false', facturation: 'false' },
 };
 
 // Forme de `toJSON(needs)` : { travail: { result, outputs } }. `lourds` est soit un résultat commun aux cinq travaux,
@@ -353,6 +359,9 @@ function besoins(sorties, lourds, options = {}) {
   const resultat = (nom) => (typeof lourds === 'string' ? lourds : lourds[nom]);
   const tous = perimetre === null ? {} : { perimetre: { result: perimetre, outputs: sorties } };
   for (const nom of LOURDS) if (resultat(nom) !== undefined) tous[nom] = { result: resultat(nom), outputs: {} };
+  // Travail de la facturation (FE-3a) : par défaut, le résultat que demandent les sorties (réussi ou sauté).
+  const efacture = 'efacture' in options ? options.efacture : (sorties?.facturation === 'true' ? 'success' : 'skipped');
+  if (efacture !== undefined) tous.efacture = { result: efacture, outputs: {} };
   return { ...tous, ...autres };
 }
 const tousSauf = (commun, nom, resultat) => Object.fromEntries(LOURDS.map((n) => [n, n === nom ? resultat : commun]));
@@ -515,7 +524,7 @@ describe('CI — le workflow ci.yml', () => {
   };
 
   it('compte exactement le périmètre, les cinq travaux lourds et la synthèse', () => {
-    assert.deepEqual([...travaux.keys()].sort(), ['perimetre', ...LOURDS, 'synthese'].sort());
+    assert.deepEqual([...travaux.keys()].sort(), ['perimetre', ...LOURDS, 'efacture', 'synthese'].sort());
   });
   // Contrôle de cohérence de #546, T1 : la définition de « CI verte » (CLAUDE.md, .agents/AGENTS.md, agents de projet,
   // configuration) désigne ces travaux par leur nom affiché. « CI — synthèse » s'écrit avec un tiret cadratin (U+2014).
@@ -567,7 +576,7 @@ describe('CI — le workflow ci.yml', () => {
     assert.equal(besoinsDeclares.length, 1);
     const liste = /^\[(.*)\]$/.exec(besoinsDeclares[0]);
     assert.ok(liste, `needs de la synthèse en liste entre crochets : ${besoinsDeclares[0]}`);
-    assert.deepEqual(liste[1].split(',').map((n) => n.trim()).sort(), ['perimetre', ...LOURDS].sort());
+    assert.deepEqual(liste[1].split(',').map((n) => n.trim()).sort(), ['perimetre', ...LOURDS, 'efacture'].sort());
   });
   it('la synthèse juge la série sur toJSON(needs) et ne dépose l\'attestation de l\'arbre que sur son verdict', () => {
     const etapes = etapesDuTravail(travail('synthese'));
@@ -932,14 +941,14 @@ describe('CI — le script de périmètre de bout en bout', () => {
   // Audit droits et sécurité de #546, R1 : `prisma migrate deploy` refuse un dossier de migration sans migration.sql
   // (P3015) ; les travaux qui le lancent ne sont donc pas sautés.
   it('pull request qui n\'ajoute qu\'un README.md dans un nouveau dossier de migration : série complète', () => {
-    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'pull_request', baseRef: 'main' }), COMPLETE, h.migration.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'pull_request', baseRef: 'main' }), COMPLETE_FACTURATION, h.migration.arbre);
   });
   it('push qui n\'ajoute qu\'un README.md dans un nouveau dossier de migration, arbre précédent attesté : série complète', () => {
     const donnees = api([artefact(h.arbreAvant, 13, h.c0)], [serie(13, h.c0)]);
-    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'push', avant: h.c0, donnees }), COMPLETE, h.migration.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'push', avant: h.c0, donnees }), COMPLETE_FACTURATION, h.migration.arbre);
   });
   it('pull request sans aucun fichier changé : série complète', () => {
-    attendreSorties(lancerPerimetre({ branche: 'fusion-vide', evenement: 'pull_request', baseRef: 'main' }), COMPLETE, h.vide.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-vide', evenement: 'pull_request', baseRef: 'main' }), COMPLETE_FACTURATION, h.vide.arbre);
   });
   it('push de documentation dont l\'arbre précédent est attesté par la série de main de before : série légère', () => {
     const donnees = api([artefact(h.arbreAvant, 11, h.c0)], [serie(11, h.c0)]);
@@ -985,7 +994,7 @@ describe('CI — le script de périmètre de bout en bout', () => {
       [artefact(h.workflow.arbre, 24, h.workflow.tete), artefact(h.arbreAvant, 25, h.c0)],
       [serie(24, h.workflow.tete, { event: 'pull_request' }), serie(25, h.c0)],
     );
-    attendreSorties(lancerPerimetre({ branche: 'fusion-workflow', evenement: 'push', avant: h.c0, donnees }), COMPLETE, h.workflow.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-workflow', evenement: 'push', avant: h.c0, donnees }), COMPLETE_FACTURATION, h.workflow.arbre);
   });
   it('push de documentation dont l\'arbre précédent et l\'arbre de tête sont attestés : « déjà validée » prime', () => {
     const donnees = api(
@@ -1008,7 +1017,7 @@ describe('CI — le script de périmètre de bout en bout', () => {
       [serie(51, h.c0), serie(52, h.documentation.tete, { event: 'pull_request' })],
     );
     for (const avant of ['0'.repeat(40), '', undefined, 'b'.repeat(40)]) {
-      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement: 'push', avant, donnees }), COMPLETE, h.documentation.arbre);
+      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement: 'push', avant, donnees }), COMPLETE_FACTURATION, h.documentation.arbre);
     }
   });
   // Panne de l'API (règle précisée par Claude Code le 14-11-2026, d'après le cadrage : « Tout échec […] mène à la série
@@ -1030,13 +1039,13 @@ describe('CI — le script de périmètre de bout en bout', () => {
     }
 
     it('panne sur l\'artefact de l\'arbre de before, push de documentation dont la tête serait attestée : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
     it('panne sur la série qui atteste l\'arbre de before, push de documentation : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panneSeries: [61] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panneSeries: [61] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
     it('panne sur l\'attestation de before, push de code dont la tête serait attestée : série complète, jamais dédoublonnée', () => {
-      attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE, h.code.arbre);
+      attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE_FACTURATION, h.code.arbre);
     });
     it('panne sur l\'artefact de l\'arbre de tête, push de code : série complète, jamais dédoublonnée', () => {
       attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.code.arbre}`] }, COMPLETE, h.code.arbre);
@@ -1052,12 +1061,12 @@ describe('CI — le script de périmètre de bout en bout', () => {
       attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.documentation.arbre}`], sansAvant: true }, COMPLETE, h.documentation.arbre);
     });
     it('panne sur les deux attestations, push de documentation : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`, `serie-validee-${h.documentation.arbre}`] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`, `serie-validee-${h.documentation.arbre}`] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
   });
   it('un événement autre que pull_request ou push : série complète, même pour de la documentation', () => {
     for (const evenement of ['workflow_dispatch', undefined]) {
-      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement, baseRef: 'main', avant: h.c0 }), COMPLETE, h.documentation.arbre);
+      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement, baseRef: 'main', avant: h.c0 }), COMPLETE_FACTURATION, h.documentation.arbre);
     }
   });
 });
@@ -1116,5 +1125,434 @@ describe('CI — le script de synthèse de bout en bout', () => {
     const r = lancerSynthese({ evenement: 'push', resultats: '{pas du JSON' });
     assert.notEqual(r.code, 0, r.journal);
     assert.notEqual(r.sorties.attester, 'true');
+  });
+});
+
+// --- Facturation électronique (lot FE-3a) ------------------------------------------------------------------------------
+//
+// Cadrage FE-3a, version 2, « Job de CI dédié » (cadrage de Nelson du 19-11-2026 : « Job CI dédié, lancé seulement quand
+// la facturation change » ; « validateurs officiels dans un conteneur de CI plutôt que saxon-js ») : chemins de la
+// facturation (générateur et ses imports, schéma, migrations, tests qui émettent) listés dans perimetre-ci.mjs et testés
+// ici ; nouvelle sortie `facturation` du périmètre et règle de la synthèse (travail `efacture` réussi si le périmètre l'a
+// demandé, sauté sinon ; CLAUDE.md, « CI verte »).
+
+// Racine du dépôt, d'où se lisent les chemins relatifs que compare CHEMINS_FACTURATION.
+const RACINE_DEPOT = fileURLToPath(new URL('../../', import.meta.url));
+const GENERATEUR = 'server/src/domaines/factures/fichierCii.ts';
+const VALIDATEUR = 'server/scripts/efacture/valider-factures.mjs';
+
+// Fichiers qui touchent la facturation, un par famille du cadrage, écrits en dur.
+const CHEMINS_TOUCHANT = [
+  GENERATEUR,
+  'server/src/domaines/factures/modeleCanonique.ts',
+  'server/src/domaines/factures/controleFactureElectronique.ts',
+  'server/src/domaines/factures/emission.ts',
+  'server/src/domaines/contratsRecurrents/facturation.ts',
+  'server/src/domaines/clients/metier.ts',
+  'server/src/domaines/administration/identiteFiscale.ts',
+  'server/src/domaines/reglements/metier.ts',
+  'server/src/commun/montants.ts',
+  'server/prisma/schema.prisma',
+  'server/prisma/migrations/20270101000000_exemple/migration.sql',
+  VALIDATEUR,
+  'server/scripts/efacture/referentiels.mjs',
+  'server/scripts/efacture/ValiderFactures.java',
+  'server/scripts/efacture/temoin-invalide.xml',
+  'server/tests/fichier-cii-fe3a.test.mjs',
+  'server/tests/fichier-cii-outil.test.mjs',
+  // Un futur fichier de tests qui émet suit la convention de nom « fichier-cii… » du cadrage.
+  'server/tests/fichier-cii-fe3b.test.mjs',
+  'server/tests/aides/facture-echeance.mjs',
+  'server/package.json',
+  'server/package-lock.json',
+  'server/tsconfig.json',
+  CHEMIN_WORKFLOW,
+  '.github/scripts/perimetre-ci.mjs',
+];
+// Fichiers sans lien avec le fichier structuré, dont des voisins de nom des chemins de la facturation : un préfixe de
+// dossier se termine par « / » et ne couvre pas un dossier qui commence par le même mot.
+const CHEMINS_HORS_FACTURATION = [
+  'docs/guide.md',
+  'README.md',
+  'client/src/pages/Planning.tsx',
+  'client/tests/e2e/planning.spec.ts',
+  'server/index.ts',
+  'server/src/domaines/planning/routes.ts',
+  'server/src/domaines/utilisateurs/routes.ts',
+  'server/src/domaines/factures-archive/x.ts',
+  'server/src/domaines/facturesFournisseurs/x.ts',
+  'server/prisma-outils/x.ts',
+  'server/scripts/efacture-autre/x.mjs',
+  'server/tests/api.test.mjs',
+  'github/workflows/ci.yml',
+  'docker-compose.yml',
+  '.env.example',
+];
+
+describe('CI — chemins de la facturation électronique (FE-3a)', () => {
+  it('le travail de la facturation s\'appelle efacture', () => {
+    assert.equal(TRAVAIL_FACTURATION, 'efacture');
+  });
+  it('les chemins de la facturation sont des chemins relatifs du dépôt, sans doublon', () => {
+    assert.ok(Array.isArray(CHEMINS_FACTURATION) && CHEMINS_FACTURATION.length > 0);
+    assert.equal(new Set(CHEMINS_FACTURATION).size, CHEMINS_FACTURATION.length, 'doublon dans CHEMINS_FACTURATION');
+    for (const prefixe of CHEMINS_FACTURATION) {
+      assert.equal(typeof prefixe, 'string');
+      assert.ok(prefixe.length > 0 && !prefixe.startsWith('/') && !prefixe.startsWith('./') && !prefixe.includes('\\'), prefixe);
+    }
+  });
+  it('chaque famille du cadrage touche la facturation : générateur et imports, factures, contrats, schéma, migrations, outil, tests, dépendances, CI', () => {
+    for (const chemin of CHEMINS_TOUCHANT) assert.equal(toucheLaFacturation([chemin]), true, chemin);
+  });
+  it('un fichier sans lien avec le fichier structuré ne touche pas la facturation, même voisin de nom', () => {
+    for (const chemin of CHEMINS_HORS_FACTURATION) assert.equal(toucheLaFacturation([chemin]), false, chemin);
+  });
+  it('une liste touche la facturation dès qu\'un seul de ses fichiers la touche ; une liste vide ne la touche pas', () => {
+    assert.equal(toucheLaFacturation([]), false);
+    assert.equal(toucheLaFacturation(CHEMINS_HORS_FACTURATION), false);
+    assert.equal(toucheLaFacturation([...CHEMINS_HORS_FACTURATION, GENERATEUR]), true);
+    assert.equal(toucheLaFacturation([GENERATEUR, ...CHEMINS_HORS_FACTURATION]), true);
+    assert.equal(toucheLaFacturation(['docs/guide.md', 'server/prisma/schema.prisma']), true);
+  });
+});
+
+// Imports relatifs d'un fichier source (import, export … from, import dynamique, require), types compris : ils comptent
+// pour la compilation. Un import relatif introuvable fait échouer le test, pour que la fermeture ne soit jamais lue à moitié.
+const MOTIF_IMPORT = /(?:\bimport\s+(?:type\s+)?[^'";]*?\bfrom\s*|\bexport\s+(?:type\s+)?[^'";]*?\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)['"]([^'"]+)['"]/g;
+function resoudreImport(depuis, specification) {
+  const base = resolve(dirname(depuis), specification);
+  const candidats = [base, `${base}.ts`, `${base}.mjs`, `${base}.js`, join(base, 'index.ts'), base.replace(/\.js$/, '.ts')];
+  return candidats.find((candidat) => existsSync(candidat) && statSync(candidat).isFile()) ?? null;
+}
+// Imports relatifs statiques seulement (import … from, export … from, import '…' en tête d'instruction) : ni import()
+// dynamique ni require. Les fichiers de tests chargent le serveur compilé (dist/) par import() dynamique : dist/ se compile
+// depuis server/src/, couvert par la fermeture du générateur et les modules lus par l'émission.
+const MOTIF_IMPORT_STATIQUE = /(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]/g;
+function fermetureDesImports(depart, motif = MOTIF_IMPORT) {
+  const vus = new Set();
+  const irresolus = [];
+  const pile = [resolve(RACINE_DEPOT, depart)];
+  while (pile.length > 0) {
+    const fichier = pile.pop();
+    if (vus.has(fichier)) continue;
+    vus.add(fichier);
+    for (const [, specification] of readFileSync(fichier, 'utf8').matchAll(motif)) {
+      if (!specification.startsWith('.')) continue;
+      const cible = resoudreImport(fichier, specification);
+      if (cible) pile.push(cible);
+      else irresolus.push(`${relative(RACINE_DEPOT, fichier)} → ${specification}`);
+    }
+  }
+  assert.deepEqual(irresolus, [], `imports relatifs introuvables depuis ${depart}`);
+  return [...vus].map((fichier) => relative(RACINE_DEPOT, fichier).split('\\').join('/')).sort();
+}
+// Fichiers sous server/tests (hors dossier de sortie et dépendances) dont le texte mentionne le dossier de sortie.
+function fichiersDeTestsQuiEcrivent() {
+  const trouves = [];
+  const parcourir = (dossier) => {
+    for (const entree of readdirSync(dossier, { withFileTypes: true })) {
+      const chemin = join(dossier, entree.name);
+      if (entree.isDirectory()) {
+        if (entree.name !== 'node_modules' && entree.name !== 'sortie-efacture') parcourir(chemin);
+      } else if (/\.(?:mjs|js|ts)$/.test(entree.name) && readFileSync(chemin, 'utf8').includes('sortie-efacture')) {
+        trouves.push(relative(RACINE_DEPOT, chemin).split('\\').join('/'));
+      }
+    }
+  };
+  parcourir(join(RACINE_DEPOT, 'server/tests'));
+  return trouves.sort();
+}
+
+// Cadrage FE-3a : « chemins de la facturation (générateur et ses imports, […] tests qui émettent) listés dans
+// perimetre-ci.mjs et testés dans perimetre-ci.test.mjs ». Un import ajouté au générateur hors de ces chemins laisserait
+// une série qui le modifie sans validation officielle, synthèse verte.
+describe('CI — fermeture des chemins de la facturation (FE-3a)', () => {
+  it('le générateur du fichier CII et tout ce qu\'il importe, transitivement, sont dans les chemins de la facturation', () => {
+    const fermeture = fermetureDesImports(GENERATEUR);
+    // La lecture des imports n'est pas vide : elle suit le modèle canonique, le contrôle et sort du dossier des factures.
+    assert.ok(fermeture.includes(GENERATEUR));
+    assert.ok(fermeture.includes('server/src/domaines/factures/modeleCanonique.ts'), fermeture.join(', '));
+    assert.ok(fermeture.includes('server/src/domaines/factures/controleFactureElectronique.ts'), fermeture.join(', '));
+    assert.ok(fermeture.some((f) => !f.startsWith('server/src/domaines/factures/')), `fermeture limitée au dossier des factures : ${fermeture.join(', ')}`);
+    assert.deepEqual(fermeture.filter((f) => !toucheLaFacturation([f])), [], 'imports du générateur hors de CHEMINS_FACTURATION');
+  });
+  it('l\'outil de validation et ce qu\'il importe sont dans les chemins de la facturation', () => {
+    const fermeture = fermetureDesImports(VALIDATEUR);
+    assert.ok(fermeture.includes('server/scripts/efacture/referentiels.mjs'), fermeture.join(', '));
+    assert.deepEqual(fermeture.filter((f) => !toucheLaFacturation([f])), [], 'imports du validateur hors de CHEMINS_FACTURATION');
+  });
+  it('chaque fichier de tests qui écrit dans sortie-efacture est dans les chemins de la facturation', () => {
+    const ecrivains = fichiersDeTestsQuiEcrivent();
+    assert.ok(ecrivains.includes('server/tests/fichier-cii-fe3a.test.mjs'), `fichiers trouvés : ${ecrivains.join(', ')}`);
+    assert.deepEqual(ecrivains.filter((f) => !toucheLaFacturation([f])), [], 'tests qui émettent hors de CHEMINS_FACTURATION');
+  });
+  it('les imports relatifs statiques des tests qui écrivent dans sortie-efacture, aides comprises, sont dans les chemins de la facturation', () => {
+    const ecrivains = fichiersDeTestsQuiEcrivent();
+    assert.ok(ecrivains.includes('server/tests/fichier-cii-fe3a.test.mjs'), `fichiers trouvés : ${ecrivains.join(', ')}`);
+    const fermeture = [...new Set(ecrivains.flatMap((f) => fermetureDesImports(f, MOTIF_IMPORT_STATIQUE)))].sort();
+    // La lecture n'est pas vide : elle suit les aides du banc jusqu'à l'aide de la matrice des droits.
+    assert.ok(fermeture.includes('server/tests/aides/facture-echeance.mjs'), fermeture.join(', '));
+    assert.ok(fermeture.includes('server/tests/matrice-droits/outils.mjs'), fermeture.join(', '));
+    assert.deepEqual(fermeture.filter((f) => !toucheLaFacturation([f])), [], 'imports des tests qui émettent hors de CHEMINS_FACTURATION');
+  });
+  // Modules métier que l'émission lit pour figer la pièce dont le générateur écrit le fichier : la comptabilité
+  // (importée par factures/emission.ts), les interventions (lues par l'émission, par contratsRecurrents/metier.ts) et les
+  // cas de TVA à 0 % et unités (importés par factures/lignesTva.ts : codes VATEX admis, lecture de l'unité).
+  it('les modules métier lus par l\'émission et par factures/lignesTva.ts sont dans les chemins de la facturation', () => {
+    for (const module of [
+      'server/src/domaines/comptabilite/metier.ts',
+      'server/src/domaines/interventions/metier.ts',
+      'server/src/domaines/tvaZeroUnites/metier.ts',
+    ]) {
+      assert.ok(existsSync(join(RACINE_DEPOT, module)), `${module} introuvable`);
+      assert.equal(toucheLaFacturation([module]), true, module);
+    }
+  });
+});
+
+// Cadrage FE-3a : le travail de validation « lancé seulement quand la facturation change », donc seulement avec les
+// travaux lourds ; une liste vide ou un autre événement mène à la série complète, validation comprise.
+describe('CI — sortie facturation de la décision (FE-3a)', () => {
+  const FACTURES = ['server/src/domaines/factures/fichierCii.ts'];
+  const MIGRATION = ['server/prisma/migrations/20270101000000_exemple/migration.sql'];
+  it('documentation seule : série légère, sans validation, même pour un README du dossier des factures', () => {
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: DOC }, LEGERE);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: ['server/src/domaines/factures/README.md'] }, LEGERE);
+    verifierDecision({ evenement: 'push', fichiers: ['server/src/domaines/factures/README.md'], avantAtteste: true }, LEGERE);
+  });
+  it('série dédoublonnée : l\'arbre attesté a déjà été validé, le travail de la facturation est sauté', () => {
+    verifierDecision({ evenement: 'push', fichiers: FACTURES, teteAttestee: true }, DEDOUBLONNEE);
+    verifierDecision({ evenement: 'push', fichiers: [...FACTURES, ...DOC], avantAtteste: true, teteAttestee: true }, DEDOUBLONNEE);
+  });
+  it('série complète sans chemin de la facturation : travaux lourds sans validation', () => {
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: ['server/src/domaines/planning/routes.ts'] }, COMPLETE);
+    verifierDecision({ evenement: 'push', fichiers: ['client/src/pages/Planning.tsx'] }, COMPLETE);
+    // PR empilée de documentation : complète, mais rien de la facturation ne change.
+    verifierDecision({ evenement: 'pull_request', baseRef: 'claude/lot-precedent', fichiers: DOC }, COMPLETE);
+  });
+  it('série complète qui touche un chemin de la facturation : travaux lourds et validation', () => {
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: FACTURES }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [...DOC, ...FACTURES] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [...CODE, ...MIGRATION] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'claude/lot-precedent', fichiers: FACTURES }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: FACTURES }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: FACTURES, avantAtteste: true }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: ['server/tests/fichier-cii-fe3a.test.mjs'], avantAtteste: true }, COMPLETE_FACTURATION);
+  });
+  it('liste de fichiers vide : série complète avec validation, quels que soient la base et les arbres attestés', () => {
+    verifierDecision({ evenement: 'pull_request', baseRef: 'claude/lot-precedent', fichiers: [] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: [] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: [], avantAtteste: true }, COMPLETE_FACTURATION);
+  });
+  it('autre événement : série complète avec validation, même sans chemin de la facturation', () => {
+    verifierDecision({ evenement: 'workflow_dispatch', fichiers: ['server/src/domaines/planning/routes.ts'] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'schedule', fichiers: [] }, COMPLETE_FACTURATION);
+  });
+  // Toutes les combinaisons de faits : la validation tourne exactement quand les travaux lourds tournent et que la
+  // facturation change (ou que la liste est vide, ou que l'événement n'est pas celui du workflow), et la sortie passe le
+  // contrôle de cohérence.
+  it('sur toutes les combinaisons de faits, facturation vaut lourds et (chemin touché, liste vide ou autre événement)', () => {
+    const listes = [[], DOC, CODE, FACTURES, [...DOC, ...FACTURES], MIGRATION, [CHEMIN_WORKFLOW], ['server/src/domaines/factures/README.md']];
+    let cas = 0;
+    for (const evenement of ['pull_request', 'push', 'workflow_dispatch', undefined]) {
+      for (const baseRef of ['main', 'claude/lot-precedent', undefined]) {
+        for (const fichiers of listes) {
+          for (const avantAtteste of [false, true]) {
+            for (const teteAttestee of [false, true]) {
+              const decision = decider({ evenement, baseRef, fichiers, avantAtteste, teteAttestee });
+              const autreEvenement = evenement !== 'pull_request' && evenement !== 'push';
+              const attendu = decision.lourds && (autreEvenement || fichiers.length === 0 || toucheLaFacturation(fichiers));
+              const contexte = JSON.stringify({ evenement, baseRef, fichiers, avantAtteste, teteAttestee, decision });
+              assert.equal(decision.facturation, attendu, contexte);
+              if (decision.facturation) assert.equal(decision.lourds, true, contexte);
+              assert.equal(sortiesCoherentes(versTexte(decision)), true, contexte);
+              cas += 1;
+            }
+          }
+        }
+      }
+    }
+    assert.equal(cas, 4 * 3 * 8 * 2 * 2);
+  });
+});
+
+// Contrôle R1 étendu à la nouvelle sortie : chacune vaut « true » ou « false », et facturation n'est vraie qu'avec les
+// travaux lourds.
+describe('CI — cohérence de la sortie facturation (FE-3a)', () => {
+  const sorties = (documentation_seule, deja_validee, lourds, facturation) => ({ documentation_seule, deja_validee, lourds, facturation });
+  it('seules quatre combinaisons sur seize sont cohérentes : légère, dédoublonnée, complète avec ou sans validation', () => {
+    const valides = new Set(['true,false,false,false', 'false,true,false,false', 'false,false,true,false', 'false,false,true,true']);
+    let cas = 0;
+    for (const documentation of ['true', 'false']) {
+      for (const deja of ['true', 'false']) {
+        for (const lourds of ['true', 'false']) {
+          for (const facturation of ['true', 'false']) {
+            const cle = `${documentation},${deja},${lourds},${facturation}`;
+            assert.equal(sortiesCoherentes(sorties(documentation, deja, lourds, facturation)), valides.has(cle), cle);
+            cas += 1;
+          }
+        }
+      }
+    }
+    assert.equal(cas, 16);
+  });
+  it('facturation vraie sans travaux lourds est refusée (série légère ou dédoublonnée)', () => {
+    assert.equal(sortiesCoherentes(sorties('true', 'false', 'false', 'true')), false);
+    assert.equal(sortiesCoherentes(sorties('false', 'true', 'false', 'true')), false);
+  });
+  it('facturation absente, vide ou mal écrite est refusée, même quand les trois autres sorties sont cohérentes', () => {
+    for (const facturation of [undefined, null, '', 'TRUE', 'True', 'FALSE', ' true', 'true ', '1', '0', true, false]) {
+      for (const base of [sorties('false', 'false', 'true', facturation), sorties('true', 'false', 'false', facturation), sorties('false', 'true', 'false', facturation)]) {
+        assert.equal(sortiesCoherentes(base), false, JSON.stringify(base));
+      }
+    }
+    const { facturation, ...sansFacturation } = sorties('false', 'false', 'true', 'false');
+    assert.equal(facturation, 'false');
+    assert.equal(sortiesCoherentes(sansFacturation), false, 'sorties sans la clé facturation');
+  });
+});
+
+// Cadrage FE-3a et CLAUDE.md, « CI verte » : « le travail “Facturation électronique — validation” y est réussi quand le
+// périmètre le demande (travaux lourds lancés et chemin de la facturation touché, ou liste des fichiers vide), sauté sinon ».
+describe('CI — verdict de la synthèse avec le travail efacture (FE-3a)', () => {
+  const COMPLETE_EFACTURE = { ...SORTIES.complete, facturation: 'true' };
+  // Rouge pour la seule raison du travail efacture : les autres conditions de la synthèse sont remplies.
+  function attendreRougeEfacture(entree, evenement, resultat, attendu) {
+    const verdict = verdictSynthese(entree, evenement);
+    assert.equal(verdict.vert, false, `attendu rouge : efacture ${resultat}`);
+    // Toutes les raisons portent sur efacture (son résultat attendu et, s'il a échoué ou été annulé, ce résultat même).
+    assert.deepEqual(verdict.raisons.filter((r) => !r.startsWith(`${TRAVAIL_FACTURATION} : `)), [], `raisons : ${verdict.raisons.join(' ; ')}`);
+    assert.ok(verdict.raisons.includes(`${TRAVAIL_FACTURATION} : ${resultat ?? 'absent'} (attendu : ${attendu})`), `raisons : ${verdict.raisons.join(' ; ')}`);
+  }
+  it('série complète qui touche la facturation : verte quand efacture a réussi, sur pull request comme sur push', () => {
+    attendreVert(besoins(COMPLETE_EFACTURE, 'success', { efacture: 'success' }), 'pull_request');
+    attendreVert(besoins(COMPLETE_EFACTURE, 'success', { efacture: 'success' }), 'push');
+  });
+  it('série complète qui touche la facturation : rouge si efacture est sauté, en échec, annulé ou absent', () => {
+    for (const resultat of ['skipped', 'failure', 'cancelled', 'neutral', undefined]) {
+      for (const evenement of ['pull_request', 'push']) {
+        attendreRougeEfacture(besoins(COMPLETE_EFACTURE, 'success', { efacture: resultat }), evenement, resultat, 'success');
+      }
+    }
+  });
+  it('série complète sans chemin de la facturation : verte quand efacture est sauté, rouge s\'il a tourné ou manque', () => {
+    attendreVert(besoins(SORTIES.complete, 'success', { efacture: 'skipped' }), 'pull_request');
+    attendreVert(besoins(SORTIES.complete, 'success', { efacture: 'skipped' }), 'push');
+    for (const resultat of ['success', 'failure', 'cancelled', undefined]) {
+      attendreRougeEfacture(besoins(SORTIES.complete, 'success', { efacture: resultat }), 'pull_request', resultat, 'skipped');
+    }
+  });
+  it('séries légère et dédoublonnée : vertes quand efacture est sauté, rouges s\'il a tourné ou manque', () => {
+    attendreVert(besoins(SORTIES.documentation, 'skipped', { efacture: 'skipped' }), 'pull_request');
+    attendreVert(besoins(SORTIES.documentation, 'skipped', { efacture: 'skipped' }), 'push');
+    attendreVert(besoins(SORTIES.dedoublonnee, 'skipped', { efacture: 'skipped' }), 'push');
+    for (const resultat of ['success', 'failure', 'cancelled', undefined]) {
+      attendreRougeEfacture(besoins(SORTIES.documentation, 'skipped', { efacture: resultat }), 'pull_request', resultat, 'skipped');
+      attendreRougeEfacture(besoins(SORTIES.dedoublonnee, 'skipped', { efacture: resultat }), 'push', resultat, 'skipped');
+    }
+  });
+  it('rouge si facturation est vraie sans travaux lourds, même avec efacture réussi', () => {
+    attendreRouge(besoins({ ...SORTIES.documentation, facturation: 'true' }, 'skipped', { efacture: 'success' }), 'pull_request', 'légère et facturation');
+    attendreRouge(besoins({ ...SORTIES.dedoublonnee, facturation: 'true' }, 'skipped', { efacture: 'success' }), 'push', 'dédoublonnée et facturation');
+  });
+  it('rouge si la sortie facturation manque ou est mal écrite, même avec efacture sauté ou réussi', () => {
+    const { facturation, ...sansFacturation } = SORTIES.complete;
+    assert.equal(facturation, 'false');
+    for (const efacture of ['skipped', 'success']) {
+      attendreRouge(besoins(sansFacturation, 'success', { efacture }), 'pull_request', `sans facturation, efacture ${efacture}`);
+      attendreRouge(besoins({ ...SORTIES.complete, facturation: 'TRUE' }, 'success', { efacture }), 'pull_request', `facturation TRUE, efacture ${efacture}`);
+      attendreRouge(besoins({ ...SORTIES.complete, facturation: '' }, 'success', { efacture }), 'pull_request', `facturation vide, efacture ${efacture}`);
+    }
+  });
+  it('rouge si « Backend — tests » échoue : efacture, qui en dépend, est alors sauté', () => {
+    attendreRouge(besoins(COMPLETE_EFACTURE, tousSauf('success', 'tests', 'failure'), { efacture: 'skipped' }), 'pull_request', 'tests en échec');
+    attendreRouge(besoins(COMPLETE_EFACTURE, tousSauf('success', 'tests', 'cancelled'), { efacture: 'skipped' }), 'push', 'tests annulés');
+  });
+  it('rouge si efacture a réussi mais qu\'un travail lourd manque ou a été sauté', () => {
+    for (const nom of LOURDS) {
+      for (const resultat of ['skipped', undefined]) {
+        attendreRouge(besoins(COMPLETE_EFACTURE, tousSauf('success', nom, resultat), { efacture: 'success' }), 'pull_request', `${nom} ${resultat}`);
+      }
+    }
+  });
+});
+
+// Structure du workflow pour le travail de la facturation : sortie du périmètre, dépôt de l'artefact par « Backend —
+// tests », reprise et validation par `efacture`. Le nom affiché « Facturation électronique — validation » (tiret
+// cadratin) est celui que citent CLAUDE.md et docs/CONFIGURATION-ENVIRONNEMENT.md.
+describe('CI — le travail efacture dans ci.yml (FE-3a)', () => {
+  const travaux = travauxDuWorkflow();
+  const travail = (nom) => {
+    assert.ok(travaux.has(nom), `travail « ${nom} » introuvable dans ci.yml`);
+    return travaux.get(nom);
+  };
+  const listeEntreCrochets = (valeur) => {
+    const liste = /^\[(.*)\]$/.exec(valeur ?? '');
+    assert.ok(liste, `liste entre crochets attendue : ${valeur}`);
+    return liste[1].split(',').map((n) => n.trim()).sort();
+  };
+
+  it('le périmètre expose la sortie facturation calculée par le script', () => {
+    const lignes = travail('perimetre');
+    assert.ok(lignes.includes('      facturation: ${{ steps.perimetre.outputs.facturation }}'), 'sortie facturation du périmètre');
+    assert.equal(lignes.filter((l) => /^ {6}facturation:/.test(l)).length, 1, 'une seule sortie facturation');
+  });
+  it('efacture s\'affiche « Facturation électronique — validation », dépend du périmètre et des tests, et ne tourne que sur facturation « true »', () => {
+    const lignes = travail(TRAVAIL_FACTURATION);
+    assert.deepEqual(cleDuTravail(lignes, 'name'), ['Facturation électronique — validation']);
+    const besoinsDeclares = cleDuTravail(lignes, 'needs');
+    assert.equal(besoinsDeclares.length, 1);
+    assert.deepEqual(listeEntreCrochets(besoinsDeclares[0]), ['perimetre', 'tests']);
+    assert.deepEqual(cleDuTravail(lignes, 'if'), ["needs.perimetre.outputs.facturation == 'true'"]);
+    assert.deepEqual(cleDuTravail(lignes, 'continue-on-error'), [], 'efacture : pas d\'échec toléré au niveau du travail');
+    for (const etape of etapesDuTravail(lignes)) assert.doesNotMatch(etape, /continue-on-error/, `efacture : étape sans échec toléré\n${etape}`);
+  });
+  it('efacture reprend l\'artefact fichiers-efacture dans server/tests/sortie-efacture/ puis lance la validation officielle', () => {
+    const lignes = travail(TRAVAIL_FACTURATION);
+    assert.ok(lignes.includes('        working-directory: server'), 'efacture : commandes lancées depuis server/');
+    const etapes = etapesDuTravail(lignes);
+    const reprise = etapes.findIndex((e) => /uses: actions\/download-artifact@v4\s*$/m.test(e));
+    assert.notEqual(reprise, -1, 'reprise de l\'artefact introuvable');
+    assert.match(etapes[reprise], /^ {10}name: fichiers-efacture\s*$/m);
+    assert.match(etapes[reprise], /^ {10}path: server\/tests\/sortie-efacture\/\s*$/m);
+    const validations = etapes.map((e, i) => [e, i]).filter(([e]) => /valider-factures\.mjs/.test(e));
+    assert.equal(validations.length, 1, 'une seule étape de validation');
+    const [validation, indexValidation] = validations[0];
+    // Dans l'image figée, et non avec le Java de la machine : pas de --java-local, ni de dossier ou d'option ajoutés.
+    assert.match(validation, /^ {8}run: node scripts\/efacture\/valider-factures\.mjs\s*$/m);
+    assert.doesNotMatch(validation, /working-directory:/, 'la validation garde le dossier server/ du travail');
+    assert.ok(reprise < indexValidation, 'l\'artefact est repris avant la validation');
+    const cache = etapes.findIndex((e) => /uses: actions\/cache@v4\s*$/m.test(e));
+    if (cache !== -1) {
+      assert.match(etapes[cache], /^ {10}path: server\/\.cache-efacture\s*$/m);
+      assert.match(etapes[cache], /^ {10}key: .*\$\{\{ hashFiles\('server\/scripts\/efacture\/referentiels\.mjs'\) \}\}\s*$/m);
+      assert.ok(cache < indexValidation, 'le cache est restauré avant la validation');
+    }
+  });
+  it('« Backend — tests » dépose les fichiers écrits dans server/tests/sortie-efacture/ en artefact fichiers-efacture, après npm test', () => {
+    const etapes = etapesDuTravail(travail('tests'));
+    const tests = etapes.findIndex((e) => /^ {6}- run: npm test\s*$/m.test(e));
+    assert.notEqual(tests, -1, 'étape npm test introuvable');
+    const depots = etapes.map((e, i) => [e, i]).filter(([e]) => /^ {10}name: fichiers-efacture\s*$/m.test(e));
+    assert.equal(depots.length, 1, 'un seul dépôt de l\'artefact fichiers-efacture');
+    const [depot, indexDepot] = depots[0];
+    assert.match(depot, /uses: actions\/upload-artifact@v4\s*$/m);
+    assert.match(depot, /^ {10}path: server\/tests\/sortie-efacture\/\s*$/m);
+    assert.ok(indexDepot > tests, 'le dépôt suit les tests qui écrivent les fichiers');
+    // Un dépôt conditionnel (always(), failure()…) n'est pas attendu : efacture ne tourne que si les tests ont réussi.
+    assert.doesNotMatch(depot, /^ {8}if:/m, 'dépôt de l\'artefact sans condition propre');
+  });
+  it('seul efacture reprend l\'artefact fichiers-efacture, et seul « Backend — tests » le dépose', () => {
+    for (const [nom, lignes] of travaux) {
+      const etapes = etapesDuTravail(lignes).filter((e) => /^ {10}name: fichiers-efacture\s*$/m.test(e));
+      if (nom === 'tests') assert.equal(etapes.filter((e) => /upload-artifact/.test(e)).length, 1, nom);
+      else if (nom === TRAVAIL_FACTURATION) assert.equal(etapes.filter((e) => /download-artifact/.test(e)).length, 1, nom);
+      else assert.deepEqual(etapes, [], `${nom} ne touche pas à l'artefact fichiers-efacture`);
+    }
+  });
+  it('efacture n\'est pas un travail lourd : il ne saute pas sur lourds, mais sur facturation', () => {
+    assert.equal(LOURDS.includes(TRAVAIL_FACTURATION), false);
+    assert.equal(TRAVAUX_LOURDS.includes(TRAVAIL_FACTURATION), false);
+    assert.doesNotMatch(cleDuTravail(travail(TRAVAIL_FACTURATION), 'if').join('\n'), /outputs\.lourds/);
   });
 });

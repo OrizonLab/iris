@@ -92,7 +92,7 @@ Une PR uniquement documentaire est auditée par toi (`CLAUDE.md`, section « Cir
    - Chaque choix de Claude Code est déclaré « choix par défaut, à confirmer », et rien n'est attribué à Nelson qu'il n'ait dit.
    - Ce que la PR dit du produit suit les vérifications du mode 2.
 5. **Liens et ancres internes** : relance toi-même le contrôle avant push sur la SHA auditée, depuis le dépôt, sans rien y modifier (`node <ta copie>/.github/scripts/controle-avant-push.mjs --base <SHA de main> --tete <SHA de tête>` ; il n'emploie que `rev-parse`, `merge-base`, `diff`, `ls-tree`, `show` et `log` ; `CLAUDE.md`, puce « Coût du circuit », piste 5) ; la sortie que donne Claude Code ne t'en dispense pas.
-6. **CI** de la SHA exacte : synthèse « CI — synthèse » verte (conclusion `success`, et non `skipped`) ; les travaux lourds y sont réussis, ou sautés pour une série de documentation seule ou un arbre déjà attesté (`docs/CONFIGURATION-ENVIRONNEMENT.md`, « Consommation de la CI »).
+6. **CI** de la SHA exacte : synthèse « CI — synthèse » verte (conclusion `success`, et non `skipped`) ; les travaux lourds y sont réussis, ou sautés pour une série de documentation seule ou un arbre déjà attesté, et le travail « Facturation électronique — validation » y est réussi quand le périmètre le demande (travaux lourds lancés et chemin de la facturation touché, ou liste des fichiers vide), sauté sinon (`docs/CONFIGURATION-ENVIRONNEMENT.md`, « Consommation de la CI »).
 
 Ton rapport prend alors la forme de celui des auditeurs :
 - verdict d'abord, « fusionnable » ou « non fusionnable », sur la SHA exacte ;
