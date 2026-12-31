@@ -3,6 +3,7 @@ import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
 import { FichierCiiImpossible, ecrireCii } from './fichierCii';
 import { REFUS_FICHIER_TROP_VOLUMINEUX, refusFichierImpossible, refusValidateur, validerAupresDuValidateur } from './validateurOfficiel';
+import { refusSignes, signesPropres } from './signesFacturX';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
 // cohérence appliquées). Appelé dans la transaction de l'émission d'une facture (POST /api/factures/:id/emettre), de l'avoir
@@ -47,6 +48,10 @@ import { REFUS_FICHIER_TROP_VOLUMINEUX, refusFichierImpossible, refusValidateur,
 //   règles : l'avoir n'est refusé que pour une règle absente de la validation de sa facture d'origine, qui n'est demandée
 //   que si l'avoir est en échec (R1) ; une erreur du générateur qui frappe aussi l'origine ne lui est pas propre (C1). Le
 //   signal du brouillon et « Prêt à facturer » n'interrogent jamais le service (M11).
+// - Signes que le Factur-X n'imprime pas (lot FE-3c-3, ./signesFacturX.ts ; réponse de Nelson à la carte R-1149-1, « Refus
+//   à l'émission avec remplacement » ; cadrage v2, N2 : il suit le réglage) : le fichier écrit, avant l'appel au service, un
+//   signe que le normaliseur du Factur-X imprimerait « ? » (⌀, ℃, ㎡, émoji) donne un refus 409 qui le nomme et propose son
+//   remplacement. Un avoir n'est refusé que pour un signe absent de sa facture d'origine (règle de Q1 A).
 export class ControleFactureElectroniqueRefuse extends Error {
   constructor(message: string) { super(message); this.name = 'ControleFactureElectroniqueRefuse'; }
 }
@@ -130,6 +135,8 @@ async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: 
     if (fichierOrigine && 'erreur' in fichierOrigine && fichierOrigine.erreur === fichier.erreur) return;
     throw new ControleFactureElectroniqueRefuse(refusFichierImpossible(fichier.erreur));
   }
+  const signes = signesPropres(modele, origine);
+  if (signes.size) throw new ControleFactureElectroniqueRefuse(refusSignes(signes));
   const verdict = await validerAupresDuValidateur(fichier.xml);
   if (verdict === 'TROP_VOLUMINEUX') throw new ControleFactureElectroniqueRefuse(REFUS_FICHIER_TROP_VOLUMINEUX);
   if (!verdict.codes.length) return;
