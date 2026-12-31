@@ -211,7 +211,21 @@ const typeDocument = (racine) => valOuNul(racine, `${DOC}/ram:TypeCode`);
 const lieuImprime = (adresse) => [valOuNul(adresse, 'ram:LineOne'), valOuNul(adresse, 'ram:LineTwo'),
   [valOuNul(adresse, 'ram:PostcodeCode'), valOuNul(adresse, 'ram:CityName')].filter(Boolean).join(' '), paysFr(valOuNul(adresse, 'ram:CountryID'))].filter(Boolean).join(', ');
 const LIEU = `${LIVRAISON}/ram:ShipToTradeParty/ram:PostalTradeAddress`;
-const lieuAttendu = (f) => [`Lieu de livraison : ${lieuImprime(ancetre(f, 'ram:PostalTradeAddress'))}`];
+// Lieu de livraison (BG-15) : la mise en page l'imprime pour une facture B ou M livrée ailleurs que sur le site de facturation
+// (« Adresse de livraison : … », pays omis pour la France ; enTete.ts), et le bloc « Facture électronique » n'en ajoute alors que
+// le pays (BT-80) ; sinon le bloc l'imprime entier, pays compris. Lecture écartée : la même adresse imprimée deux fois, sous deux
+// noms.
+const CHAMPS_ADRESSE = ['ram:LineOne', 'ram:LineTwo', 'ram:PostcodeCode', 'ram:CityName', 'ram:CountryID'];
+const livraisonParLaMiseEnPage = (r, lieu) => ['B', 'M'].includes((valOuNul(r, `${CTX}/ram:BusinessProcessSpecifiedDocumentContextParameter/ram:ID`) ?? '')[0])
+  && CHAMPS_ADRESSE.some((champ) => (valOuNul(lieu, champ) ?? '') !== (valOuNul(chemin(r, `${ACHETEUR}/ram:PostalTradeAddress`)[0], champ) ?? ''));
+const lieuMiseEnPage = (a) => [valOuNul(a, 'ram:LineOne'), valOuNul(a, 'ram:LineTwo'), [valOuNul(a, 'ram:PostcodeCode'), valOuNul(a, 'ram:CityName')].filter(Boolean).join(' '),
+  valOuNul(a, 'ram:CountryID') === 'FR' ? null : PAYS[valOuNul(a, 'ram:CountryID')]].filter(Boolean).join(', ');
+const lieuAttendu = (f, r) => {
+  const lieu = ancetre(f, 'ram:PostalTradeAddress');
+  return livraisonParLaMiseEnPage(r, lieu)
+    ? [`Adresse de livraison : ${lieuMiseEnPage(lieu)}`, `Pays de livraison : ${paysFr(valOuNul(lieu, 'ram:CountryID'))}`]
+    : [`Lieu de livraison : ${lieuImprime(lieu)}`];
+};
 const ventilation = (f) => {
   const t = ancetre(f, 'ram:ApplicableTradeTax');
   return [`TVA ${tauxFr(valOuNul(t, 'ram:RateApplicablePercent'))} sur ${montantFr(valOuNul(t, 'ram:BasisAmount'))} : ${montantFr(valOuNul(t, 'ram:CalculatedAmount'))}`];
@@ -318,7 +332,7 @@ export const REPRESENTATIONS = {
   [`${REGLEMENT}/ram:ApplicableTradeTax/ram:CategoryCode`]: { bt: 'BT-118', attendus: (f) => (f.valeur === 'S' ? ventilation(f)
     : [`Catégorie de TVA à ${tauxFr(valOuNul(ancetre(f, 'ram:ApplicableTradeTax'), 'ram:RateApplicablePercent'))} : ${CATEGORIES_TVA[f.valeur] ?? f.valeur} (${f.valeur})`]) },
   [`${REGLEMENT}/ram:ApplicableTradeTax/ram:ExemptionReasonCode`]: { bt: 'BT-121', attendus: motif },
-  [`${REGLEMENT}/ram:ApplicableTradeTax/ram:DueDateTypeCode`]: { bt: 'BT-8', attendus: (f) => (f.valeur === '5' ? ['Option pour le paiement de la TVA d’après les débits'] : [f.valeur]) },
+  [`${REGLEMENT}/ram:ApplicableTradeTax/ram:DueDateTypeCode`]: { bt: 'BT-8', attendus: (f) => (f.valeur === '5' ? ['Option pour le paiement de la taxe d’après les débits'] : [f.valeur]) },
   [`${REGLEMENT}/ram:ApplicableTradeTax/ram:RateApplicablePercent`]: { bt: 'BT-119', attendus: ventilation },
   [`${REGLEMENT}/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString`]: { bt: 'BT-73', attendus: (f) => [`Période couverte : du ${dateFr(f.valeur)} au ${dateFr(valOuNul(ancetre(f, 'ram:BillingSpecifiedPeriod'), 'ram:EndDateTime/udt:DateTimeString'))}`] },
   [`${REGLEMENT}/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString@format`]: OMIS('format de date 102 (syntaxe)'),
@@ -564,7 +578,7 @@ if (!process.env.TEST_DATABASE_URL) {
         await regler({ optionDebits: false });
       }
       const debits = await facturXVerifie(s.id, 'facture S avec l’option');
-      assert.ok(contient(debits.pdf, 'Option pour le paiement de la TVA d’après les débits'), debits.pdf.texte);
+      assert.ok(contient(debits.pdf, 'Option pour le paiement de la taxe d’après les débits'), debits.pdf.texte);
       const articles = await facturXVerifie(bien.id, 'facture B avec l’option');
       assert.ok(!articles.pdf.plat.includes('Option pour le paiement'), 'facture B : aucune option imprimée (BT-8 non écrit)');
       for (const moyen of ['CHEQUE', 'CARTE', 'ESPECES', 'PRELEVEMENT', null]) {
@@ -599,6 +613,30 @@ if (!process.env.TEST_DATABASE_URL) {
       await facturXVerifie(horsChamp.id, 'facture O');
       const z = await emettre([L({ designation: 'TEST FE-3b prestation taxée Z', quantite: 1, prixUnitaireHt: 120 }), L({ designation: 'TEST FE-3b ligne à taux zéro', quantite: 3, prixUnitaireHt: 11.11, tauxTva: 0, casTvaZeroId: casZ.id })]);
       await facturXVerifie(z.id, 'ligne Z');
+    });
+
+    // Mention copiée du cas de TVA à 0 % (NC-1, FE-2b ; cadrage version 2, § « FE-3b » : « Mentions de NC-1 et de Q12 A (#809) : à
+    // placer dans le cadrage de FE-3b » ; précisions, point 2 : même mise en page que le PDF actuel), imprimée sous « TVA 0 % sur … »
+    // (une facture porte au plus un cas, correctif FE-2b Q2 A). Le fichier CII ne porte pas la mention, seulement le motif (BT-120,
+    // BT-121) : le lisible complet ne la vérifie pas. Lectures écartées : mention retirée du Factur-X, le motif du bloc « Facture
+    // électronique » la remplaçant ; mise en page du Factur-X différente de celle du PDF ordinaire hors ce bloc.
+    test('mention du cas de TVA à 0 % (NC-1) au Factur-X, sous « TVA 0 % sur … », comme au PDF ordinaire', async () => {
+      for (const [lignes, quoi] of [
+        [[L({ designation: 'TEST FE-3b NC-1 taxée', quantite: 1, prixUnitaireHt: 90 }), L({ designation: 'TEST FE-3b NC-1 exonérée', quantite: 1, prixUnitaireHt: 30, tauxTva: 0, casTvaZeroId: casE.id })], 'ligne E et ligne à 20 %'],
+        [[L({ designation: 'TEST FE-3b NC-1 hors champ', quantite: 2, prixUnitaireHt: 12.5, tauxTva: 0, casTvaZeroId: casO.id })], 'facture O'],
+      ]) {
+        const piece = await emettre(lignes);
+        const { pdf } = await facturXVerifie(piece.id, quoi);
+        const mentions = new Set((await b.sql.query('SELECT "tvaMention" FROM "FactureLigne" WHERE "factureId" = $1 AND "tauxTva" = 0', [piece.id])).rows.map((r) => r.tvaMention));
+        assert.equal(mentions.size, 1, `${quoi} : une mention copiée`);
+        const [mention] = mentions;
+        const rang = pdf.lignes.indexOf(mention);
+        assert.ok(rang > 0 && pdf.lignes[rang - 1].startsWith('TVA 0 % sur '), `${quoi} : « ${mention} » sous « TVA 0 % sur … »\n${pdf.texte}`);
+        const debut = pdf.lignes.indexOf(TITRE_BLOC);
+        const fin = pdf.lignes.findIndex((l, i) => i > debut && l.startsWith('Mentions légales et CGV'));
+        assert.ok(debut > 0 && fin > debut, `${quoi} : bloc « Facture électronique »`);
+        assert.deepEqual((await pdfOrdinaire(piece.id)).lignes, [...pdf.lignes.slice(0, debut), ...pdf.lignes.slice(fin)], `${quoi} : même texte que le PDF ordinaire hors le bloc`);
+      }
     });
 
     // Avis, § 2.5, point 1 : chaque donnée du fichier « en clair ». Une désignation peut porter des caractères que XML 1.0 admet
@@ -646,6 +684,21 @@ if (!process.env.TEST_DATABASE_URL) {
       const f = await b.emise(piece.id);
       const { pdf } = await facturXVerifie(f.id, 'intervention');
       assert.ok(contient(pdf, 'Lieu de livraison : 3 chemin du Site, Entrée B, 69001 Lyon, France (FR)'), pdf.texte);
+    });
+
+    // Facture de biens (B) livrée ailleurs que sur le site de facturation : la mise en page imprime « Adresse de livraison : … »
+    // (lot RI-3, enTete.ts) ; le bloc n'en ajoute que le pays. Lecture écartée : la même adresse imprimée deux fois, sous deux noms.
+    test('facture de biens livrée sur un autre site : adresse de livraison imprimée une fois, et son pays au lisible', async () => {
+      const site = await b.ok(b.appeler('post', `/clients/${client.id}/sites`, { nom: `TEST Site B FE-3b ${b.suffixe()}`, adresse: '5 quai des Livraisons', codePostal: '33000', ville: 'Bordeaux', codePays: 'FR' }), 201);
+      const intervention = await b.ok(b.appeler('post', '/interventions', { clientId: client.id, titre: `TEST FE-3b livraison ${b.suffixe()}`, siteId: site.id }), 201);
+      const piece = await b.ok(b.appeler('post', '/factures', {
+        clientId: client.id, dateEmission: fr(b.jour), dateEcheance: fr(b.jour), origine: 'INTERVENTION', interventionId: intervention.id,
+        lignes: [L({ designation: 'TEST FE-3b pièces livrées', nature: 'ARTICLE', quantite: 2, prixUnitaireHt: 40 })],
+      }), 201);
+      await b.ok(b.modifierBrouillon(piece.id, { datePrestation: fr(b.jour) }));
+      const f = await b.emise(piece.id);
+      const { pdf } = await facturXVerifie(f.id, 'facture B livrée ailleurs');
+      assert.deepEqual(pdf.lignes.filter((l) => /^(Adresse|Lieu|Pays) de livraison/.test(l)), ['Adresse de livraison : 5 quai des Livraisons, 33000 Bordeaux', 'Pays de livraison : France (FR)'], pdf.texte);
     });
 
     // Facture d'échéance d'un abonnement trimestriel remisé (3,33 %) : BT-147 et BT-148 dans la sous-ligne, BG-26 et BG-14 ; puis
@@ -901,8 +954,9 @@ if (!process.env.TEST_DATABASE_URL) {
 // facturX.js importe la connexion à la base (db.ts), qui doit être chargée après que le banc a posé DATABASE_URL.
 // ---------------------------------------------------------------------------------------------------------------------------
 describe(TITRE_PUR, () => {
-  let fx; let joindre; let mc; let lire;
+  let fx; let joindre; let mc; let lire; let gabarit;
   before(async () => {
+    gabarit = await import('../dist/src/domaines/documents/gabarit.js');
     fx = await import('../dist/src/domaines/factures/facturX.js');
     joindre = await import('../dist/src/domaines/factures/joindreFacturX.js');
     mc = await import('../dist/src/domaines/factures/modeleCanonique.js');
@@ -928,6 +982,23 @@ describe(TITRE_PUR, () => {
   });
   const bloc = (s) => fx.donneesFactureElectronique(mc.modeleCanonique(s, { brouillon: false }));
 
+  // Audit des droits et de la sécurité de #1149, R1 : un caractère que Liberation Mono dessine sans chasse (U+0375, U+037A,
+  // U+A717 à U+A71A, U+A720, U+A721) était gardé par le texte du PDF/A : compté pour une colonne par ligneColonnes, il ne
+  // faisait rien avancer, et les colonnes qui le suivent (quantité, prix, TVA, total HT) se décalaient d'un caractère vers la
+  // gauche. Lecture écartée : rangée plus courte que celle d'une désignation sans ce caractère. Ω, ł et č restent gardés.
+  test('texte du PDF/A : une rangée des lignes garde sa largeur avec un caractère que les polices incorporées dessinent sans chasse', async () => {
+    const g = await import('../dist/src/domaines/documents/gabarit.js');
+    const doc = g.ouvrirDocumentPdf({ titre: 'TEST FE-3b', identite: null, pdfA: { date: new Date('2026-12-31T10:00:00Z') } });
+    const largeur = (designation) => doc.pdf.font('Courier').fontSize(9)
+      .widthOfString(g.ligneColonnes([designation, '1', '100,00 €', '20 %', '100,00 €'], [33, 12, 16, 8, 16], doc.texte));
+    const reference = largeur('TEST désignation');
+    for (const code of [0x0375, 0x037A, 0xA717, 0xA718, 0xA719, 0xA71A, 0xA720, 0xA721]) {
+      assert.equal(largeur(`TEST désignation ${String.fromCodePoint(code)}`), reference, `U+${code.toString(16).toUpperCase().padStart(4, '0')} : colonnes décalées`);
+    }
+    assert.equal(doc.texte('Ω ł č'), 'Ω ł č', 'caractères dessinés à pleine chasse : gardés');
+    await doc.terminer();
+  });
+
   // Précisions, point 4 : le bloc porte ce que le PDF n'imprime pas, imprimé depuis le modèle canonique, source du CII : SIREN
   // (BT-30) et adresse de réception (BT-34) du vendeur, SIRET (BT-46) et adresse électronique de facturation (BT-49) du client,
   // pays des adresses (BT-40, BT-55, BT-80), moyen de paiement en clair (BT-81), IBAN et BIC (BT-84, BT-86), TVA d'après les
@@ -947,7 +1018,7 @@ describe(TITRE_PUR, () => {
       'Moyen de paiement : Virement',
       'IBAN : FR7630006000011234567890189',
       'BIC : AGRIFRPP',
-      'Option pour le paiement de la TVA d’après les débits',
+      'Option pour le paiement de la taxe d’après les débits',
       'Catégorie de TVA à 0 % : Exonération (E)',
       'Motif d’exonération de la TVA : TEST motif E (VATEX-EU-132)',
     ]);
@@ -964,12 +1035,20 @@ describe(TITRE_PUR, () => {
     assert.deepEqual(zero('Z', null, null), ['Catégorie de TVA à 0 % : Taux zéro (Z)']);
     assert.deepEqual(zero('O', 'VATEX-EU-O', 'TEST motif O', false), ['Catégorie de TVA à 0 % : Hors champ (O)', 'Motif d’exonération de la TVA : TEST motif O (VATEX-EU-O)']);
     assert.deepEqual(zero('AE', 'VATEX-FR-AE', null), ['Catégorie de TVA à 0 % : Autoliquidation (AE)', 'Motif d’exonération de la TVA : (VATEX-FR-AE)']);
+    // Adresse de livraison déjà imprimée par la mise en page (facture B ou M livrée ailleurs) : le bloc n'en garde que le pays.
+    const dejaImprimee = fx.donneesFactureElectronique(mc.modeleCanonique(source({ categorieOperation: 'B', lieu }), { brouillon: false }), { adresseLivraisonDejaImprimee: true });
+    assert.deepEqual(dejaImprimee.filter((l) => /de livraison/.test(l)), ['Pays de livraison : France (FR)']);
     // Taux normal seul (S) : aucune ligne de catégorie, le taux imprimé la dit.
     assert.deepEqual(bloc(source()).filter((l) => l.startsWith('Catégorie')), []);
     // Chèque : ni IBAN ni BIC (BG-17 réservé au virement) ; facture B sous l'option : aucune mention des débits (BT-8 non écrit).
     const cheque = bloc(source({ categorieOperation: 'B', optionDebits: 'OUI', paiement: { moyen: 'CHEQUE', iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP' } }));
     assert.ok(cheque.includes('Moyen de paiement : Chèque'), cheque.join('\n'));
     assert.ok(!cheque.some((l) => l.startsWith('Option pour le paiement')), 'facture B : aucune option pour les débits');
+    assert.ok(!cheque.some((l) => l.startsWith('IBAN') || l.startsWith('BIC')), `chèque : ni IBAN ni BIC (BG-17 réservé au virement)\n${cheque.join('\n')}`);
+    for (const moyen of ['CARTE', 'ESPECES', 'PRELEVEMENT']) {
+      const autre = bloc(source({ paiement: { moyen, iban: 'FR7630006000011234567890189', bic: 'AGRIFRPP' } }));
+      assert.ok(!autre.some((l) => l.startsWith('IBAN') || l.startsWith('BIC')), `${moyen} : ni IBAN ni BIC, absents du fichier`);
+    }
     for (const [moyen, libelle] of [['CARTE', 'Carte'], ['ESPECES', 'Espèces'], ['PRELEVEMENT', 'Prélèvement']]) {
       assert.ok(bloc(source({ paiement: { moyen, iban: null, bic: null } })).includes(`Moyen de paiement : ${libelle}`), moyen);
     }
@@ -991,5 +1070,30 @@ describe(TITRE_PUR, () => {
     assert.ok(joindre.XMP_FACTURX.includes('<pdfaSchema:prefix>fx</pdfaSchema:prefix>'));
     for (const nom of ['DocumentFileName', 'DocumentType', 'Version', 'ConformanceLevel']) assert.ok(joindre.XMP_FACTURX.includes(`<pdfaProperty:name>${nom}</pdfaProperty:name>`), `propriété ${nom} du schéma d’extension`);
     assert.equal(fx.REFUS_HORS_CIRCUIT, REFUS_HORS_CIRCUIT);
+  });
+
+  // Colonnes à chasse fixe du PDF/A (gabarit.ts, textePolicesIncorporees) : ligneColonnes et replierTexte comptent un caractère
+  // par colonne ; chaque caractère que le texte du PDF/A garde doit donc occuper, dans la police du tableau (Courier, ici Liberation
+  // Mono), la chasse de « 0 », sinon les cellules qui le suivent, montants compris, se décalent. Balayage de tout le plan
+  // multilingue de base et de quelques caractères hors de ce plan. Chaque caractère imprimé a aussi son glyphe dans les trois
+  // polices incorporées (PDF/A interdit le glyphe .notdef). Lectures écartées : un caractère gardé de chasse nulle (ͺ, ꜗ, marque
+  // combinante restée seule) ou d'une autre chasse ; un caractère hors du plan de base gardé (deux unités de code comptées) ; un
+  // caractère gardé parce que la seule police du texte courant le dessine (∅, absent de Liberation Mono).
+  test('chasse fixe du PDF/A : chaque caractère imprimé occupe une colonne de la police du tableau, aucun montant décalé', async () => {
+    const document = gabarit.ouvrirDocumentPdf({ titre: 'Chasse', identite: null, pdfA: { date: new Date('2026-12-31T00:00:00Z') } });
+    const { pdf, texte } = document;
+    const polices = ['Helvetica', 'Helvetica-Bold', 'Courier'].map((nom) => pdf.font(nom)._font.font);
+    pdf.font('Courier').fontSize(1);
+    const colonne = pdf.widthOfString('0');
+    const ecarts = [];
+    const codes = [...Array.from({ length: 0x10000 - 0x20 }, (_, i) => 0x20 + i).filter((c) => c < 0xd800 || c > 0xdfff), 0x1d6c0, 0x1f527, 0x1f600, 0x20000];
+    for (const code of codes) {
+      const imprime = texte(String.fromCodePoint(code)).replace(/\n/g, ' ');
+      const largeur = pdf.widthOfString(imprime);
+      const sansGlyphe = [...imprime].some((c) => c !== ' ' && !polices.every((police) => police.hasGlyphForCodePoint(c.codePointAt(0))));
+      if (sansGlyphe || imprime.length !== [...imprime].length || Math.abs(largeur - imprime.length * colonne) > 1e-9) ecarts.push(`U+${code.toString(16).toUpperCase().padStart(4, '0')} → « ${imprime} » (${(largeur / colonne).toFixed(2)} colonnes pour ${imprime.length})`);
+    }
+    await document.terminer();
+    assert.deepEqual(ecarts, []);
   });
 });

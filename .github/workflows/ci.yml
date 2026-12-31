@@ -13,8 +13,8 @@
 #   - parcours  : parcours navigateur contre la SPA, l'API et PostgreSQL.
 # Un travail dédié, après `tests` :
 #   - efacture  : validation officielle (XSD Factur-X, EN 16931, BR-FR) des fichiers de facture électronique écrits par
-#     les tests, seulement quand le périmètre le demande : travaux lourds lancés et chemin de la facturation touché, ou
-#     liste des fichiers vide (lot FE-3a ; cadrage de Nelson du
+#     les tests, et PDF/A-3b des Factur-X par veraPDF (lot FE-3b), seulement quand le périmètre le demande : travaux
+#     lourds lancés et chemin de la facturation touché, ou liste des fichiers vide (lot FE-3a ; cadrage de Nelson du
 #     19-11-2026 : « Job CI dédié, lancé seulement quand la facturation change »).
 # Encadrés par deux travaux légers :
 #   - perimetre : fichiers changés, contrôles d'une série de documentation seule, arbre déjà attesté ;

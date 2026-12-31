@@ -37,7 +37,7 @@ export const CODE_BT8_DEBITS = '5';
 // BT-89 et l'identifiant du créancier BT-90 manquent). Avec 30, BT-84 est exigé (BR-61) : manque de
 // donneesObligatoiresManquantes.
 export const CODES_MOYEN_PAIEMENT: Readonly<Record<string, string>> = { VIREMENT: '30', CHEQUE: '20', CARTE: '48', ESPECES: '10', PRELEVEMENT: '49' };
-const CODES_VIREMENT = ['30', '58'];
+export const CODES_VIREMENT = ['30', '58'];
 
 const NS = [
   'xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"',

@@ -144,14 +144,16 @@ function hauteurPied(texte: string) {
   return mesure.font('Helvetica').fontSize(7).heightOfString(texte, { width: mesure.page.width - 2 * MARGE, align: 'center' });
 }
 
-type PoliceIncorporee = { hasGlyphForCodePoint: (code: number) => boolean };
+type PoliceIncorporee = { hasGlyphForCodePoint: (code: number) => boolean; layout: (texte: string) => { advanceWidth: number } };
 
 // Texte du PDF/A : les polices incorporées dessinent bien plus que WinAnsi (Ω, ł, č…), et le lisible doit porter les données du
 // fichier CII telles qu'elles sont écrites (avis de l'expert-comptable, § 2.5). Suivent texteWinAnsi : un caractère qu'une des
 // trois polices ne sait pas dessiner (⌀, émoji), PDF/A interdisant le glyphe .notdef ; un caractère de la table des équivalents ;
 // une marque combinante restée seule après recomposition, un caractère de mise en forme ou de contrôle et un séparateur autre que
 // l'espace (classes M, C et Z), qui n'ont pas de chasse ou en ont une autre : comptés pour une colonne, ils décaleraient la suite
-// de la rangée, montants compris (ligneColonnes, replierTexte), et une marque de direction pourrait réordonner le texte.
+// de la rangée, montants compris (ligneColonnes, replierTexte), et une marque de direction pourrait réordonner le texte ; de même
+// un caractère d'une autre classe que la police à chasse fixe dessine sans chasse ou d'une autre chasse que « 0 » (ͺ, ꜗ, ׃ de
+// Liberation Mono : glyphe de chasse nulle ou marque pour sa table GDEF).
 // PDFKit expose la police fontkit de la police courante (propriété interne `_font.font`, PDFKit 0.20).
 const SANS_CHASSE_PROPRE = /[\p{M}\p{C}\p{Z}]/u;
 function textePolicesIncorporees(pdf: PDFKit.PDFDocument): Normaliseur {
@@ -161,10 +163,17 @@ function textePolicesIncorporees(pdf: PDFKit.PDFDocument): Normaliseur {
     return (pdf.font(nom) as unknown as { _font: { font: PoliceIncorporee } })._font.font;
   });
   pdf.font('Helvetica');
+  const fixe = polices[noms.indexOf('Courier')];
+  const chasse = fixe.layout('0').advanceWidth;
+  const verdicts = new Map<number, boolean>();
+  const memeChasse = (caractere: string, code: number) => {
+    if (!verdicts.has(code)) verdicts.set(code, fixe.layout(caractere).advanceWidth === chasse);
+    return verdicts.get(code)!;
+  };
   return (texte) => [...String(texte).normalize('NFC').replace(/\r\n?/g, '\n')].map((caractere) => {
     const code = caractere.codePointAt(0)!;
     if (caractere === '\n' || caractere === ' ') return caractere;
-    const garde = !EQUIVALENTS_WIN_ANSI.has(code) && !SANS_CHASSE_PROPRE.test(caractere) && polices.every((police) => police.hasGlyphForCodePoint(code));
+    const garde = !EQUIVALENTS_WIN_ANSI.has(code) && !SANS_CHASSE_PROPRE.test(caractere) && polices.every((police) => police.hasGlyphForCodePoint(code)) && memeChasse(caractere, code);
     return garde ? caractere : texteWinAnsi(caractere);
   }).join('');
 }

@@ -1158,6 +1158,14 @@ const CHEMINS_TOUCHANT = [
   'server/scripts/efacture/referentiels.mjs',
   'server/scripts/efacture/ValiderFactures.java',
   'server/scripts/efacture/temoin-invalide.xml',
+  // Lot FE-3b : le Factur-X, ses polices incorporées, sa lecture et son témoin PDF (audit des droits de #1149, T1).
+  'server/src/domaines/factures/facturX.ts',
+  'server/src/domaines/documents/gabarit.ts',
+  'server/polices/LiberationSans-Regular.ttf',
+  'server/polices/OFL.txt',
+  'server/scripts/efacture/lire-facturx.mjs',
+  'server/scripts/efacture/temoin-invalide.pdf',
+  'server/tests/fichier-cii-facturx-fe3b.test.mjs',
   'server/tests/fichier-cii-fe3a.test.mjs',
   'server/tests/fichier-cii-outil.test.mjs',
   // Un futur fichier de tests qui émet suit la convention de nom « fichier-cii… » du cadrage.
