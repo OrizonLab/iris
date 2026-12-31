@@ -41,8 +41,9 @@ import { DatePrestationManquanteError, avecSignaux, datesPreremplies } from './e
 import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
 import { REFUS_LOCATION_HORS_AFFAIRE, exigerLocationDuFinanceur, lireLocationFinanceeId, locationLisible } from './locationFinancee';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
+import { REFUS_DELAI_EMISSION, ValidateurOfficielMuet, estTransactionExpiree } from './validateurOfficiel';
 import { copiesAvoir } from './copiesEmission';
-import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission } from './emission';
+import { REFUS_EMISSION_NUMERO_ATTRIBUE, emettreBrouillon, reponseRefusEmission, transactionEmission } from './emission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { casDistincts, exigerCasChoisissables, exigerCasCoherents, lignesAvoirAvecUnite, uniteEtCasSaisis } from './lignesTva';
 import { emettreAvoirPartielChiffre } from './emissionAvoirPartiel';
@@ -435,7 +436,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   // ./emission.ts, commun à la facturation automatique des contrats récurrents (lot K-2a).
   app.post('/api/factures/:id/emettre', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
-      const resultat = await transactionVerifiee((tx) => emettreBrouillon(tx, paramId(req), pieceVisible(paramId(req), req.user?.role), req.user!.id));
+      const resultat = await transactionEmission((tx) => emettreBrouillon(tx, paramId(req), pieceVisible(paramId(req), req.user?.role), req.user!.id));
       if ('erreur' in resultat) {
         const refus = reponseRefusEmission(resultat);
         return res.status(refus.statut).json({ error: refus.message });
@@ -449,6 +450,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         return res.status(409).json({ error: error.message });
       }
       if (error instanceof FactureRattachementRefuse) return res.status(error.statut).json({ error: error.message });
+      if (error instanceof ValidateurOfficielMuet) return res.status(503).json({ error: error.message });
+      if (estTransactionExpiree(error)) return res.status(503).json({ error: REFUS_DELAI_EMISSION });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: REFUS_EMISSION_NUMERO_ATTRIBUE });
       res.status(500).json({ error: 'Émission de facture impossible.' });
     }
@@ -467,7 +470,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
   // une facture hors de son périmètre lui répond 404, relue sous le verrou, avant tout autre refus.
   app.post('/api/factures/:id/annuler', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
     try {
-      const resultat = await transactionVerifiee(async (tx) => {
+      const resultat = await transactionEmission(async (tx) => {
         // Toute décision qui crée un avoir ou annule la facture source acquiert ce verrou
         // d'abord. Même ordre que POST /avoirs : facture puis séquence, afin d'éviter à la
         // fois un reliquat lu périmé et les interblocages entre annulation et avoir partiel.
@@ -541,6 +544,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       return res.json(decimalToNumber({ ...resultat.facture, avoir: resultat.avoir }));
     } catch (error) {
       if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
+      if (error instanceof ValidateurOfficielMuet) return res.status(503).json({ error: error.message });
+      if (estTransactionExpiree(error)) return res.status(503).json({ error: REFUS_DELAI_EMISSION });
       if ((error as { code?: string }).code === 'P2002') return res.status(409).json({ error: 'Avoir déjà créé ou numéro déjà attribué, veuillez relire la facture.' });
       return res.status(500).json({ error: 'Annulation de facture impossible.' });
     }
@@ -580,7 +585,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
     try {
       lignes = lignesAvoirAvecUnite(req.body?.lignes);
       if (presente && !cleEnvoi) return res.status(400).json({ error: 'Clé d’envoi de l’avoir invalide : rouvrez le formulaire.' });
-      const resultat = await transactionVerifiee(async (tx) => {
+      const resultat = await transactionEmission(async (tx) => {
         // PostgreSQL verrouille la facture source jusqu’à la fin de la transaction ; sans ce
         // verrou, deux auteurs pourraient chacun lire le même reliquat puis le dépasser.
         await tx.$queryRaw`SELECT 1 FROM "Facture" WHERE "id" = ${paramId(req)} FOR UPDATE`;
@@ -655,6 +660,8 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
       if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) return res.status(409).json({ error: error.message });
       if (error instanceof FactureInvalideError) return res.status(400).json({ error: error.message });
       if (error instanceof AvoirPlafondError) return res.status(409).json({ error: error.message });
+      if (error instanceof ValidateurOfficielMuet) return res.status(503).json({ error: error.message });
+      if (estTransactionExpiree(error)) return res.status(503).json({ error: REFUS_DELAI_EMISSION });
       // Même clé sur deux factures en même temps : la seconde bute sur l'index unique de la clé (et non du numéro ni de
       // l'avoir total), puis relit l'avoir de la première, hors transaction, pour le rendre ou refuser la demande.
       const cible = (error as { code?: string; meta?: { target?: unknown } }).code === 'P2002' ? String((error as { meta?: { target?: unknown } }).meta?.target ?? '') : '';

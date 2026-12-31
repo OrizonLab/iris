@@ -115,7 +115,8 @@
 - **Où dans Iris.**
   - Variables `EFACTURE_PA_*`, **noms proposés** par la proposition, à documenter par FE-4 ([document de connexion](FACTURATION-ELECTRONIQUE-CONNEXION-PA.md#73-variables-denvironnement), section 7.3) : **prévues** (FE-4).
   - Écran Connecteurs, réservé au `SUPERADMIN` : **prévu** (FE-4).
-  - Adresse du service de validation, selon N-15 (nom proposé : `EFACTURE_VALIDATEUR_URL`) : **prévue** (FE-3).
+  - Adresse du service de validation, selon N-15 : `EFACTURE_VALIDATEUR_URL`, imposée par `docker-compose.yml`, et délai `EFACTURE_VALIDATEUR_DELAI_MS` ([configuration](CONFIGURATION-ENVIRONNEMENT.md#contrôle-de-la-facture-électronique)) : **implémentées** (FE-3c-2).
+  - Panne du validateur (réponse de Nelson du 31-12-2026, « Suspendre l'émission B2B ») : contrôle activé, les factures et avoirs du circuit « B2B France » sont refusés à l'émission, sans numéro, jusqu'au retour du service ; aucun interrupteur de secours, le contrôle n'est pas décoché pour passer outre. Diagnostic (`docker compose ps`, `logs` et `restart` du service `efacture-validateur`, réponse de `/sante` vue du backend) : [guide de déploiement](../deploy_guide.md). Au retour du service, on émet les pièces restées en brouillon : **implémenté** (FE-3c-2).
 - **Preuve.** L'écran Connecteurs montre le connecteur actif et l'environnement ; le journal porte l'activation ; aucun secret n'apparaît à l'écran, dans un journal ou une réponse (critère de FE-4).
 - **Questions liées.** N-02, N-15.
 - **État.** Prévu dans Iris (lot FE-4).

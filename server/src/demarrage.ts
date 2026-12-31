@@ -10,6 +10,7 @@ import { upsertSingleton } from './domaines/parametres/metier';
 import { normalizeEmail } from './domaines/authentification/sso';
 import { libelleCompteJournal, delierFicheSiPlusTechnicien, journaliserDroitsCompte, lireCompteVerrouille, ISOLATION_RETRAIT } from './domaines/utilisateurs/comptes';
 import { adresseGraph } from './domaines/documents/microsoftGraph';
+import { DELAI_VALIDATEUR_MAX_MS, DELAI_VALIDATEUR_MIN_MS, adresseValidateur, delaiValidateur } from './domaines/factures/validateurOfficiel';
 
 // --- Proxys de confiance (#261, décision de Nelson du 16-11-2026) ---
 // TRUST_PROXY, lue dans server/.env : nombre de proxys inverses de confiance devant le backend, pour le
@@ -35,14 +36,23 @@ export function proxysDeConfiance(): number | null {
 // admises (domaines/documents/microsoftGraph.ts) porterait les jetons Microsoft des utilisateurs
 // ailleurs que chez Microsoft ou que sur le poste de test : aucun appel n'est fait, et le démarrage est
 // refusé. TRUST_PROXY hors forme (#261) laisserait un client forger son adresse, ou ferait compter tous
-// les clients pour une seule : le démarrage est refusé de même. La valeur refusée n'est pas recopiée
-// dans le message : elle pourrait porter des identifiants.
+// les clients pour une seule : le démarrage est refusé de même. EFACTURE_VALIDATEUR_URL mal formée (ni http ni https,
+// ou porteuse d'identifiants) et EFACTURE_VALIDATEUR_DELAI_MS hors bornes ou illisible (lot FE-3c-2 ; précisions v2 de
+// FE-3c, N10 : même traitement que MICROSOFT_GRAPH_URL) sont refusées de même ; absente, l'adresse n'arrête pas le
+// démarrage : l'émission d'une pièce du circuit est alors refusée quand le contrôle est activé. La valeur refusée n'est
+// pas recopiée dans le message : elle pourrait porter des identifiants.
 export function verifierConfigurationDemarrage(): void {
   if (adresseGraph() === null) {
     throw new Error('MICROSOFT_GRAPH_URL refusée : seules https://graph.microsoft.com/… et, pour les tests, http://127.0.0.1:<port>… ou http://localhost:<port>… sont admises. Retirez-la de server/.env en production.');
   }
   if (proxysDeConfiance() === null) {
     throw new Error(`TRUST_PROXY refusée : seul un nombre entier de proxys de confiance, de 0 à ${PROXYS_DE_CONFIANCE_MAX}, est admis (absente ou vide : 0, aucun proxy). Corrigez-la dans server/.env.`);
+  }
+  if (adresseValidateur() === null) {
+    throw new Error('EFACTURE_VALIDATEUR_URL refusée : seule une adresse http:// ou https:// sans identifiants est admise (avec docker-compose.yml : http://efacture-validateur:8080/valider). Corrigez-la.');
+  }
+  if (delaiValidateur() === null) {
+    throw new Error(`EFACTURE_VALIDATEUR_DELAI_MS refusée : seul un nombre entier de millisecondes, de ${DELAI_VALIDATEUR_MIN_MS} à ${DELAI_VALIDATEUR_MAX_MS}, est admis (absente ou vide : 5000). Corrigez-la.`);
   }
 }
 

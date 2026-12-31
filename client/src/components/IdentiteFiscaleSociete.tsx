@@ -127,7 +127,9 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
           </select>
         </div>
 
-        {/* Lot FE-2d-3b (FE-2 Q1 A) : réglage désactivé par défaut, journalisé ; libellé et aide : choix d'affichage par défaut, à confirmer. */}
+        {/* Lot FE-2d-3b (FE-2 Q1 A) : réglage désactivé par défaut, journalisé ; libellé et aide : choix d'affichage par défaut, à confirmer.
+            Lot FE-3c-2 : activé, le fichier est aussi soumis au validateur officiel (N-15, « Service dédié, refus si absent » ;
+            panne : « Suspendre l'émission B2B », réponses de Nelson du 31-12-2026). */}
         <div className="form-group min-w-0 md:col-span-2">
           <label className="flex items-start gap-2 text-sm" htmlFor={`${id}-controle`}>
             <input
@@ -141,7 +143,7 @@ export default function IdentiteFiscaleSociete({ valeurs, onChange, modifiable, 
             />
             <span>Contrôler les données de la facture électronique avant le numéro</span>
           </label>
-          <p id={`${id}-controle-aide`} className="mt-1 text-xs text-gray-500">Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.</p>
+          <p id={`${id}-controle-aide`} className="mt-1 text-xs text-gray-500">Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Activé, la pièce est aussi soumise au validateur officiel de la facture électronique, qui doit la juger conforme avant le numéro ; s’il ne répond pas, elle n’est pas émise jusqu’à son retour. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.</p>
         </div>
       </div>
     </section>

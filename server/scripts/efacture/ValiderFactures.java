@@ -8,8 +8,9 @@
 // - en service HTTP (`--service <port>` au lieu de `--fichiers`), dans le conteneur `efacture-validateur` de
 //   docker-compose.yml (./Dockerfile.validateur), que le serveur d'Iris appellera à l'émission (FE-3c-2) :
 //   GET /sante : 200 quand le schéma et les schematrons sont compilés ;
-//   POST /valider : corps XML CII (10 Mo au plus, sinon 413), validé tel quel puis, s'il est valide, dans sa variante
-//   portant la note BAR « B2B » (N-FE3-1 de l'avis sur le cadrage, comme la CI) ; réponse JSON { valide, erreurs, avertissements,
+//   POST /valider : corps XML CII (10 Mio au plus, sinon 413), validé tel quel et dans sa variante portant la note BAR
+//   « B2B » (N-FE3-1 de l'avis sur le cadrage, comme la CI ; la variante est jugée même quand le fichier est en échec,
+//   lot FE-3c-2, P-1152-1 : la liste des règles d'une facture d'origine sert à la règle des avoirs) ; réponse JSON { valide, erreurs, avertissements,
 //   referentiels }, chaque constat portant sa règle (identifiant du schematron, ou « XSD »), son message et sa variante.
 //   Le service ne garde rien et n'écrit dans son journal aucun contenu de facture. Ses arguments, dans l'image, sont
 //   écrits par `valider-factures.mjs --referentiels-seulement` (service.args).
@@ -186,12 +187,13 @@ public class ValiderFactures {
     return new Resultat(erreurs, avertissements);
   }
 
-  // Document et sa variante à note BAR (sans fin d'en-tête, la variante n'existe pas : seul le document est jugé).
+  // Document et sa variante à note BAR, toujours jugée (lot FE-3c-2, P-1152-1) ; sans fin d'en-tête, la variante n'existe
+  // pas : seul le document est jugé.
   static Resultat validerAvecVariante(byte[] octets, Validateur v) throws Exception {
     Resultat r = valider(octets, v, "fichier");
     String xml = new String(octets, StandardCharsets.UTF_8);
     String fin = "</rsm:ExchangedDocument>";
-    if (!r.erreurs().isEmpty() || !xml.contains(fin)) return r;
+    if (!xml.contains(fin)) return r;
     Resultat bar = valider(xml.replaceFirst(Pattern.quote(fin), NOTE_BAR_B2B + fin).getBytes(StandardCharsets.UTF_8), v, "note-bar-b2b");
     List<Constat> erreurs = new ArrayList<>(r.erreurs()), avertissements = new ArrayList<>(r.avertissements());
     erreurs.addAll(bar.erreurs());

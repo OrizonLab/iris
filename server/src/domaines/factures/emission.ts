@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { transactionVerifiee } from '../../db';
 import { dateFrancaise } from '../../commun/dates';
 import { verrouillerParametrageComptable, ImputationIncompletError, ecrituresPourPiece } from '../comptabilite/metier';
 import { figerIdentiteEmetteur, IdentiteEmetteurIncompleteError, verrouillerSocietePartage } from '../documents/identite';
@@ -9,6 +10,7 @@ import { REFUS_PIECE_ABANDONNEE, STATUT_ABANDONNEE } from './abandon';
 import { DatePrestationManquanteError, categorieALEmission, exigerDatePrestation, estLivraisonDeBiens } from './enTete';
 import { refusLivraisonLocation } from './locationFinancee';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
+import { REFUS_DELAI_EMISSION, ValidateurOfficielMuet, estTransactionExpiree, timeoutTransactionEmission } from './validateurOfficiel';
 import { copiesEmissionFacture } from './copiesEmission';
 import { NumerotationRefusee, numeroterPiece } from './numerotation';
 import { copierLignesALEmission } from './lignesTva';
@@ -97,8 +99,17 @@ export function reponseRefusEmission(refus: RefusEmission): { statut: number; me
   return { statut: 409, message: 'Seul un brouillon peut être émis.' };
 }
 
-// Statut et texte d'un refus levé par emettreBrouillon (erreur métier) ; null pour une erreur technique.
+// Transaction d'une émission (facture, avoir total, avoir partiel, avoir de résiliation, facturation automatique) : son
+// délai couvre les appels au validateur officiel (lot FE-3c-2, précisions v2 de FE-3c, R1 ; ./validateurOfficiel.ts).
+export function transactionEmission<T>(rappel: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return transactionVerifiee(rappel, { timeout: timeoutTransactionEmission() });
+}
+
+// Statut et texte d'un refus levé par emettreBrouillon (erreur métier) ; null pour une erreur technique. Validateur
+// officiel muet ou transaction expirée : 503, aucun numéro pris (lot FE-3c-2).
 export function reponseErreurEmission(error: unknown): { statut: number; message: string } | null {
+  if (error instanceof ValidateurOfficielMuet) return { statut: 503, message: error.message };
+  if (estTransactionExpiree(error)) return { statut: 503, message: REFUS_DELAI_EMISSION };
   if (error instanceof ImputationIncompletError || error instanceof IdentiteEmetteurIncompleteError || error instanceof IdentiteClientIncompleteError
     || error instanceof DatePrestationManquanteError || error instanceof NumerotationRefusee || error instanceof ControleFactureElectroniqueRefuse) {
     return { statut: 409, message: error.message };

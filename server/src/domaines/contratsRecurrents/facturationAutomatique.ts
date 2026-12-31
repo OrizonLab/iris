@@ -10,7 +10,7 @@ import { FactureInvalideError, decimalToNumber } from '../../commun/montants';
 import { verrouillerParametrageComptable } from '../comptabilite/metier';
 import { FactureRattachementRefuse } from '../factures/metier';
 import { facturesVisibles } from '../factures/droits';
-import { emettreBrouillon, reponseErreurEmission, reponseRefusEmission } from '../factures/emission';
+import { emettreBrouillon, reponseErreurEmission, reponseRefusEmission, transactionEmission } from '../factures/emission';
 import { avecSignaux } from '../factures/enTete';
 import { avecSignalFactureElectronique } from '../factures/signalFactureElectronique';
 import { verrouillerContratRecurrent } from './metier';
@@ -131,7 +131,7 @@ async function signalDuBrouillon(tx: Prisma.TransactionClient, id: string): Prom
 // a reçu une facture entre la lecture des candidats et le verrou (rien à faire). Lève RefusPeriode pour un refus métier.
 async function facturerPeriode(candidat: Candidat): Promise<boolean> {
   try {
-    return await transactionVerifiee(async (tx) => {
+    return await transactionEmission(async (tx) => {
       // Ordre des verrous : le paramétrage comptable (pris par l'émission), puis le contrat (pris par la création), pour ne
       // jamais croiser une émission à la demande, qui prend le premier avant de relire le contrat.
       await verrouillerParametrageComptable(tx);

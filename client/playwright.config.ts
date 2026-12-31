@@ -4,6 +4,11 @@ import { defineConfig, devices } from '@playwright/test';
 // « 12,50 » doit être testée dans Chromium, pas seulement via jsdom ou l'API.
 const baseURL = process.env.E2E_BASE_URL || 'http://127.0.0.1:5199';
 const apiPort = process.env.E2E_API_PORT || '3001';
+// Validateur officiel factice de la facture électronique (lot FE-3c-2) : il juge conforme tout fichier, avec les
+// référentiels attendus, pour que les parcours qui activent le contrôle puissent émettre ; le vrai service est éprouvé
+// par le travail « Facturation électronique — validation ». Port dérivé de celui de l'API (choix par défaut, à
+// confirmer), pour que deux copies de travail aux ports d'API distincts ne se le disputent pas.
+const validateurPort = String(Number(apiPort) + 1000);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -26,6 +31,14 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: `node tests/aides/validateur-factice.mjs --port ${validateurPort}`,
+      cwd: '../server',
+      url: `http://127.0.0.1:${validateurPort}/sante`,
+      reuseExistingServer: !process.env.CI,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
+    {
       command: 'node dist/index.js',
       cwd: '../server',
       url: `http://127.0.0.1:${apiPort}/api/health`,
@@ -47,6 +60,8 @@ export default defineConfig({
         // contrôle du cadrage) supposent la configuration de la CI, et simulent le reste dans le navigateur.
         AZURE_TENANT_ID: '',
         AZURE_CLIENT_ID: '',
+        EFACTURE_VALIDATEUR_URL: `http://127.0.0.1:${validateurPort}/valider`,
+        EFACTURE_VALIDATEUR_DELAI_MS: '',
       },
       reuseExistingServer: !process.env.CI,
       stdout: 'pipe',

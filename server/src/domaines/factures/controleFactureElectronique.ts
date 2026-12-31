@@ -1,6 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
+import { ecrireCii } from './fichierCii';
+import { REFUS_FICHIER_TROP_VOLUMINEUX, refusFichierImpossible, refusValidateur, validerAupresDuValidateur } from './validateurOfficiel';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
 // cohérence appliquées). Appelé dans la transaction de l'émission d'une facture (POST /api/factures/:id/emettre), de l'avoir
@@ -36,6 +38,15 @@ import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsD
 //   (identité de la société, code d'unité d'un avoir partiel). RI-1 et RI-2/C suivent la même règle : l'avoir recopiant la
 //   catégorie de sa facture, il n'est jamais refusé pour elle, et l'avoir d'une facture émise sans catégorie avant le lot
 //   RI-2/C reste possible. Le type de client de l'avoir est celui de son origine, qu'il recopie.
+// - Validateur officiel (lot FE-3c-2, ./validateurOfficiel.ts ; réponse de Nelson à N-15) : réglage activé et pièce du
+//   circuit, une fois les refus ci-dessus passés, le fichier CII de la pièce figée (ecrireCii) est soumis au service
+//   `efacture-validateur`, qui le juge avec sa variante à note BAR « B2B ». Une règle en échec : refus 409 nommant les
+//   règles ; service muet : ValidateurOfficielMuet (503) ; fichier impossible à écrire (caractère hors XML 1.0, moyen de
+//   paiement sans code) : refus 409 (#1150, droits N1). Même place que les refus du réglage : sous le verrou de la
+//   numérotation, dans la transaction, qui rend le rang si elle est annulée. Pour un avoir, la règle de Q1 A s'applique aux
+//   règles : l'avoir n'est refusé que pour une règle absente de la validation de sa facture d'origine, qui n'est demandée
+//   que si l'avoir est en échec (R1) ; une erreur du générateur qui frappe aussi l'origine ne lui est pas propre (C1). Le
+//   signal du brouillon et « Prêt à facturer » n'interrogent jamais le service (M11).
 export class ControleFactureElectroniqueRefuse extends Error {
   constructor(message: string) { super(message); this.name = 'ControleFactureElectroniqueRefuse'; }
 }
@@ -93,4 +104,40 @@ export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId:
   const origine = origineId ? await lireModeleCanonique(tx, origineId) : null;
   const refus = refusControle(modele, origine, societe?.controleFactureElectronique === true);
   if (refus) throw new ControleFactureElectroniqueRefuse(refus);
+  if (societe?.controleFactureElectronique === true && dansLeCircuit(modele)) await validerParLeValidateurOfficiel(modele, origine);
+}
+
+// Fichier CII de la pièce, ou le message du générateur s'il refuse de l'écrire.
+function fichierOuErreur(modele: ModeleCanonique): { xml: string } | { erreur: string } {
+  try {
+    return { xml: ecrireCii(modele) };
+  } catch (error) {
+    return { erreur: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// Lecture retenue (choix par défaut, à confirmer) : une facture d'origine dont le fichier ne peut être écrit n'apporte
+// aucune règle connue ; l'avoir qui, lui, s'écrit reste refusé pour chacune de ses règles en échec (option la plus
+// restrictive), sauf si son propre fichier échoue aussi (premier cas ci-dessous).
+async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null): Promise<void> {
+  const fichier = fichierOuErreur(modele);
+  if ('erreur' in fichier) {
+    if (origine && 'erreur' in fichierOuErreur(origine)) return;
+    throw new ControleFactureElectroniqueRefuse(refusFichierImpossible(fichier.erreur));
+  }
+  const verdict = await validerAupresDuValidateur(fichier.xml);
+  if (verdict === 'TROP_VOLUMINEUX') throw new ControleFactureElectroniqueRefuse(REFUS_FICHIER_TROP_VOLUMINEUX);
+  if (!verdict.codes.length) return;
+  let propres = verdict.codes;
+  if (origine) {
+    const fichierOrigine = fichierOuErreur(origine);
+    if ('xml' in fichierOrigine) {
+      const verdictOrigine = await validerAupresDuValidateur(fichierOrigine.xml);
+      if (verdictOrigine !== 'TROP_VOLUMINEUX') {
+        const connues = new Set(verdictOrigine.codes);
+        propres = verdict.codes.filter((code) => !connues.has(code));
+      }
+    }
+  }
+  if (propres.length) throw new ControleFactureElectroniqueRefuse(refusValidateur(propres));
 }
