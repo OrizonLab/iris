@@ -835,15 +835,26 @@ if (!process.env.TEST_DATABASE_URL) {
     // « B2B France » : avoir partiel, avoir total, avoir de résiliation (exemple de contrats-recurrents-avoir-resiliation.test.mjs :
     // annuel 2026 à 100 € HT par mois, réglé, résilié au 30-06-2026 : 600 € HT, 720 € TTC). Lectures écartées : ligne absente du
     // Factur-X (BT-9 lu dans « Émis le ») ; « Échéance : » ajoutée à l'en-tête de l'avoir ou à son PDF ordinaire ; ligne hors du bloc
-    // ou à une autre place ; autre ligne du bloc changée ; date autre que BT-9 ou au format AAAA-MM-JJ ; avoir de résiliation oublié.
+    // ou à une autre place ; autre ligne du bloc changée ; date autre que BT-9 ou au format AAAA-MM-JJ ; avoir de résiliation oublié ;
+    // échéance de la facture d'origine reprise sur l'avoir (BT-9 et ligne) : chaque facture d'origine échoit à J+30, et non le jour
+    // de l'avoir (suivi de l'audit des montants de #1159).
     test('R-1149-2 : avoir partiel, avoir total et avoir de résiliation : « Date d’échéance : <date de l’avoir> » au bloc du Factur-X seul ; PDF ordinaire sans échéance, même texte hors du bloc ; XML joint inchangé', async () => {
       // Libellés d'échéance du critère : « Échéance : » de l'en-tête d'une facture, « Date d’échéance » (toute casse, apostrophe
       // droite ou typographique), comptés dans le texte aplati (une coupure de ligne ne les cache pas).
       const echeances = (pdf) => ({ entete: (pdf.plat.match(/Échéance :/g) ?? []).length, date: (pdf.plat.match(/date d['’]échéance/gi) ?? []).length });
-      async function avoirVerifie(id, quoi) {
+      // Échéance des factures d'origine : J+30, distincte du jour de l'avoir (l'avoir naît émis le jour civil de l'entreprise).
+      const j30 = new Date(Date.parse(`${b.jour}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+      // Brouillon hors affaire daté du jour, échéance J+30 (la route du brouillon ne change pas les dates d'une telle facture), émis.
+      const emettreJ30 = async (lignes) => b.emise((await b.ok(b.appeler('post', '/factures', {
+        clientId: client.id, dateEmission: fr(b.jour), dateEcheance: fr(j30), origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST FE-3b R-1149-2 échéance J+30', lignes,
+      }), 201)).id);
+      async function avoirVerifie(id, quoi, origineId) {
         const { pdf, xml } = await facturXVerifie(id, quoi);
         const enBase = await b.facture(id);
         assert.equal(enBase.type, 'AVOIR', `${quoi} : avoir`);
+        const origine = await b.facture(origineId);
+        assert.equal(origine.dateEcheance, j30, `${quoi} : facture d’origine à J+30`);
+        assert.notEqual(origine.dateEcheance, enBase.dateEmission, `${quoi} : l’échéance d’origine diffère de la date de l’avoir`);
         assert.equal(enBase.dateEcheance, enBase.dateEmission, `${quoi} : l’échéance d’un avoir est sa date`);
         // Date lue de BT-9 du fichier joint : celle de l'avoir en base, imprimée JJ-MM-AAAA.
         const bt9 = valOuNul(lireXml(xml), `${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString`);
@@ -873,15 +884,15 @@ if (!process.env.TEST_DATABASE_URL) {
         assert.deepEqual(ordinaire.lignes, [...pdf.lignes.slice(0, debut), ...pdf.lignes.slice(debut + 1 + blocFe.length)], `${quoi} : même texte que le Factur-X, hors le bloc « Facture électronique »`);
       }
       // Avoir partiel, puis avoir total.
-      const a = await emettre([L({ designation: 'TEST FE-3b R-1149-2 facture A', quantite: 2, prixUnitaireHt: 61.73 })]);
+      const a = await emettreJ30([L({ designation: 'TEST FE-3b R-1149-2 facture A', quantite: 2, prixUnitaireHt: 61.73 })]);
       const partiel = await b.ok(o.avoirPartiel(a.id, [{ designation: 'TEST FE-3b R-1149-2 geste', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 15.5, tauxTva: 20, unite: uniteForfait }]), 201);
-      await avoirVerifie(partiel.id, 'avoir partiel');
-      const fb = await emettre([L({ designation: 'TEST FE-3b R-1149-2 facture B', quantite: 1, prixUnitaireHt: 48.9 })]);
+      await avoirVerifie(partiel.id, 'avoir partiel', a.id);
+      const fb = await emettreJ30([L({ designation: 'TEST FE-3b R-1149-2 facture B', quantite: 1, prixUnitaireHt: 48.9 })]);
       const total = (await b.ok(b.avoirTotal(fb.id))).avoir;
-      await avoirVerifie(total.id, 'avoir total');
+      await avoirVerifie(total.id, 'avoir total', fb.id);
       // Avoir de résiliation (POST /factures/:id/avoir-resiliation).
       const ct = await b.creerContrat({ client, dateDebut: '01-01-2026', periodiciteFacturationMois: 12, lignes: [b.ligne({ designation: `TEST FE-3b R-1149-2 résiliation ${b.suffixe()}`, prixUnitaireHt: '100', dateDebut: '01-01-2026' })] });
-      const echeance = await b.facturer(ct.id, '2026-01-01');
+      const echeance = await b.facturer(ct.id, '2026-01-01', { dateEcheance: fr(j30) });
       await b.emise(echeance.id);
       const fr2026 = await b.facture(echeance.id);
       await b.ok(b.appeler('post', '/reglements', {
@@ -890,7 +901,7 @@ if (!process.env.TEST_DATABASE_URL) {
       await b.ok(b.appeler('post', `/contrats-recurrents/${ct.id}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation FE-3b R-1149-2', canal: 'LETTRE_RECOMMANDEE', dateDemande: '30-05-2026', dateEffet: '30-06-2026' }));
       const resiliation = await b.ok(b.appeler('post', `/factures/${fr2026.id}/avoir-resiliation`, { totalTtcAttendu: 720 }), 201);
       assert.deepEqual([resiliation.avoir.totalHt, resiliation.avoir.totalTtc], [600, 720], 'avoir de résiliation de l’exemple');
-      await avoirVerifie(resiliation.avoir.id, 'avoir de résiliation');
+      await avoirVerifie(resiliation.avoir.id, 'avoir de résiliation', fr2026.id);
     });
 
     // --- Refus ---
