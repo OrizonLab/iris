@@ -1,0 +1,71 @@
+import type { Prisma } from '@prisma/client';
+import { decimalToNumber } from '../../commun/montants';
+import { type DonneesPdf, type PdfProduit, estRefusPdf, refusPdf } from '../documents/productionPdf';
+import { libellePays } from '../clients/pays';
+import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
+import { dansLeCircuit } from './controleFactureElectronique';
+import { ecrireCii } from './fichierCii';
+import { type ModeleCanonique, lireModeleCanonique } from './modeleCanonique';
+import { rendreDocumentFacturePdf } from './pdf';
+import { lireFacturePdf } from './productionPdf';
+
+// Factur-X d'une pièce émise (lot FE-3b ; cadrage version 2 de #1146, § « FE-3b », précisé par le commentaire 8253494251) :
+// PDF/A-3b qui reprend la mise en page du PDF de la facture, à l'état d'émission seulement, et joint le fichier CII de FE-3a.
+// Comme le PDF (./productionPdf.ts), en deux étapes, sans droit ni verrou : la route garde les siens. La lecture refuse comme le
+// PDF (404 hors périmètre, 409 pièce sans document), puis en 409 une pièce hors du circuit de la facture électronique (même
+// borne que le fichier CII : type de client copié « B2B France ») et un fichier CII impossible (message du générateur).
+export const REFUS_HORS_CIRCUIT = 'Factur-X indisponible : seule une pièce émise pour un client « B2B France » a un fichier de facture électronique.';
+
+export async function lireFacturX(tx: Prisma.TransactionClient, id: string, visibles: Prisma.FactureWhereInput = {}) {
+  const lu = await lireFacturePdf(tx, id, visibles);
+  if (estRefusPdf(lu)) return lu;
+  const modele = await lireModeleCanonique(tx, id);
+  if (!modele || !dansLeCircuit(modele)) return refusPdf(409, REFUS_HORS_CIRCUIT);
+  try {
+    return { ...lu, modele, xml: ecrireCii(modele) };
+  } catch (error) {
+    return refusPdf(409, error instanceof Error ? error.message : 'Fichier CII impossible.');
+  }
+}
+
+export type FacturXLu = DonneesPdf<typeof lireFacturX>;
+
+const pays = (code: string | null | undefined) => (code ? `${libellePays(code) ?? code} (${code})` : null);
+const adresse = (a: NonNullable<ModeleCanonique['livraison']['lieu']>) =>
+  [a.ligne1, a.ligne2, [a.codePostal, a.ville].filter(Boolean).join(' '), pays(a.codePays)].filter(Boolean).join(', ');
+const moyen = (code: string) => {
+  const libelle = LIBELLES_MOYEN_REGLEMENT[code] ?? code;
+  return libelle.charAt(0).toUpperCase() + libelle.slice(1);
+};
+
+// Bloc « Facture électronique » (EX-08 ; avis de l'expert-comptable sur le cadrage, § 2.5) : les données du fichier CII que le
+// reste du document n'imprime pas, lues du même modèle canonique que le fichier, pour qu'une donnée du fichier se retrouve dans
+// le lisible. Une valeur de liste s'imprime en clair (moyen de paiement, pays avec son code) ; les identifiants de schéma ne
+// portent aucune donnée de facture et ne s'impriment pas (lecture de l'avis, V-FE3-6).
+export function donneesFactureElectronique(m: ModeleCanonique): string[] {
+  const lignes: (string | null)[] = [
+    m.vendeur?.siren ? `SIREN du vendeur : ${m.vendeur.siren}` : null,
+    m.vendeur?.adresseElectronique ? `Adresse électronique du vendeur (statuts de la facture) : ${m.vendeur.adresseElectronique}` : null,
+    m.vendeur?.adresse.codePays ? `Pays du vendeur : ${pays(m.vendeur.adresse.codePays)}` : null,
+    m.acheteur.siret ? `SIRET du client : ${m.acheteur.siret}` : null,
+    m.acheteur.adresseElectronique ? `Adresse électronique de facturation du client : ${m.acheteur.adresseElectronique}` : null,
+    m.acheteur.adresse.codePays ? `Pays du client : ${pays(m.acheteur.adresse.codePays)}` : null,
+    m.livraison.lieu ? `Lieu de livraison : ${adresse(m.livraison.lieu)}` : null,
+    m.paiement ? `Moyen de paiement : ${moyen(m.paiement.moyen)}` : null,
+    m.paiement?.iban ? `IBAN : ${m.paiement.iban}` : null,
+    m.paiement?.bic ? `BIC : ${m.paiement.bic}` : null,
+    m.exigibiliteDebits ? 'Option pour le paiement de la TVA d’après les débits' : null,
+    // Motif d'exonération de chaque catégorie de la ventilation (BT-120, BT-121), que la mention imprimée sous une ligne ou sous
+    // « TVA 0 % sur … » ne reprend pas forcément mot pour mot.
+    ...(m.ventilation ?? []).filter((v) => v.motifTexte || v.motifCode).map((v) => `Motif d’exonération de la TVA : ${[v.motifTexte, v.motifCode ? `(${v.motifCode})` : null].filter(Boolean).join(' ')}`),
+  ];
+  return lignes.filter((ligne): ligne is string => ligne !== null);
+}
+
+export async function rendreFichierFacturX({ facture, apresReduction, modele, xml }: FacturXLu): Promise<PdfProduit> {
+  // Daté de l'instant d'émission : deux lectures de la pièce donnent le même document.
+  const { identiteEmetteur, ...piece } = facture;
+  const date = new Date(facture.emisLe ?? facture.dateEmission);
+  const pdf = await rendreDocumentFacturePdf({ ...decimalToNumber(piece), identiteEmetteur }, null, apresReduction, { xml, date, donnees: donneesFactureElectronique(modele) });
+  return { pdf, nomFichier: `${facture.numero}-factur-x.pdf` };
+}

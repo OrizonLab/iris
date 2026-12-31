@@ -31,6 +31,7 @@ import { FACTURE_A_ENVOYER, SaisieEnvoiInvalideError, lireDemandeEnvoi, lireEnvo
 import { envoyerDocument, propositionMicrosoft365 } from '../documents/envoiMicrosoft365';
 import { produirePdf, repondrePdf } from '../documents/productionPdf';
 import { lireFacturePdf, rendreFichierFacturePdf } from './productionPdf';
+import { lireFacturX, rendreFichierFacturX } from './facturX';
 import { envoiFacture } from './envois';
 import { facturesVisibles, journalPourLeLecteur, pieceVisible } from './droits';
 import { lireOrigineRepere, origineDejaFacturee } from './repere';
@@ -149,6 +150,15 @@ export function enregistrerRoutesFactures(app: Express): void {
       // REPEATABLE READ, comme les quatre autres PDF : la pièce et ses relations, que Prisma lit en plusieurs requêtes, dans un même instantané.
       return repondrePdf(res, await produirePdf((tx) => lireFacturePdf(tx, String(req.params.id), facturesVisibles(req.user?.role)), rendreFichierFacturePdf, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }));
     } catch { return res.status(500).json({ error: 'Lecture du document de facture impossible.' }); }
+  });
+
+  // Factur-X d'une pièce émise du circuit de la facture électronique (lot FE-3b, ./facturX.ts) : mêmes droits, même périmètre
+  // et même instantané que le PDF ; en session seulement, comme lui (N2 de #895). Une pièce hors périmètre répond 404 avant tout
+  // refus ; une pièce hors du circuit « B2B France », ou dont le fichier CII est impossible, répond 409.
+  app.get('/api/factures/:id/factur-x.pdf', requireAuth, requireGestionFactures, async (req: AuthRequest, res) => {
+    try {
+      return repondrePdf(res, await produirePdf((tx) => lireFacturX(tx, String(req.params.id), facturesVisibles(req.user?.role)), rendreFichierFacturX, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }));
+    } catch { return res.status(500).json({ error: 'Lecture du Factur-X impossible.' }); }
   });
 
   // Envoi d'une facture ou d'un avoir émis par la messagerie de l'utilisateur, et journal des envois

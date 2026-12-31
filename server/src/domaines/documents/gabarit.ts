@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { COULEUR_DOCUMENT_PAR_DEFAUT } from './identite';
+import { POLICES_INCORPOREES, cheminPolice } from './polices';
 
 // Gabarit commun des documents PDF (lot 6a-1, option B de P5) : en-tête avec le logo et
 // l'identité de la société, pied de page et pagination sur chaque page. L'appelant fournit
@@ -138,12 +139,19 @@ function hauteurPied(texte: string) {
   return mesure.font('Helvetica').fontSize(7).heightOfString(texte, { width: mesure.page.width - 2 * MARGE, align: 'center' });
 }
 
-export function ouvrirDocumentPdf({ titre, identite }: { titre: string; identite: IdentiteImprimee | null }): DocumentPdf {
+// pdfA : PDF/A-3b du Factur-X (lot FE-3b), daté de l'instant d'émission pour que deux lectures de la pièce donnent le même
+// document ; polices incorporées sous les noms des polices standard (./polices.ts), profil sRGB et métadonnées XMP de PDFKit.
+export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: string; identite: IdentiteImprimee | null; pdfA?: { date: Date } | null }): DocumentPdf {
   // Le pied de page (mentions, conditions de règlement) s'imprime en entier sur chaque page : la
   // marge basse lui réserve sa hauteur, au-dessus de la pagination.
   const pied = identite?.piedDocument ? texteWinAnsi(identite.piedDocument) : null;
   const margeBas = Math.max(MARGE_BAS_MIN, pied ? Math.min(HAUTEUR_PIED_MAX, Math.ceil(hauteurPied(pied))) + 54 : 0);
-  const pdf = new PDFDocument({ size: 'A4', margins: { top: MARGE, left: MARGE, right: MARGE, bottom: margeBas }, bufferPages: true, info: { Title: texteWinAnsi(titre) } });
+  const pdf = new PDFDocument({
+    size: 'A4', margins: { top: MARGE, left: MARGE, right: MARGE, bottom: margeBas }, bufferPages: true,
+    info: { Title: texteWinAnsi(titre), ...(pdfA ? { CreationDate: pdfA.date, ModDate: pdfA.date } : {}) },
+    ...(pdfA ? { subset: 'PDF/A-3b' as const, pdfVersion: '1.7' as const, font: cheminPolice('Helvetica') } : {}),
+  });
+  if (pdfA) for (const nom of Object.keys(POLICES_INCORPOREES) as (keyof typeof POLICES_INCORPOREES)[]) pdf.registerFont(nom, cheminPolice(nom));
   const morceaux: Buffer[] = [];
   const fini = new Promise<Buffer>((resolve, reject) => {
     pdf.on('data', (morceau: Buffer) => morceaux.push(morceau));

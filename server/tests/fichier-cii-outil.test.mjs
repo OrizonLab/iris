@@ -229,7 +229,7 @@ describe('Lot FE-3a : outil de la validation officielle joué avec de faux curl 
     const racine = mkdtempSync(join(tmpdir(), 'iris-audit-efacture-'));
     const outil = join(racine, 'server', 'scripts', 'efacture');
     mkdirSync(outil, { recursive: true });
-    for (const nom of ['valider-factures.mjs', 'temoin-invalide.xml']) copyFileSync(join(OUTIL, nom), join(outil, nom));
+    for (const nom of ['valider-factures.mjs', 'lire-facturx.mjs', 'temoin-invalide.xml']) copyFileSync(join(OUTIL, nom), join(outil, nom));
     writeFileSync(join(outil, 'referentiels.mjs'), [
       "import { createHash } from 'node:crypto';",
       `import * as vrai from ${JSON.stringify(join(OUTIL, 'referentiels.mjs'))};`,
