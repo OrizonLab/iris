@@ -361,6 +361,10 @@ for (const route of ['GET /api/factures/:id/transmissions', 'POST /api/factures/
 // périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature ; la clé d'envoi et le total attendu,
 // facultatifs, sont lus avant la pièce (aucun effet à corps vide).
 for (const route of ['GET /api/factures/:id/avoir-resiliation', 'POST /api/factures/:id/avoir-resiliation']) ROUTES_FACTURES_AT3.add(route);
+// Lot FE-3b (cadrage de #1146, version 2, § « FE-3b », précisé par le commentaire 8253494251 : « mêmes droits que le PDF ») : le
+// Factur-X d'une pièce émise, sous requireGestionFactures, dans le périmètre du poste (facturesVisibles) : hors de son poste,
+// 404 avant tout refus, comme GET /api/factures/:id/document.pdf.
+ROUTES_FACTURES_AT3.add('GET /api/factures/:id/factur-x.pdf');
 // Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
 // hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
 // depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.

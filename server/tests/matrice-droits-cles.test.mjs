@@ -481,8 +481,10 @@ if (!TEST_DATABASE_URL) {
       // commissions acquises à une date, lu par l'administration, session seulement, aucune route /api/v1), plus PATCH
       // /api/contrats-recurrents/:id/commercial (sous-lot I-4a, #1080 : commercial d'un contrat récurrent, gestion des contrats
       // récurrents, session seulement, aucune route /api/v1), plus PATCH /api/contrats-recurrents/:id/remplacement (sous-lot I-4b-2b,
-      // #1080 : contrat remplacé d'un contrat récurrent, gestion des contrats récurrents, session seulement, aucune route /api/v1).
-      assert.equal(routesSession.length, 293, 'routes de session de la table de D1a-1');
+      // #1080 : contrat remplacé d'un contrat récurrent, gestion des contrats récurrents, session seulement, aucune route /api/v1),
+      // plus GET /api/factures/:id/factur-x.pdf (lot FE-3b, #1146 : Factur-X d'une pièce émise, mêmes droits que le PDF, session
+      // seulement, aucune route /api/v1).
+      assert.equal(routesSession.length, 294, 'routes de session de la table de D1a-1');
       const cas = routesSession.map((cle) => {
         const [methode, chemin] = cle.split(' ');
         const definition = ROUTES_SESSION[cle];
