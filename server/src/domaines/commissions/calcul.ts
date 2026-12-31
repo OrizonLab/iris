@@ -44,10 +44,10 @@ import { moisDuJour } from './moisCommission';
 //   date de fin du contrat, avec une version applicable, total exact du mois recalculé avec l'affaire, moins le même sans elle.
 // - Contrats récurrents (I-4b-1, contrats.ts) : la commission de chaque contrat signé dans le mois, arrondie au centime, s'ajoute au
 //   montant dû, hors barème, hors objectifs et hors du total exact des affaires (règles 8 et 9 du cadrage d'I-4, version 2) ; les
-//   contrats sans signature sont listés au mois de commission du jour (premier mois ouvert s'il le dépasse). L'état à une date
-//   (etat.ts) ne les lit pas encore (sous-lot I-4b-3). Depuis I-4b-2a : un contrat compté à un arrêté n'est plus lu ; au premier
-//   mois ouvert, les contrats tardifs (signés dans un mois arrêté ou réputé arrêté, jamais comptés) s'ajoutent avec leur mois
-//   d'origine (contratsTardifs).
+//   contrats sans signature sont listés au mois de commission du jour (premier mois ouvert s'il le dépasse). Depuis I-4b-2a : un
+//   contrat compté à un arrêté n'est plus lu ; au premier mois ouvert, les contrats tardifs (signés dans un mois arrêté ou réputé
+//   arrêté, jamais comptés) s'ajoutent avec leur mois d'origine (contratsTardifs). L'état à une date les lit depuis le sous-lot
+//   I-4b-3 (etatContrats.ts), avec ses propres règles de retenue.
 // ---------------------------------------------------------------------------
 
 export const MENTION_INDICATIVE = 'Montants indicatifs, recalculés à chaque lecture avec les réglages et les données du jour : ils ne sont ni arrêtés ni versés en paie.';
@@ -165,7 +165,9 @@ export type CommercialExact = {
 // Calcul exact d'un mois non arrêté (ouvert ou à venir) : base de la lecture indicative et de l'arrêté (arreteRoutes.ts).
 // `reglages` : ceux que l'arrêté a lus sous verrou (arreteRoutes.ts), pour figer les bornes qu'il a contrôlées ; lus ici sinon.
 type ReglagesCommission = { commissionFaitGenerateur: string | null; commissionJourCoupure: number | null } | null;
-export async function calculerMoisExact(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string; reglages?: ReglagesCommission } = {}) {
+// tardifsDejaListes (état à une date, I-4b-3, N-1136-2) : un contrat tardif sans montant déjà listé sur un relevé figé est aussi
+// rendu, avec son motif recalculé ; le relevé et l'arrêté ne le demandent jamais (un tardif sans montant n'y est listé qu'une fois).
+export async function calculerMoisExact(cle: string, arretes: readonly ArreteResume[], options: { commercialId?: string; reglages?: ReglagesCommission; tardifsDejaListes?: boolean } = {}) {
   const [reglages, societe, parametres] = await Promise.all([
     options.reglages !== undefined ? options.reglages
       : prisma.parametresRemuneration.findUnique({ where: { id: 'singleton' }, select: { commissionFaitGenerateur: true, commissionJourCoupure: true } }),
@@ -270,7 +272,7 @@ export async function calculerMoisExact(cle: string, arretes: readonly ArreteRes
       const sort = commissionDuContrat(contrat, versionDuJour(attributions, versionsParPlan, contrat.jourSignature!), finContrat);
       const moisOrigine = moisOrigineTardive(contrat.jourSignature!, arretes).mois;
       if (sort && estCompte(sort)) contrats.push({ ...sort, moisOrigine });
-      else if (sort && !dejaListe) contratsSansMontant.push({ ...sort, moisOrigine });
+      else if (sort && (!dejaListe || options.tardifsDejaListes)) contratsSansMontant.push({ ...sort, moisOrigine });
     }
     const totalContrats = contrats.reduce((s, c) => s.plus(c.commission), new Prisma.Decimal(0));
     return {
@@ -294,7 +296,7 @@ const contratLisible = (c: ContratCompte['contrat']) => ({
 // sur le cadrage d'I-4, choix par défaut, à confirmer) : un contrat annulé du même client et du même commercial, déjà compté à un
 // arrêté et remplacé par aucun contrat, est peut-être le même : l'écran invite à le désigner avant l'arrêté. Simple alerte : deux
 // contrats distincts du même client restent possibles, et l'arrêté n'est pas refusé.
-async function alertesRemplacement(contrats: readonly ContratCompte[]): Promise<Map<string, { libelle: string; mois: string }>> {
+export async function alertesRemplacement(contrats: readonly ContratCompte[]): Promise<Map<string, { libelle: string; mois: string }>> {
   const sans = contrats.filter((c) => !c.contrat.remplace);
   const alertes = new Map<string, { libelle: string; mois: string }>();
   if (!sans.length) return alertes;

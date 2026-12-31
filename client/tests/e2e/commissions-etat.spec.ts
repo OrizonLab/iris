@@ -54,7 +54,8 @@ type Exercices = { exercices: Array<{ cloture: string; statut: string }> };
 
 // Textes de l'avis de l'expert-comptable (gabarits JJ-MM-AAAA, MM-AAAA, HH:MM), repris caractère pour caractère.
 const T1 = 'État des commissions acquises au JJ-MM-AAAA : état préparatoire à la clôture des comptes ; il ne vaut ni écriture comptable ni bulletin de paie.';
-const T2 = 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, avoirs et coûts saisis ensuite.';
+// T2, seconde phrase remplacée par T32 depuis I-4b-3 (avis sur le cadrage d'I-4, § 5).
+const T2 = 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, contrats, avoirs et coûts saisis ensuite.';
 const T3 = 'À la clôture d’un exercice, les commissions acquises et non versées, ainsi que les charges sociales qui s’y rapportent, s’inscrivent en charges à payer, que le mois soit arrêté ou non ; tant que leur montant n’est pas exactement déterminé, l’estimation peut relever d’une provision. Iris ne calcule ni ces charges sociales ni l’incidence éventuelle sur les congés payés : le cabinet de la société en arrête le montant.';
 const T6 = 'Primes d’un mois à cheval sur la date : objectif, chiffre d’affaires atteint à la date et sur le mois, jours du mois écoulés à la date. Leur rattachement à l’exercice relève du cabinet de la société.';
 const T7 = 'Affaire tardive : payée par le complément de son mois d’origine (MM-AAAA), au mois MM-AAAA. Sa part est indicative ; le montant dû est le complément, qui peut en différer.';
@@ -68,7 +69,8 @@ const T12 = 'Mois à cheval sur le début de l’exercice : repris entier, son m
 const T15 = 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.';
 // Avis sur #1127, § 3.4 : N1 à N3 et phrase des estimations égales (dite exacte).
 const N1_ETAT_VIDE = 'Aucune commission retenue à cette date.';
-const N2_MOIS_A_CHEVAL_DATE = 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.';
+// N2 remplacée par T31 depuis I-4b-3 (avis sur le cadrage d'I-4, § 5).
+const N2_MOIS_A_CHEVAL_DATE = 'Mois à cheval sur la date : seuls ses affaires et ses contrats signés au plus tard à la date ; primes à part.';
 const N3_PRIMES_LUES = 'mois non arrêté, données lues';
 // Textes du serveur (I-3c-3a : etat.ts, http/gardes.ts) et de l'écran (textes de Claude Code, lib/etatCommissions.ts et lib/commissions.ts).
 const REFUS_DATE = 'La date de l’état est invalide (JJ-MM-AAAA).';

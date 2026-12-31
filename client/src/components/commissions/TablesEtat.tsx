@@ -11,7 +11,8 @@ import {
 
 // Tableaux de l'état des commissions acquises à une date (lot (i), sous-lot I-3c-3b ; cadrage d'I-3c-3, version 2, #1080) :
 // totaux par groupe, montants dus, affaires triées par jour du fait générateur, primes du mois à cheval sur la date. Les montants
-// sont ceux du serveur, au centime ; aucun n'est calculé ici.
+// sont ceux du serveur, au centime ; aucun n'est calculé ici. Depuis I-4b-3, les montants dus comprennent les commissions de
+// contrats (une unité par contrat, libellé du contrat) ; leurs tableaux sont dans ContratsEtat.tsx.
 
 const cellule = 'px-2 py-1.5 align-top';
 const entete = 'px-2 py-1.5 text-left font-semibold text-gray-600';
@@ -72,6 +73,7 @@ export function UnitesEtat({ etat }: { etat: EtatCommissions }) {
                 {LIBELLES_UNITE[u.type]}{u.annulee && ' (annulée, non comptée)'}
                 {u.motif && <div className="text-xs text-gray-500">{u.motif}</div>}
                 {u.type === 'REGULARISATION' && <div className="text-xs text-gray-500">{texteRegularisation(u.moisDu)}</div>}
+                {u.type === 'CONTRAT' && <div className="text-xs text-gray-500">{etat.contrats.find((k) => k.contratId === u.contratId)?.libelle}</div>}
                 {u.exerciceAnterieur && <Marque>Exercice antérieur</Marque>}
                 {u.type === 'MOIS' && u.aChevalSurDebut && debut && <Marque>{texteAChevalSurDebut(debut)}</Marque>}
                 {u.type === 'MOIS' && u.aChevalSurLaDate && <Marque>{TEXTE_MOIS_A_CHEVAL_DATE}</Marque>}

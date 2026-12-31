@@ -5,16 +5,20 @@ import { messageRefus } from '../../lib/appelServeur';
 import { jourFrancais } from '../../lib/dateFormatting';
 import { cloturesPourEtat, type EtatExercices } from '../../lib/exercices';
 import {
-  AIDE_PART_DATE, AIDE_PART_MOIS, TEXTE_ARRONDI, TEXTE_CHARGES_A_PAYER, TEXTE_ESTIMATIONS_EGALES, TEXTE_ETAT, TEXTE_ETAT_VIDE, TEXTE_FAIT_GENERATEUR_CHANGE, TEXTE_PAIE,
+  AIDE_PART_DATE, AIDE_PART_MOIS, TEXTE_ARRONDI, TEXTE_CHARGES_A_PAYER, TEXTE_CONTRATS_CLOTURE, TEXTE_ESTIMATIONS_EGALES, TEXTE_ETAT, TEXTE_ETAT_VIDE, TEXTE_FAIT_GENERATEUR_CHANGE, TEXTE_PAIE,
+  TITRE_CONTRATS_ETAT, TITRE_CONTRATS_SANS_MONTANT_ETAT,
   cloturesPassees, estimationsEgales, faitGenerateurChangeDepuis, texteExerciceAnterieur, texteIntitule, texteLecture,
   type ArreteLu, type EtatCommissions as Etat,
 } from '../../lib/etatCommissions';
+import { TEXTE_ARRONDI_CONTRATS } from '../../lib/commissionsContrats';
+import { ContratsComptesEtat, ContratsSansMontantEtat } from './ContratsEtat';
 import { LignesEtat, PrimesEtat, TotauxEtatCommissions, UnitesEtat } from './TablesEtat';
 
 // Onglet « État à une date » de l'écran « Commissions » (lot (i), sous-lot I-3c-3b ; cadrage d'I-3c-3, version 2, #1080,
 // commentaire 8177113281 ; serveur : I-3c-3a, #1125). Mêmes lecteurs que l'écran (GET /api/commissions/etat : requireAdmin).
 // La date se saisit en JJ-MM-AAAA ; sans saisie, le serveur prend la clôture du dernier exercice clos, sinon aujourd'hui. Les
 // refus du serveur s'affichent tels quels ; aucun montant n'est calculé ici. Vue imprimable par le navigateur ; aucun export.
+// Depuis I-4b-3 : commissions de contrats (unités et tableau) et contrats sans montant, hors des totaux.
 
 export function EtatCommissions({ fuseau }: { fuseau: string }) {
   const id = useId();
@@ -81,11 +85,13 @@ export function EtatCommissions({ fuseau }: { fuseau: string }) {
           {faitGenerateurChangeDepuis(etat.date, etat.reglages.faitGenerateur, arretes) && <p role="alert" className="text-sm text-amber-700">{TEXTE_FAIT_GENERATEUR_CHANGE}</p>}
           <div className="space-y-1 text-xs text-gray-600" role="note">
             <p>{TEXTE_CHARGES_A_PAYER}</p>
+            <p>{TEXTE_CONTRATS_CLOTURE}</p>
             <p>{TEXTE_PAIE}</p>
             <p>{TEXTE_ARRONDI}</p>
+            {etat.contrats.length > 0 && <p>{TEXTE_ARRONDI_CONTRATS}</p>}
             {etat.exercice && etat.unites.some((u) => u.exerciceAnterieur) && <p>{texteExerciceAnterieur(etat.exercice.debut)}</p>}
           </div>
-          {!etat.unites.length && !etat.lignes.length ? <p className="text-gray-400 italic">{TEXTE_ETAT_VIDE}</p> : (
+          {!etat.unites.length && !etat.lignes.length && !etat.contrats.length ? <p className="text-gray-400 italic">{TEXTE_ETAT_VIDE}</p> : (
             <>
               <section className="space-y-2">
                 <h3 className="font-semibold text-gray-800">Totaux</h3>
@@ -108,7 +114,19 @@ export function EtatCommissions({ fuseau }: { fuseau: string }) {
                 <p className="text-xs text-gray-600"><span className="font-semibold">Part à la date</span> : {AIDE_PART_DATE}</p>
                 <LignesEtat etat={etat} fuseau={fuseau} />
               </section>
+              {etat.contrats.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="font-semibold text-gray-800">{TITRE_CONTRATS_ETAT}</h3>
+                  <ContratsComptesEtat contrats={etat.contrats} />
+                </section>
+              )}
             </>
+          )}
+          {etat.contratsSansMontant.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="font-semibold text-gray-800">{TITRE_CONTRATS_SANS_MONTANT_ETAT}</h3>
+              <ContratsSansMontantEtat contrats={etat.contratsSansMontant} />
+            </section>
           )}
         </div>
       )}

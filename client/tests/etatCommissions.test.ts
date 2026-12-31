@@ -12,6 +12,12 @@ import {
   texteAChevalSurDebut, texteBase, texteExerciceAnterieur, texteIntitule, texteLecture, texteRegularisation, texteTardive, veille,
   type ArreteLu, type EtatCommissions, type LigneEtat, type MoisACheval, type PrimesACheval, type TotauxEtat, type UniteEtat,
 } from '../src/lib/etatCommissions.ts';
+// Sous-lot I-4b-3 (commissions de contrats de l'état à une date).
+import { ContratsComptesEtat, ContratsSansMontantEtat } from '../src/components/commissions/ContratsEtat.tsx';
+import {
+  LIBELLES_UNITE, TEXTE_A_EXAMINER, TEXTE_COMMERCIAL_A_SAISIR, TEXTE_CONTRAT_ETAT, TEXTE_CONTRATS_CLOTURE, TITRE_CONTRATS_ETAT, TITRE_CONTRATS_SANS_MONTANT_ETAT,
+  ligneDeReleve, statutContratEtat, texteContratSansMontantEtat, texteSignatureCorrigee, type ContratEtat, type ContratSansMontantEtat as SansMontantEtat,
+} from '../src/lib/etatCommissions.ts';
 
 // Lot (i), sous-lot I-3c-3b : écran de l'état des commissions acquises à une date. Cadrage d'I-3c-3, version 2 (#1080, commentaire
 // 8177113281), § 8 (« intitulé T1, ligne de lecture T2 (heure de lecture), phrase T3, avertissement T9, note T10 ; aides T4, T5 ;
@@ -37,7 +43,8 @@ const eur = (texte: string) => `${texte.replace(/ /g, F)}${N}€`;
 
 const AVIS = {
   T1: 'État des commissions acquises au JJ-MM-AAAA : état préparatoire à la clôture des comptes ; il ne vaut ni écriture comptable ni bulletin de paie.',
-  T2: 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, avoirs et coûts saisis ensuite.',
+  // T2, seconde phrase remplacée par T32 (avis sur le cadrage d'I-4, § 5 ; I-4b-3).
+  T2: 'Lu le JJ-MM-AAAA à HH:MM. Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, contrats, avoirs et coûts saisis ensuite.',
   T3: 'À la clôture d’un exercice, les commissions acquises et non versées, ainsi que les charges sociales qui s’y rapportent, s’inscrivent en charges à payer, que le mois soit arrêté ou non ; tant que leur montant n’est pas exactement déterminé, l’estimation peut relever d’une provision. Iris ne calcule ni ces charges sociales ni l’incidence éventuelle sur les congés payés : le cabinet de la société en arrête le montant.',
   T4: 'Part de l’affaire dans la commission du mois entier : figée si le mois est arrêté, sinon indicative, calculée avec toutes les affaires connues du mois, même postérieures à la date.',
   T5: 'Part de l’affaire dans une commission calculée sur les seules affaires du mois dont le fait générateur tombe au plus tard à la date. Elle ne diffère de la part du mois que pour un mois à cheval sur la date ; le choix de l’une ou de l’autre pour l’estimation revient au cabinet de la société.',
@@ -56,7 +63,8 @@ const AVIS = {
   T15: 'Le fait générateur des commissions a changé depuis cette date : les affaires non figées sont lues selon le réglage actuel, et leur rattachement à la date peut différer de celui qui valait alors. Le cabinet de la société en apprécie l’effet.',
   // Avis sur #1127, § 3.4 : retouches proposées (N1 à N3) et phrase des estimations égales, dite exacte.
   N1_ETAT_VIDE: 'Aucune commission retenue à cette date.',
-  N2_MOIS_A_CHEVAL_DATE: 'Mois à cheval sur la date : seules ses affaires au plus tard à la date ; primes à part.',
+  // N2 remplacée par T31 (avis sur le cadrage d'I-4, § 5 ; I-4b-3).
+  N2_MOIS_A_CHEVAL_DATE: 'Mois à cheval sur la date : seuls ses affaires et ses contrats signés au plus tard à la date ; primes à part.',
   N3_ORIGINE_A_CHEVAL_DATE: 'Mois d’origine à cheval sur la date : comptée entière.',
   N3_PRIMES_LUES: 'mois non arrêté, données lues',
   ESTIMATIONS_EGALES: 'La part du mois et la part à la date donnent les mêmes totaux.',
@@ -381,4 +389,180 @@ test('affaires en perte : texte du mois, ou du mois d’origine pour une affaire
   ];
   const chantiers = rangees(renderToStaticMarkup(React.createElement(LignesEtat, { etat: etat({ lignes }), fuseau: 'Europe/Paris' }))).map((r) => r[2]);
   assert.deepEqual(chantiers, [`TEST Perte${TEXTE_PERTE}`, `TEST Perte tardive${TEXTE_PERTE_COMPLEMENT}`, `TEST Tardive positive${remplir(AVIS.T7, '12-2024', '04-2025')}`]);
+});
+
+// ------------------------------------------------------------------------------------------------------------------------------
+// Sous-lot I-4b-3 : commissions de contrats de l'état à une date (cadrage d'I-4b-3, version 2, #1080, commentaire 8239484092,
+// § 2 règles 1 à 5 et 8, § 5 « Client : tests unitaires des textes » ; avis de l'expert-comptable sur le cadrage d'I-4, commentaire
+// 8185077143, § 5 : T30 à T33, repris mot pour mot, R-I4-6 ; consigne de Claude Code du 31-12-2026, commit de code 8a63c3e8).
+// ------------------------------------------------------------------------------------------------------------------------------
+
+// Textes de l'avis sur le cadrage d'I-4, § 5, copiés caractère pour caractère (apostrophes typographiques comprises).
+const AVIS_I4 = {
+  T30: 'Commission de contrat : retenue si le contrat est signé au plus tard à la date ; hors barème, son montant est le même dans les deux estimations.',
+  T31: 'Mois à cheval sur la date : seuls ses affaires et ses contrats signés au plus tard à la date ; primes à part.',
+  T32: 'Les montants figés viennent des relevés arrêtés ; les montants indicatifs changent avec les affaires, contrats, avoirs et coûts saisis ensuite.',
+  T33: 'La commission d’un contrat signé au plus tard à la clôture est acquise à la signature pour son montant entier, même si les échéances ou les loyers courent sur les exercices suivants : elle relève de l’exercice de la signature. Un contrat listé sans montant (signature, loyer HT ou commercial à saisir) peut cacher une commission due : il est à examiner.',
+};
+// Textes T21 et T22 du relevé (lib/commissionsContrats.ts, avis sur le cadrage d'I-4 et sur #1134), repris par l'état (règle 8, M8).
+const T21 = (quoi: string) => `Commission non calculée : ${quoi}. Elle sera comptée après la saisie, dans le mois de commission de la signature s’il est encore ouvert, sinon au premier mois ouvert.`;
+const T22 = (quoi: string) => `Aucune commission : ${quoi}.`;
+
+// T30 à T33 (R-I4-6 : « reprendre les textes T16 à T33, ou soumettre d'autres textes à un nouvel avis ») ; T32 est la seconde
+// phrase de la ligne de lecture, après « Lu le … à … ». Écarte : l'ancienne marque N2 (« seules ses affaires au plus tard à la
+// date ») ; l'ancienne seconde phrase de T2 (« affaires, avoirs et coûts ») ; toute reformulation, même typographique.
+test('textes T30 à T33 de l’avis sur le cadrage d’I-4 repris mot pour mot (T32 : seconde phrase de la ligne de lecture)', () => {
+  assert.equal(TEXTE_CONTRAT_ETAT, AVIS_I4.T30, 'T30, sous le titre du tableau des contrats');
+  assert.equal(TEXTE_MOIS_A_CHEVAL_DATE, AVIS_I4.T31, 'T31, marque du mois à cheval sur la date');
+  assert.equal(texteLecture('2026-12-29T23:30:00.000Z', 'Europe/Paris'), `Lu le 30-12-2026 à 00:30. ${AVIS_I4.T32}`, 'T32, seconde phrase de la lecture');
+  assert.equal(TEXTE_CONTRATS_CLOTURE, AVIS_I4.T33, 'T33, à la suite de T3');
+});
+
+// Libellés de Claude Code soumis à l'avis (règle 8 du cadrage : « Commission de contrat », « Contrats sans montant », « à
+// examiner », « commercial à saisir », signalement de la date corrigée) ; textes du tableau des contrats sans montant : celui du
+// commercial à saisir, T21 pour un motif levable, T22 pour un motif définitif. Dates en JJ-MM-AAAA. Écarte : le libellé de la
+// commission du mois pour une unité de contrat ; un motif « commercial à saisir » rendu par T22 (« Aucune commission ») ; une date
+// AAAA-MM-JJ ; les deux signalements de date intervertis ; « figée » pour un contrat chiffré.
+test('libellés et textes des contrats de l’état : unité « Commission de contrat », titres des tableaux, « à examiner », commercial à saisir, T21 et T22, signalement de la date corrigée ou vidée, statut figé ou indicatif', () => {
+  assert.equal(LIBELLES_UNITE.CONTRAT, 'Commission de contrat');
+  assert.equal(LIBELLES_UNITE.MOIS, 'Commission du mois', 'la commission du mois reste distincte');
+  assert.equal(TITRE_CONTRATS_ETAT, 'Commissions de contrats, par date de signature');
+  assert.equal(TITRE_CONTRATS_SANS_MONTANT_ETAT, 'Contrats sans montant');
+  assert.equal(TEXTE_A_EXAMINER, 'à examiner');
+  assert.equal(TEXTE_COMMERCIAL_A_SAISIR, 'Commission non calculée : commercial à saisir. Tant que le mois de commission de la signature n’est pas arrêté (ou que la date de signature manque), un commercial peut encore être saisi sur le contrat ; sa commission est alors calculée selon le plan de ce commercial, si ce plan en prévoit une pour ce type de contrat.');
+  assert.equal(texteContratSansMontantEtat({ motif: 'COMMERCIAL_A_SAISIR' }), TEXTE_COMMERCIAL_A_SAISIR);
+  assert.equal(texteContratSansMontantEtat({ motif: 'SIGNATURE_A_SAISIR' }), T21('date de signature à saisir'));
+  assert.equal(texteContratSansMontantEtat({ motif: 'LOYER_A_SAISIR' }), T21('loyer HT à saisir'));
+  assert.equal(texteContratSansMontantEtat({ motif: 'SANS_PLAN' }), T22('aucun plan en vigueur à la signature'));
+  assert.equal(texteContratSansMontantEtat({ motif: 'SANS_ENGAGEMENT' }), T22('contrat sans engagement, mode en développé'));
+  assert.equal(texteContratSansMontantEtat({ motif: 'APRES_FIN_CONTRAT' }), T22('commercial parti avant la signature'));
+  assert.equal(texteContratSansMontantEtat({ motif: 'RETRACTATION' }), T22('rétractation du client, selon le plan'));
+  assert.equal(texteSignatureCorrigee({ jourSignatureFigee: null, signatureVidee: false }), null, 'date inchangée : rien');
+  assert.equal(texteSignatureCorrigee({ jourSignatureFigee: '2024-01-15', signatureVidee: false }), 'Date de signature corrigée après l’arrêté : le relevé porte le 15-01-2024 ; l’état retient la date actuelle du contrat.');
+  assert.equal(texteSignatureCorrigee({ jourSignatureFigee: '2024-01-18', signatureVidee: true }), 'Date de signature vidée sur le contrat après l’arrêté : l’état retient celle du relevé, le 18-01-2024.');
+  assert.equal(statutContratEtat({ fige: true, arreteLe: '2024-02-05' }), 'figée à l’arrêté du 05-02-2024');
+  assert.equal(statutContratEtat({ fige: false, arreteLe: null }), 'non arrêtée, indicative');
+});
+
+const contratEtat = (k: Partial<ContratEtat> = {}): ContratEtat => ({
+  contratId: 'c1', libelle: 'TEST Vidéosurveillance', type: 'ABONNEMENT', client: { id: 'cl1', nom: 'TEST Client Rivage' }, jourDebut: '2024-02-01', exerciceAnterieur: false,
+  commercialId: 'k1', commercial: 'TEST K1', jourSignature: '2024-01-10', jourSignatureFigee: null, signatureVidee: false,
+  version: { id: 'v1', dateEffet: '2023-01-01', plan: { id: 'p1', nom: 'TEST Plan' } }, mode: 'DEVELOPPE', valeur: 1,
+  detail: { periodiciteMois: 1, dureeEngagementMois: 24, tauxRemise: null, lignes: [{ designation: 'Caméra connectée', quantite: 2, prixPeriode: 49.9 }], prixPeriode: 49.9, periodes: 24, base: 1197.6, montantMensuel: null },
+  commission: 11.98, mois: '2024-01', moisDu: '2024-01', statutMois: 'ARRETE', tardif: false, fige: true, groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2024-02-05', ...k,
+});
+const sansMontantEtat = (k: Partial<SansMontantEtat> = {}): SansMontantEtat => ({
+  contratId: 's1', libelle: 'TEST Sans montant', type: 'ABONNEMENT', client: { id: 'cl1', nom: 'TEST Client Rivage' }, jourDebut: '2024-03-01', exerciceAnterieur: false,
+  commercialId: 'k1', commercial: 'TEST K1', jourSignature: '2024-02-14', version: null, motif: 'SANS_PLAN', levable: false, mois: '2024-02', ...k,
+});
+// Location financée tardive (signée dans un mois réputé arrêté, avant l'exercice), comptée au premier mois ouvert, chiffrée.
+const locationTardive = contratEtat({
+  contratId: 'c2', libelle: 'TEST Location tardive', type: 'LOCATION', jourSignature: '2023-12-20', jourDebut: '2024-01-01', exerciceAnterieur: true, mode: 'PRISE_COMMANDE', valeur: 150,
+  detail: { periodiciteMois: 3, dureeEngagementMois: 60, tauxRemise: null, lignes: [], prixPeriode: 2469, periodes: null, base: null, montantMensuel: 823 },
+  commission: 1234.5, mois: '2023-12', moisDu: '2024-02', statutMois: 'REPUTE_ARRETE', tardif: true, fige: false, groupe: 'NON_ARRETE', arreteLe: null,
+});
+
+// Ligne de l'état dans la forme d'une ligne de relevé (pour T19, T20, T23 et T27 a) : mois d'origine d'un contrat tardif (son mois de
+// signature), aucun sinon. Écarte : le mois dû pris pour le mois d'origine (T23 dirait « dans le mois 02-2024 déjà arrêté ») ; un mois
+// d'origine pour un contrat du mois.
+test('ligne de relevé d’un contrat de l’état : mois d’origine du contrat tardif, aucun sinon ; montants et détail repris tels quels', () => {
+  const tardif = ligneDeReleve(locationTardive);
+  assert.deepEqual([tardif.moisOrigine, tardif.jourSignature, tardif.commission, tardif.detail.montantMensuel, tardif.alerteRemplacement], ['2023-12', '2023-12-20', 1234.5, 823, null]);
+  assert.equal(ligneDeReleve(contratEtat()).moisOrigine, null);
+});
+
+// Tableau des contrats comptés (règles 1 à 4 et 8) : T30 au-dessus ; en-têtes ; date de signature retenue en JJ-MM-AAAA avec le
+// signalement de la date corrigée ou vidée et la marque « Exercice antérieur » ; commercial ; client, type et libellé ; base du relevé
+// (T19 ou T20 b, lignes retenues d'un abonnement, T23 d'un contrat tardif, T27 a et calcul d'un contrat qui en remplace un autre,
+// alerte du contrat peut-être recréé) ; mois dû en MM-AAAA et statut ; commission au centime (fmtEuroCentime : 1 234,50 €). Données :
+// C1 figé ; D1 à la date corrigée ; D2 à la date vidée ; location tardive chiffrée de l'exercice antérieur ; R2 qui remplace R1 ; C4
+// avec l'alerte. Écarte : la date figée affichée pour D1 ; aucun signalement ; T23 sans contrat tardif ; « Exercice antérieur » pour
+// un contrat de l'exercice ; une commission à l'euro (« 1 235 € ») ; le mois dû au format AAAA-MM ; la commission calculée de R2
+// (25,20 €) au lieu de la différence.
+test('tableau « Commissions de contrats » : T30, en-têtes, signature JJ-MM-AAAA et ses signalements, exercice antérieur, base du relevé (T19, T20 b, T23, T27 a, alerte), mois dû et statut, commission au centime', () => {
+  const contrats = [
+    contratEtat(),
+    contratEtat({ contratId: 'd1', libelle: 'TEST Date corrigée', jourSignature: '2024-03-05', jourSignatureFigee: '2024-01-15', commission: 12, detail: { ...contratEtat().detail, lignes: [{ designation: 'Alarme', quantite: 1, prixPeriode: 100 }], prixPeriode: 100, periodes: 12, dureeEngagementMois: 12, base: 1200 } }),
+    contratEtat({ contratId: 'd2', libelle: 'TEST Date vidée', jourSignature: '2024-01-18', jourSignatureFigee: '2024-01-18', signatureVidee: true, commission: 18, detail: { ...contratEtat().detail, lignes: [{ designation: 'Alarme', quantite: 1, prixPeriode: 150 }], prixPeriode: 150, periodes: 12, dureeEngagementMois: 12, base: 1800 } }),
+    locationTardive,
+    contratEtat({
+      contratId: 'r2', libelle: 'TEST Remplaçant', jourSignature: '2024-03-08', jourDebut: '2024-04-01', commission: 10.8, mois: '2024-03', moisDu: '2024-03', statutMois: 'OUVERT', fige: false, groupe: 'NON_ARRETE', arreteLe: null,
+      detail: { periodiciteMois: 1, dureeEngagementMois: 12, tauxRemise: null, lignes: [{ designation: 'Alarme', quantite: 1, prixPeriode: 210 }], prixPeriode: 210, periodes: 12, base: 2520, montantMensuel: null,
+        remplacement: { contratId: 'r1', libelle: 'TEST Ancien', mois: '2024-01', commissionCalculee: 25.2, commissionComptee: 14.4, difference: 10.8 } },
+    }),
+    contratEtat({
+      contratId: 'c4', libelle: 'TEST Peut-être recréé', jourSignature: '2024-03-10', jourDebut: '2024-04-01', commission: 9, mois: '2024-03', moisDu: '2024-03', statutMois: 'OUVERT', fige: false, groupe: 'NON_ARRETE', arreteLe: null,
+      detail: { periodiciteMois: 1, dureeEngagementMois: 12, tauxRemise: null, lignes: [{ designation: 'Alarme', quantite: 1, prixPeriode: 75 }], prixPeriode: 75, periodes: 12, base: 900, montantMensuel: null },
+      alerteRemplacement: { libelle: 'TEST Annulé', mois: '2024-01' },
+    }),
+  ];
+  const html = renderToStaticMarkup(React.createElement(ContratsComptesEtat, { contrats }));
+  assert.ok(texte(html).startsWith(AVIS_I4.T30), 'T30 sous le titre du tableau');
+  assert.deepEqual(entetes(html), ['Signature', 'Commercial', 'Contrat', 'Base', 'Dû au mois', 'Commission']);
+  const lignesRetenues = (debut: string, designation: string, quantite: string, prix: string) =>
+    `Lignes en vigueur au début du contrat (${debut}), au prix de la période affiché sur le contrat : ${designation} (quantité ${quantite}) : ${eur(prix)}.`;
+  const t19 = (libelle: string, signe: string, base: string, prix: string, periodes: string, engagement: string) =>
+    `Contrat ${libelle}, signé le ${signe} : 1 % de ${eur(base)} ; base : ${eur(prix)} par période de 1 mois × ${periodes} périodes (engagement de ${engagement} mois).`;
+  assert.deepEqual(rangees(html), [
+    ['10-01-2024', 'TEST K1', 'TEST Client RivageAbonnement · TEST Vidéosurveillance',
+      `${t19('TEST Vidéosurveillance', '10-01-2024', '1 197,60', '49,90', '24', '24')}${lignesRetenues('01-02-2024', 'Caméra connectée', '2', '49,90')}`, '01-2024figée à l’arrêté du 05-02-2024', eur('11,98')],
+    ['05-03-2024Date de signature corrigée après l’arrêté : le relevé porte le 15-01-2024 ; l’état retient la date actuelle du contrat.', 'TEST K1', 'TEST Client RivageAbonnement · TEST Date corrigée',
+      `${t19('TEST Date corrigée', '05-03-2024', '1 200,00', '100,00', '12', '12')}${lignesRetenues('01-02-2024', 'Alarme', '1', '100,00')}`, '01-2024figée à l’arrêté du 05-02-2024', eur('12,00')],
+    ['18-01-2024Date de signature vidée sur le contrat après l’arrêté : l’état retient celle du relevé, le 18-01-2024.', 'TEST K1', 'TEST Client RivageAbonnement · TEST Date vidée',
+      `${t19('TEST Date vidée', '18-01-2024', '1 800,00', '150,00', '12', '12')}${lignesRetenues('01-02-2024', 'Alarme', '1', '150,00')}`, '01-2024figée à l’arrêté du 05-02-2024', eur('18,00')],
+    ['20-12-2023Exercice antérieur', 'TEST K1', 'TEST Client RivageLocation financée · TEST Location tardive',
+      `Location financée TEST Location tardive, signée le 20-12-2023 : 1,5 mois × ${eur('823,00')} par mois (loyer HT de ${eur('2 469,00')} pour 3 mois), loyers payés au financeur.`
+      + 'Contrat tardif : signé le 20-12-2023, dans le mois 12-2023 déjà arrêté ; compté au mois 02-2024, selon la version du plan du jour de signature, hors barème.',
+      '02-2024non arrêtée, indicative', eur('1 234,50')],
+    ['08-03-2024', 'TEST K1', 'TEST Client RivageAbonnement · TEST Remplaçant',
+      `${t19('TEST Remplaçant', '08-03-2024', '2 520,00', '210,00', '12', '12')}${lignesRetenues('01-04-2024', 'Alarme', '1', '210,00')}`
+      + `Remplace le contrat TEST Ancien, déjà compté au mois 01-2024 : seule la différence est versée. Commission calculée ${eur('25,20')} − déjà comptée ${eur('14,40')} = ${eur('10,80')}.`,
+      '03-2024non arrêtée, indicative', eur('10,80')],
+    ['10-03-2024', 'TEST K1', 'TEST Client RivageAbonnement · TEST Peut-être recréé',
+      `${t19('TEST Peut-être recréé', '10-03-2024', '900,00', '75,00', '12', '12')}${lignesRetenues('01-04-2024', 'Alarme', '1', '75,00')}`
+      + 'Un contrat annulé du même client, TEST Annulé, a déjà été compté au mois 01-2024 : s’il s’agit du même contrat, il doit être désigné sur la fiche de ce contrat avant l’arrêté, sinon sa commission serait versée deux fois.',
+      '03-2024non arrêtée, indicative', eur('9,00')],
+  ]);
+});
+
+// Tableau des contrats sans montant (règle 5) : en-têtes ; signature en JJ-MM-AAAA, ou « à saisir » ; commercial, ou « à saisir » ;
+// client, type et libellé ; texte du motif ; marque « à examiner » sur les seuls motifs levables (signature, loyer HT, commercial à
+// saisir) ; « Exercice antérieur ». Aucun montant. Écarte : la marque sur un motif définitif (sans plan, sans engagement) ou absente
+// d'un motif levable ; une cellule vide pour la date ou le commercial manquants ; un montant « 0,00 € ».
+test('tableau « Contrats sans montant » : en-têtes, « à saisir » pour la date ou le commercial manquants, textes des motifs, « à examiner » pour les seuls motifs levables, exercice antérieur, aucun montant', () => {
+  const contrats = [
+    sansMontantEtat({ contratId: 'z1', libelle: 'TEST Sans plan', commercialId: 'k3', commercial: 'TEST K3', jourSignature: '2022-12-15', mois: '2022-12', exerciceAnterieur: true }),
+    sansMontantEtat({ contratId: 's1', libelle: 'TEST Loyer à saisir', type: 'LOCATION', jourSignature: '2024-02-14', motif: 'LOYER_A_SAISIR', levable: true }),
+    sansMontantEtat({ contratId: 's2', libelle: 'TEST Sans engagement', jourSignature: '2024-02-16', motif: 'SANS_ENGAGEMENT' }),
+    sansMontantEtat({ contratId: 'n1', libelle: 'TEST Sans commercial', commercialId: null, commercial: null, jourSignature: '2024-02-20', motif: 'COMMERCIAL_A_SAISIR', levable: true }),
+    sansMontantEtat({ contratId: 's3', libelle: 'TEST Sans signature', jourSignature: null, mois: null, motif: 'SIGNATURE_A_SAISIR', levable: true, version: { id: 'v1', dateEffet: '2023-01-01', plan: { id: 'p1', nom: 'TEST Plan' } } }),
+  ];
+  const html = renderToStaticMarkup(React.createElement(ContratsSansMontantEtat, { contrats }));
+  assert.deepEqual(entetes(html), ['Signature', 'Commercial', 'Contrat', 'Sans montant']);
+  assert.deepEqual(rangees(html), [
+    ['15-12-2022Exercice antérieur', 'TEST K3', 'TEST Client RivageAbonnement · TEST Sans plan', T22('aucun plan en vigueur à la signature')],
+    ['14-02-2024', 'TEST K1', 'TEST Client RivageLocation financée · TEST Loyer à saisir', `${T21('loyer HT à saisir')}à examiner`],
+    ['16-02-2024', 'TEST K1', 'TEST Client RivageAbonnement · TEST Sans engagement', T22('contrat sans engagement, mode en développé')],
+    ['20-02-2024', 'à saisir', 'TEST Client RivageAbonnement · TEST Sans commercial', `${TEXTE_COMMERCIAL_A_SAISIR}à examiner`],
+    ['à saisir', 'TEST K1', 'TEST Client RivageAbonnement · TEST Sans signature', `${T21('date de signature à saisir')}à examiner`],
+  ]);
+  assert.ok(!texte(html).includes('€'), 'aucun montant');
+});
+
+// Montants dus : une unité CONTRAT (règle 1) a le libellé « Commission de contrat », le libellé de son contrat, son rattachement au
+// jour de signature en JJ-MM-AAAA (règle 2), son mois dû et son statut, le même montant dans les deux colonnes ; la marque
+// « Exercice antérieur » ; jamais la marque T31, réservée à la commission du mois à cheval sur la date. Écarte : une unité de contrat
+// rattachée à un mois ; T31 sous une unité de contrat ; le libellé du contrat absent.
+test('montants dus : unité « Commission de contrat » avec le libellé du contrat, rattachée au jour de signature, même montant dans les deux estimations, exercice antérieur, sans T31', () => {
+  const contrats = [contratEtat(), locationTardive];
+  const unites = [
+    unite({ type: 'CONTRAT', mois: null, jour: '2024-01-10', moisDu: '2024-01', groupe: 'ARRETE_AU_PLUS_TARD', arreteLe: '2024-02-05', montantMois: 11.98, montantDate: 11.98, contratId: 'c1' } as Partial<UniteEtat>),
+    unite({ type: 'CONTRAT', mois: null, jour: '2023-12-20', moisDu: '2024-02', groupe: 'NON_ARRETE', exerciceAnterieur: true, montantMois: 1234.5, montantDate: 1234.5, contratId: 'c2' } as Partial<UniteEtat>),
+  ];
+  const html = renderToStaticMarkup(React.createElement(UnitesEtat, { etat: etat({ unites, contrats, contratsSansMontant: [], moisACheval: null } as Partial<EtatCommissions>) }));
+  assert.deepEqual(rangees(html), [
+    ['TEST K1', 'Commission de contratTEST Vidéosurveillance', '10-01-2024', '01-2024arrêté le 05-02-2024', eur('11,98'), eur('11,98')],
+    ['TEST K1', 'Commission de contratTEST Location tardiveExercice antérieur', '20-12-2023', '02-2024non arrêté, indicatif', eur('1 234,50'), eur('1 234,50')],
+  ]);
+  assert.ok(!texte(html).includes(AVIS_I4.T31), 'T31 réservée à la commission du mois');
 });

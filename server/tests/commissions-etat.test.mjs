@@ -414,7 +414,8 @@ if (!TEST_DATABASE_URL) {
       const sansHeure = ({ lectureLe: _l, ...reste }) => reste;
       for (const qui of ['AD', 'AD-COM', 'DIR']) assert.deepEqual(sansHeure(corps[qui]), sansHeure(corps.SA), `${qui} : même réponse que le super administrateur`);
       const c = corps.SA;
-      assert.deepEqual(Object.keys(c).sort(), ['aujourdhui', 'avertissements', 'commerciaux', 'date', 'dateParDefaut', 'exercice', 'lectureLe', 'lignes', 'moisACheval', 'primes', 'reglages', 'totaux', 'unites']);
+      assert.deepEqual(Object.keys(c).sort(), ['aujourdhui', 'avertissements', 'commerciaux', 'contrats', 'contratsSansMontant', 'date', 'dateParDefaut', 'exercice', 'lectureLe', 'lignes', 'moisACheval', 'primes', 'reglages', 'totaux', 'unites']);
+      assert.deepEqual([c.contrats, c.contratsSansMontant], [[], []], 'aucun contrat (I-4b-3)');
       assert.deepEqual([c.date, c.exercice, c.reglages, c.avertissements, c.unites, c.lignes, c.primes, c.commerciaux], ['2025-07-11', null, { faitGenerateur: 'COMMANDE', jourCoupure: null }, [AVERTISSEMENT_SANS_EXERCICE], [], [], [], []]);
       assert.deepEqual(c.totaux, { partMois: totaux(), partDate: totaux() });
       assert.deepEqual(c.moisACheval, { mois: '2025-07', premierJour: '2025-07-01', dernierJour: '2025-07-31', joursDuMois: 31, joursEcoules: 11, statut: 'OUVERT', arreteLe: null });

@@ -7,7 +7,9 @@ import { jourDe } from '../plansCommerciaux/metier';
 import { auCentime } from './bareme';
 import { type FaitGenerateur, joursDesAffaires } from './affaires';
 import { type ArreteResume, TARDIVE, bornesMoisOuvert, bornesMoisRepute, moisDeLAffaire, moisOuvert, statutMois } from './arretes';
-import { AVERTISSEMENT_SANS_FAIT_GENERATEUR, type AffaireCalculee, type Version, calculerCompte, calculerMoisExact } from './calcul';
+import { AVERTISSEMENT_SANS_FAIT_GENERATEUR, type AffaireCalculee, type Version, alertesRemplacement, calculerCompte, calculerMoisExact } from './calcul';
+import { type ContratCompte } from './contrats';
+import { type ContratEtat, type ContratSansMontantEtat, type GroupeEtat, type RegleEtat, contratsDuCalcul, contratsFiges, contratsSansCommercial, moisDesContrats, ordreContrats } from './etatContrats';
 import { lireArretes } from './releve';
 
 // ---------------------------------------------------------------------------
@@ -38,13 +40,15 @@ import { lireArretes } from './releve';
 // - Complément dont aucune affaire comptée ne tombe au plus tard à la date : aucune commission n'était acquise à la date, il est
 //   exclu (R-1125-1 de l'avis de l'expert-comptable sur #1125, voie (a)) ; un complément dont des affaires suivent la date compte
 //   entier dans les deux estimations, signalé (aChevalSurLaDate), sans être scindé.
+// - Commissions sur contrats (sous-lot I-4b-3, etatContrats.ts) : une unité CONTRAT par contrat figé ou chiffré, rattachée à son
+//   jour de signature, au même montant dans les deux estimations (R-I4-5) ; contrats sans montant listés à part, hors des totaux.
 // ---------------------------------------------------------------------------
 
 export const REFUS_DATE_ETAT = 'La date de l’état est invalide (JJ-MM-AAAA).';
 export const REFUS_DATE_ETAT_FUTURE = 'La date de l’état ne peut pas suivre aujourd’hui : les affaires à venir ne sont pas connues.';
 export const AVERTISSEMENT_SANS_EXERCICE = 'Aucun exercice renseigné ne contient cette date : l’état ne montre que les montants non arrêtés à la date. Pour y ajouter ceux de l’exercice, le super administrateur renseigne la date de clôture de l’exercice (écran Société).';
 
-export type GroupeEtat = 'ARRETE_AU_PLUS_TARD' | 'ARRETE_APRES' | 'NON_ARRETE';
+export type { GroupeEtat } from './etatContrats';
 type Bornes = { premierJour: string; dernierJour: string };
 type Motif = 'SANS_PLAN' | 'APRES_FIN_CONTRAT';
 
@@ -59,10 +63,12 @@ export type LigneEtat = {
   exerciceAnterieur: boolean; avantDebutExercice: boolean; apresLaDate: boolean;
 };
 export type UniteEtat = {
-  type: 'MOIS' | 'COMPLEMENT' | 'REGULARISATION'; commercialId: string; commercial: string;
+  type: 'MOIS' | 'COMPLEMENT' | 'REGULARISATION' | 'CONTRAT'; commercialId: string; commercial: string;
   mois: string | null; jour: string | null; moisDu: string; groupe: GroupeEtat; arreteLe: string | null;
   exerciceAnterieur: boolean; aChevalSurLaDate: boolean; aChevalSurDebut: boolean;
   montantMois: number; montantDate: number; annulee: boolean; motif: string | null; regularisationId: string | null;
+  // Contrat d'une unité CONTRAT (I-4b-3), null sinon.
+  contratId: string | null;
 };
 export type PrimesACheval = {
   commercialId: string; commercial: string; mois: string; figees: boolean;
@@ -140,8 +146,19 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
   const lignes: LigneEtat[] = [];
   const unites: UniteEtat[] = [];
   const primes: PrimesACheval[] = [];
-  const unite = (u: Omit<UniteEtat, 'groupe' | 'arreteLe' | 'annulee' | 'motif' | 'regularisationId' | 'montantDate'> & Partial<Pick<UniteEtat, 'annulee' | 'motif' | 'regularisationId' | 'montantDate'>>) =>
-    unites.push({ annulee: false, motif: null, regularisationId: null, montantDate: u.montantMois, ...u, groupe: groupe(u.moisDu), arreteLe: arreteLe.get(u.moisDu) ?? null });
+  const unite = (u: Omit<UniteEtat, 'groupe' | 'arreteLe' | 'annulee' | 'motif' | 'regularisationId' | 'montantDate' | 'contratId'> & Partial<Pick<UniteEtat, 'annulee' | 'motif' | 'regularisationId' | 'montantDate' | 'contratId'>>) =>
+    unites.push({ annulee: false, motif: null, regularisationId: null, contratId: null, montantDate: u.montantMois, ...u, groupe: groupe(u.moisDu), arreteLe: arreteLe.get(u.moisDu) ?? null });
+  // Commissions sur contrats (I-4b-3) : une unité par contrat compté, au même montant dans les deux estimations (R-I4-5).
+  const regleContrats: RegleEtat = { date, debut, arretes, groupe, arreteLe: (m) => arreteLe.get(m) ?? null };
+  const contrats: ContratEtat[] = [];
+  const contratsSansMontant = new Map<string, ContratSansMontantEtat>();
+  const uniteContrat = (k: ContratEtat) => {
+    contrats.push(k);
+    unite({
+      type: 'CONTRAT', commercialId: k.commercialId, commercial: k.commercial, mois: null, jour: k.jourSignature, moisDu: k.moisDu,
+      exerciceAnterieur: k.exerciceAnterieur, aChevalSurLaDate: false, aChevalSurDebut: false, montantMois: k.commission, contratId: k.contratId,
+    });
+  };
   const regularisation = (r: { id: string; commercialId: string; commercialNom: string; montant: Prisma.Decimal; motif: string; jour: Date; moisOrigine: string | null; annuleeLe: Date | null }, moisDu: string) => {
     const jour = dateSeuleEnJourCivil(r.jour);
     const ratt = r.moisOrigine ? bornes(r.moisOrigine) : { premierJour: jour, dernierJour: jour };
@@ -245,9 +262,13 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     }
   }
   for (const r of regularisationsFigees) regularisation(r, r.releve!.arrete.mois);
+  // Contrats figés : lus à part, pour toute date, selon leur date de signature actuelle (etatContrats.ts).
+  for (const k of await contratsFiges(regleContrats)) uniteContrat(k);
 
   // 3. Mois non arrêtés : calcul indicatif du premier mois ouvert (compléments et régularisations), des mois des affaires non
-  //    figées dont le fait générateur tombe au plus tard à la date, du mois à cheval sur la date et des mois à prime de suivi.
+  //    figées dont le fait générateur tombe au plus tard à la date, du mois à cheval sur la date, des mois à prime de suivi et
+  //    (I-4b-3, règle 6) du mois de commission de chaque contrat non figé signé au plus tard à la date, ainsi que du mois de
+  //    référence des contrats sans date de signature.
   if (faitGenerateur) {
     const ouvert = moisOuvert(arretes);
     const candidats = new Set<string>(ouvert ? [ouvert] : []);
@@ -264,9 +285,12 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     }
     const suivis = await prisma.primeMensuelleCommercial.findMany({ where: { suiviAdministratif: true, ...(ouvert ? { periode: { gte: ouvert } } : {}) }, select: { periode: true } });
     for (const s of suivis) if (statutMois(s.periode, arretes) === 'OUVERT' && bornes(s.periode).premierJour <= date) candidats.add(s.periode);
+    for (const m of await moisDesContrats(regleContrats, faitGenerateur, jourCoupure, contexte.aujourdhui)) candidats.add(m);
+    const nomPlan = new Map((await prisma.planCommercial.findMany({ select: { id: true, nom: true } })).map((p) => [p.id, p.nom]));
+    const chiffres: ContratCompte[] = [];
 
     for (const m of [...candidats].sort()) {
-      const calcul = await calculerMoisExact(m, arretes, { reglages: reglages ?? null });
+      const calcul = await calculerMoisExact(m, arretes, { reglages: reglages ?? null, tardifsDejaListes: true });
       const ratt = { premierJour: calcul.premierJour, dernierJour: calcul.dernierJour };
       const aCheval = calcul.dernierJour > date;
       for (const c of calcul.commerciaux) {
@@ -325,8 +349,15 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
           }
         }
         for (const r of c.regularisations) regularisation(r, m);
+        const duCalcul = contratsDuCalcul(regleContrats, m, c, nomPlan);
+        for (const k of duCalcul.chiffres) { uniteContrat(k.ligne); chiffres.push(k.compte); }
+        for (const k of duCalcul.sansMontant) if (!contratsSansMontant.has(k.contratId)) contratsSansMontant.set(k.contratId, k);
       }
     }
+    // Alerte du contrat peut-être recréé (I-4b-2b), comme au relevé indicatif ; contrats sans commercial (règle 5 c du cadrage).
+    const alertes = await alertesRemplacement(chiffres);
+    for (const k of contrats) if (!k.fige && alertes.has(k.contratId)) k.alerteRemplacement = alertes.get(k.contratId);
+    for (const k of await contratsSansCommercial(regleContrats, faitGenerateur, jourCoupure)) if (!contratsSansMontant.has(k.contratId)) contratsSansMontant.set(k.contratId, k);
   }
 
   lignes.sort((x, y) => x.jourFaitGenerateur.localeCompare(y.jourFaitGenerateur) || x.commercial.localeCompare(y.commercial, 'fr') || x.chantier.localeCompare(y.chantier, 'fr'));
@@ -351,6 +382,7 @@ export async function etatDesCommissions(date: string, contexte: Awaited<ReturnT
     exercice: exercice ? { debut: exercice.debut, cloture: exercice.cloture } : null,
     reglages: { faitGenerateur, jourCoupure }, avertissements, moisACheval,
     lignes, unites, primes: primes.sort((x, y) => x.commercial.localeCompare(y.commercial, 'fr')),
+    contrats: contrats.sort(ordreContrats), contratsSansMontant: [...contratsSansMontant.values()].sort(ordreContrats),
     totaux: { partMois: totaux(comptees, 'montantMois'), partDate: totaux(comptees, 'montantDate') }, commerciaux,
   };
 }
