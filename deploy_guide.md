@@ -108,7 +108,13 @@ docker compose restart efacture-validateur
 # Réponse du service vue du backend (référentiels attendus : XSD-Factur-X-1.09.2,EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04)
 docker compose exec backend node -e "fetch('http://efacture-validateur:8080/sante').then(r=>r.text()).then(console.log,console.error)"
 ```
-*Après une mise à jour d'Iris qui change un référentiel, reconstruire l'image (`docker compose up -d --build`) : une image ancienne annonce d'autres référentiels et le backend la tient pour muette. Une fois le service revenu, émettre les pièces restées en brouillon.*
+*Après une mise à jour d'Iris qui change un référentiel, reconstruire l'image (`docker compose up -d --build`) : une image ancienne annonce d'autres référentiels et le backend la tient pour muette.*
+
+*Pendant la panne et au retour du service (réserve R-1155-1 de l'avis de l'expert-comptable du 31-12-2026, à lever par un nouvel avis) :*
+- *la suspension ne suspend pas l'obligation d'émettre la facture dans le délai légal (dès la réalisation de l'opération ; pour une facture périodique, au plus tard à la fin de la période) : une panne se traite sans attendre, avec une vigilance particulière avant une fin de mois ou d'année ;*
+- *qui prévenir, et au bout de combien de temps, n'est pas encore fixé : question ouverte à Nelson ;*
+- *au retour du service, émettre les pièces restées en brouillon, et lancer à la main la facturation automatique des contrats récurrents (écran Contrats récurrents, « Lancer la facturation maintenant », un jour ouvré) : sinon, les périodes refusées attendent le passage automatique suivant, le lendemain ;*
+- *un brouillon daté avant une facture émise entre-temps ne peut plus être numéroté (chronologie de la numérotation) : il se recrée à la date du jour ; une facture d'échéance se redate.*
 
 *Note : Le réseau externe `backup-net` doit également exister avant le premier démarrage — il permet à pgBackWeb (autre stack Docker sur le même VPS) d'atteindre le service `db` pour les sauvegardes. Créez-le une seule fois avec :*
 ```bash

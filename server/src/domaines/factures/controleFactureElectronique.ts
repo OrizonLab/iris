@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { TYPE_CLIENT_PARTICULIER } from '../clients/metier';
 import { A_COMPLETER, categorieManquante, donneesObligatoiresManquantes, ecartsDuFormat, lireModeleCanonique, ri1Manquant, type Ecart, type Manque, type ModeleCanonique } from './modeleCanonique';
-import { ecrireCii } from './fichierCii';
+import { FichierCiiImpossible, ecrireCii } from './fichierCii';
 import { REFUS_FICHIER_TROP_VOLUMINEUX, refusFichierImpossible, refusValidateur, validerAupresDuValidateur } from './validateurOfficiel';
 
 // Contrôle de la facture électronique avant le numéro (lot FE-2d-3b ; cadrage du 14-12-2026, B1 et B2 du contrôle de
@@ -107,22 +107,27 @@ export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId:
   if (societe?.controleFactureElectronique === true && dansLeCircuit(modele)) await validerParLeValidateurOfficiel(modele, origine);
 }
 
-// Fichier CII de la pièce, ou le message du générateur s'il refuse de l'écrire.
+// Fichier CII de la pièce, ou le message du générateur s'il refuse de l'écrire (FichierCiiImpossible) ; toute autre
+// exception remonte (erreur technique, 500 : la transaction est annulée et le rang rendu).
 function fichierOuErreur(modele: ModeleCanonique): { xml: string } | { erreur: string } {
   try {
     return { xml: ecrireCii(modele) };
   } catch (error) {
-    return { erreur: error instanceof Error ? error.message : String(error) };
+    if (error instanceof FichierCiiImpossible) return { erreur: error.message };
+    throw error;
   }
 }
 
 // Lecture retenue (choix par défaut, à confirmer) : une facture d'origine dont le fichier ne peut être écrit, ou que le
-// service refuse pour sa taille (413), n'apporte aucune règle connue ; l'avoir qui, lui, s'écrit reste refusé pour chacune de ses règles en échec (option la plus
-// restrictive), sauf si son propre fichier échoue aussi (premier cas ci-dessous).
+// service refuse pour sa taille (413), n'apporte aucune règle connue ; l'avoir qui, lui, s'écrit reste refusé pour
+// chacune de ses règles en échec (option la plus restrictive). Le refus du générateur sur l'avoir n'est toléré que s'il frappe aussi sa facture d'origine, au même
+// message (précisions v2, C1 : « une erreur […] qui frappe aussi sa facture d'origine ») ; un identifiant de règle
+// assaini en « ? » n'est jamais tenu pour connu de l'origine.
 async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null): Promise<void> {
   const fichier = fichierOuErreur(modele);
   if ('erreur' in fichier) {
-    if (origine && 'erreur' in fichierOuErreur(origine)) return;
+    const fichierOrigine = origine ? fichierOuErreur(origine) : null;
+    if (fichierOrigine && 'erreur' in fichierOrigine && fichierOrigine.erreur === fichier.erreur) return;
     throw new ControleFactureElectroniqueRefuse(refusFichierImpossible(fichier.erreur));
   }
   const verdict = await validerAupresDuValidateur(fichier.xml);
@@ -135,7 +140,7 @@ async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: 
       const verdictOrigine = await validerAupresDuValidateur(fichierOrigine.xml);
       if (verdictOrigine !== 'TROP_VOLUMINEUX') {
         const connues = new Set(verdictOrigine.codes);
-        propres = verdict.codes.filter((code) => !connues.has(code));
+        propres = verdict.codes.filter((code) => code === '?' || !connues.has(code));
       }
     }
   }

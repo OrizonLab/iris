@@ -97,7 +97,7 @@ export async function validerAupresDuValidateur(xml: string): Promise<VerdictVal
 // Texte du refus 409 (précisions v2, N3) : codes dédoublonnés, dans l'ordre du service ; une erreur du schéma porte « XSD ».
 export function refusValidateur(codes: string[]): string {
   const affiches = codes.slice(0, CODES_AFFICHES_MAX).join(', ') + (codes.length > CODES_AFFICHES_MAX ? ', …' : '');
-  return `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint ${codes.length > 1 ? 'les règles' : 'la règle'} ${affiches} du validateur officiel ; transmettez ces codes à l’administrateur.`;
+  return `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint ${codes.length > 1 ? 'les règles' : 'la règle'} ${affiches} du validateur officiel ; transmettez ${codes.length > 1 ? 'ces codes' : 'ce code'} à l’administrateur.`;
 }
 
 // Texte du refus 409 quand le fichier ne peut être écrit (#1150, droits N1 ; précisions v2, C1) : le message du générateur

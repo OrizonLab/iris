@@ -55,7 +55,7 @@ const NS = [
 const HORS_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
 const echapper = (valeur: string, ou: string) => {
   const interdit = HORS_XML.exec(valeur);
-  if (interdit) throw new Error(`Fichier CII impossible : ${ou} porte un caractère que XML 1.0 n’admet pas (U+${interdit[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}).`);
+  if (interdit) throw new FichierCiiImpossible(`Fichier CII impossible : ${ou} porte un caractère que XML 1.0 n’admet pas (U+${interdit[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}).`);
   return valeur.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 };
 const fixe = (valeur: number, decimales: number) => valeur.toFixed(decimales);
@@ -119,7 +119,7 @@ function ligne(l: LigneCanonique): string {
 function paiement(m: ModeleCanonique): string {
   if (!m.paiement) return '';
   const code = CODES_MOYEN_PAIEMENT[m.paiement.moyen];
-  if (!code) throw new Error(`Moyen de paiement sans code UNTDID 4461 : ${m.paiement.moyen}`);
+  if (!code) throw new FichierCiiImpossible(`Moyen de paiement sans code UNTDID 4461 : ${m.paiement.moyen}`);
   const virement = CODES_VIREMENT.includes(code);
   return bloc('ram:SpecifiedTradeSettlementPaymentMeans',
     el('ram:TypeCode', code),
@@ -189,4 +189,11 @@ export async function fichierCiiDeLaPiece(db: Prisma.TransactionClient | PrismaC
   const modele = await lireModeleCanonique(db, factureId);
   if (!modele || !dansLeCircuit(modele)) return null;
   return ecrireCii(modele);
+}
+
+// Refus du générateur (caractère que XML 1.0 n'admet pas, moyen de paiement sans code UNTDID 4461) : une donnée de la
+// pièce empêche d'écrire le fichier. Toute autre exception est un défaut d'Iris (lot FE-3c-2 : le contrôle à l'émission
+// ne traite que ces refus en 409 ; précisions v2 de FE-3c, C1, et #1150, droits N1).
+export class FichierCiiImpossible extends Error {
+  constructor(message: string) { super(message); this.name = 'FichierCiiImpossible'; }
 }
