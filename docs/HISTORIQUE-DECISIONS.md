@@ -18759,6 +18759,8 @@ Message de Nelson du 31-12-2026 (00:22:28 UTC), mot pour mot : « Continu »
 
 Lecture : signal de départ d'I-4b-3, tel que l'indiquent le corps de [#1143](https://github.com/OrizonLab/iris/pull/1143) et le [cadrage, version 2](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8239484092). La [version 1 du cadrage](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8239266336) datait ce message du 30-12-2026 ; la version 2 corrige. Ce message ne tranche aucune règle : les choix du cadrage restent des choix par défaut, à confirmer.
 
+*[31-12-2026, passation suivante : l'heure à la seconde (00:22:28 UTC) vient du chat du projet et n'est pas vérifiable sur GitHub, où les textes disent 00:22 UTC (note N3 de l'[audit de #1145](https://github.com/OrizonLab/iris/pull/1145#issuecomment-8249751877)). Le § 4 du cadrage d'I-4 version 2 cite un « I-4c » absent de son découpage (note N4) ; « le lot I-4 est terminé » reste exact.]*
+
 ## Textes retirés de la passation du 31-12-2026 (copiés)
 
 Chaque élément est copié mot pour mot de la passation à `2db5b3e8` (lignes remplacées ou complétées) ; les liens `#…` d'une même page de la passation y sont écrits `ROADMAP-PASSATION.md#…`, sans autre changement.
@@ -18775,3 +18777,85 @@ Chaque élément est copié mot pour mot de la passation à `2db5b3e8` (lignes r
 > 8. Plus tard, hors pilote : lot (k) et augmentation automatique, reste du lot (i) (I-4b-3), FE-3 multi-plateformes, export des ventes par exercice. Durées de conservation ([choix du 18-12-2026](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-18-12-2026-sur-la-conservation)) et K-2 à K-4 **implémentés** (suspension reportée).
 > - **Avis de l'`expert-comptable`** (QC1 A) : **#930** et **#932** **validés comptablement** (16-12-2026), non validés pour mise en service. Tous les autres avis (#809, montants de #790 à #1029, cadrages K-3, K-5, K-6, #1034, #1040, #1045, #1055, #1059, #1061, #1066, #1068, #1096, #1100, #1102, #1104, #1106, #1110, #1112, #1116, #1118, #1120, #1134, #1136, #1138, #1140) sont **favorables sous réserves** : **aucun de ces lots n'est validé comptablement**. **Validé comptablement (avis du 29-12-2026)** : le seul état à une date (#1125, #1127 ; [avis](https://github.com/OrizonLab/iris/pull/1127#issuecomment-8184246588)), non validé pour mise en service. Sans montant ni avis propre : #934, #938, #940, #950, #958, #961, #962, #964, #969, #974, #1002, #1018, #1027, #1038, #1041, #1050, #1053, #1070, #1072, #1076, #1087, #1089, #1091, #1123, #1129, #1132.
 >   - **Commissions** (avis publiés sur les PR ; réserves avis par avis : [après #1112](HISTORIQUE-DECISIONS.md#réserves-des-commissions--levées-et-ouvertes-après-1112), [après #1120](HISTORIQUE-DECISIONS.md#lots-du-29-12-2026--1116-1118-et-1120), [après #1129](HISTORIQUE-DECISIONS.md#lots-du-29-12-2026-après-1122--1123-1125-1127-et-1129), [après #1140](HISTORIQUE-DECISIONS.md#lots-du-30-12-2026--1132-1134-1136-1138-et-1140)). Ouvertes : **I-4** : **R-I4-5** et **R-I4-6** (T30 à T33), avec I-4b-3 ; **R-I4-2** après l'arrêté : aucun avis ne la dit levée, et les avis sur #1136, #1138 et #1140 ne la listent plus parmi les réserves restantes (à confirmer par l'avis d'I-4b-3) ; réserve 4 du lot ; **R-1102-4 (f)**, visée par I-3c-3 sans avis qui la lève ; **R-C6** pour `INTERVENANT` ; **plan écrit** remis et accepté (hors Iris). À vérifier : V-I4-1 à V-I4-4, V-2 à V-5, V-I2b-1, V-I2b-2, V-I2b-4, C. trav. L. 3245-1, L. 1331-2, L. 3251-3 et L. 3252-2 (copies hors Légifrance ; L. 3245-1 est cité à l'écran), réserve 3 du lot pour les lignes d'affaires et les régularisations. **Condition de fait proposée** (V-I2b-4) : régler le fait générateur et les plans dès l'installation, puis arrêter chaque mois ; à défaut, la société vérifie, avant le premier arrêté, les commissions déjà versées hors d'Iris.
+
+## Lots du 31-12-2026 (après #1145) : #1147 et #1149
+
+Passation précédente : [#1145](https://github.com/OrizonLab/iris/pull/1145). Lot **FE-3** de la facturation électronique ([#1146](https://github.com/OrizonLab/iris/issues/1146)) ; aucune variable d'environnement, aucune migration annoncée par les corps des PR. Les deux sous-lots sont **implémentés**, **non validés comptablement** (avis favorables sous réserves) et **non validés pour mise en service**.
+
+- **FE-3a**, [#1147](https://github.com/OrizonLab/iris/pull/1147), fusion `7f695a53` (tête `950b6eb0`), 31-12-2026 à 11:56 UTC : fichier CII D22B, profil EN 16931, des pièces émises du circuit « B2B France » (générateur maison, `fichierCii.ts`) et travail de CI « Facturation électronique — validation » (XSD de Factur-X 1.09.2, schematrons EN 16931 1.3.17 et 1.3.16, Factur-X, BR-FR v1.4.0.04). [Audits](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253271407) : non fusionnable pour les trois auditeurs au premier passage, fusionnable pour les trois à la vérification. Avis de l'`expert-comptable` : [favorable sous réserves](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253271702) ([avis complet](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253272012)). Suivi : [#1148](https://github.com/OrizonLab/iris/issues/1148).
+- **FE-3b**, [#1149](https://github.com/OrizonLab/iris/pull/1149), fusion `a5d48873` (tête `ce1e6bb4`), 31-12-2026 à 14:32 UTC : Factur-X (PDF/A-3b portant le fichier CII), route `GET /api/factures/:id/factur-x.pdf`, validation veraPDF en CI. [Audits](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8255795300), remarques bloquantes corrigées dans `80ff799f`, puis le C2 de la cohérence (compte du README des tests), relevé à la vérification, dans `ce1e6bb4`. Avis : [favorable sous réserves](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8255799697) ([avis complet](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8256852123)). Suivi : [#1150](https://github.com/OrizonLab/iris/issues/1150).
+- Cadrages (textes de Claude Code) : [version 1](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250240373), [version 2](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250921090) après le contrôle de cohérence et l'[avis sur la version 1](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250888803) ([avis complet](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250889062), favorable sous réserves), [précisions de FE-3b](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8253494251). [État publié de FE-3](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8256859375).
+- **Réserves** : R-FE3-1, 2, 4, 5 et 6 levées par l'avis sur #1147, R-FE3-3 par l'avis sur #1149. Ouvertes : V-FE3-1, V-FE3-2, V-1147-1, R-1149-1, R-1149-2 ; V-FE3-3 à V-FE3-7.
+- Point M4 (catégorie d'opération de l'échéance d'un équipement loué) : clos par la lecture retenue écrite au corps de #1147 (location en propre : S, choix 3 de K-6c, lecture retenue de Q-K6-4 ; vente au financeur : catégorie de son brouillon, QF-3 A). Nelson n'a pas été interrogé à nouveau.
+
+## Décisions de Nelson du 31-12-2026 sur le lot FE-3
+
+Choix du lot, tel que consigné dans le corps de [#1146](https://github.com/OrizonLab/iris/issues/1146) (la carte, ses options et la « lecture retenue » sont des textes de Claude Code ; la réponse est un appui sur une option) :
+
+> Carte posée par Claude Code le 31-12-2026 vers 09:20 UTC, après la fusion de #1143 et de la passation #1145. Texte de la carte (texte de Claude Code) :
+>
+> - **Question** : « Quel lot voulez-vous après les commissions sur contrats ? »
+> - Options :
+>   - A (recommandée) « Facturation électronique (FE-3) » : « Je cadre FE-3 (formats structurés, plateforme agréée, statuts, e-reporting) pour la recette avant le 01-06-2027. Le choix de la plateforme vous reviendra. »
+>   - B « Questions du plan commercial » : « Je vous pose en cartes les questions encore ouvertes du plan commercial, sans coder de nouveau lot. »
+>   - C « Simulations d'un financeur (K-7) » : « Je cadre l'appel à l'API d'un financeur pour simuler des loyers, avec ses variables d'environnement documentées. »
+>   - D « Export des ventes par exercice » : « Je cadre un export des ventes par exercice comptable, hors pilote. »
+> - Raison donnée : « La recette de la facturation électronique est prévue avant le 01-06-2027 et ce lot reste entièrement à cadrer. »
+>
+> **Réponse de Nelson** (31-12-2026, 09:31:21 UTC, choix sur la carte) : A, « Facturation électronique (FE-3) ».
+>
+> **Lecture retenue, à corriger par Nelson si besoin.** Le texte de l'option A résumait la suite des lots jusqu'à la recette (formats, plateforme agréée, statuts, e-reporting). Dans la cible, ces sujets sont des lots distincts : FE-3 (formats, validation et job de CI), FE-4 (connecteur de la plateforme agréée, annuaire), FE-5 (transmission et statuts), FE-7 (encaissée), FE-8 (e-reporting). Cette issue cadre FE-3, premier lot du chemin critique restant (FE-3, FE-5, FE-7, FE-8 ; FE-4 en parallèle) ; chaque lot suivant aura son cadrage.
+
+Réponses aux trois cartes du cadrage ([texte des cartes](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250934936)), telles que [consignées](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8251972476) (libellés et conséquences affichées : textes de Claude Code) :
+
+> 1. **N-15**, « Où Iris doit-il valider une facture électronique avant son émission ? » : à 10:45:17 UTC, option A « Service dédié, refus si absent ». Conséquence affichée : « Un service de validation officiel tourne à côté d'Iris. Contrôle activé et service muet : la facture n'est pas émise et aucun numéro n'est pris. » À appliquer par FE-3c.
+> 2. **Code du virement (BT-81)**, « Quel code de paiement pour un virement dans la facture électronique ? » : à 10:45:32 UTC, option A « Code 30, virement ». Conséquence affichée : « Code général du virement, valable entre entreprises comme avec le secteur public. Recommandé par l'expert-comptable. » FE-3a l'applique (`CODES_MOYEN_PAIEMENT`).
+> 3. **Plateforme agréée (N-02)**, « Comment choisir la plateforme agréée qui servira à la recette ? » : à 10:45:48 UTC, option A « Comparatif préparé par Claude ». Conséquence affichée : « Je prépare une courte liste comparée (API, bac à sable, prix publics, formats), puis vous choisissez. Rien n'est souscrit. » Le comparatif suit FE-3a ; aucune souscription.
+
+## Questions posées à Nelson le 31-12-2026 sur la plateforme agréée et le Factur-X, en attente
+
+Aucune réponse au relevé du 31-12-2026 à 14:36 UTC. Textes consignés sur [#1146](https://github.com/OrizonLab/iris/issues/1146), rédigés par Claude Code. Plateforme agréée ([commentaire](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8253363517) ; comparatif (document privé remis à Nelson)) :
+
+> **Carte posée à Nelson le 31-12-2026 (vers 12:00 UTC), après le comparatif demandé (réponse « Comparatif préparé par Claude » du 31-12-2026, 10:45:48 UTC)**
+>
+> Comparatif : document « Comparatif des plateformes agréées pour la recette d'Iris » (Claude Docs, lu le 31-12-2026 ; impots.gouv.fr fermé jusqu'au 04-01-2027, liste officielle non lue).
+>
+> Question : « Choisir la plateforme agréée qui servira à la recette d'Iris ? »
+> - **Super PDP** (recommandée) : « Recette sur son bac à sable gratuit. Vous ouvrez le compte après vérification de la liste officielle le 04-01-2027. »
+> - **Iopole** : « Bac à sable gratuit, offre pensée pour les éditeurs. Prix sur devis : il faudra la contacter avant la production. »
+> - **B2Brouter** : « Bac à sable gratuit selon un comparatif. Prix de l'application publics, prix de l'API sur devis. »
+> - **Attendre la liste officielle** : « Je ne retiens rien avant la réouverture d'impots.gouv.fr le 04-01-2027, puis je vous repose la question. »
+>
+> Raison de la recommandation : « Seule à réunir prix publics, bac à sable en libre-service et API normalisée de l'AFNOR ; recette pour environ 12 € par an. » Rien n'est souscrit ; aucun compte n'est créé par Claude Code. La réponse sera consignée ici.
+
+R-1149-1 et R-1149-2 ([commentaire](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8256875843)) :
+
+> ## Deux questions posées à Nelson le 31-12-2026 (vers 14:34 UTC), après l'avis sur FE-3b
+>
+> Textes des cartes, consignés avant toute réponse :
+>
+> 1. **R-1149-1** : « Refuser l'émission d'une facture B2B portant un signe que le Factur-X n'imprime pas ? »
+>    - **Refus à l'émission avec remplacement** (recommandé : option (a) de l'avis de l'expert-comptable) : FE-3c refuse avant le numéro une pièce B2B portant ⌀, ℃, ㎡ ou un émoji et propose Ø, °C, m². Le fichier et le PDF restent identiques.
+>    - **Remplacer à l'impression** : une table documentée imprime Ø, °C, m² ; un émoji reste « ? ». Aucun refus, mais le PDF diffère du fichier pour ces signes.
+>    - **Refuser dès la saisie** : ces signes sont refusés dans toute désignation de facture, même hors du circuit B2B, avec le même remplacement proposé.
+> 2. **R-1149-2** : « Comment traiter la date d'échéance d'un avoir dans le Factur-X ? »
+>    - **Imprimer la date au Factur-X seul** (recommandé) : le bloc « Facture électronique » d'un avoir imprime « Date d'échéance : » suivie de la date de l'avoir. Le PDF ordinaire reste sans échéance (RC-10).
+>    - **Conditions de paiement en texte** : le fichier porte un texte de conditions de paiement (BT-20) au lieu de la date ; Nelson en fixe le texte, imprimé sur le Factur-X.
+>    - **Attendre une confirmation** : rien ne change ; la question se tranche avec l'édition de décembre 2026 de la norme ou la plateforme choisie, avant la transmission.
+>
+> Les réponses seront consignées ici.
+
+## Textes retirés de la passation du 31-12-2026 après #1145 (copiés)
+
+Chaque élément est copié mot pour mot de la passation à `a5d48873` (lignes remplacées ou complétées) ; les liens `#…` d'une même page de la passation y sont écrits `ROADMAP-PASSATION.md#…`, sans autre changement.
+
+> - **État** : `main` à `2db5b3e8` (fusion de [#1143](https://github.com/OrizonLab/iris/pull/1143), 31-12-2026 à 09:03 UTC ; « CI — synthèse » `success`). Seule PR fusionnée depuis la passation de [#1142](https://github.com/OrizonLab/iris/pull/1142) : I-4b-3, **implémenté**, non validé pour mise en service. [Historique](HISTORIQUE-DECISIONS.md#lot-du-31-12-2026--1143-i-4b-3).
+> - **PR ouvertes** : aucune (relevé du 31-12-2026 à 09:05 UTC), hors la PR documentaire de cette passation. Suivis récents (`suivi-audit`) : [#1144](https://github.com/OrizonLab/iris/issues/1144), [#1141](https://github.com/OrizonLab/iris/issues/1141), [#1139](https://github.com/OrizonLab/iris/issues/1139), [#1137](https://github.com/OrizonLab/iris/issues/1137), [#1135](https://github.com/OrizonLab/iris/issues/1135), [#1130](https://github.com/OrizonLab/iris/issues/1130), [#1128](https://github.com/OrizonLab/iris/issues/1128), [#1126](https://github.com/OrizonLab/iris/issues/1126), [#1124](https://github.com/OrizonLab/iris/issues/1124) (les autres : les issues) ; test instable : [#983](https://github.com/OrizonLab/iris/issues/983), et « ordre de la ventilation (#768) » ([#1139](https://github.com/OrizonLab/iris/issues/1139)) ; contrôle hebdomadaire du 28-12-2026 : [#1093](https://github.com/OrizonLab/iris/issues/1093). Ouvertes aussi : [#1080](https://github.com/OrizonLab/iris/issues/1080) (lot (i)), [#1049](https://github.com/OrizonLab/iris/issues/1049) (K-6), [#995](https://github.com/OrizonLab/iris/issues/995) (K-3, suspension reportée), [#953](https://github.com/OrizonLab/iris/issues/953) (**QN-C6**, juriste).
+> - **Issues ouvertes** : 279 dont 266 `suivi-audit` (relevé du 31-12-2026 à 09:05 UTC).
+> - **Lot en cours** : aucun. Le lot I-4 (commissions sur contrats) du **(i) plan commercial** est terminé, et la passation du jour faite. **Prochaine action : faire choisir à Nelson le prochain lot.** Carte ouverte : **QN-C6** ([section 3](ROADMAP-PASSATION.md#3-questions-ouvertes-pour-nelson)). À présenter aussi : les autres points de la section 3 et le § 7.2 du guide à relire. `server/tests/README.md` dépasse 60 Ko ([#1030](https://github.com/OrizonLab/iris/issues/1030)).
+> - **Réponses de Nelson récentes** (mot pour mot dans l'historique) : [« Continu »](HISTORIQUE-DECISIONS.md#décision-du-31-12-2026--signal-de-départ-di-4b-3), 31-12-2026 (départ d'I-4b-3) ; [C-1, C-5, R-I4-4 et date de signature](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-30-12-2026-sur-les-commissions-sur-contrats) et [date figée après la première facture](HISTORIQUE-DECISIONS.md#réponse-de-nelson-du-30-12-2026-sur-la-date-de-signature-après-la-première-facture-n-1140-4) (« Garder la date figée »), 30-12-2026 ; [CA et marge des statistiques](HISTORIQUE-DECISIONS.md#décision-du-29-12-2026-sur-le-ca-et-la-marge-des-statistiques-des-commerciaux), 29-12-2026 ; plus anciennes : sections « Décisions du … » de l'historique.
+> - **Facturation et comptabilité** : partiel (jusqu'à la facturation électronique FE-2d-3c et au journal des référentiels) ; #930 et #932 **validés comptablement** (avis du 16-12-2026), les autres non (section 5) ; aucun validé pour mise en service. **Prévus** : FE-3 (formats structurés, plateforme agréée, statuts, e-reporting).
+> - **(i) Plan commercial** : **partiel**, hors pilote ([#1080](https://github.com/OrizonLab/iris/issues/1080)) : I-1a à I-4a et I-4b-1 à I-4b-3 **implémentés** (I-4 remplace le sous-lot K-8 du lot (k)) ; aucun sous-lot suivant n'est listé comme prévu.
+> 8. Plus tard, hors pilote : lot (k) et augmentation automatique, FE-3 multi-plateformes, export des ventes par exercice. Durées de conservation ([choix du 18-12-2026](HISTORIQUE-DECISIONS.md#réponses-de-nelson-du-18-12-2026-sur-la-conservation)) et K-2 à K-4 **implémentés** (suspension reportée).
+> - **Facturation électronique (A2)** : plateforme agréée, date d'obligation, N-01 à N-17 (N-01 et N-09 répondues), Q-01 à Q-25 pour le cabinet, Q-PA-1 à Q-PA-3, EX-02.
+> - **Avis sur les lots de facturation** ([texte](HISTORIQUE-DECISIONS.md#textes-retirés-de-la-passation-du-24-12-2026-au-soir-copiés)) : **P-7** (#899), **V-5** (entités publiques ; P-9), **N-5 de #914** ([#915](https://github.com/OrizonLab/iris/issues/915)), **RC-930-1 et RC-930-2** (avant une clôture autre que le 31-12), usages du régime de TVA (FE-8, [#933](https://github.com/OrizonLab/iris/issues/933)), **V-1, AV-10/M, AV-TR** (au plus tard au 01-09-2027), **débours (AV-4)**, **avis sur #888** (MC-1, D-1, P-9), catégorie d'opération de l'échéance d'un équipement loué (avant FE-3).
