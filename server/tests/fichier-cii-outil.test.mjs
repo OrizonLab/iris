@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test, { before, describe } from 'node:test';
 
@@ -229,7 +230,7 @@ describe('Lot FE-3a : outil de la validation officielle joué avec de faux curl 
     const racine = mkdtempSync(join(tmpdir(), 'iris-audit-efacture-'));
     const outil = join(racine, 'server', 'scripts', 'efacture');
     mkdirSync(outil, { recursive: true });
-    for (const nom of ['valider-factures.mjs', 'temoin-invalide.xml']) copyFileSync(join(OUTIL, nom), join(outil, nom));
+    for (const nom of ['valider-factures.mjs', 'lire-facturx.mjs', 'temoin-invalide.xml']) copyFileSync(join(OUTIL, nom), join(outil, nom));
     writeFileSync(join(outil, 'referentiels.mjs'), [
       "import { createHash } from 'node:crypto';",
       `import * as vrai from ${JSON.stringify(join(OUTIL, 'referentiels.mjs'))};`,
@@ -323,6 +324,407 @@ describe('Lot FE-3a : outil de la validation officielle joué avec de faux curl 
       const r = sansDocker.lancer();
       assert.equal(r.status, 2, r.stdout);
       assert.match(r.stdout, /Validation NON JOUÉE/);
+      assert.deepEqual(sansDocker.appels('appels-docker'), []);
+    } finally { sansDocker.nettoyer(); }
+  });
+});
+
+// Lot FE-3b (cadrage v2 de #1146, § « FE-3b » ; précisions, commentaire 8253494251, points 2 et 5) : le travail de CI lit chaque
+// Factur-X (.pdf) du dossier par lire-facturx.mjs (un seul fichier joint « factur-x.xml », relation Alternative, tableau AF du
+// catalogue, XMP Factur-X et PDF/A-3), valide son XML joint comme un fichier CII avec sa variante à note BAR, et valide le PDF
+// en PDF/A-3b par veraPDF 1.30.4 dans son image officielle figée par empreinte, sans réseau, en lecture seule, avec le témoin
+// temoin-invalide.pdf, qui doit être refusé. En local : `--java-local` et `--verapdf <lanceur>` ; sans eux, la partie PDF/A
+// est dite non jouée, jamais réussie. Joué sans base ni réseau, sans Java, Docker ni veraPDF : les Factur-X sont produits par le
+// serveur compilé (ouvrirDocumentPdf et joindreFacturX, ceux de la route), leurs variantes altérées par PDFKit, et l'outil
+// réel est lancé avec de faux `curl`, `docker`, `java` et lanceur veraPDF, qui écrivent ce qu'ils reçoivent et rendent des
+// verdicts au format texte de veraPDF (« PASS|FAIL <fichier> 3b », relevé sur veraPDF 1.30.4 réel le 31-12-2026).
+describe('Lot FE-3b : lecture du Factur-X et validation PDF/A-3b par veraPDF (outil du travail de CI, faux docker, java et veraPDF)', () => {
+  let ref; let lire; let outil; let gabarit; let joindre; let polices; let PDFDocument;
+  before(async () => {
+    ref = await import('../scripts/efacture/referentiels.mjs');
+    lire = await import('../scripts/efacture/lire-facturx.mjs');
+    outil = await import('../scripts/efacture/valider-factures.mjs');
+    gabarit = await import('../dist/src/domaines/documents/gabarit.js');
+    joindre = await import('../dist/src/domaines/factures/joindreFacturX.js');
+    polices = await import('../dist/src/domaines/documents/polices.js');
+    PDFDocument = createRequire(join(SERVEUR, 'package.json'))('pdfkit');
+  });
+  const OUTIL = join(SERVEUR, 'scripts', 'efacture');
+  const DATE = new Date('2026-12-31T10:11:12.000Z');
+  // XML joint : caractères hors ASCII (UTF-8 du fichier joint) et forme d'un fichier CII (en-tête pour la note BAR).
+  const XML = '<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice><rsm:ExchangedDocument><ram:ID>F2026-0001</ram:ID></rsm:ExchangedDocument><ram:Name>main d’œuvre é 1 234,56 €</ram:Name></rsm:CrossIndustryInvoice>\n';
+
+  // Factur-X d'essai : document PDF/A-3b du serveur, une ligne de texte, puis `joindre(pdf)` (par défaut, joindreFacturX).
+  async function facturX(joindrePdf = (pdf) => joindre.joindreFacturX(pdf, XML, DATE), pdfA = { date: DATE }) {
+    const doc = gabarit.ouvrirDocumentPdf({ titre: 'Facture F2026-0001', identite: null, pdfA });
+    doc.ligne('FACTURE F2026-0001', { taille: 18 });
+    joindrePdf(doc.pdf);
+    return doc.terminer();
+  }
+  const fichierJoint = (pdf, extra = {}) => pdf.file(Buffer.from(XML, 'utf8'), {
+    name: 'factur-x.xml', type: 'text/xml', description: 'Factur-X', relationship: 'Alternative', creationDate: DATE, modifiedDate: DATE, ...extra,
+  });
+  const XMP_ERREURS_FX = [
+    'XMP : fx:DocumentType différent de « INVOICE »', 'XMP : fx:DocumentFileName différent de « factur-x.xml »',
+    'XMP : fx:Version différent de « 1.0 »', 'XMP : fx:ConformanceLevel différent de « EN 16931 »',
+  ];
+  // Variantes altérées, chacune d'un seul écart à la spécification, et les erreurs exactes que l'outil doit relever.
+  const ALTERES = {
+    'sans fichier joint': {
+      joindre: (pdf) => pdf.appendXML(joindre.XMP_FACTURX),
+      erreurs: ['un seul fichier joint attendu (0 déclaré(s), 0 flux)', 'fichier joint « null » au lieu de « factur-x.xml »', 'relation « null » au lieu de « Alternative »', 'catalogue sans tableau AF'],
+      xml: null,
+    },
+    'fichier joint sous un autre nom (facture.xml)': {
+      joindre: (pdf) => { fichierJoint(pdf, { name: 'facture.xml' }); pdf.appendXML(joindre.XMP_FACTURX); },
+      erreurs: ['fichier joint « facture.xml » au lieu de « factur-x.xml »'],
+      xml: XML,
+    },
+    'relation Data au lieu d’Alternative': {
+      joindre: (pdf) => { fichierJoint(pdf, { relationship: 'Data' }); pdf.appendXML(joindre.XMP_FACTURX); },
+      erreurs: ['relation « Data » au lieu de « Alternative »'],
+      xml: XML,
+    },
+    'relation absente (Unspecified de PDFKit)': {
+      joindre: (pdf) => { fichierJoint(pdf, { relationship: undefined }); pdf.appendXML(joindre.XMP_FACTURX); },
+      erreurs: ['relation « Unspecified » au lieu de « Alternative »'],
+      xml: XML,
+    },
+    'XMP sans les propriétés fx ni leur schéma d’extension': {
+      joindre: (pdf) => fichierJoint(pdf),
+      erreurs: [...XMP_ERREURS_FX, 'XMP : schéma d’extension Factur-X absent'],
+      xml: XML,
+    },
+    'XMP au niveau BASIC au lieu d’EN 16931': {
+      joindre: (pdf) => { fichierJoint(pdf); pdf.appendXML(joindre.XMP_FACTURX.replace('<fx:ConformanceLevel>EN 16931<', '<fx:ConformanceLevel>BASIC<')); },
+      erreurs: ['XMP : fx:ConformanceLevel différent de « EN 16931 »'],
+      xml: XML,
+    },
+    'deux fichiers joints (factur-x.xml et une annexe)': {
+      joindre: (pdf) => { joindre.joindreFacturX(pdf, XML, DATE); pdf.file(Buffer.from('<annexe/>'), { name: 'annexe.xml', type: 'text/xml', relationship: 'Supplement', creationDate: DATE, modifiedDate: DATE }); },
+      erreurs: ['un seul fichier joint attendu (2 déclaré(s), 2 flux)'],
+      xml: XML,
+    },
+  };
+
+  // Lectures écartées : un Factur-X dont le XML joint serait relu en latin-1 (caractères hors ASCII altérés) ou tronqué ; une
+  // relation, un nom ou un XMP lus d'un autre objet que le fichier joint.
+  test('lireFacturX sur le Factur-X du serveur : aucune erreur, factur-x.xml, relation Alternative, XML joint identique octet pour octet', async () => {
+    const octets = await facturX();
+    assert.deepEqual(lire.lireFacturX(octets), { xml: XML, nom: 'factur-x.xml', relation: 'Alternative', erreurs: [] });
+  });
+
+  // Chaque variante ne diffère du Factur-X conforme que par un écart ; l'outil relève exactement cet écart, et pas un autre.
+  // Lectures écartées : un fichier joint quelconque accepté, le nom lu de /UF ou du XMP seulement, toute relation acceptée,
+  // XMP Factur-X ou niveau non vérifiés, un second fichier joint ignoré.
+  test('lireFacturX sur des Factur-X altérés : sans fichier joint, autre nom, autre relation, XMP sans fx, niveau BASIC, deux fichiers joints', async () => {
+    for (const [cas, { joindre: joindrePdf, erreurs, xml }] of Object.entries(ALTERES)) {
+      const lu = lire.lireFacturX(await facturX(joindrePdf));
+      assert.deepEqual(lu.erreurs, erreurs, cas);
+      assert.equal(lu.xml, xml, `${cas} : XML joint`);
+    }
+  });
+
+  // PDF/A-3 seul admet un fichier joint quelconque : un PDF ordinaire ou un PDF/A-2b qui porterait factur-x.xml n'est pas un
+  // Factur-X. Lectures écartées : pdfaid:part non vérifié ; XMP Factur-X tenu pour présent sans métadonnées PDF/A.
+  test('lireFacturX : PDF ordinaire portant factur-x.xml (aucune métadonnée XMP) et PDF/A-2b (pdfaid:part 2) refusés', async () => {
+    const ordinaire = lire.lireFacturX(await facturX(undefined, null));
+    assert.deepEqual(ordinaire.erreurs, [...XMP_ERREURS_FX, 'XMP : pdfaid:part différent de 3', 'XMP : schéma d’extension Factur-X absent']);
+    const a2 = new PDFDocument({ subset: 'PDF/A-2b', pdfVersion: '1.7', font: polices.cheminPolice('Helvetica'), info: { CreationDate: DATE, ModDate: DATE } });
+    const morceaux = [];
+    a2.on('data', (m) => morceaux.push(m));
+    const fini = new Promise((resolve) => a2.on('end', resolve));
+    a2.text('FACTURE F2026-0001');
+    joindre.joindreFacturX(a2, XML, DATE);
+    a2.end();
+    await fini;
+    const lu = lire.lireFacturX(Buffer.concat(morceaux));
+    assert.deepEqual(lu.erreurs, ['XMP : pdfaid:part différent de 3']);
+    assert.equal(lu.xml, XML);
+  });
+
+  // Les valeurs que l'outil attend sont celles que le serveur écrit (joindreFacturX.ts) : l'outil ne compile pas le serveur et
+  // les recopie. Lecture écartée : une valeur du serveur changée sans l'outil, ou l'inverse.
+  test('valeurs attendues par l’outil : celles du serveur (nom, relation, niveau ; XMP du serveur)', () => {
+    assert.equal(lire.ATTENDU.nomFichier, joindre.NOM_FICHIER_FACTURX);
+    assert.equal(lire.ATTENDU.relation, joindre.RELATION_FACTURX);
+    assert.equal(lire.ATTENDU.xmp.ConformanceLevel, joindre.NIVEAU_FACTURX);
+    for (const [cle, valeur] of Object.entries(lire.ATTENDU.xmp)) assert.ok(joindre.XMP_FACTURX.includes(`<fx:${cle}>${valeur}</fx:${cle}>`), `fx:${cle}`);
+  });
+
+  // verdictsVeraPdf lit la sortie `--format text` de veraPDF : chaque Factur-X doit passer en 3b, le témoin échouer. Sortie réelle
+  // de veraPDF 1.30.4 relevée le 31-12-2026 sur un Factur-X d'essai et sur temoin-invalide.pdf. Lectures écartées : un fichier
+  // sans verdict tenu pour conforme ; un verdict d'un autre profil (2b, 3a) compté pour 3b ; le témoin non vérifié, ou accepté
+  // sans erreur ; un verdict attribué au fichier d'un autre nom (préfixe commun).
+  test('verdictsVeraPdf : PASS de chaque Factur-X et FAIL du témoin requis ; FAIL, absence de verdict, autre profil et témoin accepté relevés', () => {
+    // Forme exacte de la sortie réelle (chemins de l'essai remplacés).
+    const reel = 'PASS /tmp/essai/F2026-0001.pdf 3b\nFAIL /srv/iris/server/scripts/efacture/temoin-invalide.pdf 3b\n';
+    assert.deepEqual(outil.verdictsVeraPdf(reel, ['/tmp/essai/F2026-0001.pdf'], '/srv/iris/server/scripts/efacture/temoin-invalide.pdf'), []);
+    const f = ['/data/F 1.pdf', '/data/F 10.pdf'];
+    const t = '/outil/temoin-invalide.pdf';
+    const sortie = (...lignes) => `${lignes.join('\n')}\n`;
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 1.pdf 3b', '  PASS /data/F 10.pdf 3b  ', `FAIL ${t} 3b`), f, t), [], 'blancs de bord admis, nom avec espace');
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 1.pdf 3b', 'FAIL /data/F 10.pdf 3b', `FAIL ${t} 3b`), f, t), ['/data/F 10.pdf : PDF/A-3b refusé par veraPDF']);
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 10.pdf 3b', `FAIL ${t} 3b`), f, t), ['/data/F 1.pdf : PDF/A-3b sans verdict par veraPDF'], 'préfixe commun');
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 1.pdf 2b', 'PASS /data/F 10.pdf 3a', `FAIL ${t} 3b`), f, t),
+      ['/data/F 1.pdf : PDF/A-3b sans verdict par veraPDF', '/data/F 10.pdf : PDF/A-3b sans verdict par veraPDF'], 'autre profil');
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 1.pdf 3b', 'PASS /data/F 10.pdf 3b', `PASS ${t} 3b`), f, t), [`témoin ${t} : accepté par veraPDF`]);
+    assert.deepEqual(outil.verdictsVeraPdf(sortie('PASS /data/F 1.pdf 3b', 'PASS /data/F 10.pdf 3b'), f, t), [`témoin ${t} : sans verdict par veraPDF`]);
+    assert.deepEqual(outil.verdictsVeraPdf('', f, t), [...f.map((x) => `${x} : PDF/A-3b sans verdict par veraPDF`), `témoin ${t} : sans verdict par veraPDF`], 'veraPDF muet');
+  });
+
+  // Précisions, point 5 : « image officielle verapdf/cli figée par son empreinte ». Lectures écartées : image adressée par une
+  // étiquette (« :latest », « :1.30.4 »), miroir d'une autre image ou à une autre empreinte.
+  test('image de veraPDF figée par son empreinte (verapdf/cli), miroir de la même image à la même empreinte', () => {
+    const empreinte = /^([a-z0-9./-]+)@sha256:([0-9a-f]{64})$/;
+    const image = empreinte.exec(ref.VERAPDF_IMAGE);
+    const miroir = empreinte.exec(ref.VERAPDF_IMAGE_MIROIR);
+    assert.ok(image, `VERAPDF_IMAGE figée par empreinte : ${ref.VERAPDF_IMAGE}`);
+    assert.ok(miroir, `VERAPDF_IMAGE_MIROIR figée par empreinte : ${ref.VERAPDF_IMAGE_MIROIR}`);
+    assert.equal(image[1], 'verapdf/cli', 'image officielle du projet veraPDF');
+    assert.equal(miroir[2], image[2], 'même empreinte');
+    assert.equal(ref.VERAPDF_IMAGE_MIROIR, `mirror.gcr.io/${ref.VERAPDF_IMAGE}`, 'miroir de la même image');
+  });
+
+  // --- Outil lancé avec de faux binaires ---
+  const FAUX_CURL = [
+    '#!/bin/sh',
+    'sortie=""; url=""',
+    'while [ $# -gt 0 ]; do case "$1" in -o) sortie="$2"; shift 2;; --retry|--retry-delay) shift 2;; -*) shift;; *) url="$1"; shift;; esac; done',
+    'printf "faux:%s" "$url" > "$sortie"',
+    '',
+  ].join('\n');
+  // docker : `info` (absent si drapeau), `pull` (Docker Hub refusé si drapeau), `run` : le conteneur Java copie le dossier monté
+  // sur /fichiers et rend 0 ; le conteneur veraPDF (image verapdf/cli@sha256:…) rend un verdict pour chaque fichier de /data et
+  // pour /outil/temoin-invalide.pdf qui existe bien sur l'hôte monté (aucun verdict sinon).
+  const FAUX_DOCKER = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'case "$1" in',
+    '  info) if [ -e "$ici/docker-absent" ]; then exit 1; fi; exit 0;;',
+    '  pull) echo "$@" >> "$ici/appels-docker"; if [ -e "$ici/hub-refuse" ]; then case "$3" in mirror.gcr.io/*) ;; *) exit 1;; esac; fi; exit 0;;',
+    '  run) printf "%s\\n" "$*" >> "$ici/appels-docker"',
+    '    data=""; hote=""',
+    '    for a in "$@"; do case "$a" in *:/data:ro) data="${a%:/data:ro}";; *:/outil:ro) hote="${a%:/outil:ro}";; *:/fichiers:ro) rm -rf "$ici/fichiers-vus"; cp -r "${a%:/fichiers:ro}" "$ici/fichiers-vus";; esac; done',
+    '    case "$*" in *verapdf/cli@sha256:*)',
+    '      if [ -e "$ici/verapdf-muet" ]; then exit 0; fi',
+    '      for a in "$@"; do case "$a" in',
+    '        /data/*) if [ -f "$data/${a#/data/}" ]; then v=PASS; if [ -e "$ici/verapdf-refuse" ]; then v=FAIL; fi; echo "$v $a 3b"; fi;;',
+    '        /outil/temoin-invalide.pdf) if [ -f "$hote/temoin-invalide.pdf" ]; then v=FAIL; if [ -e "$ici/temoin-accepte" ]; then v=PASS; fi; echo "$v $a 3b"; fi;;',
+    '      esac; done; exit 1;;',
+    '    esac',
+    '    exit 0;;',
+    'esac',
+    'exit 0',
+    '',
+  ].join('\n');
+  // java (--java-local) : copie le dossier passé par --fichiers et rend 0.
+  const FAUX_JAVA = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'printf "%s\\n" "$*" >> "$ici/appels-java"',
+    'while [ $# -gt 0 ]; do if [ "$1" = "--fichiers" ]; then rm -rf "$ici/fichiers-vus"; cp -r "$2" "$ici/fichiers-vus"; fi; shift; done',
+    'exit 0',
+    '',
+  ].join('\n');
+  // Lanceur veraPDF local (--verapdf) : un verdict par fichier .pdf existant, le témoin refusé.
+  const FAUX_VERAPDF = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'printf "%s\\n" "$*" >> "$ici/appels-verapdf"',
+    'if [ -e "$ici/verapdf-muet" ]; then exit 0; fi',
+    'for a in "$@"; do case "$a" in *.pdf) if [ -f "$a" ]; then',
+    '  case "$a" in */temoin-invalide.pdf) v=FAIL; if [ -e "$ici/temoin-accepte" ]; then v=PASS; fi;; *) v=PASS; if [ -e "$ici/verapdf-refuse" ]; then v=FAIL; fi;; esac',
+    '  echo "$v $a 3b"; fi;; esac; done',
+    'exit 1',
+    '',
+  ].join('\n');
+
+  // Dossier temporaire : outil réel copié (validateur, lecteur, témoins), référentiels de test, faux binaires, et un dossier de
+  // fichiers (`pdf` : nom → octets d'un Factur-X ; `xml` : noms de fichiers CII).
+  function banc({ pdf = {}, xml = [], drapeaux = [] } = {}) {
+    const racine = mkdtempSync(join(tmpdir(), 'iris-fe3b-efacture-'));
+    const dossierOutil = join(racine, 'server', 'scripts', 'efacture');
+    mkdirSync(dossierOutil, { recursive: true });
+    for (const nom of ['valider-factures.mjs', 'lire-facturx.mjs', 'temoin-invalide.xml', 'temoin-invalide.pdf']) copyFileSync(join(OUTIL, nom), join(dossierOutil, nom));
+    writeFileSync(join(dossierOutil, 'referentiels.mjs'), [
+      "import { createHash } from 'node:crypto';",
+      `import * as vrai from ${JSON.stringify(join(OUTIL, 'referentiels.mjs'))};`,
+      'export const { IMAGE, IMAGE_MIROIR, VERAPDF_IMAGE, VERAPDF_IMAGE_MIROIR, CLASSPATH, XSD, BLOQUANTS, AVERTISSEMENTS } = vrai;',
+      "export const FICHIERS = vrai.FICHIERS.map(({ fichier, url }) => ({ fichier, url, sha256: createHash('sha256').update(`faux:${url}`).digest('hex') }));",
+      '',
+    ].join('\n'));
+    const bin = join(racine, 'bin');
+    mkdirSync(bin);
+    for (const [nom, contenu] of [['curl', FAUX_CURL], ['docker', FAUX_DOCKER], ['java', FAUX_JAVA], ['verapdf', FAUX_VERAPDF]]) {
+      writeFileSync(join(bin, nom), contenu);
+      chmodSync(join(bin, nom), 0o755);
+    }
+    for (const drapeau of drapeaux) writeFileSync(join(bin, drapeau), '');
+    const fichiers = join(racine, 'fichiers');
+    mkdirSync(fichiers);
+    for (const [nom, octets] of Object.entries(pdf)) writeFileSync(join(fichiers, nom), octets);
+    for (const nom of xml) writeFileSync(join(fichiers, nom), XML);
+    const lancer = (...options) => spawnSync(process.execPath, [join(dossierOutil, 'valider-factures.mjs'), '--fichiers', fichiers, ...options], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    const appels = (nom) => (existsSync(join(bin, nom)) ? readFileSync(join(bin, nom), 'utf8').trim().split('\n').filter(Boolean) : []);
+    const vus = () => (existsSync(join(bin, 'fichiers-vus')) ? readdirSync(join(bin, 'fichiers-vus')).sort() : null);
+    const lu = (nom) => readFileSync(join(bin, 'fichiers-vus', nom), 'utf8');
+    return { racine, outil: dossierOutil, bin, fichiers, lancer, appels, vus, lu, nettoyer: () => rmSync(racine, { recursive: true, force: true }) };
+  }
+  const veraPdfLance = (b) => b.appels('appels-docker').filter((l) => l.startsWith('run ') && l.includes('verapdf/cli@'));
+
+  // Précisions, point 5. Lectures écartées : Factur-X ignoré par le travail de CI (seuls les .xml validés) ; XML joint validé
+  // sans sa variante à note BAR ; veraPDF adressé par une étiquette, avec réseau, montage en écriture, sans le témoin ou sur un
+  // autre profil que 3b ; veraPDF lancé sans Factur-X.
+  test('dossier avec un Factur-X : XML joint validé avec sa variante à note BAR ; veraPDF dans son image figée, sans réseau, en lecture seule, profil 3b, avec le témoin', async () => {
+    const b = banc({ pdf: { 'F2026-0001.pdf': await facturX() }, xml: ['F2026-0002.xml'] });
+    try {
+      const r = b.lancer();
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /2 fichier\(s\) de facture électronique dans .* \(dont 1 Factur-X\)/);
+      assert.deepEqual(b.vus(), ['F2026-0001.factur-x.note-bar-b2b.xml', 'F2026-0001.factur-x.xml', 'F2026-0002.note-bar-b2b.xml', 'F2026-0002.xml'], 'XML joint extrait et sa variante, à côté des fichiers CII');
+      assert.equal(b.lu('F2026-0001.factur-x.xml'), XML, 'XML joint extrait tel quel');
+      assert.equal(b.lu('F2026-0001.factur-x.note-bar-b2b.xml'), outil.avecNoteBar(XML), 'variante à note BAR du XML joint');
+      const tirages = b.appels('appels-docker').filter((l) => l.startsWith('pull ')).map((l) => l.split(' ')[2]);
+      assert.deepEqual(tirages, [ref.IMAGE, ref.VERAPDF_IMAGE], 'images tirées par leur empreinte');
+      const lances = veraPdfLance(b);
+      assert.equal(lances.length, 1, 'un seul conteneur veraPDF');
+      assert.deepEqual(lances[0].split(' '), ['run', '--rm', '--network', 'none', '-v', `${b.fichiers}:/data:ro`, '-v', `${b.outil}:/outil:ro`, ref.VERAPDF_IMAGE,
+        '--flavour', '3b', '--format', 'text', '/data/F2026-0001.pdf', '/outil/temoin-invalide.pdf']);
+      assert.match(r.stdout, /PDF\/A : 1 Factur-X conforme\(s\) PDF\/A-3b, témoin refusé\./);
+    } finally { b.nettoyer(); }
+  });
+
+  test('dossier sans Factur-X : aucun conteneur veraPDF', () => {
+    const b = banc({ xml: ['F2026-0002.xml'] });
+    try {
+      assert.equal(b.lancer().status, 0);
+      assert.deepEqual(veraPdfLance(b), []);
+      assert.ok(!b.appels('appels-docker').some((l) => l.includes('verapdf/cli@')), 'image veraPDF non tirée');
+    } finally { b.nettoyer(); }
+  });
+
+  // Lectures écartées : verdicts de veraPDF ignorés (code de sortie seul, ou aucun contrôle) ; témoin accepté tenu pour une
+  // réussite ; veraPDF muet tenu pour conforme.
+  test('veraPDF refuse un Factur-X, accepte le témoin ou ne rend rien : échec (code 1), chaque fois dit', async () => {
+    const octets = await facturX();
+    for (const [drapeau, attendu] of [
+      ['verapdf-refuse', 'erreur : /data/F2026-0001.pdf : PDF/A-3b refusé par veraPDF'],
+      ['temoin-accepte', 'erreur : témoin /outil/temoin-invalide.pdf : accepté par veraPDF'],
+      ['verapdf-muet', 'erreur : /data/F2026-0001.pdf : PDF/A-3b sans verdict par veraPDF'],
+    ]) {
+      const b = banc({ pdf: { 'F2026-0001.pdf': octets }, drapeaux: [drapeau] });
+      try {
+        const r = b.lancer();
+        assert.equal(r.status, 1, `${drapeau} : ${r.stdout}`);
+        assert.ok(r.stdout.includes(attendu), `${drapeau} : ${r.stdout}`);
+        assert.match(r.stdout, /PDF\/A : \d+ erreur\(s\)\./, drapeau);
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  test('Docker Hub refuse le tirage : veraPDF tiré du miroir à la même empreinte, jamais par une étiquette', async () => {
+    const b = banc({ pdf: { 'F2026-0001.pdf': await facturX() }, drapeaux: ['hub-refuse'] });
+    try {
+      assert.equal(b.lancer().status, 0);
+      const tirages = b.appels('appels-docker').filter((l) => l.startsWith('pull ')).map((l) => l.split(' ')[2]);
+      assert.deepEqual(tirages, [ref.IMAGE, ref.IMAGE, ref.IMAGE_MIROIR, ref.VERAPDF_IMAGE, ref.VERAPDF_IMAGE, ref.VERAPDF_IMAGE_MIROIR]);
+      const lance = veraPdfLance(b)[0].split(' ');
+      assert.ok(lance.includes(ref.VERAPDF_IMAGE_MIROIR) && !lance.includes(ref.VERAPDF_IMAGE), 'veraPDF lancé depuis le miroir');
+    } finally { b.nettoyer(); }
+  });
+
+  // Un Factur-X dont la structure s'écarte de la spécification fait échouer le travail, même si le XML joint et le PDF/A passent
+  // leurs validateurs, et même sans Docker (l'erreur l'emporte sur la partie non jouée). Lecture écartée : écarts de structure
+  // affichés sans effet sur le code de sortie.
+  test('Factur-X de relation Data : erreur de structure dite, échec (code 1), avec ou sans Docker', async () => {
+    const octets = await facturX(ALTERES['relation Data au lieu d’Alternative'].joindre);
+    for (const drapeaux of [[], ['docker-absent']]) {
+      const b = banc({ pdf: { 'F2026-0003.pdf': octets }, drapeaux });
+      try {
+        const r = b.lancer();
+        assert.equal(r.status, 1, `${drapeaux} : ${r.stdout}`);
+        assert.ok(r.stdout.includes('erreur : F2026-0003.pdf : relation « Data » au lieu de « Alternative »'), r.stdout);
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  // Précisions, point 5 : « sans eux, la partie PDF/A est dite non jouée, jamais réussie ». Lectures écartées : Docker absent
+  // tenu pour une réussite ; PDF/A annoncé conforme sans veraPDF.
+  test('sans Docker ni option locale : validation non jouée (code 2), aucun conteneur, aucun PDF/A annoncé conforme', async () => {
+    const b = banc({ pdf: { 'F2026-0001.pdf': await facturX() }, drapeaux: ['docker-absent'] });
+    try {
+      const r = b.lancer();
+      assert.equal(r.status, 2, r.stdout);
+      assert.match(r.stdout, /Validation NON JOUÉE/);
+      assert.match(r.stdout, /PDF\/A NON JOUÉ : ni Docker ni --verapdf/);
+      assert.ok(!/PDF\/A : .*conforme/.test(r.stdout), r.stdout);
+      assert.deepEqual(b.appels('appels-docker'), []);
+      assert.deepEqual(b.appels('appels-verapdf'), []);
+    } finally { b.nettoyer(); }
+  });
+
+  // En local, `--java-local` et `--verapdf <lanceur>` : veraPDF de la machine sur chaque Factur-X (chemin réel) et sur le témoin
+  // de l'outil, profil 3b ; ses verdicts sont lus comme ceux du conteneur. Lectures écartées : lanceur appelé sans le témoin ou
+  // sur un autre profil ; verdict FAIL ignoré ; conteneur lancé malgré l'option.
+  test('--java-local et --verapdf <lanceur> : veraPDF local sur le Factur-X et le témoin, verdicts lus (PASS : code 0 ; FAIL : code 1), sans Docker', async () => {
+    const octets = await facturX();
+    for (const [drapeaux, code] of [[['docker-absent'], 0], [['docker-absent', 'verapdf-refuse'], 1]]) {
+      const b = banc({ pdf: { 'F2026-0001.pdf': octets }, drapeaux });
+      try {
+        const r = b.lancer('--java-local', '--verapdf', join(b.bin, 'verapdf'));
+        assert.equal(r.status, code, `${drapeaux} : ${r.stdout}${r.stderr}`);
+        assert.match(r.stdout, /PDF\/A joué avec le veraPDF local, hors de l'image figée\./);
+        assert.deepEqual(b.appels('appels-verapdf'), [['--flavour', '3b', '--format', 'text', join(b.fichiers, 'F2026-0001.pdf'), join(b.outil, 'temoin-invalide.pdf')].join(' ')]);
+        assert.deepEqual(b.vus(), ['F2026-0001.factur-x.note-bar-b2b.xml', 'F2026-0001.factur-x.xml'], 'XML joint validé par le Java local');
+        assert.equal(b.appels('appels-java').length, 1);
+        assert.deepEqual(b.appels('appels-docker'), [], 'aucun conteneur');
+        if (code) assert.ok(r.stdout.includes(`erreur : ${join(b.fichiers, 'F2026-0001.pdf')} : PDF/A-3b refusé par veraPDF`), r.stdout);
+        else assert.match(r.stdout, /PDF\/A : 1 Factur-X conforme\(s\) PDF\/A-3b, témoin refusé\./);
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  // Sans Docker ni `--java-local`, `--verapdf <lanceur>` joue quand même veraPDF (en-tête de valider-factures.mjs : « Sans
+  // Docker, `--verapdf <lanceur>` joue veraPDF installé sur la machine » ; point C du rapport des tests, corrigé par Claude Code
+  // le 31-12-2026) : le XML est dit non joué (2), et un refus de veraPDF l'emporte (1). Lectures écartées : veraPDF sauté dès
+  // que le XML n'est pas joué (un refus caché derrière « non jouée ») ; « non jouée » tenue pour une réussite (0).
+  test('--verapdf sans Docker ni --java-local : XML non joué, veraPDF local joué ; sortie 2 si le Factur-X passe, 1 s’il est refusé ou si le témoin passe', async () => {
+    const octets = await facturX();
+    for (const [drapeaux, code, attendu] of [
+      [['docker-absent'], 2, /PDF\/A : 1 Factur-X conforme\(s\) PDF\/A-3b, témoin refusé\./],
+      [['docker-absent', 'verapdf-refuse'], 1, /erreur : .*F2026-0001\.pdf : PDF\/A-3b refusé par veraPDF/],
+      [['docker-absent', 'temoin-accepte'], 1, /erreur : témoin .*temoin-invalide\.pdf : accepté par veraPDF/],
+    ]) {
+      const b = banc({ pdf: { 'F2026-0001.pdf': octets }, drapeaux });
+      try {
+        const r = b.lancer('--verapdf', join(b.bin, 'verapdf'));
+        assert.equal(r.status, code, `${drapeaux} : ${r.stdout}${r.stderr}`);
+        assert.match(r.stdout, /Validation NON JOUÉE/, drapeaux.join());
+        assert.match(r.stdout, /PDF\/A joué avec le veraPDF local, hors de l'image figée\./, drapeaux.join());
+        assert.match(r.stdout, attendu, drapeaux.join());
+        assert.deepEqual(b.appels('appels-verapdf'), [['--flavour', '3b', '--format', 'text', join(b.fichiers, 'F2026-0001.pdf'), join(b.outil, 'temoin-invalide.pdf')].join(' ')]);
+        assert.deepEqual(b.appels('appels-java'), [], 'aucun Java');
+        assert.deepEqual(b.appels('appels-docker'), [], 'aucun conteneur');
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  // `--java-local` seul : le XML est validé par le Java local, la partie PDF/A par le conteneur veraPDF si Docker répond, et
+  // dite non jouée sinon (code 2). Lecture écartée : `--java-local` tenu pour une validation complète.
+  test('--java-local sans --verapdf : veraPDF dans son conteneur si Docker répond, sinon PDF/A non joué (code 2)', async () => {
+    const octets = await facturX();
+    const avecDocker = banc({ pdf: { 'F2026-0001.pdf': octets } });
+    try {
+      assert.equal(avecDocker.lancer('--java-local').status, 0);
+      assert.equal(veraPdfLance(avecDocker).length, 1, 'conteneur veraPDF');
+      assert.ok(!avecDocker.appels('appels-docker').some((l) => l.includes(ref.IMAGE)), 'pas de conteneur Java');
+    } finally { avecDocker.nettoyer(); }
+    const sansDocker = banc({ pdf: { 'F2026-0001.pdf': octets }, drapeaux: ['docker-absent'] });
+    try {
+      const r = sansDocker.lancer('--java-local');
+      assert.equal(r.status, 2, r.stdout);
+      assert.match(r.stdout, /PDF\/A NON JOUÉ : ni Docker ni --verapdf/);
       assert.deepEqual(sansDocker.appels('appels-docker'), []);
     } finally { sansDocker.nettoyer(); }
   });

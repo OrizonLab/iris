@@ -825,6 +825,10 @@ AD | GET /api/factures/:id/envois | facture-at-emise | défaut | éléments .env
 AD | GET /api/factures/:id/envois | facture-emise | défaut | clés . | envois, proposition
 AD | GET /api/factures/:id/envois | facture-emise | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AD | GET /api/factures/:id/envois | facture-emise | défaut | éléments .envois[] | (aucun)
+AD | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | réponse | 200 application/pdf
+AD | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
+AD | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
+AD | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | réponse | 200 application/pdf
 AD | GET /api/factures/:id/journal | avoir-emis | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
 AD | GET /api/factures/:id/journal | avoir-emis | défaut | éléments [] | CREATION_AVOIR_PARTIEL avoir-emis
 AD | GET /api/factures/:id/journal | avoir-facture-at | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
@@ -2079,6 +2083,10 @@ AD-COM | GET /api/factures/:id/envois | facture-at-emise | défaut | éléments 
 AD-COM | GET /api/factures/:id/envois | facture-emise | défaut | clés . | envois, proposition
 AD-COM | GET /api/factures/:id/envois | facture-emise | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AD-COM | GET /api/factures/:id/envois | facture-emise | défaut | éléments .envois[] | (aucun)
+AD-COM | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | réponse | 200 application/pdf
+AD-COM | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | réponse | 200 application/pdf
 AD-COM | GET /api/factures/:id/journal | avoir-emis | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
 AD-COM | GET /api/factures/:id/journal | avoir-emis | défaut | éléments [] | CREATION_AVOIR_PARTIEL avoir-emis
 AD-COM | GET /api/factures/:id/journal | avoir-facture-at | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
@@ -3218,6 +3226,8 @@ AT | GET /api/factures/:id/envois | avoir-facture-at | défaut | éléments .env
 AT | GET /api/factures/:id/envois | facture-at-emise | défaut | clés . | envois, proposition
 AT | GET /api/factures/:id/envois | facture-at-emise | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 AT | GET /api/factures/:id/envois | facture-at-emise | défaut | éléments .envois[] | (aucun)
+AT | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
+AT | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
 AT | GET /api/factures/:id/journal | avoir-facture-at | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
 AT | GET /api/factures/:id/journal | avoir-facture-at | défaut | éléments [] | CREATION_AVOIR_PARTIEL avoir-facture-at
 AT | GET /api/factures/:id/journal | facture-at-brouillon | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
@@ -5538,6 +5548,10 @@ DIR | GET /api/factures/:id/envois | facture-at-emise | défaut | éléments .en
 DIR | GET /api/factures/:id/envois | facture-emise | défaut | clés . | envois, proposition
 DIR | GET /api/factures/:id/envois | facture-emise | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 DIR | GET /api/factures/:id/envois | facture-emise | défaut | éléments .envois[] | (aucun)
+DIR | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | réponse | 200 application/pdf
+DIR | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
+DIR | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
+DIR | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | réponse | 200 application/pdf
 DIR | GET /api/factures/:id/journal | avoir-emis | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
 DIR | GET /api/factures/:id/journal | avoir-emis | défaut | éléments [] | CREATION_AVOIR_PARTIEL avoir-emis
 DIR | GET /api/factures/:id/journal | avoir-facture-at | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
@@ -7109,6 +7123,10 @@ SA | GET /api/factures/:id/envois | facture-at-emise | défaut | éléments .env
 SA | GET /api/factures/:id/envois | facture-emise | défaut | clés . | envois, proposition
 SA | GET /api/factures/:id/envois | facture-emise | défaut | clés .proposition | corps, destinataire, microsoft365, objet
 SA | GET /api/factures/:id/envois | facture-emise | défaut | éléments .envois[] | (aucun)
+SA | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | réponse | 200 application/pdf
+SA | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | réponse | 200 application/pdf
+SA | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | réponse | 200 application/pdf
+SA | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | réponse | 200 application/pdf
 SA | GET /api/factures/:id/journal | avoir-emis | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id
 SA | GET /api/factures/:id/journal | avoir-emis | défaut | éléments [] | CREATION_AVOIR_PARTIEL avoir-emis
 SA | GET /api/factures/:id/journal | avoir-facture-at | défaut | clés [] | acteurId, action, createdAt, detail, factureId, id

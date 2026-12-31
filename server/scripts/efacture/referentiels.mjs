@@ -18,6 +18,11 @@
 export const IMAGE = 'eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630';
 // Même contenu, adressé par la même empreinte, si le registre Docker Hub refuse le tirage (« toomanyrequests »).
 export const IMAGE_MIROIR = 'mirror.gcr.io/library/eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630';
+// veraPDF 1.30.4 (lot FE-3b), image officielle du projet veraPDF, figée par l'empreinte de son index (amd64 et arm64) : valide le
+// PDF/A-3b de chaque Factur-X. Licence GPL-3.0-or-later ou MPL-2.0 : outil de CI, ni distribué ni lié à Iris. Le miroir ne sert
+// que si Docker Hub refuse le tirage, à la même empreinte.
+export const VERAPDF_IMAGE = 'verapdf/cli@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88';
+export const VERAPDF_IMAGE_MIROIR = 'mirror.gcr.io/verapdf/cli@sha256:63368707c56282f201d51c04b6697e0f25ba80fae48a855955cecb31512f2d88';
 
 const MAVEN = 'https://repo1.maven.org/maven2';
 const EN16931 = 'https://raw.githubusercontent.com/ConnectingEurope/eInvoicing-EN16931/d0dea7300c2ad60d50af4a4f31e122fdbf7c0ed3';

@@ -47,11 +47,13 @@ export const toucheLeWorkflow = (fichiers) => fichiers.some((chemin) => chemin.s
 // importe, ce qui produit les copies figées d'une pièce (factures, échéances des contrats récurrents), le schéma et les
 // migrations, l'outil de validation, les tests qui écrivent les fichiers et leurs aides, les dépendances et la compilation du
 // serveur, et la CI elle-même ; plus les modules métier que l'émission lit (cas de TVA à 0 % et unités, interventions,
-// comptabilité, numérotation, paramètres, lecture des règlements d'une facture). perimetre-ci.test.mjs vérifie que chaque import du générateur et des tests qui écrivent les fichiers est
-// couvert. Un préfixe terminé par « / » couvre un dossier ; sinon, un fichier ou un début de nom.
+// comptabilité, numérotation, paramètres, lecture des règlements d'une facture). Lot FE-3b : le Factur-X (factures/facturX.ts)
+// et ses polices incorporées (server/polices/). perimetre-ci.test.mjs vérifie que chaque import du générateur et des tests qui
+// écrivent les fichiers est couvert. Un préfixe terminé par « / » couvre un dossier ; sinon, un fichier ou un début de nom.
 export const CHEMINS_FACTURATION = [
   '.github/',
   'server/package.json', 'server/package-lock.json', 'server/tsconfig.json',
+  'server/polices/',
   'server/prisma/',
   'server/scripts/efacture/',
   'server/src/commun/',

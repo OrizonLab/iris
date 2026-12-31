@@ -60,6 +60,11 @@ export const ROUTES_SESSION = {
   'GET /api/factures/a-regler': L(),
   'GET /api/factures': L(),
   'GET /api/factures/:id/document.pdf': L('facture'),
+  // Factur-X d'une pièce émise (lot FE-3b ; cadrage de #1146, version 2, § « FE-3b », précisé par le commentaire 8253494251) :
+  // mêmes droits que le PDF (requireGestionFactures, périmètre facturesVisibles, 404 hors périmètre avant tout refus), en
+  // session seulement ; 409 pour une pièce hors du circuit « B2B France » ou dont le fichier CII est impossible. Ses réponses
+  // sont éprouvées par fichier-cii-facturx-fe3b.test.mjs.
+  'GET /api/factures/:id/factur-x.pdf': L('facture'),
   'GET /api/factures/:id/envois': L('facture'),
   'POST /api/factures/:id/envois': A('facture'),
   // Transmissions d'une pièce faites hors d'Iris, notées à la main (lot K-2d, PR #989 ; réponse de Nelson du 22-12-2026 à

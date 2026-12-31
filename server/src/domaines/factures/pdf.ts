@@ -6,6 +6,7 @@ import { jourFr, mentionRegularisationImprimee, sousLigneEcheance } from '../con
 import { mentionRepliee, mentionSousLigne, placementMentionTvaZero, quantiteImprimee, tauxImprime } from './lignesTva';
 import type { TotauxApresReduction } from './apresReduction';
 import { adresseLivraisonImprimee, categorieImprimee, identiteClientImprimee, indemniteImprimee, lieuDesTravauxImprime, referenceAchatImprimee } from './enTete';
+import { joindreFacturX } from './joindreFacturX';
 
 // Règlements et avoirs d'une facture émise ou réglée, lus à l'impression (../reglements/lectureFacture.ts),
 // montants déjà convertis en nombres ; null pour une autre pièce.
@@ -66,14 +67,19 @@ export function lignesReglementsImprimes(reglements: ReglementsImprimes): string
 // le nouveau rendu vaut pour toute réimpression, sans changer aucun montant ni aucune copie figée (réponse de Nelson du
 // 15-12-2026, « Oui aux deux », à la question « Changer le PDF des factures : mentions du client et virgule, pièces émises
 // comprises ? »).
-export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null, apresReduction: TotauxApresReduction | null = null): Promise<Buffer> {
+// Lot FE-3b : facturX rend le PDF/A-3b du Factur-X (./facturX.ts) avec la même mise en page, à l'état d'émission seulement
+// (R-FE3-3 de l'avis de l'expert-comptable) : ni mention de statut ni bloc « Règlements et avoirs » ; le bloc « Facture
+// électronique » porte les données du fichier CII que le reste du document n'imprime pas, et le fichier est joint.
+export type FacturXImprime = { xml: string; date: Date; donnees: string[] };
+export async function rendreDocumentFacturePdf(facture: any, reglements: ReglementsImprimes = null, apresReduction: TotauxApresReduction | null = null, facturX: FacturXImprime | null = null): Promise<Buffer> {
   const identite: IdentiteImprimee | null = facture.identiteEmetteur ?? null;
   const estAvoir = facture.type === 'AVOIR';
   // Titre du document : « Avoir <numéro> » pour un avoir (#540 N4, #661 N5 ; choix d'affichage par défaut, à confirmer).
-  const document = ouvrirDocumentPdf({ titre: `${estAvoir ? 'Avoir' : 'Facture'} ${facture.numero}`, identite });
-  const { pdf, ligne, couleur } = document;
+  const document = ouvrirDocumentPdf({ titre: `${estAvoir ? 'Avoir' : 'Facture'} ${facture.numero}`, identite, pdfA: facturX ? { date: facturX.date } : null });
+  const { pdf, ligne, couleur, texte: normaliser } = document;
   const legal = facture.mentionsLegalesVersion;
-  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [33, 12, 16, 8, 16]);
+  // Le texte du document : celui du PDF/A garde chaque caractère que ses polices incorporées dessinent (gabarit.ts).
+  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [33, 12, 16, 8, 16], normaliser);
 
   pdf.fillColor(couleur);
   ligne(`${estAvoir ? 'AVOIR' : 'FACTURE'} ${facture.numero}`, { taille: 18 });
@@ -96,8 +102,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   }
   // Les documents de statuts post-émission doivent expliciter leur situation : un PDF
   // annulé muet serait indistinguable d'une créance toujours due.
-  if (facture.statut === 'ANNULEE') { pdf.fillColor('#b91c1c'); ligne('FACTURE ANNULÉE — ce document ne vaut pas justificatif de créance.', { taille: 12 }); pdf.fillColor('#000000'); }
-  else if (facture.statut === 'REGLEE') ligne(mentionReglee(reglements), { taille: 10 });
+  // Le Factur-X n'en porte aucune : il ne décrit que la pièce émise (R-FE3-3).
+  if (!facturX && facture.statut === 'ANNULEE') { pdf.fillColor('#b91c1c'); ligne('FACTURE ANNULÉE — ce document ne vaut pas justificatif de créance.', { taille: 12 }); pdf.fillColor('#000000'); }
+  else if (!facturX && facture.statut === 'REGLEE') ligne(mentionReglee(reglements), { taille: 10 });
   pdf.moveDown();
   if (!identite) {
     ligne('Émetteur', { taille: 11 });
@@ -114,14 +121,14 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(colonnes('Désignation', 'Qté', enTetePrixUnitaire(facture.lignes), 'TVA', 'Total HT'), { taille: 9 });
   const mentionTvaZero = placementMentionTvaZero(facture.lignes);
   facture.lignes.forEach((item: any, rang: number) => {
-    const [premiere, ...suite] = replierTexte(String(item.designation), 31);
+    const [premiere, ...suite] = replierTexte(String(item.designation), 31, normaliser);
     ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), tauxImprime(item.tauxTva), formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
     for (const texte of textesSousLigne(item.echeanceFacturee ?? copieEngagementRestant(item.engagementRestant), facture.mentionRegularisation)) {
-      for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
+      for (const morceau of replierTexte(texte, 80, normaliser)) ligne(morceau, { taille: 8 });
     }
     const mention = mentionTvaZero.parLigne[rang];
-    if (mention) for (const morceau of mentionSousLigne(mention)) ligne(morceau, { taille: 8 });
+    if (mention) for (const morceau of mentionSousLigne(mention, normaliser)) ligne(morceau, { taille: 8 });
   });
   pdf.font('Helvetica');
   pdf.moveDown();
@@ -129,7 +136,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(`Total HT : ${formatMontantFacture(facture.totalHt)}`, { taille: 10, align: 'right' });
   for (const cumul of tvaParTaux) {
     ligne(`TVA ${tauxImprime(cumul.taux)} sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
-    if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal)) ligne(morceau, { taille: 8, align: 'right' });
+    if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal, normaliser)) ligne(morceau, { taille: 8, align: 'right' });
   }
   ligne(`TVA totale : ${formatMontantFacture(facture.totalTva)}`, { taille: 10, align: 'right' });
   ligne(`Total TTC : ${formatMontantFacture(facture.totalTtc)}`, { taille: 13, align: 'right' });
@@ -140,7 +147,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of reduction) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
-  const situation = facture.type === 'FACTURE' && (facture.statut === 'EMISE' || facture.statut === 'REGLEE') ? lignesReglementsImprimes(reglements) : [];
+  const situation = !facturX && facture.type === 'FACTURE' && (facture.statut === 'EMISE' || facture.statut === 'REGLEE') ? lignesReglementsImprimes(reglements) : [];
   if (situation.length) {
     ligne('Règlements et avoirs', { taille: 11 });
     for (const texte of situation) ligne(texte, { taille: 10 });
@@ -156,6 +163,11 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
     for (const texte of mentionsEcheance) ligne(texte, { taille: 10 });
     pdf.moveDown();
   }
+  if (facturX?.donnees.length) {
+    ligne('Facture électronique', { taille: 11 });
+    for (const texte of facturX.donnees) ligne(texte, { taille: 9 });
+    pdf.moveDown();
+  }
   ligne(`Mentions légales et CGV — version ${legal.version}`, { taille: 10 });
   // Avec l'identité figée en en-tête, le texte des mentions garde les autres mentions (décision 6).
   if (identite) ligne(legal.mentions, { taille: 8 });
@@ -166,6 +178,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   // MC-14, MC-17, MC-20 ; ./enTete.ts).
   const indemnite = indemniteImprimee(facture, legal.indemniteForfaitaire);
   if (indemnite) ligne(indemnite, { taille: 8 });
+  if (facturX) joindreFacturX(pdf, facturX.xml, facturX.date);
   return document.terminer();
 }
 

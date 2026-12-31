@@ -18,6 +18,8 @@ RUN npm install
 COPY prisma ./prisma
 COPY *.ts ./
 COPY src ./src
+# Polices incorporées au PDF/A-3 du Factur-X (lot FE-3b ; polices/LISEZMOI.md), lues à l'exécution.
+COPY polices ./polices
 
 # DATABASE_URL factice : nécessaire au build de `prisma generate` (aucune connexion
 # réelle n'est effectuée ici). La vraie URL est injectée au runtime par docker-compose.

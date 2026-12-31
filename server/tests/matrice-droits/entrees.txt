@@ -222,6 +222,13 @@ AC | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès r
 AC | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+AC | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 AC | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1224,6 +1231,13 @@ AD | GET /api/factures/:id/envois | facture-at-emise | défaut | 200
 AD | GET /api/factures/:id/envois | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
 AD | GET /api/factures/:id/envois | facture-emise | défaut | 200
 AD | GET /api/factures/:id/envois | inexistant | défaut | 404 « Facture introuvable. »
+AD | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 200
+AD | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 200
+AD | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+AD | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 200
+AD | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+AD | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 200
+AD | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 404 « Facture introuvable. »
 AD | GET /api/factures/:id/journal | avoir-emis | défaut | 200
 AD | GET /api/factures/:id/journal | avoir-facture-at | défaut | 200
 AD | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 200
@@ -2226,6 +2240,13 @@ AD-COM | GET /api/factures/:id/envois | facture-at-emise | défaut | 200
 AD-COM | GET /api/factures/:id/envois | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
 AD-COM | GET /api/factures/:id/envois | facture-emise | défaut | 200
 AD-COM | GET /api/factures/:id/envois | inexistant | défaut | 404 « Facture introuvable. »
+AD-COM | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 200
+AD-COM | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 200
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 200
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+AD-COM | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 200
+AD-COM | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 404 « Facture introuvable. »
 AD-COM | GET /api/factures/:id/journal | avoir-emis | défaut | 200
 AD-COM | GET /api/factures/:id/journal | avoir-facture-at | défaut | 200
 AD-COM | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 200
@@ -3093,6 +3114,7 @@ ANONYME | GET /api/factures | — | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Authentification requise »
+ANONYME | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Authentification requise »
 ANONYME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Authentification requise »
@@ -3521,6 +3543,13 @@ AT | GET /api/factures/:id/envois | facture-at-emise | défaut | 200
 AT | GET /api/factures/:id/envois | facture-brouillon | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/envois | facture-emise | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/envois | inexistant | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 200
+AT | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+AT | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 200
+AT | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 404 « Facture introuvable. »
+AT | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/journal | avoir-emis | défaut | 404 « Facture introuvable. »
 AT | GET /api/factures/:id/journal | avoir-facture-at | défaut | 200
 AT | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 200
@@ -4523,6 +4552,13 @@ COM | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès 
 COM | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+COM | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 COM | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -5525,6 +5561,13 @@ CPT | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès 
 CPT | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -6527,6 +6570,13 @@ CPT-FINANCE | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 «
 CPT-FINANCE | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CPT-FINANCE | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CPT-FINANCE | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -7529,6 +7579,13 @@ CT | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès r
 CT | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -8531,6 +8588,13 @@ CT-N1 | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accè
 CT-N1 | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT-N1 | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT-N1 | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -9533,6 +9597,13 @@ DC | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès r
 DC | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+DC | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 DC | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -10400,6 +10471,7 @@ DESACTIVE | GET /api/factures | — | défaut | 401 COMPTE_DESACTIVE « Ce compt
 DESACTIVE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/envois | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
+DESACTIVE | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/journal | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/reglements | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
 DESACTIVE | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 COMPTE_DESACTIVE « Ce compte est désactivé. »
@@ -10828,6 +10900,13 @@ DIR | GET /api/factures/:id/envois | facture-at-emise | défaut | 200
 DIR | GET /api/factures/:id/envois | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
 DIR | GET /api/factures/:id/envois | facture-emise | défaut | 200
 DIR | GET /api/factures/:id/envois | inexistant | défaut | 404 « Facture introuvable. »
+DIR | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 200
+DIR | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 200
+DIR | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+DIR | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 200
+DIR | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+DIR | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 200
+DIR | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 404 « Facture introuvable. »
 DIR | GET /api/factures/:id/journal | avoir-emis | défaut | 200
 DIR | GET /api/factures/:id/journal | avoir-facture-at | défaut | 200
 DIR | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 200
@@ -11695,6 +11774,7 @@ JETON-INVALIDE | GET /api/factures | — | défaut | 401 « Session expirée ou 
 JETON-INVALIDE | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/envois | inexistant | défaut | 401 « Session expirée ou invalide »
+JETON-INVALIDE | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/journal | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Session expirée ou invalide »
 JETON-INVALIDE | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Session expirée ou invalide »
@@ -12128,6 +12208,13 @@ RESP | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès
 RESP | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -13130,6 +13217,13 @@ RESP-SANS-BRANCHE | GET /api/factures/:id/envois | facture-at-emise | défaut | 
 RESP-SANS-BRANCHE | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+RESP-SANS-BRANCHE | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 RESP-SANS-BRANCHE | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -14132,6 +14226,13 @@ SA | GET /api/factures/:id/envois | facture-at-emise | défaut | 200
 SA | GET /api/factures/:id/envois | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
 SA | GET /api/factures/:id/envois | facture-emise | défaut | 200
 SA | GET /api/factures/:id/envois | inexistant | défaut | 404 « Facture introuvable. »
+SA | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 200
+SA | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 200
+SA | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+SA | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 200
+SA | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 409 « Le document est disponible uniquement pour une facture émise. »
+SA | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 200
+SA | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 404 « Facture introuvable. »
 SA | GET /api/factures/:id/journal | avoir-emis | défaut | 200
 SA | GET /api/factures/:id/journal | avoir-facture-at | défaut | 200
 SA | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 200
@@ -14999,6 +15100,7 @@ SUPPRIME | GET /api/factures | — | défaut | 401 « Compte introuvable ou rév
 SUPPRIME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SUPPRIME | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SUPPRIME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -15292,6 +15394,7 @@ SYSTEME | GET /api/factures | — | défaut | 401 « Compte introuvable ou révo
 SYSTEME | GET /api/factures/:id/avoir-resiliation | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/document.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/envois | inexistant | défaut | 401 « Compte introuvable ou révoqué »
+SYSTEME | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/journal | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/reglements | inexistant | défaut | 401 « Compte introuvable ou révoqué »
 SYSTEME | GET /api/factures/:id/tracabilite | inexistant | défaut | 401 « Compte introuvable ou révoqué »
@@ -15720,6 +15823,13 @@ TECH | GET /api/factures/:id/envois | facture-at-emise | défaut | 403 « Accès
 TECH | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -16722,6 +16832,13 @@ TECH-SANS-FICHE | GET /api/factures/:id/envois | facture-at-emise | défaut | 40
 TECH-SANS-FICHE | GET /api/factures/:id/envois | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/envois | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/envois | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | facture-at-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | facture-emise | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
+TECH-SANS-FICHE | GET /api/factures/:id/factur-x.pdf | inexistant | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/journal | avoir-emis | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/journal | avoir-facture-at | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 TECH-SANS-FICHE | GET /api/factures/:id/journal | facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
