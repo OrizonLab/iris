@@ -3,9 +3,10 @@
 # schematrons EN 16931, Factur-X et BR-FR : ./referentiels.mjs) : POST /valider, GET /sante, port 8080, sans accès
 # extérieur à l'exécution (réseau interne de docker-compose.yml). Contexte de construction : ./server.
 #
-# Images de base : celles de Docker Hub par défaut ; la CI passe leur miroir (mirror.gcr.io, même empreinte pour Java)
-# si Docker Hub refuse le tirage (`valider-factures.mjs --construire-service`).
-ARG IMAGE_NODE=node:20-slim
+# Images de base figées par leur empreinte : celles de Docker Hub par défaut ; la CI passe leur miroir (mirror.gcr.io, même
+# empreinte) si Docker Hub refuse le tirage (`valider-factures.mjs --construire-service`). L'image Node ne sert qu'à
+# télécharger et vérifier les référentiels ; elle est figée aussi, puisque ce qu'elle produit entre dans l'image finale.
+ARG IMAGE_NODE=node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
 ARG IMAGE_JAVA=eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
 
 # Étape 1 : télécharger les référentiels et vérifier leur empreinte (un référentiel altéré arrête la construction), puis

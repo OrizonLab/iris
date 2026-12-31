@@ -30,6 +30,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -209,11 +210,23 @@ function jouer(commande, args, verdicts) {
   return r.status ?? 1;
 }
 
+// Port libre de la boucle locale, choisi par le système.
+function portLibre() {
+  return new Promise((resoudre, rejeter) => {
+    const serveur = createServer();
+    serveur.once('error', rejeter);
+    serveur.listen(0, '127.0.0.1', () => {
+      const { port } = serveur.address();
+      serveur.close(() => resoudre(port));
+    });
+  });
+}
+
 // Étape 5 (lot FE-3c-1) : le service juge chaque fichier comme l'étape 3 (le fichier et sa variante à note BAR) et refuse
 // le témoin. 0 identique, 1 écart, 2 non jouée (validation XML non jouée, service injoignable au démarrage).
 async function comparerService({ service, travail, verdicts, temoin, temoinXsd, xml }) {
   if (xml === 2) { console.log('Service de validation NON COMPARÉ : la validation XML n\'a pas été jouée.'); return 2; }
-  const port = 18000 + Math.floor(Math.random() * 1000);
+  const port = await portLibre();
   let arreter;
   let journal = () => {};
   if (service === 'local') {
@@ -233,13 +246,13 @@ async function comparerService({ service, travail, verdicts, temoin, temoinXsd, 
     const base = `http://127.0.0.1:${port}`;
     let pret = false;
     for (let essai = 0; essai < 240 && !pret; essai += 1) {
-      try { pret = (await fetch(`${base}/sante`)).ok; } catch { /* pas encore prêt */ }
+      try { pret = (await fetch(`${base}/sante`, { signal: AbortSignal.timeout(2000) })).ok; } catch { /* pas encore prêt */ }
       if (!pret) await new Promise((r) => setTimeout(r, 500));
     }
     if (!pret) { console.log('ÉCHEC : le service de validation ne répond pas sur /sante.'); journal(); return 1; }
     const ecarts = [];
     const repondre = async (chemin) => {
-      const reponse = await fetch(`${base}/valider`, { method: 'POST', headers: { 'Content-Type': 'application/xml' }, body: readFileSync(chemin) });
+      const reponse = await fetch(`${base}/valider`, { method: 'POST', headers: { 'Content-Type': 'application/xml' }, body: readFileSync(chemin), signal: AbortSignal.timeout(60000) });
       return reponse.status === 200 ? reponse.json() : null;
     };
     const juger = async (chemin) => {
@@ -265,7 +278,7 @@ async function comparerService({ service, travail, verdicts, temoin, temoinXsd, 
 }
 
 // Construction de l'image du service (CI) : Docker Hub deux fois, puis le miroir, comme tirerImage.
-export const IMAGE_NODE_MIROIR = 'mirror.gcr.io/library/node:20-slim';
+export const IMAGE_NODE_MIROIR = 'mirror.gcr.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0';
 export function construireService(etiquette) {
   const essais = [[], [], ['--build-arg', `IMAGE_NODE=${IMAGE_NODE_MIROIR}`, '--build-arg', `IMAGE_JAVA=${IMAGE_MIROIR}`]];
   for (const options of essais) {
@@ -292,7 +305,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const verapdf = indiceVeraPdf >= 0 ? resolve(args[indiceVeraPdf + 1] ?? '') : null;
     const indiceService = args.indexOf('--service');
     const service = indiceService >= 0 ? args[indiceService + 1] ?? '' : null;
-    if (service === '') throw new Error('--service attend une image ou « local ».');
+    if (service === '' || service?.startsWith('--')) throw new Error('--service attend une image ou « local ».');
     const indiceConstruire = args.indexOf('--construire-service');
     if (indiceConstruire >= 0) process.exitCode = construireService(args[indiceConstruire + 1] || 'iris-efacture-validateur:local');
     else if (args.includes('--referentiels-seulement')) preparerImage();

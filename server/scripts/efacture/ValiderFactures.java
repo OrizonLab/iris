@@ -167,6 +167,8 @@ public class ValiderFactures {
       for (Regle regle : v.regles()) {
         XsltTransformer transformation = regle.xslt().load();
         transformation.setInitialContextNode(document);
+        // Le rapporteur par défaut de Saxon écrirait le message d'une erreur XSLT, qui peut citer une valeur de la facture.
+        transformation.setErrorReporter(erreur -> { });
         XdmDestination svrl = new XdmDestination();
         transformation.setDestination(svrl);
         transformation.transform();
@@ -201,11 +203,14 @@ public class ValiderFactures {
     HttpServer serveur = HttpServer.create(new InetSocketAddress(port), 0);
     serveur.setExecutor(Executors.newFixedThreadPool(4));
     serveur.createContext("/sante", echange -> {
+      if (!echange.getRequestURI().getPath().equals("/sante")) { repondre(echange, 404, "{\"erreur\":\"introuvable\"}"); return; }
       if (!echange.getRequestMethod().equals("GET")) { repondre(echange, 405, "{\"erreur\":\"méthode non admise\"}"); return; }
       repondre(echange, 200, "{\"etat\":\"pret\",\"referentiels\":" + json(referentiels) + "}");
     });
     serveur.createContext("/valider", echange -> {
       try {
+        // Un contexte du JDK répond à tout chemin qui commence par le sien : seul /valider est servi.
+        if (!echange.getRequestURI().getPath().equals("/valider")) { repondre(echange, 404, "{\"erreur\":\"introuvable\"}"); return; }
         if (!echange.getRequestMethod().equals("POST")) { repondre(echange, 405, "{\"erreur\":\"méthode non admise\"}"); return; }
         byte[] corps = lire(echange.getRequestBody());
         if (corps == null) { repondre(echange, 413, "{\"erreur\":\"document de plus de 10 Mo\"}"); return; }

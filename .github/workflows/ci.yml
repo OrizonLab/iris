@@ -338,6 +338,13 @@ jobs:
         run: node scripts/efacture/valider-factures.mjs --construire-service iris-efacture-validateur:ci
       - name: Validation officielle (XSD, EN 16931, Factur-X, BR-FR) et service de validation
         run: node scripts/efacture/valider-factures.mjs --service iris-efacture-validateur:ci
+      # Comportement du service (DOCTYPE, 10 Mo, méthodes, journal, classement des règles), joué avec le Java du runner
+      # et les référentiels que l'étape précédente a vérifiés. Un fichier ignoré faute de Java ou de référentiels échoue.
+      - name: Tests du service de validation
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/fichier-cii-service-validation.test.mjs | tee "$RUNNER_TEMP/service-validation.tap"
+          grep -qx '# skipped 0' "$RUNNER_TEMP/service-validation.tap" || { echo '::error::Tests du service de validation ignorés (Java ou référentiels absents).'; exit 1; }
 
   frontend:
     name: Frontend — build et lint
