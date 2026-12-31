@@ -134,6 +134,8 @@ if (!process.env.TEST_DATABASE_URL) {
     const ADMIS = [...ADMINISTRATION, ...ASSISTANTES];
     const MOTIF = 'TEST motif de la résiliation K-3a-4';
     const MOTIF_CORRECTION = 'TEST date d’effet saisie par erreur K-3a-4';
+    // Année du jour civil de la société (b.jour, posé par le banc avant les tests), comme contrats-recurrents-augmentation-pose.test.mjs.
+    const A = () => Number(b.jour.slice(0, 4));
 
     // --- Données et appels ---
     // Contrat de départ : abonnement mensuel à échoir du 01-01-2025, sans engagement, une ligne de 100,00 € HT par mois ouverte,
@@ -507,28 +509,36 @@ if (!process.env.TEST_DATABASE_URL) {
     });
 
     // N10 (« Non, prix gelé à la résiliation ») : abonnement à 2,5 % d'augmentation annuelle, ligne de 100,00 € HT par mois depuis le
-    // 01-01-2025, vieilli (créé le 01-06-2025) : l'augmentation du 01-01-2026 est due avant la résiliation (102,50 €). Effet noté le
-    // 17-03-2025, corrigé au 20-01-2026 : janvier 2026 au prix gelé, arrondi(100 × 20 / 31) = 64,52 €. Écarte : l'augmentation
+    // 01-01-(A − 1), vieilli (créé le 01-06-(A − 1)) : l'augmentation du 01-01-A est due avant la résiliation (102,50 €). Effet noté
+    // le 17-03-(A − 1), corrigé au 20-01-A : janvier A au prix gelé, arrondi(100 × 20 / 31) = 64,52 €. Écarte : l'augmentation
     // appliquée aux jours redevenus dus, arrondi(102,50 × 20 / 31) = 66,13 € ; une augmentation de nouveau due après la correction.
-    test('N10, prix gelé : date corrigée au-delà de la date d’augmentation (20-01-2026) — janvier 2026 à 64,52 € au prix gelé, et non 66,13 € ; aucune augmentation due', async () => {
-      assert.equal(ht('100', '2026-01-01', '2026-01-20'), 6452n);
-      assert.equal(ht('102.50', '2026-01-01', '2026-01-20'), 6613n, 'lecture écartée : prix augmenté');
-      const c = await contrat({ tauxAugmentation: '2,5' });
+    // A est l'année du jour civil de la société (A(), plus haut) : le code ne rend due que l'augmentation à la date d'effet de l'année
+    // du jour (augmentationsDues, augmentationsPose.ts). Écrit avec des années fixes (2025 et 2026), le test échouait depuis le
+    // 01-01-2027, l'augmentation de 2026, jamais posée, n'y étant plus due (audit des montants de #1159). L'effet noté, en A − 1, est
+    // toujours passé (B1) ; la date corrigée, le 20-01-A, est encore à venir du 01-01-A au 19-01-A (B1 : la date corrigée peut être
+    // future) et passée ensuite : le scénario tient dans les deux cas.
+    test('N10, prix gelé : date corrigée au 20-01 de l’année du jour, au-delà de la date d’augmentation du 01-01 — janvier de cette année à 64,52 € au prix gelé, et non 66,13 € ; aucune augmentation due', async () => {
+      const annee = A();
+      const janvier = `${annee}-01-01`;
+      const vieilli = `${annee - 1}-06-01 10:00:00`;
+      assert.equal(ht('100', janvier, `${annee}-01-20`), 6452n);
+      assert.equal(ht('102.50', janvier, `${annee}-01-20`), 6613n, 'lecture écartée : prix augmenté');
+      const c = await contrat({ tauxAugmentation: '2,5', dateDebut: `01-01-${annee - 1}`, lignes: [b.ligne({ designation: `TEST Ligne K-3a-4 ${b.suffixe()}`, dateDebut: `01-01-${annee - 1}` })] });
       await sousReplica([
-        ['UPDATE "ContratRecurrent" SET "createdAt" = $2::timestamp WHERE "id" = $1', [c.id, '2025-06-01 10:00:00']],
-        ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, '2025-06-01 10:00:00']],
-        ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, '2025-06-01 10:00:00']],
+        ['UPDATE "ContratRecurrent" SET "createdAt" = $2::timestamp WHERE "id" = $1', [c.id, vieilli]],
+        ['UPDATE "ContratRecurrentLigne" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, vieilli]],
+        ['UPDATE "JournalSaisieChantier" SET "createdAt" = $2::timestamp WHERE "contratRecurrentId" = $1', [c.id, vieilli]],
       ]);
       const ligneId = c.lignes[0].id;
       let e = await b.echeancier(c.id);
-      assert.deepEqual([e.augmentation.dues, e.periodes.find((p) => p.debut === '2026-01-01').totalHt], [[{ ligneId, dateEffet: '2026-01-01' }], 102.5], 'avant la résiliation : augmentation due');
-      await resilie(c.id);
-      await corrige(c.id, { dateEffet: '20-01-2026' });
+      assert.deepEqual([e.augmentation.dues, e.periodes.find((p) => p.debut === janvier).totalHt], [[{ ligneId, dateEffet: janvier }], 102.5], 'avant la résiliation : augmentation due');
+      await resilie(c.id, { dateDemande: `10-02-${annee - 1}`, dateEffet: `17-03-${annee - 1}` });
+      await corrige(c.id, { dateEffet: `20-01-${annee}` });
       e = await b.echeancier(c.id);
       assert.deepEqual(e.augmentation.dues, [], 'aucune augmentation due');
-      assert.equal(e.periodes.at(-1).debut, '2026-01-01');
-      assert.deepEqual([e.periodes.at(-1).fin, e.periodes.at(-1).totalHt, e.periodes.at(-1).lignes.map((l) => l.montantHt)], ['2026-01-20', 64.52, [64.52]], 'janvier 2026 au prix gelé');
-      assert.deepEqual((await b.ok(b.apercu(c.id, '2026-01-01'))).totalHt, 64.52, 'aperçu de janvier 2026 au prix gelé');
+      assert.equal(e.periodes.at(-1).debut, janvier);
+      assert.deepEqual([e.periodes.at(-1).fin, e.periodes.at(-1).totalHt, e.periodes.at(-1).lignes.map((l) => l.montantHt)], [`${annee}-01-20`, 64.52, [64.52]], `janvier ${annee} au prix gelé`);
+      assert.deepEqual((await b.ok(b.apercu(c.id, janvier))).totalHt, 64.52, `aperçu de janvier ${annee} au prix gelé`);
     });
 
     // ==================================================================================================================
