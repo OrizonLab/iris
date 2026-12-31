@@ -1168,6 +1168,10 @@ const CHEMINS_TOUCHANT = [
   'server/tests/fichier-cii-facturx-fe3b.test.mjs',
   'server/tests/fichier-cii-fe3a.test.mjs',
   'server/tests/fichier-cii-outil.test.mjs',
+  // Lot FE-3c-1 : image du service de validation, second témoin (invalide au seul schéma XSD) et tests du vrai service.
+  'server/scripts/efacture/Dockerfile.validateur',
+  'server/scripts/efacture/temoin-invalide-xsd.xml',
+  'server/tests/fichier-cii-service-validation.test.mjs',
   // Un futur fichier de tests qui émet suit la convention de nom « fichier-cii… » du cadrage.
   'server/tests/fichier-cii-fe3b.test.mjs',
   'server/tests/aides/facture-echeance.mjs',
@@ -1515,7 +1519,14 @@ describe('CI — le travail efacture dans ci.yml (FE-3a)', () => {
     assert.deepEqual(cleDuTravail(lignes, 'continue-on-error'), [], 'efacture : pas d\'échec toléré au niveau du travail');
     for (const etape of etapesDuTravail(lignes)) assert.doesNotMatch(etape, /continue-on-error/, `efacture : étape sans échec toléré\n${etape}`);
   });
-  it('efacture reprend l\'artefact fichiers-efacture dans server/tests/sortie-efacture/ puis lance la validation officielle', () => {
+  // Lot FE-3c-1 (précisions du cadrage de FE-3c, version 1, point 5, et version 2, point 9 : c. 8257231683 et 8257512119 de
+  // #1146) : le travail construit l'image du service de validation, puis valide les fichiers en ligne de commande et les
+  // soumet au service démarré de cette image, qui doit les juger de même (fichiers et variantes à note BAR). Deux étapes,
+  // dans cet ordre, avec la même étiquette d'image. Lectures écartées : validation sans le service (option --service
+  // absente), service joué avec le Java de la machine (« local », --java-local) plutôt que dans son image, image validée
+  // avant d'être construite, ou construite sous une étiquette et démarrée sous une autre (une ancienne image du runner
+  // jugerait à sa place) ; dossier ou options ajoutés à la validation.
+  it('efacture reprend l\'artefact fichiers-efacture dans server/tests/sortie-efacture/, construit l\'image du service de validation, puis valide en ligne de commande et par ce service', () => {
     const lignes = travail(TRAVAIL_FACTURATION);
     assert.ok(lignes.includes('        working-directory: server'), 'efacture : commandes lancées depuis server/');
     const etapes = etapesDuTravail(lignes);
@@ -1523,12 +1534,24 @@ describe('CI — le travail efacture dans ci.yml (FE-3a)', () => {
     assert.notEqual(reprise, -1, 'reprise de l\'artefact introuvable');
     assert.match(etapes[reprise], /^ {10}name: fichiers-efacture\s*$/m);
     assert.match(etapes[reprise], /^ {10}path: server\/tests\/sortie-efacture\/\s*$/m);
-    const validations = etapes.map((e, i) => [e, i]).filter(([e]) => /valider-factures\.mjs/.test(e));
-    assert.equal(validations.length, 1, 'une seule étape de validation');
-    const [validation, indexValidation] = validations[0];
-    // Dans l'image figée, et non avec le Java de la machine : pas de --java-local, ni de dossier ou d'option ajoutés.
-    assert.match(validation, /^ {8}run: node scripts\/efacture\/valider-factures\.mjs\s*$/m);
-    assert.doesNotMatch(validation, /working-directory:/, 'la validation garde le dossier server/ du travail');
+    const outil = etapes.map((e, i) => [e, i]).filter(([e]) => /valider-factures\.mjs/.test(e));
+    assert.equal(outil.length, 2, 'deux étapes de l\'outil : construction de l\'image du service, puis validation');
+    const [[construction, indexConstruction], [validation, indexValidation]] = outil;
+    const commande = (etape) => {
+      const runs = etape.split('\n').filter((l) => /^ {8}run:/.test(l));
+      assert.equal(runs.length, 1, `une seule commande par étape\n${etape}`);
+      return runs[0].replace(/^ {8}run:\s*/, '').trim();
+    };
+    // Étiquette d'image Docker locale (nom[:étiquette]) : ni espace ni option.
+    const construite = /^node scripts\/efacture\/valider-factures\.mjs --construire-service ([a-z0-9][a-z0-9._/-]*(?::[A-Za-z0-9_][A-Za-z0-9_.-]*)?)$/.exec(commande(construction));
+    assert.ok(construite, `construction de l'image attendue : ${commande(construction)}`);
+    const validee = /^node scripts\/efacture\/valider-factures\.mjs --service (\S+)$/.exec(commande(validation));
+    assert.ok(validee, `validation par le service attendue, sans autre option : ${commande(validation)}`);
+    assert.equal(validee[1], construite[1], 'le service démarré est l\'image construite à l\'étape précédente (même étiquette)');
+    assert.notEqual(validee[1], 'local', 'le service tourne dans son image, et non avec le Java de la machine');
+    assert.ok(indexConstruction < indexValidation, 'l\'image est construite avant la validation');
+    for (const etape of etapes) assert.doesNotMatch(etape, /--java-local/, `efacture : jamais le Java de la machine\n${etape}`);
+    for (const etape of [construction, validation]) assert.doesNotMatch(etape, /working-directory:/, 'l\'outil garde le dossier server/ du travail');
     assert.ok(reprise < indexValidation, 'l\'artefact est repris avant la validation');
     const cache = etapes.findIndex((e) => /uses: actions\/cache@v4\s*$/m.test(e));
     if (cache !== -1) {
@@ -1536,6 +1559,9 @@ describe('CI — le travail efacture dans ci.yml (FE-3a)', () => {
       assert.match(etapes[cache], /^ {10}key: .*\$\{\{ hashFiles\('server\/scripts\/efacture\/referentiels\.mjs'\) \}\}\s*$/m);
       assert.ok(cache < indexValidation, 'le cache est restauré avant la validation');
     }
+    // La comparaison avec le service n'a pas de délai propre par requête : le travail doit être borné.
+    assert.equal(cleDuTravail(lignes, 'timeout-minutes').length, 1, 'efacture : durée bornée (timeout-minutes)');
+    assert.match(cleDuTravail(lignes, 'timeout-minutes')[0], /^[1-9]\d*$/);
   });
   it('« Backend — tests » dépose les fichiers écrits dans server/tests/sortie-efacture/ en artefact fichiers-efacture, après npm test', () => {
     const etapes = etapesDuTravail(travail('tests'));
