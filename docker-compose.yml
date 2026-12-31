@@ -54,9 +54,33 @@ services:
       - nginx-proxy
     # Nginx Proxy Manager pourra cibler ce conteneur (iris_frontend) sur le port 80
 
+  # Service de validation de la facture électronique (lot FE-3c-1 ; server/scripts/efacture/Dockerfile.validateur) :
+  # référentiels officiels figés dans l'image, réponses sur le port 8080 du réseau interne `efacture-net`, aucun port
+  # publié ni accès extérieur. Le backend ne l'appelle pas encore : son raccordement et sa variable viennent avec le
+  # contrôle à l'émission (lot FE-3c-2).
+  efacture-validateur:
+    build:
+      context: ./server
+      dockerfile: scripts/efacture/Dockerfile.validateur
+    container_name: iris_efacture_validateur
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - efacture-net
+
 networks:
   iris-network:
     driver: bridge
+  # Réseau interne du service de validation de la facture électronique : sans passerelle vers l'extérieur.
+  efacture-net:
+    driver: bridge
+    internal: true
   # Réseau géré par votre Nginx Proxy Manager Hostinger
   nginx-proxy:
     external: true

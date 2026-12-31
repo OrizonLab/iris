@@ -18,8 +18,16 @@
 //    BAR ; le PDF est validé PDF/A-3b par veraPDF dans son image officielle figée (sans réseau, en lecture seule), avec le
 //    témoin ./temoin-invalide.pdf, qui doit être refusé. Sans Docker, `--verapdf <lanceur>` joue veraPDF installé sur la
 //    machine ; sans l'un ni l'autre, la partie PDF/A est dite non jouée (code 2), jamais réussie.
-// Code de sortie : 0 valide, 1 fichier invalide, aucun fichier, témoin accepté ou référentiel altéré, 2 non jouée.
-import { execFileSync, spawnSync } from 'node:child_process';
+// 5. Lot FE-3c-1 : avec `--service <image>` (CI : l'image de ./Dockerfile.validateur, construite avant) ou `--service local`
+//    (Java de la machine), le service de validation `efacture-validateur` est démarré et chaque fichier lui est soumis : son
+//    verdict doit être celui de l'étape 3 pour le fichier et sa variante à note BAR, et il doit refuser le témoin. Sans
+//    l'option, la comparaison n'est pas faite (le travail de CI la passe toujours).
+//    `--construire-service <étiquette>` construit cette image (miroir mirror.gcr.io si Docker Hub refuse le tirage).
+//    `--referentiels-seulement` télécharge et vérifie les référentiels, écrit les arguments du service (service.args, pour
+//    l'image) et s'arrête : étape de construction de ./Dockerfile.validateur.
+// Code de sortie : 0 valide, 1 fichier invalide, aucun fichier, témoin accepté, verdict du service différent ou référentiel
+// altéré, 2 non jouée.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,12 +54,21 @@ export function avecNoteBar(xml) {
 }
 
 // Options de ValiderFactures.java, chemins relatifs au dossier des référentiels `racine`.
-export function optionsValidateur(racine, fichiers, temoin) {
+function optionsRegles(racine) {
   const options = ['--xsd', join(racine, XSD)];
   for (const [nom, xslt] of Object.entries(BLOQUANTS)) options.push('--bloquant', `${nom}=${join(racine, xslt)}`);
   for (const [nom, xslt] of Object.entries(AVERTISSEMENTS)) options.push('--avertissement', `${nom}=${join(racine, xslt)}`);
-  options.push('--fichiers', fichiers, '--temoin-invalide', temoin);
   return options;
+}
+export function optionsValidateur(racine, fichiers, temoin) {
+  return [...optionsRegles(racine), '--fichiers', fichiers, '--temoin-invalide', temoin];
+}
+// Service de validation (lot FE-3c-1) : mêmes règles, référentiels nommés dans les réponses (/sante, /valider).
+export const REFERENTIELS_SERVICE = Object.keys(BLOQUANTS).join(','); // sans espace : un argument par ligne dans service.args
+export const PORT_SERVICE = 8080;
+export const RACINE_IMAGE = '/referentiels';
+export function argumentsService(racine, port = PORT_SERVICE, source = join(ICI, 'ValiderFactures.java')) {
+  return ['-Dstdout.encoding=UTF-8', '-cp', CLASSPATH.map((jar) => join(racine, jar)).join(':'), source, ...optionsRegles(racine), '--service', String(port), '--referentiels', REFERENTIELS_SERVICE];
 }
 
 function referentiels() {
@@ -145,7 +162,7 @@ function tirerImage(images = [IMAGE, IMAGE, IMAGE_MIROIR]) {
 // Résultat de la validation des XML (Java) et de celle des PDF/A (veraPDF) : une erreur l'emporte, puis une partie non jouée.
 const combiner = (...codes) => (codes.some((code) => code !== 0 && code !== 2) ? 1 : codes.includes(2) ? 2 : 0);
 
-function lancer({ fichiers, javaLocal, verapdf }) {
+async function lancer({ fichiers, javaLocal, verapdf, service }) {
   referentiels();
   const { travail, nombre, pdf, ecarts } = preparer(fichiers);
   console.log(`${nombre} fichier(s) de facture électronique dans ${fichiers} (dont ${pdf.length} Factur-X), avec leur variante à note BAR.`);
@@ -157,12 +174,13 @@ function lancer({ fichiers, javaLocal, verapdf }) {
   const structure = ecarts.length ? 1 : 0;
   const temoin = 'temoin-invalide.xml';
   const docker = !javaLocal && dockerJoignable();
+  const verdicts = new Map();
   let xml;
   if (javaLocal) {
     console.log('Validation jouée avec le Java local, hors de l\'image figée.');
     const classpath = CLASSPATH.map((jar) => join(CACHE, jar)).join(':');
     const options = optionsValidateur(CACHE, travail, join(ICI, temoin));
-    xml = spawnSync('java', ['-Dstdout.encoding=UTF-8', '-cp', classpath, join(ICI, 'ValiderFactures.java'), ...options], { stdio: 'inherit' }).status ?? 1;
+    xml = jouer('java', ['-Dstdout.encoding=UTF-8', '-cp', classpath, join(ICI, 'ValiderFactures.java'), ...options], verdicts);
   } else if (!docker) {
     // La partie PDF/A reste jouée avec `--verapdf` (étape 4) : seul le XML est dit non joué.
     console.log('Validation NON JOUÉE : Docker est absent ou arrêté. Elle n\'est pas réussie ; le travail de CI la joue, ou relancez avec --java-local.');
@@ -172,10 +190,89 @@ function lancer({ fichiers, javaLocal, verapdf }) {
     const classpath = CLASSPATH.map((jar) => `/referentiels/${jar}`).join(':');
     const options = optionsValidateur('/referentiels', '/fichiers', `/outil/${temoin}`);
     const montages = ['-v', `${CACHE}:/referentiels:ro`, '-v', `${travail}:/fichiers:ro`, '-v', `${ICI}:/outil:ro`];
-    xml = spawnSync('docker', ['run', '--rm', '--network', 'none', ...montages, image, 'java', '-Dstdout.encoding=UTF-8', '-cp', classpath, '/outil/ValiderFactures.java', ...options], { stdio: 'inherit' }).status ?? 1;
+    xml = jouer('docker', ['run', '--rm', '--network', 'none', ...montages, image, 'java', '-Dstdout.encoding=UTF-8', '-cp', classpath, '/outil/ValiderFactures.java', ...options], verdicts);
   }
   const pdfa = validerPdfA({ dossier: fichiers, pdf, docker: () => docker || (javaLocal && dockerJoignable()), verapdf });
-  return combiner(structure, xml, pdfa);
+  const comparaison = service ? await comparerService({ service, travail, verdicts, temoin: join(ICI, temoin), xml }) : 0;
+  if (!service) console.log('Service de validation : non comparé (option --service absente ; le travail de CI le compare).');
+  return combiner(structure, xml, pdfa, comparaison);
+}
+
+// Lance le validateur en ligne de commande, recopie sa sortie et relève le verdict de chaque fichier (« VALIDE nom »).
+function jouer(commande, args, verdicts) {
+  const r = spawnSync(commande, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], maxBuffer: 64 * 1024 * 1024 });
+  process.stdout.write(r.stdout ?? '');
+  for (const [, verdict, nom] of (r.stdout ?? '').matchAll(/^(VALIDE|INVALIDE) +(\S+)$/gm)) verdicts.set(nom, verdict === 'VALIDE');
+  return r.status ?? 1;
+}
+
+// Étape 5 (lot FE-3c-1) : le service juge chaque fichier comme l'étape 3 (le fichier et sa variante à note BAR) et refuse
+// le témoin. 0 identique, 1 écart, 2 non jouée (validation XML non jouée, service injoignable au démarrage).
+async function comparerService({ service, travail, verdicts, temoin, xml }) {
+  if (xml === 2) { console.log('Service de validation NON COMPARÉ : la validation XML n\'a pas été jouée.'); return 2; }
+  const port = 18000 + Math.floor(Math.random() * 1000);
+  let arreter;
+  let journal = () => {};
+  if (service === 'local') {
+    console.log('Service de validation joué avec le Java local, hors de son image.');
+    const enfant = spawn('java', argumentsService(CACHE, port), { stdio: ['ignore', 'ignore', 'inherit'] });
+    enfant.on('error', (erreur) => console.log(`  erreur : Java ne démarre pas (${erreur.code ?? erreur.message}).`));
+    arreter = () => enfant.kill();
+  } else {
+    // Mêmes restrictions que le service de docker-compose.yml ; le port n'est publié que sur la boucle locale du runner.
+    const id = spawnSync('docker', ['run', '-d', '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '-p', `127.0.0.1:${port}:${PORT_SERVICE}`, service], { encoding: 'utf8' });
+    if (id.status !== 0) { console.log(`ÉCHEC : le service de validation (${service}) ne démarre pas.`); return 1; }
+    const conteneur = id.stdout.trim();
+    journal = () => spawnSync('docker', ['logs', '--tail', '50', conteneur], { stdio: 'inherit' });
+    arreter = () => spawnSync('docker', ['rm', '-f', conteneur], { stdio: 'ignore' });
+  }
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    let pret = false;
+    for (let essai = 0; essai < 240 && !pret; essai += 1) {
+      try { pret = (await fetch(`${base}/sante`)).ok; } catch { /* pas encore prêt */ }
+      if (!pret) await new Promise((r) => setTimeout(r, 500));
+    }
+    if (!pret) { console.log('ÉCHEC : le service de validation ne répond pas sur /sante.'); journal(); return 1; }
+    const ecarts = [];
+    const juger = async (chemin) => {
+      const reponse = await fetch(`${base}/valider`, { method: 'POST', headers: { 'Content-Type': 'application/xml' }, body: readFileSync(chemin) });
+      if (reponse.status !== 200) return null;
+      return (await reponse.json()).valide === true;
+    };
+    const originaux = [...verdicts.keys()].filter((nom) => !nom.endsWith('.note-bar-b2b.xml')).sort();
+    for (const nom of originaux) {
+      const variante = nom.replace(/\.xml$/, '.note-bar-b2b.xml');
+      const attendu = verdicts.get(nom) && (verdicts.has(variante) ? verdicts.get(variante) : true);
+      const obtenu = await juger(join(travail, nom));
+      if (obtenu !== attendu) ecarts.push(`${nom} : service ${obtenu === null ? 'sans réponse' : obtenu ? 'valide' : 'invalide'}, ligne de commande ${attendu ? 'valide' : 'invalide'}`);
+    }
+    if ((await juger(temoin)) !== false) ecarts.push('témoin invalide : le service ne le refuse pas');
+    for (const ecart of ecarts) console.log(`  erreur : ${ecart}`);
+    console.log(ecarts.length ? `Service de validation : ${ecarts.length} écart(s) avec la ligne de commande.` : `Service de validation : ${originaux.length} fichier(s) jugés comme la ligne de commande, témoin refusé.`);
+    return ecarts.length || !originaux.length ? 1 : 0;
+  } finally {
+    arreter();
+  }
+}
+
+// Construction de l'image du service (CI) : Docker Hub deux fois, puis le miroir, comme tirerImage.
+export const IMAGE_NODE_MIROIR = 'mirror.gcr.io/library/node:20-slim';
+export function construireService(etiquette) {
+  const essais = [[], [], ['--build-arg', `IMAGE_NODE=${IMAGE_NODE_MIROIR}`, '--build-arg', `IMAGE_JAVA=${IMAGE_MIROIR}`]];
+  for (const options of essais) {
+    const r = spawnSync('docker', ['build', ...options, '-f', join(ICI, 'Dockerfile.validateur'), '-t', etiquette, SERVEUR], { stdio: 'inherit' });
+    if (r.status === 0) return 0;
+  }
+  console.log(`ÉCHEC : l'image du service de validation (${etiquette}) ne se construit pas, miroir compris.`);
+  return 1;
+}
+
+// Étape de construction de ./Dockerfile.validateur : référentiels vérifiés, puis arguments du service dans l'image.
+export function preparerImage() {
+  referentiels();
+  writeFileSync(join(CACHE, 'service.args'), `${argumentsService(RACINE_IMAGE, PORT_SERVICE, '/service/ValiderFactures.java').join('\n')}\n`);
+  console.log(`Référentiels vérifiés et arguments du service écrits dans ${join(CACHE, 'service.args')}.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
@@ -185,7 +282,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     const indiceVeraPdf = args.indexOf('--verapdf');
     const verapdf = indiceVeraPdf >= 0 ? resolve(args[indiceVeraPdf + 1] ?? '') : null;
-    process.exitCode = lancer({ fichiers, javaLocal: args.includes('--java-local'), verapdf });
+    const indiceService = args.indexOf('--service');
+    const service = indiceService >= 0 ? args[indiceService + 1] ?? '' : null;
+    if (service === '') throw new Error('--service attend une image ou « local ».');
+    const indiceConstruire = args.indexOf('--construire-service');
+    if (indiceConstruire >= 0) process.exitCode = construireService(args[indiceConstruire + 1] || 'iris-efacture-validateur:local');
+    else if (args.includes('--referentiels-seulement')) preparerImage();
+    else process.exitCode = await lancer({ fichiers, javaLocal: args.includes('--java-local'), verapdf, service });
   } catch (erreur) {
     console.error(erreur.message);
     process.exitCode = 1;
