@@ -8,8 +8,8 @@
 //  - FE-2 Q1 A : le refus avant le numéro n'agit que si le réglage de la société est activé ; point lié : l'avoir d'une facture
 //    émise avant l'activation n'est refusé que pour un manque qui lui est propre (v1, point 12 : « refusé seulement pour une
 //    règle en échec absente de la validation du fichier de sa facture d'origine ») ;
-//  - « Suspendre l'émission B2B » (carte de la procédure de repli, réponse du 31-12-2026, c. 8262060373 et suivants) : aucun
-//    interrupteur de secours ; seul le réglage, désactivé, lève l'appel.
+//  - « Suspendre l'émission B2B » (carte de la procédure de repli, réponse du 31-12-2026, c. 8262064143 ; note N10 du contrôle
+//    de cohérence) : aucun interrupteur de secours ; seul le réglage, désactivé, lève l'appel.
 //
 // Règles éprouvées (choix par défaut, à confirmer, sauf mention ; textes du code, apostrophe typographique) :
 //  - quand (v1, point 8) : réglage activé et pièce du circuit seulement ; réglage désactivé ou client hors circuit : aucun appel,
@@ -46,6 +46,7 @@
 // `node dist/index.js`, sans base joignable.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -70,7 +71,7 @@ const TEXTES = {
   muet: 'Contrôle de la facture électronique : le validateur officiel ne répond pas ; la pièce n’est pas émise et aucun numéro n’est pris.',
   delai: 'Contrôle de la facture électronique : le délai de l’émission est dépassé ; la pièce n’est pas émise et aucun numéro n’est pris : réessayez.',
   tropVolumineux: 'Contrôle de la facture électronique : émission refusée, le fichier de facture électronique est trop volumineux pour le validateur officiel (10 Mio au plus).',
-  regle: (code) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint la règle ${code} du validateur officiel ; transmettez ces codes à l’administrateur.`,
+  regle: (code) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint la règle ${code} du validateur officiel ; transmettez ce code à l’administrateur.`,
   regles: (liste) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint les règles ${liste} du validateur officiel ; transmettez ces codes à l’administrateur.`,
   impossible: (cause) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique ne peut être écrit : ${cause}`,
 };
@@ -148,8 +149,9 @@ describe(TITRE_PUR, () => {
     }
   });
 
-  // N3 : texte exact, singulier pour une règle, 20 codes au plus puis « , … ». Lectures écartées : pluriel figé, troncature à
-  // un autre nombre, points de suspension sans virgule, codes au-delà du vingtième recopiés.
+  // N3 : texte exact, singulier pour une règle (« transmettez ce code », correction d'audit de #1155), 20 codes au plus puis
+  // « , … ». Lectures écartées : pluriel figé (« les règles XSD », ou « transmettez ces codes » pour une seule), troncature à un
+  // autre nombre, points de suspension sans virgule, codes au-delà du vingtième recopiés.
   test('texte du refus 409 : « la règle » pour une seule, « les règles » au-delà, 20 codes puis « , … »', () => {
     assert.equal(vo.refusValidateur(['XSD']), TEXTES.regle('XSD'));
     assert.equal(vo.refusValidateur(['BR-CO-15', 'BR-CO-16']), TEXTES.regles('BR-CO-15, BR-CO-16'));
@@ -359,7 +361,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // Chaque refus : 409 au texte exact, empreinte de toute la base inchangée (séquence, pièce, copies, journal, écritures),
     // un appel au service ; puis l'émission suivante prend le numéro suivant, sans trou. Lectures écartées :
     //  - doublons recopiés (« BR-CO-15, BR-CO-16, BR-CO-15 ») ou pluriel compté avant dédoublonnage (« les règles BR-CO-15 ») ;
-    //  - pluriel figé (« les règles XSD ») ;
+    //  - pluriel figé (« les règles XSD », ou « transmettez ces codes » pour une seule) ;
     //  - identifiant recopié tel quel (« <b>BR</b> ») ou une fois par identifiant refusé (« ?, ? ») ;
     //  - troncature à un autre nombre que 20, ou sans « , … ».
     test('pièce invalide : 409 nommant les règles (dédoublonnées, singulier, assainies, 20 au plus), rien d’écrit, aucun numéro pris ; numéro suivant sans trou ensuite', async () => {
@@ -629,6 +631,28 @@ if (!process.env.TEST_DATABASE_URL) {
       await avecEnv({ EFACTURE_VALIDATEUR_URL: undefined }, () => b.refuse(() => o.avoirPartiel(f.id, ligne(10)), 503, TEXTES.muet, 'avoir partiel, service muet'));
     });
 
+    // Choix par défaut, à confirmer (controleFactureElectronique.ts, commit 83e401f1) : une facture d'origine que le service refuse
+    // pour sa taille (413) n'apporte aucune règle connue ; l'avoir est refusé pour chacune de ses règles en échec, sur l'avoir
+    // total comme sur l'avoir partiel, rien n'est écrit et le rang de la séquence des avoirs est rendu. Lectures écartées :
+    //  - origine trop volumineuse tolérée comme une erreur du générateur commune (avoir émis, 200 ou 201) ;
+    //  - 413 de l'origine rendu en refus « trop volumineux » de l'avoir (409 au texte de N8, et non aux règles de l'avoir).
+    test('avoir dont l’origine est refusée pour sa taille (413) : aucune règle connue, refusé pour chacune de ses règles (409), rien d’écrit ; rang rendu', async () => {
+      const f = await facture(client, [L({ prixUnitaireHt: 300 })]);
+      const fichierF = v.corpsRecus.at(-1);
+      const sequence = await sequenceAvoir();
+      v.reinitialiser().enchainer({ erreurs: ['BR-CO-15', 'BR-FR-12'] }, { statut: 413 });
+      await b.refuse(() => b.avoirTotal(f.id), 409, TEXTES.regles('BR-CO-15, BR-FR-12'), 'avoir total, origine 413');
+      assert.deepEqual([v.nombreAppels, estAvoir(v.corpsRecus[0]), v.corpsRecus[1] === fichierF], [2, true, true], 'avoir, puis fichier figé de l’origine');
+      v.reinitialiser().enchainer({ erreurs: ['BR-FR-12'] }, { statut: 413 });
+      await b.refuse(() => o.avoirPartiel(f.id, [{ designation: `TEST FE-3c-2 avoir origine 413 ${b.suffixe()}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, tauxTva: 20, unite: uniteHeure }]), 409, TEXTES.regle('BR-FR-12'), 'avoir partiel, origine 413');
+      assert.equal(v.nombreAppels, 2);
+      assert.equal(await sequenceAvoir(), sequence, 'aucun rang pris');
+      assert.equal((await etatPiece(f.id)).statut, 'EMISE', 'origine non annulée');
+      v.reinitialiser();
+      const annulee = await b.ok(b.avoirTotal(f.id));
+      assert.equal(annulee.avoir?.numero, numero(sequence + 1, 'A'), 'rang rendu, repris par l’avoir admis');
+    });
+
     // v2, C1 : « une erreur du générateur qui frappe aussi sa facture d'origine ne lui est pas propre ». Facture émise réglage
     // désactivé avec U+000B : son avoir total (même désignation) s'émet sans appel ; un avoir partiel propre s'écrit, l'origine
     // n'apporte aucune règle connue (lecture du code, la plus restrictive) : refusé pour sa règle, un seul appel ; valide : émis.
@@ -655,6 +679,95 @@ if (!process.env.TEST_DATABASE_URL) {
       const annulee = await b.ok(b.avoirTotal(f2.id));
       assert.ok(annulee.avoir?.numero, 'avoir total émis');
       assert.equal(v.nombreAppels, 0, 'avoir et origine frappés : toléré, aucun appel');
+    });
+
+    // Correction d'audit de #1155 (controleFactureElectronique.ts : « Le refus du générateur sur l'avoir n'est toléré que s'il
+    // frappe aussi sa facture d'origine, au même message » ; v2, C1 : « une erreur […] qui frappe aussi sa facture
+    // d'origine »). Origine émise réglage désactivé avec U+000B dans la désignation de sa ligne (ram:Name). Lectures écartées :
+    //  - tolérance dès que l'origine est frappée, quel que soit son refus (l'avoir à U+0001 serait émis, 201) ;
+    //  - refus de tout avoir frappé, même au message de l'origine (l'avoir à U+000B serait refusé, 409) ;
+    //  - refus rendu au message de l'origine (U+000B) et non à celui de l'avoir (U+0001) ;
+    //  - avoir soumis au service malgré le refus du générateur (un appel).
+    test('refus du générateur sur l’avoir : 409 au message de l’avoir s’il diffère de celui de l’origine (U+0001 contre U+000B), sans appel, rien d’écrit ; toléré au même message (U+000B des deux côtés), émis sans appel', async () => {
+      await controle(false);
+      const p = await brouillon(client, [L({ designation: 'TEST FE-3c-2 origine\u000Bcollée', prixUnitaireHt: 300 })]);
+      const f = await emissionAdmise(p.id, 'origine avec U+000B, réglage désactivé');
+      await controle(true);
+      const sequence = await sequenceAvoir();
+      const ligne = (designation) => [{ designation, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 20, tauxTva: 20, unite: uniteHeure }];
+      v.reinitialiser();
+      await b.refuse(() => o.avoirPartiel(f.id, ligne(`TEST FE-3c-2 avoir\u0001collé ${b.suffixe()}`)), 409,
+        TEXTES.impossible('ram:Name porte un caractère que XML 1.0 n’admet pas (U+0001).'), 'avoir à U+0001, origine à U+000B');
+      assert.equal(v.nombreAppels, 0, 'refus du générateur : aucun appel au service');
+      assert.equal(await sequenceAvoir(), sequence, 'aucun rang d’avoir pris');
+      assert.deepEqual(await avoirsDe(f.id), [], 'aucun avoir');
+      const a = await b.ok(o.avoirPartiel(f.id, ligne(`TEST FE-3c-2 avoir\u000Bcollé ${b.suffixe()}`)), 201);
+      assert.equal(a.numero, numero(sequence + 1, 'A'), 'même message que l’origine : toléré, émis au rang suivant (rang rendu)');
+      assert.equal(v.nombreAppels, 0, 'toléré : aucun appel au service');
+      assert.deepEqual((await avoirsDe(f.id)).map((x) => x.numero), [numero(sequence + 1, 'A')], 'un seul avoir');
+    });
+
+    // Correction d'audit de #1155 (controleFactureElectronique.ts : « un identifiant de règle assaini en « ? » n'est jamais tenu
+    // pour connu de l'origine »). Le service rend le même identifiant hors de [A-Za-z0-9_.@:-] (« BR FR 12 », espace) pour l'avoir
+    // et pour son origine, avec une règle ordinaire connue des deux (BR-CO-15). Avoir partiel puis avoir total. Lectures écartées :
+    //  - « ? » comparé comme un code ordinaire, donc connu de l'origine (avoir émis, 201 ou 200) ;
+    //  - « ? » retiré des règles propres (avoir émis) ;
+    //  - règles connues non retirées (409 « les règles BR-CO-15, ? ») ;
+    //  - origine non consultée (un seul appel).
+    test('avoir : un identifiant de règle assaini en « ? » n’est jamais connu de l’origine, même rendu à l’identique pour elle : 409 nommant « ? » seul (règle connue retirée), rien d’écrit ; avoirs partiel et total', async () => {
+      const f = await facture(client, [L({ prixUnitaireHt: 300 })]);
+      const fichierF = v.corpsRecus.at(-1);
+      const sequence = await sequenceAvoir();
+      const avoirEtOrigine = () => v.reinitialiser().enchainer({ erreurs: ['BR-CO-15', 'BR FR 12'] }, { erreurs: ['BR FR 12', 'BR-CO-15'] });
+      avoirEtOrigine();
+      await b.refuse(() => o.avoirPartiel(f.id, [{ designation: `TEST FE-3c-2 avoir « ? » ${b.suffixe()}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, tauxTva: 20, unite: uniteHeure }]),
+        409, TEXTES.regle('?'), 'avoir partiel, « ? » des deux côtés');
+      assert.deepEqual([v.nombreAppels, estAvoir(v.corpsRecus[0]), v.corpsRecus[1] === fichierF], [2, true, true], 'avoir partiel, puis fichier figé de l’origine');
+      avoirEtOrigine();
+      await b.refuse(() => b.avoirTotal(f.id), 409, TEXTES.regle('?'), 'avoir total, « ? » des deux côtés');
+      assert.deepEqual([v.nombreAppels, estAvoir(v.corpsRecus[0]), v.corpsRecus[1] === fichierF], [2, true, true], 'avoir total, puis fichier figé de l’origine');
+      assert.equal(await sequenceAvoir(), sequence, 'aucun rang d’avoir pris');
+      assert.equal((await etatPiece(f.id)).statut, 'EMISE', 'origine non annulée');
+      v.reinitialiser();
+      const annulee = await b.ok(b.avoirTotal(f.id));
+      assert.equal(annulee.avoir?.numero, numero(sequence + 1, 'A'), 'rang rendu, repris par l’avoir admis');
+    });
+
+    // Correction d'audit de #1155 (controleFactureElectronique.ts, fichierOuErreur : seul FichierCiiImpossible devient un refus
+    // « ne peut être écrit » ; toute autre exception remonte). Le générateur est remplacé le temps du test par une fonction qui
+    // lève une erreur ordinaire, comme `gereLesContratsRecurrents` dans contrats-recurrents-facture-echeance-tracabilite.test.mjs
+    // (même module du serveur compilé, relu par `require`) : sur la pièce émise, puis sur la seule facture d'origine d'un avoir
+    // partiel en échec. Lectures écartées :
+    //  - toute exception du générateur rendue en 409 « ne peut être écrit » (son texte recopié dans la réponse) ;
+    //  - exception de l'origine avalée : origine sans règle connue, avoir refusé 409 pour sa règle (BR-FR-12) ;
+    //  - numéro pris ou pièce écrite malgré l'erreur ; texte de l'exception renvoyé au navigateur.
+    test('exception du générateur autre qu’un refus « ne peut être écrit » : 500 au texte de la route, sans appel ni numéro, rien d’écrit ; sur la facture d’origine d’un avoir en échec aussi ; générateur rétabli : émise au numéro suivant', async (t) => {
+      const generateur = createRequire(import.meta.url)('../dist/src/domaines/factures/fichierCii.js');
+      const ecrireCii = generateur.ecrireCii;
+      const f = await facture(client, [L({ prixUnitaireHt: 300 })]);
+      const p = await brouillon();
+      const sequenceAvoirs = await sequenceAvoir();
+      let rangAppel = 0;
+      let panneAu = 1;
+      const panne = t.mock.method(generateur, 'ecrireCii', (modele) => {
+        rangAppel += 1;
+        if (rangAppel === panneAu) throw new Error('TEST FE-3c-2 panne du générateur');
+        return ecrireCii(modele);
+      });
+      v.reinitialiser();
+      await emissionRefusee(p.id, 500, 'Émission de facture impossible.', 'générateur en panne sur la pièce');
+      assert.deepEqual([rangAppel, v.nombreAppels], [1, 0], 'générateur appelé une fois, service jamais');
+      rangAppel = 0;
+      panneAu = 2;
+      v.reinitialiser().regler({ erreurs: ['BR-FR-12'] });
+      await b.refuse(() => o.avoirPartiel(f.id, [{ designation: `TEST FE-3c-2 avoir panne ${b.suffixe()}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, tauxTva: 20, unite: uniteHeure }]),
+        500, 'Création de l’avoir partiel impossible.', 'générateur en panne sur l’origine d’un avoir en échec');
+      assert.deepEqual([rangAppel, v.nombreAppels, estAvoir(v.corpsRecus[0])], [2, 1, true], 'avoir écrit et soumis, origine en panne avant tout second appel');
+      assert.equal(await sequenceAvoir(), sequenceAvoirs, 'aucun rang d’avoir pris');
+      panne.mock.restore();
+      v.reinitialiser();
+      await emissionAdmise(p.id, 'générateur rétabli');
+      await sansTrou();
     });
 
     // Avoir de résiliation (POST /factures/:id/avoir-resiliation, avoirResiliation.ts), mêmes règles, et sa transaction au-delà
@@ -776,6 +889,31 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(await b.sequence(annee), sequence, 'aucun numéro pris');
       assert.deepEqual([(await etatPiece(p5.id)).statut, (await etatPiece(p6.id)).statut], ['BROUILLON', 'BROUILLON']);
       await sansTrou();
+    });
+
+    // Audit droits et sécurité de #1155 (T1) : aucune donnée de la pièce n'est écrite dans les journaux du serveur (console), que
+    // la pièce soit refusée pour une règle, que le service soit muet ou que la pièce soit émise. Mutant écarté : le fichier CII
+    // (ou la réponse du service) recopié au journal par validerAupresDuValidateur.
+    test('journal du serveur : ni la pièce ni son fichier CII écrits sur la console (refus 409, service muet, émission admise)', async () => {
+      const designation = `TEST FE-3c-2 désignation témoin du journal ${b.suffixe()}`;
+      const ecrits = [];
+      const noms = ['log', 'info', 'warn', 'error', 'debug', 'trace'];
+      const avant = Object.fromEntries(noms.map((nom) => [nom, console[nom]]));
+      for (const nom of noms) console[nom] = (...args) => { ecrits.push(args.map((a) => (typeof a === 'string' ? a : String(a?.stack ?? a))).join(' ')); };
+      try {
+        const p = await brouillon(client, [L({ designation })]);
+        v.reinitialiser().regler({ erreurs: ['BR-CO-15'] });
+        await emissionRefusee(p.id, 409, TEXTES.regle('BR-CO-15'), 'journal : règle en échec');
+        v.reinitialiser().regler({ coupure: true });
+        await emissionRefusee(p.id, 503, TEXTES.muet, 'journal : service muet');
+        v.reinitialiser();
+        await emissionAdmise(p.id, 'journal : émission admise');
+        assert.equal(v.nombreAppels, 1, 'le service a bien reçu le fichier');
+      } finally {
+        for (const nom of noms) console[nom] = avant[nom];
+      }
+      const texte = ecrits.join('\n');
+      for (const temoin of [designation, '<rsm:', 'CrossIndustryInvoice']) assert.ok(!texte.includes(temoin), `journal du serveur sans « ${temoin} »`);
     });
   });
 }
