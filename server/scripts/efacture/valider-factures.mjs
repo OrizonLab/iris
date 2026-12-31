@@ -235,7 +235,8 @@ async function comparerService({ service, travail, verdicts, temoin, temoinXsd, 
     enfant.on('error', (erreur) => console.log(`  erreur : Java ne démarre pas (${erreur.code ?? erreur.message}).`));
     arreter = () => enfant.kill();
   } else {
-    // Mêmes restrictions que le service de docker-compose.yml ; le port n'est publié que sur la boucle locale du runner.
+    // Restrictions du service de docker-compose.yml (lecture seule, /tmp en mémoire, sans capacité ni privilège), hors réseau :
+    // le conteneur est sur le réseau par défaut du runner (accès sortant possible), son port publié sur la seule boucle locale.
     const id = spawnSync('docker', ['run', '-d', '--read-only', '--tmpfs', '/tmp', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true', '-p', `127.0.0.1:${port}:${PORT_SERVICE}`, service], { encoding: 'utf8' });
     if (id.status !== 0) { console.log(`ÉCHEC : le service de validation (${service}) ne démarre pas.`); return 1; }
     const conteneur = id.stdout.trim();

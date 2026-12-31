@@ -1291,6 +1291,21 @@ globalThis.setTimeout = (fonction, delai, ...args) => attendre(fonction, delai =
     } finally { b.nettoyer(); }
   });
 
+  // Audit droits et sécurité de #1152, T3 : une ligne de commande qui réussit sans aucun verdict lisible (« VALIDE nom ») ne
+  // laisse rien à comparer : échec, et non une comparaison vide réussie. Lecture écartée : garde « aucun fichier comparé »
+  // retirée (code 0).
+  test('--service <image> : ligne de commande sans verdict lisible (code 0, aucune ligne VALIDE) : rien de comparé, échec (code 1), conteneur arrêté', () => {
+    const b = banc({ xml: VALIDES });
+    try {
+      // docker run --rm (la ligne de commande) réussit sans rien écrire ; les autres appels restent ceux du faux docker.
+      writeFileSync(join(b.bin, 'docker'), `#!/bin/sh\nif [ "$1" = run ] && [ "$2" = --rm ]; then exit 0; fi\nexec ${JSON.stringify(process.execPath)} "$(dirname "$0")/faux-docker.mjs" "$@"\n`);
+      const r = b.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes('Service de validation : 0 fichier(s) jugés comme la ligne de commande'), r.stdout);
+      assert.equal(b.docker('rm').length, 1, 'conteneur arrêté');
+    } finally { b.nettoyer(); }
+  });
+
   // Validation XML non jouée (ni Docker ni --java-local) : la comparaison n'est pas faite et l'outil rend 2, jamais 0 ; aucun
   // service démarré. `--service` sans valeur est refusé avant toute action.
   test('--service sans Docker ni --java-local : comparaison non faite (code 2), aucun service ; --service sans valeur : refus (code 1) avant toute action', () => {

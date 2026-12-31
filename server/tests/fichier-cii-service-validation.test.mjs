@@ -313,6 +313,18 @@ describe(TITRE, SAUT ? { skip: SAUT } : {}, () => {
     }
   });
 
+  // Audit droits et sécurité de #1152, T1 : un contexte du serveur HTTP du JDK répond à tout chemin qui commence par le
+  // sien ; seuls /valider et /sante sont servis, tout autre chemin de ces contextes rend 404, sans jugement. Lectures
+  // écartées : contrôle du chemin exact retiré (un document serait jugé sous /valider/…, /sante/… dirait « prêt »).
+  test('autre chemin sous les contextes du service (/valider/…, /validerX, /sante/…, /santeX) : 404, « introuvable », aucun jugement', async () => {
+    for (const [methode, chemin, corps] of [['POST', '/valider/autre', VALIDE], ['POST', '/validerX', VALIDE], ['GET', '/sante/autre', undefined], ['GET', '/santeX', undefined]]) {
+      const r = await appeler(corps, { methode, chemin });
+      assert.equal(r.statut, 404, `${methode} ${chemin} : ${r.texte}`);
+      assert.equal(r.type, 'application/json; charset=utf-8');
+      assert.deepEqual(r.corps, { erreur: 'introuvable' }, `${methode} ${chemin}`);
+    }
+  });
+
   // Une exception de la validation rend 500 au corps fixe, et le service continue de répondre. Déclencheur relevé le
   // 31-12-2026 : une date d'émission (BT-2) de huit lettres passe le schéma, mais le schematron BR-FR v1.4.0.04 lève une
   // erreur XSLT (FORG0001, conversion en xs:decimal dans custom:is-valid-date-format).
