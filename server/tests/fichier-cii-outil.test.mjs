@@ -21,7 +21,8 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
+import { createConnection } from 'node:net';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test, { before, describe } from 'node:test';
 
 const TITRE = 'Lot FE-3a : outil de la validation officielle (référentiels figés, options du validateur, note BAR, témoin invalide)';
@@ -727,5 +728,622 @@ describe('Lot FE-3b : lecture du Factur-X et validation PDF/A-3b par veraPDF (ou
       assert.match(r.stdout, /PDF\/A NON JOUÉ : ni Docker ni --verapdf/);
       assert.deepEqual(sansDocker.appels('appels-docker'), []);
     } finally { sansDocker.nettoyer(); }
+  });
+});
+
+// Lot FE-3c-1 : service de validation `efacture-validateur` dans l'outil de la validation officielle. Cadrage : précisions de
+// FE-3c, version 1 (c. 8257231683 de #1146), points 1 à 5 (classe commune, interface, image non root en lecture seule, compose
+// sans port publié, CI qui exige du service le verdict de l'outil), et version 2 (c. 8257512119), point 9 (C4 : le fichier et
+// sa variante à note BAR, comparés sur le même ensemble), N5 (réseau interne `efacture-net`) et T1 (second témoin, #1148 T2 :
+// un témoin invalide au seul schéma XSD, et un échec exigé quand un témoin passe).
+//
+// Joué sans base, sans réseau, sans Java ni Docker : l'outil réel est copié dans un dossier temporaire avec ses deux témoins et
+// son Dockerfile, des référentiels de test, et de faux `curl`, `docker` et `java` en tête du PATH. Le faux `docker run -d` et
+// le faux `java … --service <port>` démarrent un faux service HTTP sur le port publié ; la ligne de commande et le faux service
+// jugent par des marques écrites dans les fichiers (MARQUE_INVALIDE : fichier refusé ; MARQUE_BAR : variante à note BAR
+// refusée), et refusent les deux témoins réels (BR-CO-15 pour le premier, erreur « XSD » pour le second). Des drapeaux font
+// dévier le faux service (accepte tout, contredit, ignore la variante, refuse le témoin XSD par une autre règle, rend 500,
+// reste en démarrage, ne démarre pas). Lectures écartées, chacune par un test : un témoin seul passé au validateur ; un
+// service qui ne voit que les variantes, ou que les fichiers sans leur variante ; un écart du service toléré (code 0) ; un
+// témoin XSD admis s'il est refusé par une autre règle ; un service sans réponse tenu pour d'accord ; une image validée sans
+// les restrictions du service de docker-compose.yml, ou publiée hors de la boucle locale ; un fichier d'arguments Java dont une
+// ligne porterait une espace (Java la couperait) ; une image construite sans repli sur le miroir, ou tenue pour construite
+// après trois échecs.
+describe('Lot FE-3c-1 : outil du service de validation (deux témoins, service.args, image, compose, comparaison avec un faux service)', () => {
+  let ref; let outil;
+  before(async () => {
+    ref = await import('../scripts/efacture/referentiels.mjs');
+    outil = await import('../scripts/efacture/valider-factures.mjs');
+  });
+  const OUTIL = join(SERVEUR, 'scripts', 'efacture');
+  const RACINE_DEPOT = join(SERVEUR, '..');
+  const IMAGE_SERVICE = 'iris-efacture-validateur:test';
+  // Écrits en dur : un schematron bloquant retiré, renommé ou réordonné change ce que le service annonce et ce qu'il juge.
+  const REFERENTIELS_ATTENDUS = 'EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04';
+  const MARQUE_INVALIDE = 'TEST-INVALIDE-POUR-LE-FAUX-VALIDATEUR';
+  const MARQUE_BAR = 'TEST-REFUSE-SOUS-NOTE-BAR';
+  const cii = (id, marque = '') => `<?xml version="1.0" encoding="UTF-8"?>\n<rsm:CrossIndustryInvoice><rsm:ExchangedDocument><ram:ID>${id}</ram:ID>${marque ? `<ram:Note>${marque}</ram:Note>` : ''}</rsm:ExchangedDocument></rsm:CrossIndustryInvoice>\n`;
+  const VALIDES = { 'F2026-0001.xml': cii('F2026-0001'), 'A2026-0001.xml': cii('A2026-0001') };
+  const sha = (octets) => createHash('sha256').update(octets).digest('hex');
+
+  // Modules des faux binaires, écrits dans le dossier bin du banc (aucune interpolation : chaînes brutes).
+  const FAUX_COMMUN = String.raw`import { createHash } from 'node:crypto';
+import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ICI = dirname(fileURLToPath(import.meta.url));
+const { MARQUE_INVALIDE, MARQUE_BAR } = JSON.parse(readFileSync(join(ICI, 'marques.json'), 'utf8'));
+const FIN = '</rsm:ExchangedDocument>';
+const NOTE = '<ram:IncludedNote><ram:Content>B2B</ram:Content><ram:SubjectCode>BAR</ram:SubjectCode></ram:IncludedNote>';
+export const drapeau = (nom) => existsSync(join(ICI, nom));
+export const noter = (fichier, valeur) => appendFileSync(join(ICI, fichier), JSON.stringify(valeur) + '\n');
+
+// Verdict de la ligne de commande sur un fichier du dossier de travail (original, ou variante qui porte la note BAR).
+const valide = (xml) => !xml.includes(MARQUE_INVALIDE) && !(xml.includes(MARQUE_BAR) && xml.includes(NOTE));
+
+// Faux ValiderFactures.java en ligne de commande : « VALIDE   nom » ou « INVALIDE nom » par fichier, code 1 si un fichier est refusé.
+export function validerDossier(dossier) {
+  let enErreur = 0;
+  for (const nom of readdirSync(dossier).filter((n) => n.endsWith('.xml')).sort()) {
+    const ok = valide(readFileSync(join(dossier, nom), 'utf8'));
+    if (!ok) enErreur += 1;
+    console.log((ok ? 'VALIDE   ' : 'INVALIDE ') + nom);
+  }
+  return enErreur ? 1 : 0;
+}
+
+// Faux POST /valider : le fichier, puis sa variante à note BAR s'il est valide ; les deux témoins réels refusés.
+function juger(xml) {
+  const erreur = (regle, variante) => ({ regle, source: regle === 'XSD' ? '' : 'TEST', message: 'règle ' + regle, variante });
+  let erreurs = [];
+  if (xml.includes('ElementInconnuDuSchema')) erreurs.push(erreur(drapeau('service-xsd-par-schematron') ? 'BR-TEST' : 'XSD', 'fichier'));
+  if (xml.includes('<ram:GrandTotalAmount>1332.61</ram:GrandTotalAmount>')) erreurs.push(erreur('BR-CO-15', 'fichier'));
+  if (!valide(xml)) erreurs.push(erreur('BR-TEST', 'fichier'));
+  if (!erreurs.length && xml.includes(FIN) && !drapeau('service-sans-variante') && !valide(xml.replace(FIN, NOTE + FIN))) erreurs.push(erreur('BR-FR-11_BT-47', 'note-bar-b2b'));
+  if (drapeau('service-accepte-tout')) erreurs = [];
+  const temoin = xml.includes('ElementInconnuDuSchema') || xml.includes('<ram:GrandTotalAmount>1332.61</ram:GrandTotalAmount>');
+  if (drapeau('service-contredit') && !temoin) erreurs = erreurs.length ? [] : [erreur('BR-TEST', 'fichier')];
+  return { valide: erreurs.length === 0, erreurs, avertissements: [], referentiels: 'TEST' };
+}
+
+export function servir(port) {
+  noter('services', process.pid);
+  const serveur = createServer((requete, reponse) => {
+    const morceaux = [];
+    requete.on('data', (m) => morceaux.push(m));
+    requete.on('end', () => {
+      const corps = Buffer.concat(morceaux);
+      const json = (statut, objet) => { reponse.writeHead(statut, { 'Content-Type': 'application/json' }); reponse.end(JSON.stringify(objet)); };
+      if (requete.url === '/sante') {
+        noter('sante', requete.method);
+        return drapeau('service-muet') ? json(503, { etat: 'demarrage' }) : json(200, { etat: 'pret', referentiels: 'TEST' });
+      }
+      if (requete.url === '/valider' && requete.method === 'POST') {
+        noter('requetes', { sha256: createHash('sha256').update(corps).digest('hex'), type: requete.headers['content-type'] ?? null });
+        return drapeau('service-en-erreur') ? json(500, { erreur: 'validation impossible' }) : json(200, juger(corps.toString('utf8')));
+      }
+      return json(404, { erreur: 'inconnu' });
+    });
+  });
+  serveur.listen(Number(port), '127.0.0.1');
+  setTimeout(() => process.exit(0), 60000); // filet : jamais plus d'une minute
+}
+`;
+  // docker : info, pull, build (Docker Hub refusé ou construction impossible selon les drapeaux), run --rm (validation en ligne
+  // de commande du dossier monté sur /fichiers), run -d (faux service sur le port publié, identifiant « conteneur-<pid> »),
+  // logs, rm -f (arrêt du faux service).
+  const FAUX_DOCKER = String.raw`import { spawn } from 'node:child_process';
+import { join } from 'node:path';
+const { ICI, drapeau, noter, validerDossier } = await import('./faux-commun.mjs');
+
+const args = process.argv.slice(2);
+noter('appels-docker', args);
+if (args[0] === 'info') process.exit(drapeau('docker-absent') ? 1 : 0);
+if (args[0] === 'build') process.exit(drapeau('construction-impossible') || (drapeau('hub-refuse') && !args.some((a) => a.startsWith('IMAGE_NODE=mirror.gcr.io/'))) ? 1 : 0);
+if (args[0] === 'run' && args[1] === '-d') {
+  if (drapeau('service-ne-demarre-pas')) process.exit(125);
+  const port = args[args.indexOf('-p') + 1].split(':')[1];
+  const service = spawn(process.execPath, [join(ICI, 'faux-service.mjs'), port], { detached: true, stdio: 'ignore' });
+  service.unref();
+  console.log('conteneur-' + service.pid);
+  process.exit(0);
+}
+if (args[0] === 'run') {
+  const montage = args.find((a) => a.endsWith(':/fichiers:ro'));
+  process.exit(validerDossier(montage.slice(0, -':/fichiers:ro'.length)));
+}
+if (args[0] === 'logs') { console.log('journal du faux service'); process.exit(0); }
+if (args[0] === 'rm') {
+  try { process.kill(Number(args[args.length - 1].replace('conteneur-', '')), 'SIGTERM'); } catch { /* déjà arrêté */ }
+}
+process.exit(0);
+`;
+  const FAUX_SERVICE = String.raw`const { servir } = await import('./faux-commun.mjs');
+servir(process.argv[2]);
+`;
+  // java : --service <port> sert le faux service (au premier plan : l'outil l'arrête par kill) ; sinon, validation du dossier
+  // passé par --fichiers.
+  const FAUX_JAVA = String.raw`const { noter, servir, validerDossier } = await import('./faux-commun.mjs');
+const args = process.argv.slice(2);
+noter('appels-java', args);
+if (args.includes('--service')) servir(args[args.indexOf('--service') + 1]);
+else process.exit(validerDossier(args[args.indexOf('--fichiers') + 1]));
+`;
+  const FAUX_CURL = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'echo "$@" >> "$ici/appels-curl"',
+    'sortie=""; url=""',
+    'while [ $# -gt 0 ]; do case "$1" in -o) sortie="$2"; shift 2;; --retry|--retry-delay) shift 2;; -*) shift;; *) url="$1"; shift;; esac; done',
+    'if [ -e "$ici/altere" ]; then printf "altere" > "$sortie"; else printf "faux:%s" "$url" > "$sortie"; fi',
+    '',
+  ].join('\n');
+  // Préchargé (--import) pour le seul cas du service muet : l'attente de 500 ms entre deux essais sur /sante est ramenée à
+  // 2 ms, pour ne pas attendre les 120 s de l'outil (240 essais) ; le nombre d'essais et le reste de l'outil sont inchangés.
+  const ACCELERER = String.raw`const attendre = globalThis.setTimeout;
+globalThis.setTimeout = (fonction, delai, ...args) => attendre(fonction, delai === 500 ? 2 : delai, ...args);
+`;
+
+  function banc({ xml = {}, drapeaux = [] } = {}) {
+    const racine = mkdtempSync(join(tmpdir(), 'iris-fe3c1-efacture-'));
+    const dossierOutil = join(racine, 'server', 'scripts', 'efacture');
+    mkdirSync(dossierOutil, { recursive: true });
+    for (const nom of ['valider-factures.mjs', 'lire-facturx.mjs', 'temoin-invalide.xml', 'temoin-invalide-xsd.xml', 'Dockerfile.validateur']) copyFileSync(join(OUTIL, nom), join(dossierOutil, nom));
+    writeFileSync(join(dossierOutil, 'referentiels.mjs'), [
+      "import { createHash } from 'node:crypto';",
+      `import * as vrai from ${JSON.stringify(join(OUTIL, 'referentiels.mjs'))};`,
+      'export const { IMAGE, IMAGE_MIROIR, VERAPDF_IMAGE, VERAPDF_IMAGE_MIROIR, CLASSPATH, XSD, BLOQUANTS, AVERTISSEMENTS } = vrai;',
+      "export const FICHIERS = vrai.FICHIERS.map(({ fichier, url }) => ({ fichier, url, sha256: createHash('sha256').update(`faux:${url}`).digest('hex') }));",
+      '',
+    ].join('\n'));
+    const bin = join(racine, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'marques.json'), JSON.stringify({ MARQUE_INVALIDE, MARQUE_BAR }));
+    for (const [nom, contenu] of [['faux-commun.mjs', FAUX_COMMUN], ['faux-docker.mjs', FAUX_DOCKER], ['faux-service.mjs', FAUX_SERVICE], ['faux-java.mjs', FAUX_JAVA]]) writeFileSync(join(bin, nom), contenu);
+    for (const [nom, module] of [['docker', 'faux-docker.mjs'], ['java', 'faux-java.mjs']]) {
+      writeFileSync(join(bin, nom), `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$(dirname "$0")/${module}" "$@"\n`);
+      chmodSync(join(bin, nom), 0o755);
+    }
+    writeFileSync(join(bin, 'curl'), FAUX_CURL);
+    chmodSync(join(bin, 'curl'), 0o755);
+    for (const drapeau of drapeaux) writeFileSync(join(bin, drapeau), '');
+    const fichiers = join(racine, 'fichiers');
+    mkdirSync(fichiers);
+    for (const [nom, contenu] of Object.entries(xml)) writeFileSync(join(fichiers, nom), contenu);
+    writeFileSync(join(racine, 'accelerer.mjs'), ACCELERER);
+    // Dossier temporaire de l'outil (dossier de travail iris-efacture-*) dans le banc, supprimé avec lui.
+    const temporaire = join(racine, 'tmp');
+    mkdirSync(temporaire);
+    const lancer = (options = [], { accelerer = false } = {}) => spawnSync(process.execPath, [
+      ...(accelerer ? ['--import', pathToFileURL(join(racine, 'accelerer.mjs')).href] : []),
+      join(dossierOutil, 'valider-factures.mjs'), '--fichiers', fichiers, ...options,
+    ], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: temporaire }, timeout: 100000 });
+    const json = (nom) => (existsSync(join(bin, nom)) ? readFileSync(join(bin, nom), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+    const brut = (nom) => (existsSync(join(bin, nom)) ? readFileSync(join(bin, nom), 'utf8').split('\n').filter(Boolean) : []);
+    const docker = (sousCommande) => json('appels-docker').filter((a) => a[0] === sousCommande);
+    // Filet : un faux service resté en vie (test interrompu) est arrêté, s'il s'agit bien de lui (Linux : /proc).
+    const nettoyer = () => {
+      for (const pid of json('services')) {
+        try {
+          if (readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(bin)) process.kill(pid, 'SIGKILL');
+        } catch { /* arrêté, ou /proc absent */ }
+      }
+      rmSync(racine, { recursive: true, force: true });
+    };
+    return { racine, outil: dossierOutil, bin, fichiers, cache: join(racine, 'server', '.cache-efacture'), lancer, json, brut, docker, nettoyer };
+  }
+
+  // Port du faux service fermé après l'outil (un processus zombie ne garde aucune socket : la fermeture du port prouve l'arrêt).
+  const portFerme = (port) => new Promise((resolve) => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    socket.on('connect', () => { socket.destroy(); resolve(false); });
+    socket.on('error', () => resolve(true));
+  });
+  async function attendrePortFerme(port) {
+    for (let essai = 0; essai < 60; essai += 1) {
+      if (await portFerme(port)) return true;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return false;
+  }
+
+  // --- docker-compose.yml, lu en texte (sans analyseur YAML), et Dockerfile.validateur ---
+  // Clés d'un bloc YAML à `retrait` espaces : nom → { valeur, lignes du bloc } ; commentaires et lignes vides ignorés.
+  function blocs(lignes, retrait) {
+    const resultat = new Map();
+    let courant = null;
+    for (const ligne of lignes) {
+      if (/^\s*(#|$)/.test(ligne)) continue;
+      const cle = new RegExp(`^ {${retrait}}([A-Za-z0-9_.-]+):\\s*(.*)$`).exec(ligne);
+      if (cle) {
+        courant = cle[1];
+        resultat.set(courant, { valeur: cle[2].trim(), lignes: [] });
+      } else if (courant && new RegExp(`^ {${retrait + 1},}\\S`).test(ligne)) {
+        resultat.get(courant).lignes.push(ligne);
+      } else {
+        courant = null;
+      }
+    }
+    return resultat;
+  }
+  const elements = (bloc) => (bloc ? bloc.lignes.map((l) => /^\s*- (.*)$/.exec(l)?.[1].trim()).filter((v) => v !== undefined) : []);
+  function compose() {
+    const racine = blocs(readFileSync(join(RACINE_DEPOT, 'docker-compose.yml'), 'utf8').split('\n'), 0);
+    const services = new Map([...blocs(racine.get('services').lignes, 2)].map(([nom, b]) => [nom, blocs(b.lignes, 4)]));
+    const reseaux = new Map([...blocs(racine.get('networks').lignes, 2)].map(([nom, b]) => [nom, blocs(b.lignes, 4)]));
+    return { services, reseaux };
+  }
+  function dockerfile() {
+    const texte = readFileSync(join(OUTIL, 'Dockerfile.validateur'), 'utf8');
+    const lignes = texte.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    assert.ok(!lignes.some((l) => l.endsWith('\\')), 'Dockerfile sans ligne continuée (lecture ligne à ligne)');
+    const instructions = lignes.map((l) => {
+      const m = /^(\S+)\s+(.*)$/.exec(l);
+      return [m[1].toUpperCase(), m[2].trim()];
+    });
+    const premierFrom = instructions.findIndex(([mot]) => mot === 'FROM');
+    const etapes = [];
+    for (const instruction of instructions.slice(premierFrom)) {
+      if (instruction[0] === 'FROM') etapes.push([]);
+      etapes[etapes.length - 1].push(instruction);
+    }
+    return { arguments: instructions.slice(0, premierFrom), etapes };
+  }
+
+  test('options du validateur : chaque témoin passé par son --temoin-invalide, dans l’ordre (un seul témoin reste admis)', () => {
+    const deux = outil.optionsValidateur('/r', '/f', ['/t/temoin-invalide.xml', '/t/temoin-invalide-xsd.xml']);
+    assert.deepEqual(deux.slice(-6), ['--fichiers', '/f', '--temoin-invalide', '/t/temoin-invalide.xml', '--temoin-invalide', '/t/temoin-invalide-xsd.xml']);
+    const un = outil.optionsValidateur('/r', '/f', '/t/temoin-invalide.xml');
+    assert.deepEqual(un.slice(-4), ['--fichiers', '/f', '--temoin-invalide', '/t/temoin-invalide.xml']);
+    assert.deepEqual(deux.slice(0, -6), un.slice(0, -4), 'mêmes règles avec un ou deux témoins');
+  });
+
+  // #1148, T2 : les deux témoins sont joués, dans l'image comme avec le Java local ; sans --service, la comparaison est dite non
+  // faite, sans effet sur le code de sortie. Lecture écartée : le second témoin oublié par l'un des deux chemins.
+  test('validation en ligne de commande : les deux témoins de l’outil passés au validateur, dans le conteneur comme avec --java-local ; sans --service, comparaison dite non faite', () => {
+    const b = banc({ xml: VALIDES });
+    try {
+      const r = b.lancer();
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const [run] = b.docker('run');
+      assert.deepEqual(run.slice(-6), ['--fichiers', '/fichiers', '--temoin-invalide', '/outil/temoin-invalide.xml', '--temoin-invalide', '/outil/temoin-invalide-xsd.xml']);
+      assert.ok(run.includes(`${b.outil}:/outil:ro`), 'les témoins de l’outil montés sur /outil');
+      assert.ok(existsSync(join(OUTIL, 'temoin-invalide-xsd.xml')), 'second témoin livré avec l’outil');
+      assert.match(r.stdout, /Service de validation : non comparé \(option --service absente ; le travail de CI le compare\)\./);
+      assert.deepEqual(b.docker('build'), []);
+      assert.ok(!b.docker('run').some((a) => a[1] === '-d'), 'aucun service démarré');
+    } finally { b.nettoyer(); }
+    const local = banc({ xml: VALIDES, drapeaux: ['docker-absent'] });
+    try {
+      const r = local.lancer(['--java-local']);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const appels = local.json('appels-java');
+      assert.equal(appels.length, 1, 'une seule validation, aucun service');
+      assert.deepEqual(appels[0].slice(-4), ['--temoin-invalide', join(local.outil, 'temoin-invalide.xml'), '--temoin-invalide', join(local.outil, 'temoin-invalide-xsd.xml')]);
+    } finally { local.nettoyer(); }
+  });
+
+  // Arguments du service : mêmes règles que la ligne de commande, port et référentiels annoncés. Écrits en dur.
+  test('argumentsService : classpath, source, schéma, quatre schematrons bloquants, avertissements BR-FR, --service et --referentiels sans espace', () => {
+    assert.equal(outil.REFERENTIELS_SERVICE, REFERENTIELS_ATTENDUS);
+    assert.equal(outil.REFERENTIELS_SERVICE, Object.keys(ref.BLOQUANTS).join(','));
+    assert.equal(outil.PORT_SERVICE, 8080);
+    assert.equal(outil.RACINE_IMAGE, '/referentiels');
+    assert.deepEqual(outil.argumentsService('/referentiels', 8080, '/service/ValiderFactures.java'), [
+      '-Dstdout.encoding=UTF-8',
+      '-cp', '/referentiels/outils/Saxon-HE-13.1.jar:/referentiels/outils/xmlresolver-6.1.0.jar',
+      '/service/ValiderFactures.java',
+      '--xsd', '/referentiels/facturx-1.09.2-xsd/Factur-X_EN16931.xsd',
+      '--bloquant', 'EN16931-1.3.17=/referentiels/en16931-1.3.17/EN16931-CII-validation.xslt',
+      '--bloquant', 'EN16931-1.3.16=/referentiels/en16931-1.3.16/EN16931-CII-validation.xslt',
+      '--bloquant', 'Factur-X-1.09.2=/referentiels/facturx-1.09.2-xslt/FACTUR-X_EN16931.xslt',
+      '--bloquant', 'BR-FR-1.4.0.04=/referentiels/br-fr-1.4.0.04/BR-FR-Flux2-Schematron-CII.xslt',
+      '--avertissement', 'BR-FR-1.4.0.04-avertissements=/referentiels/br-fr-1.4.0.04/BR-FR-Flux2-Schematron-CII_WARNING.xslt',
+      '--service', '8080',
+      '--referentiels', REFERENTIELS_ATTENDUS,
+    ]);
+    // Par défaut : port 8080 et la source de l'outil.
+    const defaut = outil.argumentsService('/r');
+    assert.equal(defaut[3], join(OUTIL, 'ValiderFactures.java'));
+    assert.deepEqual(defaut.slice(-4, -2), ['--service', '8080']);
+  });
+
+  // Étape de construction de l'image : référentiels vérifiés, puis service.args, un argument par ligne. Un fichier d'arguments
+  // Java (@fichier) coupe aux espaces : une ligne qui en porterait une deviendrait deux arguments. Lectures écartées : chemins
+  // de la machine de construction au lieu de /referentiels, source ailleurs que /service, fichier écrit malgré un référentiel
+  // altéré (l'image se construirait sans ses règles vérifiées).
+  test('--referentiels-seulement : référentiels vérifiés, service.args écrit un argument par ligne, chemins absolus sous /referentiels/, aucune espace ; arrêt sans fichier si un référentiel est altéré', () => {
+    const b = banc();
+    try {
+      const r = b.lancer(['--referentiels-seulement']);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const texte = readFileSync(join(b.cache, 'service.args'), 'utf8');
+      assert.ok(texte.endsWith('\n') && !texte.endsWith('\n\n'), 'fichier terminé par une seule fin de ligne');
+      const lignes = texte.slice(0, -1).split('\n');
+      assert.deepEqual(lignes, outil.argumentsService('/referentiels', 8080, '/service/ValiderFactures.java'));
+      for (const ligne of lignes) assert.match(ligne, /^\S+$/, `ligne sans espace ni vide : ${JSON.stringify(ligne)}`);
+      assert.equal(lignes[3], '/service/ValiderFactures.java');
+      assert.deepEqual(lignes.slice(-4), ['--service', '8080', '--referentiels', REFERENTIELS_ATTENDUS]);
+      // Chaque fichier nommé (classpath, schéma, schematrons) est un référentiel figé, sous /referentiels/ dans l'image.
+      const figes = new Set(ref.FICHIERS.map((f) => posix.join('/referentiels', f.fichier)));
+      const nommes = [...lignes[2].split(':'), ...lignes.filter((l, i) => ['--xsd', '--bloquant', '--avertissement'].includes(lignes[i - 1])).map((l) => l.slice(l.indexOf('=') + 1))];
+      assert.equal(nommes.length, 2 + 1 + 4 + 1);
+      for (const chemin of nommes) assert.ok(figes.has(chemin), `${chemin} : référentiel figé sous /referentiels/`);
+      assert.equal(b.brut('appels-curl').length, ref.FICHIERS.length, 'chaque référentiel téléchargé');
+      for (const { fichier, url } of ref.FICHIERS) assert.equal(readFileSync(join(b.cache, fichier), 'utf8'), `faux:${url}`, `${fichier} vérifié`);
+      assert.deepEqual(b.json('appels-docker'), [], 'ni Docker');
+      assert.deepEqual(b.json('appels-java'), [], 'ni Java');
+    } finally { b.nettoyer(); }
+    const altere = banc({ drapeaux: ['altere'] });
+    try {
+      const r = altere.lancer(['--referentiels-seulement']);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /Empreinte inattendue/);
+      assert.equal(existsSync(join(altere.cache, 'service.args')), false, 'aucun service.args');
+    } finally { altere.nettoyer(); }
+  });
+
+  // Le Dockerfile copie la source et les référentiels là où service.args les nomme, et l'ENTRYPOINT lit ce fichier. Image Java
+  // de la validation en ligne de commande (IMAGE de referentiels.mjs), utilisateur non root, aucun outil ajouté à l'image finale.
+  test('Dockerfile.validateur : image Java de referentiels.mjs, référentiels et source copiés là où service.args les nomme, utilisateur non root, ENTRYPOINT java @/referentiels/service.args', () => {
+    const { arguments: args, etapes } = dockerfile();
+    const valeurs = new Map(args.filter(([mot]) => mot === 'ARG').map(([, v]) => [v.slice(0, v.indexOf('=')), v.slice(v.indexOf('=') + 1)]));
+    assert.equal(valeurs.get('IMAGE_JAVA'), ref.IMAGE, 'IMAGE_JAVA par défaut : l’image figée de la ligne de commande');
+    assert.equal(outil.IMAGE_NODE_MIROIR, `mirror.gcr.io/library/${valeurs.get('IMAGE_NODE')}`, 'miroir de l’image Node par défaut');
+    assert.equal(etapes.length, 2, 'deux étapes : référentiels, puis service');
+    const [construction, service] = etapes;
+    const nomEtape = /^\$\{IMAGE_NODE\} AS (\S+)$/i.exec(construction[0][1]);
+    assert.ok(nomEtape, `première étape depuis IMAGE_NODE : ${construction[0][1]}`);
+    const dossier = construction.find(([mot]) => mot === 'WORKDIR')?.[1];
+    assert.ok(dossier?.startsWith('/'), 'dossier de construction absolu');
+    assert.ok(construction.some(([mot, v]) => mot === 'COPY' && v === 'scripts/efacture/ ./scripts/efacture/'), 'outil copié sous <dossier>/scripts/efacture (son cache est alors <dossier>/.cache-efacture)');
+    assert.ok(construction.some(([mot, v]) => mot === 'RUN' && v === 'node scripts/efacture/valider-factures.mjs --referentiels-seulement'), 'référentiels vérifiés et service.args écrit à la construction');
+    assert.deepEqual(service[0], ['FROM', '${IMAGE_JAVA}']);
+    assert.deepEqual(service.filter(([mot]) => mot === 'RUN'), [], 'image finale : aucune commande, aucun outil de téléchargement ajouté');
+    const copies = service.filter(([mot]) => mot === 'COPY').map(([, v]) => v.split(/\s+/));
+    assert.deepEqual(copies, [
+      [`--from=${nomEtape[1]}`, `${posix.join(dossier, '.cache-efacture')}/`, `${outil.RACINE_IMAGE}/`],
+      ['scripts/efacture/ValiderFactures.java', outil.argumentsService(outil.RACINE_IMAGE, outil.PORT_SERVICE, '/service/ValiderFactures.java')[3]],
+    ]);
+    const utilisateurs = service.filter(([mot]) => mot === 'USER').map(([, v]) => v);
+    assert.equal(utilisateurs.length, 1, 'un utilisateur pour l’image finale');
+    for (const partie of utilisateurs[0].split(':')) assert.ok(!['0', 'root'].includes(partie), `utilisateur non root : ${utilisateurs[0]}`);
+    assert.deepEqual(service.filter(([mot]) => mot === 'EXPOSE').map(([, v]) => v), [String(outil.PORT_SERVICE)]);
+    const entree = service.filter(([mot]) => mot === 'ENTRYPOINT');
+    assert.equal(entree.length, 1);
+    assert.deepEqual(JSON.parse(entree[0][1]), ['java', `@${outil.RACINE_IMAGE}/service.args`], 'forme exec, arguments lus du fichier écrit à la construction');
+    assert.equal(service[service.length - 1][0], 'ENTRYPOINT');
+  });
+
+  // Précisions, version 1, point 4, et version 2, N5 : service sans port publié, système de fichiers en lecture seule, seul sur
+  // le réseau interne `efacture-net`. Le backend n'y est pas raccordé dans FE-3c-1 (il le sera par FE-3c-2, qui changera ce
+  // test). Lectures écartées : port publié, réseau avec passerelle (iris-network, nginx-proxy), secrets de server/.env reçus,
+  // capacité ajoutée, mode privilégié, volume monté.
+  test('docker-compose.yml : efacture-validateur construit depuis server/ et Dockerfile.validateur, lecture seule, /tmp en mémoire, sans capacité ni privilège, sans port, seul sur le réseau interne efacture-net', () => {
+    const { services, reseaux } = compose();
+    const service = services.get('efacture-validateur');
+    assert.ok(service, 'service efacture-validateur');
+    const build = blocs(service.get('build').lignes, 6);
+    assert.equal(build.get('context').valeur, './server');
+    assert.equal(build.get('dockerfile').valeur, 'scripts/efacture/Dockerfile.validateur');
+    assert.ok(existsSync(join(RACINE_DEPOT, 'server', build.get('dockerfile').valeur)), 'Dockerfile présent dans le contexte');
+    assert.equal(service.get('read_only')?.valeur, 'true');
+    assert.deepEqual(elements(service.get('tmpfs')), ['/tmp']);
+    assert.deepEqual(elements(service.get('cap_drop')), ['ALL']);
+    assert.deepEqual(elements(service.get('security_opt')), ['no-new-privileges:true']);
+    assert.deepEqual(elements(service.get('networks')), ['efacture-net']);
+    for (const interdit of ['ports', 'volumes', 'env_file', 'privileged', 'cap_add', 'network_mode', 'devices', 'user']) assert.equal(service.has(interdit), false, `efacture-validateur sans ${interdit}`);
+    assert.equal(reseaux.get('efacture-net')?.get('internal')?.valeur, 'true', 'efacture-net interne, sans passerelle');
+    for (const [nom, autre] of services) {
+      if (nom !== 'efacture-validateur') assert.ok(!elements(autre.get('networks')).includes('efacture-net'), `${nom} hors de efacture-net`);
+    }
+    assert.ok(services.has('backend') && !elements(services.get('backend').get('networks')).includes('efacture-net'), 'backend non raccordé (FE-3c-2)');
+  });
+
+  test('--construire-service : image construite depuis server/ avec Dockerfile.validateur, sans téléchargement ni validation ; étiquette par défaut', () => {
+    const b = banc();
+    try {
+      const r = b.lancer(['--construire-service', 'iris-efacture-validateur:ci']);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.deepEqual(b.json('appels-docker'), [['build', '-f', join(b.outil, 'Dockerfile.validateur'), '-t', 'iris-efacture-validateur:ci', join(b.racine, 'server')]]);
+      assert.deepEqual(b.brut('appels-curl'), [], 'les référentiels sont téléchargés dans l’image, pas ici');
+      assert.equal(b.lancer(['--construire-service']).status, 0);
+      assert.deepEqual(b.docker('build')[1].slice(-3), ['-t', 'iris-efacture-validateur:local', join(b.racine, 'server')]);
+    } finally { b.nettoyer(); }
+  });
+
+  // Comme le tirage des images de la ligne de commande : Docker Hub deux fois, puis le miroir (Node et Java), Java à la même
+  // empreinte. Lectures écartées : pas de repli ; repli sur une image Java d'une autre empreinte ; succès annoncé après trois
+  // échecs.
+  test('--construire-service : Docker Hub refusé, troisième essai avec les miroirs (Java à la même empreinte) ; trois échecs, code 1', () => {
+    const attendus = (options) => ['build', ...options, '-f', join('<outil>', 'Dockerfile.validateur'), '-t', 'iris-efacture-validateur:ci', '<serveur>'];
+    const miroirs = ['--build-arg', 'IMAGE_NODE=mirror.gcr.io/library/node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0', '--build-arg', `IMAGE_JAVA=${ref.IMAGE_MIROIR}`];
+    for (const [drapeau, code] of [['hub-refuse', 0], ['construction-impossible', 1]]) {
+      const b = banc({ drapeaux: [drapeau] });
+      try {
+        const r = b.lancer(['--construire-service', 'iris-efacture-validateur:ci']);
+        assert.equal(r.status, code, `${drapeau} : ${r.stdout}${r.stderr}`);
+        const builds = b.docker('build').map((a) => a.map((x) => x.replace(b.outil, '<outil>').replace(join(b.racine, 'server'), '<serveur>')));
+        assert.deepEqual(builds, [attendus([]), attendus([]), attendus(miroirs)], drapeau);
+        if (code) assert.ok(r.stdout.includes('ÉCHEC : l\'image du service de validation (iris-efacture-validateur:ci) ne se construit pas, miroir compris.'), r.stdout);
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  // Point 5 et C4 : le service, démarré de l'image avec les restrictions du service de docker-compose.yml et publié sur la seule
+  // boucle locale, reçoit chaque fichier original (octets identiques, la variante étant faite par le service) puis les deux
+  // témoins ; d'accord avec la ligne de commande et témoins refusés : code 0 ; conteneur arrêté.
+  test('--service <image> d’accord avec la ligne de commande : code 0 ; restrictions de compose, boucle locale, fichiers originaux puis les deux témoins soumis, conteneur arrêté', async () => {
+    const b = banc({ xml: VALIDES });
+    try {
+      const r = b.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes('Service de validation : 2 fichier(s) jugés comme la ligne de commande, deux témoins refusés.'), r.stdout);
+      const demarrages = b.docker('run').filter((a) => a[1] === '-d');
+      assert.equal(demarrages.length, 1);
+      const publie = demarrages[0][demarrages[0].indexOf('-p') + 1];
+      const port = Number(/^127\.0\.0\.1:(\d+):8080$/.exec(publie)?.[1]);
+      assert.ok(port > 0, `port publié sur la seule boucle locale : ${publie}`);
+      // Restrictions reprises de docker-compose.yml (même jeu, et rien d'autre : ni réseau de l'hôte, ni montage, ni variable).
+      const service = compose().services.get('efacture-validateur');
+      const restrictions = [
+        ...(service.get('read_only')?.valeur === 'true' ? ['--read-only'] : []),
+        ...elements(service.get('tmpfs')).flatMap((v) => ['--tmpfs', v]),
+        ...elements(service.get('cap_drop')).flatMap((v) => ['--cap-drop', v]),
+        ...elements(service.get('security_opt')).flatMap((v) => ['--security-opt', v]),
+      ];
+      assert.deepEqual(demarrages[0], ['run', '-d', ...restrictions, '-p', publie, IMAGE_SERVICE]);
+      const lire = (chemin) => readFileSync(chemin);
+      assert.deepEqual(b.json('requetes'), [
+        lire(join(b.fichiers, 'A2026-0001.xml')), lire(join(b.fichiers, 'F2026-0001.xml')),
+        lire(join(b.outil, 'temoin-invalide.xml')), lire(join(b.outil, 'temoin-invalide-xsd.xml')),
+      ].map((octets) => ({ sha256: sha(octets), type: 'application/xml' })), 'originaux (et non leurs variantes), puis le témoin et le témoin XSD');
+      const [pid] = b.json('services');
+      assert.deepEqual(b.docker('rm'), [['rm', '-f', `conteneur-${pid}`]], 'conteneur arrêté');
+      assert.deepEqual(b.docker('logs'), [], 'journal du conteneur montré seulement en cas d’échec');
+      assert.equal(await attendrePortFerme(port), true, 'faux service arrêté');
+      // La ligne de commande a bien été jouée dans le conteneur Java, avec les deux témoins.
+      assert.equal(b.docker('run').filter((a) => a[1] === '--rm').length, 1);
+    } finally { b.nettoyer(); }
+  });
+
+  // Le service doit rendre le verdict de la ligne de commande sur le fichier ET sa variante : un fichier dont seule la variante
+  // à note BAR est refusée, et un fichier refusé, sont jugés de même (aucun écart ; le code 1 vient alors de la ligne de
+  // commande) ; un service qui ne juge pas la variante est en écart sur le premier.
+  test('--service <image> : variante à note BAR refusée et fichier refusé jugés de même, aucun écart ; service qui ignore la variante : écart sur ce fichier, code 1', () => {
+    const xml = { ...VALIDES, 'F2026-0002.xml': cii('F2026-0002', MARQUE_BAR), 'F2026-0003.xml': cii('F2026-0003', MARQUE_INVALIDE) };
+    const identique = banc({ xml });
+    try {
+      const r = identique.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 1, 'fichier et variante refusés par la ligne de commande');
+      assert.match(r.stdout, /^INVALIDE F2026-0002\.note-bar-b2b\.xml$/m);
+      assert.match(r.stdout, /^VALIDE {3}F2026-0002\.xml$/m);
+      assert.ok(r.stdout.includes('Service de validation : 4 fichier(s) jugés comme la ligne de commande, deux témoins refusés.'), r.stdout);
+      assert.doesNotMatch(r.stdout, /écart/);
+    } finally { identique.nettoyer(); }
+    const sansVariante = banc({ xml, drapeaux: ['service-sans-variante'] });
+    try {
+      const r = sansVariante.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 1);
+      const ecarts = r.stdout.split('\n').filter((l) => l.startsWith('  erreur : '));
+      assert.deepEqual(ecarts, ['  erreur : F2026-0002.xml : service valide, ligne de commande invalide']);
+      assert.ok(r.stdout.includes('Service de validation : 1 écart(s) avec la ligne de commande.'), r.stdout);
+    } finally { sansVariante.nettoyer(); }
+  });
+
+  // Fichiers tous valides en ligne de commande : le code 1 ne peut venir que du service. Chaque déviation est dite.
+  test('--service <image> en désaccord, fichiers tous valides en ligne de commande : service qui accepte tout, qui contredit, qui refuse le témoin XSD par une autre règle, qui rend 500 : code 1, chaque écart dit', () => {
+    for (const [drapeau, ecartsAttendus] of [
+      ['service-accepte-tout', ['témoin invalide : le service ne le refuse pas', 'témoin invalide au schéma : le service ne le refuse pas par une erreur XSD']],
+      ['service-contredit', ['A2026-0001.xml : service invalide, ligne de commande valide', 'F2026-0001.xml : service invalide, ligne de commande valide']],
+      ['service-xsd-par-schematron', ['témoin invalide au schéma : le service ne le refuse pas par une erreur XSD']],
+      ['service-en-erreur', ['A2026-0001.xml : service sans réponse, ligne de commande valide', 'F2026-0001.xml : service sans réponse, ligne de commande valide',
+        'témoin invalide : le service ne le refuse pas', 'témoin invalide au schéma : le service ne le refuse pas par une erreur XSD']],
+    ]) {
+      const b = banc({ xml: VALIDES, drapeaux: [drapeau] });
+      try {
+        const r = b.lancer(['--service', IMAGE_SERVICE]);
+        assert.equal(r.status, 1, `${drapeau} : ${r.stdout}${r.stderr}`);
+        assert.match(r.stdout, /^VALIDE {3}A2026-0001\.xml$/m, drapeau);
+        assert.match(r.stdout, /^VALIDE {3}F2026-0001\.xml$/m, drapeau);
+        assert.doesNotMatch(r.stdout, /^INVALIDE /m, `${drapeau} : ligne de commande d'accord sur tout`);
+        const ecarts = r.stdout.split('\n').filter((l) => l.startsWith('  erreur : ')).map((l) => l.slice('  erreur : '.length));
+        assert.deepEqual(ecarts, ecartsAttendus, drapeau);
+        assert.ok(r.stdout.includes(`Service de validation : ${ecartsAttendus.length} écart(s) avec la ligne de commande.`), `${drapeau} : ${r.stdout}`);
+        assert.equal(b.docker('rm').length, 1, `${drapeau} : conteneur arrêté`);
+      } finally { b.nettoyer(); }
+    }
+  });
+
+  // Service qui reste en démarrage (/sante en 503) : échec, journal du conteneur montré, conteneur arrêté, aucun fichier soumis.
+  // L'attente de l'outil (240 essais espacés de 500 ms, soit 120 s) est ramenée à 240 essais espacés de 2 ms par un module
+  // préchargé, sans toucher à l'outil ; le délai de 120 s lui-même n'est donc pas éprouvé ici.
+  test('--service <image> sans réponse sur /sante : échec (code 1), journal du conteneur montré, conteneur arrêté, aucun fichier soumis', async () => {
+    const b = banc({ xml: VALIDES, drapeaux: ['service-muet'] });
+    try {
+      const debut = Date.now();
+      const r = b.lancer(['--service', IMAGE_SERVICE], { accelerer: true });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(Date.now() - debut < 60000, 'attente accélérée');
+      assert.ok(r.stdout.includes('ÉCHEC : le service de validation ne répond pas sur /sante.'), r.stdout);
+      const [pid] = b.json('services');
+      assert.deepEqual(b.docker('logs'), [['logs', '--tail', '50', `conteneur-${pid}`]]);
+      assert.ok(r.stdout.includes('journal du faux service'), 'journal du conteneur recopié');
+      assert.deepEqual(b.docker('rm'), [['rm', '-f', `conteneur-${pid}`]]);
+      assert.deepEqual(b.json('requetes'), [], 'aucun fichier soumis');
+      const essais = b.json('sante').length;
+      assert.ok(essais > 1 && essais <= 240, `/sante interrogé plusieurs fois, 240 au plus : ${essais}`);
+      const publie = b.docker('run').find((a) => a[1] === '-d');
+      assert.equal(await attendrePortFerme(Number(publie[publie.indexOf('-p') + 1].split(':')[1])), true, 'faux service arrêté');
+    } finally { b.nettoyer(); }
+  });
+
+  test('--service <image> qui ne démarre pas : échec (code 1), dit, sans conteneur à arrêter', () => {
+    const b = banc({ xml: VALIDES, drapeaux: ['service-ne-demarre-pas'] });
+    try {
+      const r = b.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes(`ÉCHEC : le service de validation (${IMAGE_SERVICE}) ne démarre pas.`), r.stdout);
+      assert.deepEqual(b.docker('rm'), []);
+      assert.deepEqual(b.json('requetes'), []);
+    } finally { b.nettoyer(); }
+  });
+
+  // Audit droits et sécurité de #1152, T3 : une ligne de commande qui réussit sans aucun verdict lisible (« VALIDE nom ») ne
+  // laisse rien à comparer : échec, et non une comparaison vide réussie. Lecture écartée : garde « aucun fichier comparé »
+  // retirée (code 0).
+  test('--service <image> : ligne de commande sans verdict lisible (code 0, aucune ligne VALIDE) : rien de comparé, échec (code 1), conteneur arrêté', () => {
+    const b = banc({ xml: VALIDES });
+    try {
+      // docker run --rm (la ligne de commande) réussit sans rien écrire ; les autres appels restent ceux du faux docker.
+      writeFileSync(join(b.bin, 'docker'), `#!/bin/sh\nif [ "$1" = run ] && [ "$2" = --rm ]; then exit 0; fi\nexec ${JSON.stringify(process.execPath)} "$(dirname "$0")/faux-docker.mjs" "$@"\n`);
+      const r = b.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes('Service de validation : 0 fichier(s) jugés comme la ligne de commande'), r.stdout);
+      assert.equal(b.docker('rm').length, 1, 'conteneur arrêté');
+    } finally { b.nettoyer(); }
+  });
+
+  // Validation XML non jouée (ni Docker ni --java-local) : la comparaison n'est pas faite et l'outil rend 2, jamais 0 ; aucun
+  // service démarré. `--service` sans valeur est refusé avant toute action.
+  test('--service sans Docker ni --java-local : comparaison non faite (code 2), aucun service ; --service sans valeur : refus (code 1) avant toute action', () => {
+    const b = banc({ xml: VALIDES, drapeaux: ['docker-absent'] });
+    try {
+      const r = b.lancer(['--service', IMAGE_SERVICE]);
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.match(r.stdout, /Validation NON JOUÉE/);
+      assert.ok(r.stdout.includes('Service de validation NON COMPARÉ : la validation XML n\'a pas été jouée.'), r.stdout);
+      assert.deepEqual(b.json('appels-docker').map((a) => a[0]), ['info'], 'aucun conteneur');
+      assert.deepEqual(b.json('appels-java'), []);
+    } finally { b.nettoyer(); }
+    const vide = banc({ xml: VALIDES });
+    try {
+      const r = vide.lancer(['--service']);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.ok(r.stderr.includes('--service attend une image ou « local ».'), r.stderr);
+      assert.deepEqual(vide.json('appels-docker'), []);
+      assert.deepEqual(vide.brut('appels-curl'), []);
+    } finally { vide.nettoyer(); }
+  });
+
+  // En local (précisions, version 1, point 5) : `--java-local --service local` démarre le service avec le Java de la machine,
+  // mêmes arguments que dans l'image (référentiels du cache local), puis l'arrête. Aucun conteneur.
+  test('--java-local --service local : service lancé par le Java local avec argumentsService (cache local, source de l’outil), d’accord avec la ligne de commande (code 0), puis arrêté', async () => {
+    const b = banc({ xml: VALIDES, drapeaux: ['docker-absent'] });
+    try {
+      const r = b.lancer(['--java-local', '--service', 'local']);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.ok(r.stdout.includes('Service de validation joué avec le Java local, hors de son image.'), r.stdout);
+      assert.ok(r.stdout.includes('Service de validation : 2 fichier(s) jugés comme la ligne de commande, deux témoins refusés.'), r.stdout);
+      const services = b.json('appels-java').filter((a) => a.includes('--service'));
+      assert.equal(services.length, 1);
+      const port = Number(services[0][services[0].indexOf('--service') + 1]);
+      assert.deepEqual(services[0], outil.argumentsService(b.cache, port, join(b.outil, 'ValiderFactures.java')));
+      assert.equal(b.json('requetes').length, 4, 'deux fichiers et deux témoins');
+      assert.deepEqual(b.json('appels-docker'), [], 'aucun conteneur');
+      assert.equal(await attendrePortFerme(port), true, 'service local arrêté');
+    } finally { b.nettoyer(); }
   });
 });

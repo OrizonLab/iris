@@ -1,0 +1,28 @@
+# Service de validation de la facture électronique `efacture-validateur` (lot FE-3c-1 ; précisions du cadrage sur #1146).
+# Il juge un fichier CII (ou le XML d'un Factur-X) avec les référentiels officiels figés par leur empreinte (XSD Factur-X,
+# schematrons EN 16931, Factur-X et BR-FR : ./referentiels.mjs) : POST /valider, GET /sante, port 8080, sans accès
+# extérieur à l'exécution (réseau interne de docker-compose.yml). Contexte de construction : ./server.
+#
+# Images de base figées par leur empreinte : celles de Docker Hub par défaut ; la CI passe leur miroir (mirror.gcr.io, même
+# empreinte) si Docker Hub refuse le tirage (`valider-factures.mjs --construire-service`). L'image Node ne sert qu'à
+# télécharger et vérifier les référentiels ; elle est figée aussi, puisque ce qu'elle produit entre dans l'image finale.
+ARG IMAGE_NODE=node:20-slim@sha256:2cf067cfed83d5ea958367df9f966191a942351a2df77d6f0193e162b5febfc0
+ARG IMAGE_JAVA=eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630
+
+# Étape 1 : télécharger les référentiels et vérifier leur empreinte (un référentiel altéré arrête la construction), puis
+# écrire les arguments du service (service.args).
+FROM ${IMAGE_NODE} AS referentiels
+RUN apt-get update -y && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY scripts/efacture/ ./scripts/efacture/
+RUN node scripts/efacture/valider-factures.mjs --referentiels-seulement
+
+# Étape 2 : l'image Java figée par son empreinte, la même que celle de la validation en ligne de commande (IMAGE de
+# ./referentiels.mjs ; un test vérifie l'égalité). Aucun outil de téléchargement n'y est ajouté ; le service tourne
+# sans droits.
+FROM ${IMAGE_JAVA}
+COPY --from=referentiels /app/.cache-efacture/ /referentiels/
+COPY scripts/efacture/ValiderFactures.java /service/ValiderFactures.java
+USER 65534:65534
+EXPOSE 8080
+ENTRYPOINT ["java", "@/referentiels/service.args"]

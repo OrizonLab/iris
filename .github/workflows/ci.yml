@@ -311,13 +311,15 @@ jobs:
   # Validation officielle des fichiers de facture électronique (FE-3a ; cadrage v2 de #1146, § 3) : référentiels figés
   # par leur empreinte (server/scripts/efacture/referentiels.mjs), validateur Java (Saxon-HE) dans une image figée par la
   # sienne, sans réseau. Lancé seulement si le périmètre le demande (« true » explicite) ; la synthèse exige alors sa
-  # réussite, et son saut sinon. Le témoin invalide doit être refusé et zéro fichier vaut échec.
+  # réussite, et son saut sinon. Le témoin invalide doit être refusé et zéro fichier vaut échec. Depuis FE-3c-1, l'image
+  # du service de validation (server/scripts/efacture/Dockerfile.validateur) y est construite, et le service doit juger
+  # chaque fichier comme la ligne de commande et refuser les deux témoins.
   efacture:
     name: Facturation électronique — validation
     needs: [perimetre, tests]
     if: needs.perimetre.outputs.facturation == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: server
@@ -332,8 +334,20 @@ jobs:
         with:
           path: server/.cache-efacture
           key: efacture-${{ hashFiles('server/scripts/efacture/referentiels.mjs') }}
-      - name: Validation officielle (XSD, EN 16931, Factur-X, BR-FR)
-        run: node scripts/efacture/valider-factures.mjs
+      - name: Image du service de validation
+        run: node scripts/efacture/valider-factures.mjs --construire-service iris-efacture-validateur:ci
+      - name: Validation officielle (XSD, EN 16931, Factur-X, BR-FR) et service de validation
+        run: node scripts/efacture/valider-factures.mjs --service iris-efacture-validateur:ci
+      # Comportement du service (DOCTYPE, 10 Mo, méthodes, journal, classement des règles), joué avec le Java du runner
+      # et les référentiels que l'étape précédente a vérifiés. Un fichier ignoré faute de Java ou de référentiels échoue :
+      # un describe ignoré n'est pas compté dans « # skipped » (Node le compte en « # suites », avec « # tests 0 ») ; la
+      # garde exige donc au moins un test joué, aucun « # SKIP » et « # skipped 0 ».
+      - name: Tests du service de validation
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/fichier-cii-service-validation.test.mjs | tee "$RUNNER_TEMP/service-validation.tap"
+          tap="$RUNNER_TEMP/service-validation.tap"
+          if grep -q '# SKIP' "$tap" || ! grep -qE '^# tests [1-9][0-9]*$' "$tap" || ! grep -qx '# skipped 0' "$tap"; then echo '::error::Tests du service de validation ignorés (Java ou référentiels absents).'; exit 1; fi
 
   frontend:
     name: Frontend — build et lint
