@@ -42,6 +42,28 @@ export function documentationSeule(fichiers) {
 
 export const toucheLeWorkflow = (fichiers) => fichiers.some((chemin) => chemin.startsWith('.github/'));
 
+// Chemins de la facturation (lot FE-3a ; cadrage de Nelson du 19-11-2026 : « Job CI dédié, lancé seulement quand la
+// facturation change ») : le générateur du fichier structuré (server/src/domaines/factures/fichierCii.ts) et tout ce qu'il
+// importe, ce qui produit les copies figées d'une pièce (factures, échéances des contrats récurrents), le schéma et les
+// migrations, l'outil de validation, les tests qui écrivent les fichiers et leurs aides, les dépendances et la compilation du
+// serveur, et la CI elle-même. perimetre-ci.test.mjs vérifie que chaque import du générateur est couvert. Un préfixe
+// terminé par « / » couvre un dossier ; sinon, un fichier ou un début de nom.
+export const CHEMINS_FACTURATION = [
+  '.github/',
+  'server/package.json', 'server/package-lock.json', 'server/tsconfig.json',
+  'server/prisma/',
+  'server/scripts/efacture/',
+  'server/src/commun/',
+  'server/src/domaines/administration/identiteFiscale.ts', 'server/src/domaines/administration/saisieSociete.ts',
+  'server/src/domaines/clients/',
+  'server/src/domaines/contratsRecurrents/',
+  'server/src/domaines/documents/',
+  'server/src/domaines/factures/',
+  'server/src/domaines/reglements/metier.ts',
+  'server/tests/aides/', 'server/tests/fichier-cii',
+];
+export const toucheLaFacturation = (fichiers) => fichiers.some((chemin) => CHEMINS_FACTURATION.some((prefixe) => chemin.startsWith(prefixe)));
+
 // Un arbre est attesté par un artefact `serie-validee-<arbre>` : non expiré, déposé par une série réussie de ce
 // workflow, de ce dépôt, dont la tête est l'une des têtes admises. `series` associe l'identifiant d'une série à sa
 // description par l'API (event, conclusion, path, head_sha, head_branch, repository.id). `exigences` : champs que la
@@ -66,30 +88,36 @@ export function arbreAtteste({ artefacts, series, depotId, tetesAdmises, exigenc
 // - pull request : `fichiers` = base..commit de fusion testé ; `baseRef` = branche de base ;
 // - push sur main : `fichiers` = before..HEAD ; `avantAtteste` = l'arbre de before est attesté par la série de main de
 //   before ; `teteAttestee` = l'arbre de HEAD est attesté (tête de la PR fusionnée ou HEAD).
+// `facturation` : le travail « Facturation électronique — validation » tourne avec les travaux lourds, si la série touche
+// un chemin de la facturation ou si la liste des fichiers est vide (diff impossible : série complète).
 export function decider({ evenement, baseRef, fichiers, avantAtteste = false, teteAttestee = false }) {
   // Un autre événement que ceux du workflow : série complète.
-  if (evenement !== 'pull_request' && evenement !== 'push') return { documentation_seule: false, deja_validee: false, lourds: true };
+  if (evenement !== 'pull_request' && evenement !== 'push') return { documentation_seule: false, deja_validee: false, lourds: true, facturation: true };
   let documentation = documentationSeule(fichiers);
   if (evenement === 'pull_request' && baseRef !== 'main') documentation = false; // PR empilée : série complète
   if (evenement === 'push' && !avantAtteste) documentation = false; // arbre parent jamais validé : série complète
   let deja = evenement === 'push' && teteAttestee && fichiers.length > 0 && !toucheLeWorkflow(fichiers);
   if (deja) documentation = false; // l'attestation de l'arbre exact prime
   if (evenement !== 'push') deja = false;
-  return { documentation_seule: documentation, deja_validee: deja, lourds: !(documentation || deja) };
+  const lourds = !(documentation || deja);
+  return { documentation_seule: documentation, deja_validee: deja, lourds, facturation: lourds && (fichiers.length === 0 || toucheLaFacturation(fichiers)) };
 }
 
-// Les sorties du périmètre ne sont admises que si chacune vaut « true » ou « false » et si `lourds` est la négation
-// exacte de « documentation seule ou déjà validée ».
+// Les sorties du périmètre ne sont admises que si chacune vaut « true » ou « false », si `lourds` est la négation
+// exacte de « documentation seule ou déjà validée » et si `facturation` ne vaut « true » qu'avec les travaux lourds.
 export function sortiesCoherentes(sorties) {
-  const valeurs = ['documentation_seule', 'deja_validee', 'lourds'].map((cle) => sorties?.[cle]);
+  const valeurs = ['documentation_seule', 'deja_validee', 'lourds', 'facturation'].map((cle) => sorties?.[cle]);
   if (!valeurs.every((valeur) => valeur === 'true' || valeur === 'false')) return false;
-  const [documentation, deja, lourds] = valeurs.map((valeur) => valeur === 'true');
+  const [documentation, deja, lourds, facturation] = valeurs.map((valeur) => valeur === 'true');
   if (documentation && deja) return false;
+  if (facturation && !lourds) return false;
   return lourds === !(documentation || deja);
 }
 
 // Verdict de la synthèse, fermé par défaut : vert seulement si le périmètre a réussi avec des sorties cohérentes, si
-// aucun travail n'a échoué ni été annulé, et si exactement un des trois chemins est rempli.
+// aucun travail n'a échoué ni été annulé, si exactement un des trois chemins est rempli, et si le travail de la
+// facturation a réussi quand le périmètre le demande, et a été sauté sinon.
+export const TRAVAIL_FACTURATION = 'efacture';
 export function verdictSynthese(besoins, evenement) {
   const raisons = [];
   const perimetre = besoins?.perimetre;
@@ -108,6 +136,9 @@ export function verdictSynthese(besoins, evenement) {
     sorties.lourds === 'false' && sorties.deja_validee === 'true' && sorties.documentation_seule === 'false' && evenement === 'push' && tousSautes,
   ].filter(Boolean).length;
   if (chemins !== 1) raisons.push(`aucun chemin vert exact (travaux lourds : ${TRAVAUX_LOURDS.map((nom, i) => `${nom}=${resultats[i]}`).join(', ')})`);
+  const facturation = besoins?.[TRAVAIL_FACTURATION]?.result ?? 'absent';
+  const attendu = sorties.facturation === 'true' ? 'success' : 'skipped';
+  if (facturation !== attendu) raisons.push(`${TRAVAIL_FACTURATION} : ${facturation} (attendu : ${attendu})`);
   return { vert: raisons.length === 0, raisons: [...new Set(raisons)] };
 }
 
@@ -198,6 +229,7 @@ async function perimetre() {
     `- documentation seule : ${sorties.documentation_seule}`,
     `- arbre déjà attesté : ${sorties.deja_validee}`,
     `- travaux lourds : ${sorties.lourds}`,
+    `- facturation électronique : ${sorties.facturation}`,
     '',
   ].join('\n'));
   console.log(faits.fichiers.join('\n'));

@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "test": "npm run build && node tests/run.mjs",
-    "test:unit": "npm run build && node --test tests/validation.test.mjs tests/securite.test.mjs"
+    "test:unit": "npm run build && node --test tests/validation.test.mjs tests/securite.test.mjs",
+    "efacture:valider": "node scripts/efacture/valider-factures.mjs"
   },
   "keywords": [],
   "author": "Nelson Cabral (OrizonLab)",

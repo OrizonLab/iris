@@ -134,9 +134,12 @@ describe('CI — lecture de la sortie -z de git diff', () => {
   });
 });
 
-const LEGERE = { documentation_seule: true, deja_validee: false, lourds: false };
-const COMPLETE = { documentation_seule: false, deja_validee: false, lourds: true };
-const DEDOUBLONNEE = { documentation_seule: false, deja_validee: true, lourds: false };
+const LEGERE = { documentation_seule: true, deja_validee: false, lourds: false, facturation: false };
+const COMPLETE = { documentation_seule: false, deja_validee: false, lourds: true, facturation: false };
+const DEDOUBLONNEE = { documentation_seule: false, deja_validee: true, lourds: false, facturation: false };
+// Série complète qui lance aussi la validation de la facturation électronique (FE-3a) : chemin de la facturation touché,
+// liste de fichiers vide ou autre événement.
+const COMPLETE_FACTURATION = { ...COMPLETE, facturation: true };
 const DOC = ['docs/guide.md', 'README.md'];
 const CODE = ['server/index.ts', 'docs/guide.md'];
 const versTexte = (decision) => Object.fromEntries(Object.entries(decision).map(([cle, valeur]) => [cle, String(valeur)]));
@@ -173,12 +176,12 @@ describe('CI — décision du périmètre', () => {
     verifierDecision({ evenement: 'push', fichiers: CODE, avantAtteste: true, teteAttestee: true }, DEDOUBLONNEE);
   });
   it('push dont l\'arbre est attesté mais qui touche .github/** : série complète (C2)', () => {
-    verifierDecision({ evenement: 'push', fichiers: [...CODE, '.github/workflows/ci.yml'], teteAttestee: true }, COMPLETE);
-    verifierDecision({ evenement: 'push', fichiers: ['.github/scripts/perimetre-ci.mjs'], avantAtteste: true, teteAttestee: true }, COMPLETE);
+    verifierDecision({ evenement: 'push', fichiers: [...CODE, '.github/workflows/ci.yml'], teteAttestee: true }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: ['.github/scripts/perimetre-ci.mjs'], avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
   });
   it('liste de fichiers vide (SHA nulle, before introuvable, diff impossible) : série complète, même avec des arbres attestés', () => {
-    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [] }, COMPLETE);
-    verifierDecision({ evenement: 'push', fichiers: [], avantAtteste: true, teteAttestee: true }, COMPLETE);
+    verifierDecision({ evenement: 'pull_request', baseRef: 'main', fichiers: [] }, COMPLETE_FACTURATION);
+    verifierDecision({ evenement: 'push', fichiers: [], avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
   });
   it('documentation seule et arbre attesté ensemble : « déjà validée » prime et « documentation seule » vaut faux (N10)', () => {
     verifierDecision({ evenement: 'push', fichiers: DOC, avantAtteste: true, teteAttestee: true }, DEDOUBLONNEE);
@@ -192,9 +195,9 @@ describe('CI — décision du périmètre', () => {
   // une liste de documentation et des arbres attestés.
   it('un événement autre que pull_request ou push donne toujours la série complète', () => {
     for (const evenement of ['workflow_dispatch', 'schedule', undefined, '', 'pull_request_target', 'merge_group', 'PUSH']) {
-      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC }, COMPLETE);
-      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC, avantAtteste: true, teteAttestee: true }, COMPLETE);
-      verifierDecision({ evenement, fichiers: CODE, avantAtteste: true, teteAttestee: true }, COMPLETE);
+      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC }, COMPLETE_FACTURATION);
+      verifierDecision({ evenement, baseRef: 'main', fichiers: DOC, avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
+      verifierDecision({ evenement, fichiers: CODE, avantAtteste: true, teteAttestee: true }, COMPLETE_FACTURATION);
     }
   });
 });
@@ -295,7 +298,7 @@ describe('CI — attestation d\'un arbre par un artefact', () => {
 // R1 : chaque sortie vaut « true » ou « false », et `lourds` est la négation exacte de « documentation seule ou déjà
 // validée » ; N10 : jamais les deux ensemble.
 describe('CI — cohérence des sorties du périmètre', () => {
-  const sorties = (documentation_seule, deja_validee, lourds) => ({ documentation_seule, deja_validee, lourds });
+  const sorties = (documentation_seule, deja_validee, lourds, facturation = 'false') => ({ documentation_seule, deja_validee, lourds, facturation });
   it('seules trois combinaisons sur huit sont cohérentes', () => {
     const valides = new Set(['true,false,false', 'false,true,false', 'false,false,true']);
     for (const documentation of ['true', 'false']) {
@@ -339,9 +342,9 @@ describe('CI — cohérence des sorties du périmètre', () => {
 });
 
 const SORTIES = {
-  complete: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'false', lourds: 'true' },
-  documentation: { arbre: 'a1b2c3', documentation_seule: 'true', deja_validee: 'false', lourds: 'false' },
-  dedoublonnee: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'true', lourds: 'false' },
+  complete: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'false', lourds: 'true', facturation: 'false' },
+  documentation: { arbre: 'a1b2c3', documentation_seule: 'true', deja_validee: 'false', lourds: 'false', facturation: 'false' },
+  dedoublonnee: { arbre: 'a1b2c3', documentation_seule: 'false', deja_validee: 'true', lourds: 'false', facturation: 'false' },
 };
 
 // Forme de `toJSON(needs)` : { travail: { result, outputs } }. `lourds` est soit un résultat commun aux cinq travaux,
@@ -353,6 +356,9 @@ function besoins(sorties, lourds, options = {}) {
   const resultat = (nom) => (typeof lourds === 'string' ? lourds : lourds[nom]);
   const tous = perimetre === null ? {} : { perimetre: { result: perimetre, outputs: sorties } };
   for (const nom of LOURDS) if (resultat(nom) !== undefined) tous[nom] = { result: resultat(nom), outputs: {} };
+  // Travail de la facturation (FE-3a) : par défaut, le résultat que demandent les sorties (réussi ou sauté).
+  const efacture = 'efacture' in options ? options.efacture : (sorties?.facturation === 'true' ? 'success' : 'skipped');
+  if (efacture !== undefined) tous.efacture = { result: efacture, outputs: {} };
   return { ...tous, ...autres };
 }
 const tousSauf = (commun, nom, resultat) => Object.fromEntries(LOURDS.map((n) => [n, n === nom ? resultat : commun]));
@@ -515,7 +521,7 @@ describe('CI — le workflow ci.yml', () => {
   };
 
   it('compte exactement le périmètre, les cinq travaux lourds et la synthèse', () => {
-    assert.deepEqual([...travaux.keys()].sort(), ['perimetre', ...LOURDS, 'synthese'].sort());
+    assert.deepEqual([...travaux.keys()].sort(), ['perimetre', ...LOURDS, 'efacture', 'synthese'].sort());
   });
   // Contrôle de cohérence de #546, T1 : la définition de « CI verte » (CLAUDE.md, .agents/AGENTS.md, agents de projet,
   // configuration) désigne ces travaux par leur nom affiché. « CI — synthèse » s'écrit avec un tiret cadratin (U+2014).
@@ -567,7 +573,7 @@ describe('CI — le workflow ci.yml', () => {
     assert.equal(besoinsDeclares.length, 1);
     const liste = /^\[(.*)\]$/.exec(besoinsDeclares[0]);
     assert.ok(liste, `needs de la synthèse en liste entre crochets : ${besoinsDeclares[0]}`);
-    assert.deepEqual(liste[1].split(',').map((n) => n.trim()).sort(), ['perimetre', ...LOURDS].sort());
+    assert.deepEqual(liste[1].split(',').map((n) => n.trim()).sort(), ['perimetre', ...LOURDS, 'efacture'].sort());
   });
   it('la synthèse juge la série sur toJSON(needs) et ne dépose l\'attestation de l\'arbre que sur son verdict', () => {
     const etapes = etapesDuTravail(travail('synthese'));
@@ -932,14 +938,14 @@ describe('CI — le script de périmètre de bout en bout', () => {
   // Audit droits et sécurité de #546, R1 : `prisma migrate deploy` refuse un dossier de migration sans migration.sql
   // (P3015) ; les travaux qui le lancent ne sont donc pas sautés.
   it('pull request qui n\'ajoute qu\'un README.md dans un nouveau dossier de migration : série complète', () => {
-    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'pull_request', baseRef: 'main' }), COMPLETE, h.migration.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'pull_request', baseRef: 'main' }), COMPLETE_FACTURATION, h.migration.arbre);
   });
   it('push qui n\'ajoute qu\'un README.md dans un nouveau dossier de migration, arbre précédent attesté : série complète', () => {
     const donnees = api([artefact(h.arbreAvant, 13, h.c0)], [serie(13, h.c0)]);
-    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'push', avant: h.c0, donnees }), COMPLETE, h.migration.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-migration', evenement: 'push', avant: h.c0, donnees }), COMPLETE_FACTURATION, h.migration.arbre);
   });
   it('pull request sans aucun fichier changé : série complète', () => {
-    attendreSorties(lancerPerimetre({ branche: 'fusion-vide', evenement: 'pull_request', baseRef: 'main' }), COMPLETE, h.vide.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-vide', evenement: 'pull_request', baseRef: 'main' }), COMPLETE_FACTURATION, h.vide.arbre);
   });
   it('push de documentation dont l\'arbre précédent est attesté par la série de main de before : série légère', () => {
     const donnees = api([artefact(h.arbreAvant, 11, h.c0)], [serie(11, h.c0)]);
@@ -985,7 +991,7 @@ describe('CI — le script de périmètre de bout en bout', () => {
       [artefact(h.workflow.arbre, 24, h.workflow.tete), artefact(h.arbreAvant, 25, h.c0)],
       [serie(24, h.workflow.tete, { event: 'pull_request' }), serie(25, h.c0)],
     );
-    attendreSorties(lancerPerimetre({ branche: 'fusion-workflow', evenement: 'push', avant: h.c0, donnees }), COMPLETE, h.workflow.arbre);
+    attendreSorties(lancerPerimetre({ branche: 'fusion-workflow', evenement: 'push', avant: h.c0, donnees }), COMPLETE_FACTURATION, h.workflow.arbre);
   });
   it('push de documentation dont l\'arbre précédent et l\'arbre de tête sont attestés : « déjà validée » prime', () => {
     const donnees = api(
@@ -1008,7 +1014,7 @@ describe('CI — le script de périmètre de bout en bout', () => {
       [serie(51, h.c0), serie(52, h.documentation.tete, { event: 'pull_request' })],
     );
     for (const avant of ['0'.repeat(40), '', undefined, 'b'.repeat(40)]) {
-      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement: 'push', avant, donnees }), COMPLETE, h.documentation.arbre);
+      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement: 'push', avant, donnees }), COMPLETE_FACTURATION, h.documentation.arbre);
     }
   });
   // Panne de l'API (règle précisée par Claude Code le 14-11-2026, d'après le cadrage : « Tout échec […] mène à la série
@@ -1030,13 +1036,13 @@ describe('CI — le script de périmètre de bout en bout', () => {
     }
 
     it('panne sur l\'artefact de l\'arbre de before, push de documentation dont la tête serait attestée : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
     it('panne sur la série qui atteste l\'arbre de before, push de documentation : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panneSeries: [61] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panneSeries: [61] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
     it('panne sur l\'attestation de before, push de code dont la tête serait attestée : série complète, jamais dédoublonnée', () => {
-      attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE, h.code.arbre);
+      attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.arbreAvant}`] }, COMPLETE_FACTURATION, h.code.arbre);
     });
     it('panne sur l\'artefact de l\'arbre de tête, push de code : série complète, jamais dédoublonnée', () => {
       attendrePanne({ branche: 'fusion-code', panne: [`serie-validee-${h.code.arbre}`] }, COMPLETE, h.code.arbre);
@@ -1052,12 +1058,12 @@ describe('CI — le script de périmètre de bout en bout', () => {
       attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.documentation.arbre}`], sansAvant: true }, COMPLETE, h.documentation.arbre);
     });
     it('panne sur les deux attestations, push de documentation : série complète', () => {
-      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`, `serie-validee-${h.documentation.arbre}`] }, COMPLETE, h.documentation.arbre);
+      attendrePanne({ branche: 'fusion-documentation', panne: [`serie-validee-${h.arbreAvant}`, `serie-validee-${h.documentation.arbre}`] }, COMPLETE_FACTURATION, h.documentation.arbre);
     });
   });
   it('un événement autre que pull_request ou push : série complète, même pour de la documentation', () => {
     for (const evenement of ['workflow_dispatch', undefined]) {
-      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement, baseRef: 'main', avant: h.c0 }), COMPLETE, h.documentation.arbre);
+      attendreSorties(lancerPerimetre({ branche: 'fusion-documentation', evenement, baseRef: 'main', avant: h.c0 }), COMPLETE_FACTURATION, h.documentation.arbre);
     }
   });
 });
