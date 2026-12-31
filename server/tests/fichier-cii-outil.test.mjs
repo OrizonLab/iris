@@ -15,7 +15,10 @@
 // le travail de CI « Facturation électronique — validation » ou en local (`npm run efacture:valider`), qui exigent Java et les
 // référentiels : ils ne le sont pas ici.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test, { before, describe } from 'node:test';
@@ -183,5 +186,144 @@ describe(TITRE, () => {
     const sansCommentaire = temoin.replace(/^(<\?xml version="1\.0" encoding="UTF-8"\?>\n)<!--[^]*?-->\n/, '$1');
     assert.notEqual(sansCommentaire, temoin, 'commentaire d’en-tête du témoin');
     assert.equal(sansCommentaire, attendu, 'témoin = fichier d’ecrireCii au seul BT-112 près (à régénérer si le générateur change)');
+  });
+});
+
+// Audit droits et sécurité de #1147 (T1) : chaîne d'approvisionnement du travail de CI, jouée sans réseau, sans Java ni Docker.
+// L'outil réel (valider-factures.mjs et le témoin) est copié dans un dossier temporaire, avec des référentiels de même chemin
+// et de même URL mais au contenu de test (empreintes calculées ici), et lancé avec de faux `curl` et `docker` en tête du PATH,
+// qui écrivent ce qu'ils reçoivent. Règles éprouvées : une empreinte qui diffère arrête tout, au téléchargement comme dans le
+// cache ; l'image est tirée par son empreinte, puis le miroir à la même empreinte ; le conteneur tourne sans réseau, montages
+// en lecture seule ; chaque fichier est validé avec sa variante à note BAR ; zéro fichier vaut échec ; sans Docker, la
+// validation est dite non jouée (code 2). Lectures écartées : empreinte non vérifiée, fichier du cache admis sans empreinte,
+// image adressée par une étiquette, conteneur avec réseau ou montage en écriture, zéro fichier ou Docker absent tenus pour une
+// réussite.
+describe('Lot FE-3a : outil de la validation officielle joué avec de faux curl et docker (empreintes, image, conteneur sans réseau)', () => {
+  let ref;
+  before(async () => { ref = await import('../scripts/efacture/referentiels.mjs'); });
+  const OUTIL = join(SERVEUR, 'scripts', 'efacture');
+  const FAUX_CURL = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'echo "$@" >> "$ici/appels-curl"',
+    'sortie=""; url=""',
+    'while [ $# -gt 0 ]; do case "$1" in -o) sortie="$2"; shift 2;; --retry|--retry-delay) shift 2;; -*) shift;; *) url="$1"; shift;; esac; done',
+    'if [ -e "$ici/altere" ]; then printf "altere" > "$sortie"; else printf "faux:%s" "$url" > "$sortie"; fi',
+    '',
+  ].join('\n');
+  const FAUX_DOCKER = [
+    '#!/bin/sh',
+    'ici=$(dirname "$0")',
+    'case "$1" in',
+    '  info) if [ -e "$ici/docker-absent" ]; then exit 1; fi; exit 0;;',
+    '  pull) echo "$@" >> "$ici/appels-docker"; if [ -e "$ici/hub-refuse" ]; then case "$3" in mirror.gcr.io/*) ;; *) exit 1;; esac; fi; exit 0;;',
+    '  run) echo "$@" >> "$ici/appels-docker"; for a in "$@"; do case "$a" in *:/fichiers*) ls "${a%%:/fichiers*}" > "$ici/fichiers-vus";; esac; done; exit 0;;',
+    'esac',
+    'exit 0',
+    '',
+  ].join('\n');
+  const empreinte = (texte) => createHash('sha256').update(texte).digest('hex');
+
+  // Dossier temporaire : outil copié, référentiels de test, faux binaires et un dossier de fichiers (`xml` : noms des fichiers).
+  function banc({ xml = ['F2026-0001.xml'], drapeaux = [] } = {}) {
+    const racine = mkdtempSync(join(tmpdir(), 'iris-audit-efacture-'));
+    const outil = join(racine, 'server', 'scripts', 'efacture');
+    mkdirSync(outil, { recursive: true });
+    for (const nom of ['valider-factures.mjs', 'temoin-invalide.xml']) copyFileSync(join(OUTIL, nom), join(outil, nom));
+    writeFileSync(join(outil, 'referentiels.mjs'), [
+      "import { createHash } from 'node:crypto';",
+      `import * as vrai from ${JSON.stringify(join(OUTIL, 'referentiels.mjs'))};`,
+      'export const { IMAGE, IMAGE_MIROIR, CLASSPATH, XSD, BLOQUANTS, AVERTISSEMENTS } = vrai;',
+      "export const FICHIERS = vrai.FICHIERS.map(({ fichier, url }) => ({ fichier, url, sha256: createHash('sha256').update(`faux:${url}`).digest('hex') }));",
+      '',
+    ].join('\n'));
+    const bin = join(racine, 'bin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'curl'), FAUX_CURL);
+    writeFileSync(join(bin, 'docker'), FAUX_DOCKER);
+    chmodSync(join(bin, 'curl'), 0o755);
+    chmodSync(join(bin, 'docker'), 0o755);
+    for (const drapeau of drapeaux) writeFileSync(join(bin, drapeau), '');
+    const fichiers = join(racine, 'fichiers');
+    mkdirSync(fichiers);
+    for (const nom of xml) writeFileSync(join(fichiers, nom), '<rsm:CrossIndustryInvoice><rsm:ExchangedDocument></rsm:ExchangedDocument></rsm:CrossIndustryInvoice>');
+    const lancer = () => spawnSync(process.execPath, [join(outil, 'valider-factures.mjs'), '--fichiers', fichiers], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    const appels = (nom) => (existsSync(join(bin, nom)) ? readFileSync(join(bin, nom), 'utf8').trim().split('\n') : []);
+    return { racine, outil, bin, cache: join(racine, 'server', '.cache-efacture'), lancer, appels, nettoyer: () => rmSync(racine, { recursive: true, force: true }) };
+  }
+
+  test('empreinte d’un téléchargement qui diffère : arrêt (code 1), fichier partiel retiré, rien dans le cache, aucun conteneur', () => {
+    const b = banc({ drapeaux: ['altere'] });
+    try {
+      const r = b.lancer();
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /Empreinte inattendue pour outils\/Saxon-HE-13\.1\.jar/);
+      assert.deepEqual(existsSync(join(b.cache, 'outils')) ? readdirSync(join(b.cache, 'outils')) : [], [], 'ni fichier ni fichier partiel dans le cache');
+      assert.deepEqual(b.appels('appels-docker'), [], 'aucun tirage ni conteneur');
+    } finally { b.nettoyer(); }
+  });
+
+  test('fichier du cache altéré : retéléchargé et vérifié, jamais employé tel quel', () => {
+    const b = banc();
+    try {
+      for (const { fichier } of ref.FICHIERS) {
+        mkdirSync(dirname(join(b.cache, fichier)), { recursive: true });
+        writeFileSync(join(b.cache, fichier), 'altéré dans le cache');
+      }
+      const r = b.lancer();
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(b.appels('appels-curl').length, ref.FICHIERS.length, 'chaque fichier altéré est retéléchargé');
+      for (const { fichier, url } of ref.FICHIERS) assert.equal(readFileSync(join(b.cache, fichier), 'utf8'), `faux:${url}`, `${fichier} remplacé`);
+      // Second passage : le cache vérifié sert tel quel, sans téléchargement.
+      assert.equal(b.lancer().status, 0);
+      assert.equal(b.appels('appels-curl').length, ref.FICHIERS.length, 'aucun nouveau téléchargement');
+    } finally { b.nettoyer(); }
+  });
+
+  test('conteneur : image tirée par son empreinte, sans réseau, montages en lecture seule, fichiers et variantes à note BAR, témoin', () => {
+    const b = banc({ xml: ['F2026-0001.xml', 'A2026-0001.xml'] });
+    try {
+      const r = b.lancer();
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const docker = b.appels('appels-docker');
+      assert.deepEqual(docker[0].split(' '), ['pull', '--quiet', ref.IMAGE], 'tirage par empreinte');
+      const run = docker.find((ligne) => ligne.startsWith('run ')).split(' ');
+      assert.deepEqual(run.slice(0, 4), ['run', '--rm', '--network', 'none'], 'conteneur sans réseau');
+      const montages = run.flatMap((arg, i) => (run[i - 1] === '-v' ? [arg] : []));
+      assert.deepEqual(montages.map((m) => m.slice(m.indexOf(':'))), [':/referentiels:ro', ':/fichiers:ro', ':/outil:ro'], 'montages en lecture seule');
+      assert.equal(montages[0], `${b.cache}:/referentiels:ro`);
+      assert.equal(run[run.indexOf(montages[2]) + 1], ref.IMAGE, 'image lancée par son empreinte');
+      assert.ok(run.includes('/outil/ValiderFactures.java') && run.includes('/outil/temoin-invalide.xml'), 'validateur et témoin de l’outil');
+      assert.deepEqual(readFileSync(join(b.bin, 'fichiers-vus'), 'utf8').trim().split('\n').sort(),
+        ['A2026-0001.note-bar-b2b.xml', 'A2026-0001.xml', 'F2026-0001.note-bar-b2b.xml', 'F2026-0001.xml'], 'chaque fichier et sa variante à note BAR');
+    } finally { b.nettoyer(); }
+  });
+
+  test('Docker Hub refuse le tirage : miroir à la même empreinte, et jamais une étiquette', () => {
+    const b = banc({ drapeaux: ['hub-refuse'] });
+    try {
+      assert.equal(b.lancer().status, 0);
+      const tirages = b.appels('appels-docker').filter((l) => l.startsWith('pull ')).map((l) => l.split(' ')[2]);
+      assert.deepEqual(tirages, [ref.IMAGE, ref.IMAGE, ref.IMAGE_MIROIR]);
+      const run = b.appels('appels-docker').find((l) => l.startsWith('run ')).split(' ');
+      assert.ok(run.includes(ref.IMAGE_MIROIR) && !run.includes(ref.IMAGE), 'conteneur lancé depuis le miroir');
+    } finally { b.nettoyer(); }
+  });
+
+  test('zéro fichier : échec (code 1) sans conteneur ; Docker absent : validation non jouée (code 2), jamais réussie', () => {
+    const vide = banc({ xml: [] });
+    try {
+      const r = vide.lancer();
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stdout, /ÉCHEC : aucun fichier à valider/);
+      assert.ok(!vide.appels('appels-docker').some((l) => l.startsWith('run ')), 'aucun conteneur');
+    } finally { vide.nettoyer(); }
+    const sansDocker = banc({ drapeaux: ['docker-absent'] });
+    try {
+      const r = sansDocker.lancer();
+      assert.equal(r.status, 2, r.stdout);
+      assert.match(r.stdout, /Validation NON JOUÉE/);
+      assert.deepEqual(sansDocker.appels('appels-docker'), []);
+    } finally { sansDocker.nettoyer(); }
   });
 });

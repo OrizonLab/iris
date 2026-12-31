@@ -9,7 +9,7 @@
 //    seules : le même fichier avant et après un règlement, un avoir partiel, et après tout changement de la société, de la
 //    fiche du client, d'un cas de TVA à 0 %, d'une correspondance d'unité ou des mentions légales ;
 //  - traductions (§ 3, « Traductions ») : BT-24 urn:cen.eu:en16931:2017 ; BT-8 code 5 sur chaque ventilation d'en-tête quand
-//    la pièce porte l'option pour les débits ; BT-81 VIREMENT 30 (en attendant la réponse de Nelson : 30 ou 58), CHEQUE 20,
+//    la pièce porte l'option pour les débits ; BT-81 VIREMENT 30 (réponse de Nelson du 31-12-2026, carte « Code 30, virement »), CHEQUE 20,
 //    CARTE 48, ESPECES 10, PRELEVEMENT 49, sans moyen aucun BG-16 ; BG-17 (IBAN, BIC) pour le seul virement ; BT-147 et BT-148
 //    pour la remise d'une ligne d'échéance, BT-148 sur toute ligne, égal à BT-146 sans rabais ; schémas 0009 (BT-29, BT-46),
 //    0002 (BT-30, BT-47), 0225 (BT-49), EM ou 0225 (BT-34), VA (BT-31, BT-48) ; montants à deux décimales, quantités à trois,
@@ -414,6 +414,22 @@ describe(TITRE_PUR, () => {
     assert.equal(lu.ventilation.find((v) => v.categorie === 'E').motif, motif);
   });
 
+  // Audit droits et sécurité de #1147 (R1) : XML 1.0 n'admet ni U+0000 à U+0008, U+000B, U+000C, U+000E à U+001F, ni U+FFFE,
+  // U+FFFF, ni une moitié de paire de substitution, alors que la saisie d'une ligne ou d'une fiche les admet (tabulation
+  // verticale d'un texte collé). Le générateur refuse d'écrire, sans fichier mal formé ; la tabulation, les fins de ligne et les
+  // caractères hors du plan de base restent écrits tels quels. Lecture écartée : un fichier rendu avec le caractère brut (mal
+  // formé : « PCDATA invalid Char value 11 »), ou le caractère retiré en silence d'une copie figée.
+  test('caractère que XML 1.0 n’admet pas (U+000B d’un texte collé) : écriture refusée, sans fichier mal formé ; tabulation, fin de ligne et emoji écrits', () => {
+    for (const interdit of ['\u0001', '\u000B', '\u000C', '\u001F', '\uFFFE', '\uFFFF', '\uD800']) {
+      assert.throws(() => fichier(sourceComplete({ lignes: [ligneSource({ designation: `TEST FE-3a ligne${interdit}collée` })] })), /ram:Name porte un caractère que XML 1\.0 n’admet pas/, JSON.stringify(interdit));
+      assert.throws(() => fichier(sourceComplete({ acheteur: { ...ACHETEUR, raisonSociale: `TEST Acheteur${interdit}FE-3a` } })), /XML 1\.0/, JSON.stringify(interdit));
+      assert.throws(() => fichier(sourceComplete({ referenceAchat: `BC${interdit}12` })), /XML 1\.0/, JSON.stringify(interdit));
+    }
+    const admis = 'TEST FE-3a\tligne\nsur deux lignes 🔧';
+    const lu = lecture(fichier(sourceComplete({ lignes: [ligneSource({ designation: admis })] })));
+    assert.equal(lu.lignes[0].nom, admis);
+  });
+
   // § 3, BT-8 (avis, question 1) : code 5 sur chaque ApplicableTradeTax d'en-tête quand la pièce porte l'option pour les débits
   // (catégorie S ou M) ; jamais sur une taxe de ligne ; jamais sans l'option, ni pour une facture B (EX-15). Lectures écartées :
   // code posé sur la seule première ventilation, sur les lignes, pour l'option « Non », pour B.
@@ -508,6 +524,23 @@ describe(TITRE_PUR, () => {
     assert.deepEqual([lu.vendeur.tva, lu.acheteur.tva], [null, null]);
     assert.deepEqual(lu.ventilation, [{ montant: '0.00', type: 'VAT', motif: 'TEST hors champ', base: '100.00', categorie: 'O', motifCode: 'VATEX-EU-O', exigibilite: null, taux: null }]);
     assert.deepEqual(lu.lignes[0].taxe, { type: 'VAT', categorie: 'O', taux: null });
+  });
+
+  // Avis, question 7 (première condition) et en-tête de fichierCii.ts : chaque montant du fichier est la copie de la pièce,
+  // jamais une somme ni un produit recalculés. Le modèle est construit à la main avec des copies qui ne suivent pas les sommes
+  // (une pièce émise ne peut pas les porter : contrainte facture_verification_coherence), pour que chaque recalcul se voie ;
+  // taux de 2,1 % (taux français non entier). Lectures écartées : BT-106 = Σ BT-131 (160,50 + 10,00 = 170,50, et non 170,51),
+  // BT-110 = Σ BT-117 (32,13 + 0,21 = 32,34, et non 32,35), BT-112 = BT-109 + BT-110 (170,51 + 32,35 = 202,86, et non
+  // 202,87), BT-117 = BT-116 × BT-119 (160,52 × 20 % = 32,10, et non 32,13), taux tronqué à l'entier (« 2.00 »).
+  test('copie sans calcul : BT-106, BT-109, BT-110, BT-112, BT-115, BT-116 et BT-117 recopiés de la pièce même quand ils ne suivent pas les sommes ; taux de 2,1 % écrit « 2.10 »', () => {
+    const lu = lecture(fichier(sourceComplete({
+      totalHt: 170.51, totalTva: 32.35, totalTtc: 202.87,
+      ventilation: [{ tauxTva: 20, totalHt: 160.52, totalTva: 32.13 }, { tauxTva: 2.1, totalHt: 10, totalTva: 0.21 }],
+      lignes: [ligneSource(), ligneSource({ ordre: 1, designation: 'TEST FE-3a à 2,1 %', quantite: 1, prixUnitaireHt: 10, totalHt: 10, tauxTva: 2.1, uniteCode: 'C62' })],
+    })));
+    assert.deepEqual(lu.lignes.map((l) => [l.total, l.taxe.taux]), [['160.50', '20.00'], ['10.00', '2.10']]);
+    assert.deepEqual(lu.ventilation.map((v) => [v.taux, v.base, v.montant]), [['20.00', '160.52', '32.13'], ['2.10', '10.00', '0.21']]);
+    assert.deepEqual(lu.totaux, { sommeLignes: '170.51', totalHt: '170.51', totalTva: '32.35', deviseTva: 'EUR', totalTtc: '202.87', netAPayer: '202.87' });
   });
 });
 
@@ -634,8 +667,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // cumulée) : L1 2,333 × 33,33 = 77,75889 → 77,76 ; L2 1,005 × 1,00 = 1,005 → 1,01 ; L3 3 × 12,50 = 37,50 (10 %). Base 20 %
     // 78,77, TVA 15,754 → 15,75 ; base 10 % 37,50, TVA 3,75 ; HT 116,27, TVA 19,50, TTC 135,77.
     // Lectures écartées dans le fichier : un total de ligne recalculé par flottant (1,005.toFixed(2) = « 1.00 », 77,75889
-    // tronqué « 77.75 »), une quantité à deux décimales (« 2.33 », écart de 0,10 € au test de la question 7), BT-106 ou BT-109
-    // recalculés, TVA par ligne (15,55 + 0,20 = 15,75 : même valeur, non écartée ici), BT-8 posé pour l'option « Non ».
+    // tronqué « 77.75 »), une quantité à deux décimales (« 2.33 », écart de 0,10 € au test de la question 7), BT-8 posé pour
+    // l'option « Non ». Non écartés ici (même valeur sur une pièce émise) : BT-106 ou BT-109 recalculés (test « copie sans
+    // calcul »), TVA par ligne (15,55 + 0,20 = 15,75).
     test('facture S de deux taux, virement, sans option pour les débits : profil, cadre S1, schémas, montants copiés, 30 avec IBANID et BICID, aucun BT-8 ni BG-15', async () => {
       const designation = 'TEST FE-3a main d’œuvre <technicien> & "dépannage"';
       const f = await emettre([
@@ -800,6 +834,31 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(luTotal.ventilation.map((v) => [v.categorie, v.motifCode]), [['S', null], ['E', 'VATEX-EU-132']]);
     });
 
+    // Cadrage, § 6 (« TVA différentielle d'un avoir partiel de #522 à 1 centime au plus ») et exemple de l'avis sur le cadrage,
+    // § 3 : facture 1 × 10,03 € HT à 5,5 % (TVA 0,55 €) ; avoir partiel 1 × 5,01 € (TVA 0,28 €), puis 1 × 5,02 € (TVA
+    // différentielle 0,55 − 0,28 = 0,27 €, contre 0,28 € par le calcul direct 5,02 × 5,5 % = 0,2761). Le fichier du second avoir
+    // recopie la TVA figée 0,27 € (BT-117 et BT-110) ; il est écrit pour la validation officielle (BR-S-09 et BR-CO-17 tolèrent
+    // une unité). Lectures écartées : BT-117 recalculé (0,28 € ; BR-CO-14 en échec), taux tronqué à l'entier (« 5.00 » : BR-S-09
+    // le laisse passer, BR-FR-16 le refuse, pourvu qu'un fichier à 5,5 % soit écrit).
+    test('avoirs partiels successifs d’une facture à 5,5 % (#522) : TVA différentielle 0,27 € du second avoir copiée, taux « 5.50 »', async () => {
+      // Compte de TVA du taux de 5,5 % (le banc ne paramètre que 20 % et 10 %).
+      const tva55 = await b.ok(b.appeler('post', '/comptabilite/comptes', { code: '445715', libelle: 'TEST TVA 5,5 FE-3a', nature: 'TVA' }), 201);
+      await b.ok(b.appeler('put', '/comptabilite/tva/5.5', { compteId: tva55.id, motif: 'TEST paramétrage comptable du taux de 5,5 % (FE-3a)' }));
+      const origine = await emettre([L({ designation: 'TEST FE-3a à 5,5 %', quantite: 1, prixUnitaireHt: 10.03, tauxTva: 5.5 })]);
+      const luOrigine = (await fichierVerifie(origine.id, 'facture à 5,5 %')).lu;
+      assert.deepEqual(luOrigine.ventilation.map((v) => [v.categorie, v.taux, v.base, v.montant]), [['S', '5.50', '10.03', '0.55']]);
+      assert.deepEqual(luOrigine.lignes.map((l) => l.taxe.taux), ['5.50']);
+      const geste = (prixUnitaireHt) => [{ designation: `TEST FE-3a geste à 5,5 % ${b.suffixe()}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt, tauxTva: 5.5, unite: uniteForfait }];
+      const premier = await b.ok(o.avoirPartiel(origine.id, geste(5.01)), 201);
+      const luPremier = (await fichierVerifie(premier.id, 'premier avoir à 5,5 %')).lu;
+      assert.deepEqual(luPremier.ventilation.map((v) => [v.taux, v.base, v.montant]), [['5.50', '5.01', '0.28']]);
+      const second = await b.ok(o.avoirPartiel(origine.id, geste(5.02)), 201);
+      const luSecond = (await fichierVerifie(second.id, 'second avoir à 5,5 %, TVA différentielle')).lu;
+      assert.deepEqual(luSecond.ventilation.map((v) => [v.taux, v.base, v.montant]), [['5.50', '5.02', '0.27']]);
+      assert.deepEqual([luSecond.totaux.totalHt, luSecond.totaux.totalTva, luSecond.totaux.totalTtc, luSecond.totaux.netAPayer], ['5.02', '0.27', '5.29', '5.29']);
+      assert.deepEqual(luSecond.lignes.map((l) => [l.prixNet, l.total, l.taxe.taux]), [['5.02', '5.02', '5.50']]);
+    });
+
     // R-FE3-5 et R-A de FE-2b : facture d'échéance d'un abonnement trimestriel remisé (3,33 %), 2e trimestre 2025. L1 : 1 ×
     // 123,45 € par mois à 20 % : base 370,35 €, net arrondi(370,35 × 0,9667) = arrondi(358,017345) = 358,02 €, remise 12,33 € ;
     // L2 : 1 × 45,55 € par mois à 10 %, prix de période saisi 136,65 € (= 3 × 45,55) : net 136,65 €, sans remise. Chaque montant
@@ -822,6 +881,13 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(lu.periode, { debut: '20250401', fin: '20250630' }, 'BG-14');
       assert.equal(lu.factureAnterieure, null);
       assert.equal(lu.codeType, '380');
+      // V-6 de l'avis du 14-12-2026 (avis sur le cadrage, § 2.2) : l'avoir total de cette facture ne recopie que le net, sans
+      // BT-147, avec BT-148 = BT-146 (R-FE3-5). Lecture écartée : BT-147 et BT-148 de l'échéance reportés sur l'avoir.
+      const avoir = (await b.ok(b.avoirTotal(f.id))).avoir;
+      const luAvoir = (await fichierVerifie(avoir.id, 'avoir total d’une échéance remisée')).lu;
+      const avoirParNom = Object.fromEntries(luAvoir.lignes.map((l) => [l.nom.startsWith('TEST FE-3a abonnement remisé') ? 'remisee' : 'pleine', l]));
+      assert.deepEqual([avoirParNom.remisee.prixBrut, avoirParNom.remisee.remise, avoirParNom.remisee.prixNet, avoirParNom.remisee.total], ['358.02', null, '358.02', '358.02']);
+      assert.deepEqual([luAvoir.codeType, luAvoir.totaux.totalHt], ['381', '494.67']);
     });
 
     // RC-924-B de #925 : facture complémentaire d'une échéance (lot CR-S3) : 380, sans BG-3 ni mention de l'origine. Abonnement

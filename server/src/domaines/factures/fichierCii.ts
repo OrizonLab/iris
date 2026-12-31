@@ -12,13 +12,14 @@ import { lireModeleCanonique, type LigneCanonique, type ModeleCanonique } from '
 // Traductions de norme, gardées dans le code avec leurs sources (règle permanente 1 : traduction, et non règle d'entreprise) :
 // - BT-24 : urn:cen.eu:en16931:2017 (profil EN 16931 de Factur-X ; cadrage, § 1).
 // - BT-8 : code 5 de la syntaxe CII (UNTDID 2475 : date d'émission de la facture) quand la pièce porte l'option pour les
-//   débits (avis sur le cadrage, question 1).
-// - BT-81 : CODES_MOYEN_PAIEMENT, UNTDID 4461 (avis, questions 2 et 3, R-FE3-2 ; code du virement : réponse de Nelson).
+//   débits (avis sur le cadrage, tableau des points, ligne 12 ; BR-FR-MAP-03).
+// - BT-81 : CODES_MOYEN_PAIEMENT, UNTDID 4461 (avis, question 1, R-FE3-2 ; code du virement : réponse de Nelson).
 //   Sans moyen de paiement, aucun BG-16.
 // - Identifiants de schéma (R-FE3-2) : BT-29 et BT-46 (SIRET) en 0009 (BR-FR-09) ; BT-30 et BT-47 (SIREN) en 0002 (BR-FR-10,
 //   BR-FR-11, BR-FR-32) ; BT-49 en 0225 (BR-FR-21, BR-FR-23 ; format contrôlé à la saisie de la fiche client) ; BT-34 en EM
 //   pour un courriel, sinon 0225 (BR-FR-13, liste EAS ; l'adresse de réception des statuts n'est pas contrôlée à la saisie).
-// - Montants en décimal fixe à deux décimales (« 12.20 », N1 de #895 ; BR-FR-DEC-01), prix à deux décimales (BR-FR-DEC-03),
+// - Montants en décimal fixe à deux décimales (« 12.20 », N1 de #895 ; BR-FR-DEC-01), prix à deux décimales (échelle de la colonne ;
+//   BR-FR-DEC-03 en admet six),
 //   quantités à trois (échelle de la colonne ; BR-FR-DEC-02 en admet quatre), taux à deux (BR-FR-DEC-04).
 // - BT-148 sur chaque ligne (R-FE3-5) : le prix brut copié de l'échéance remisée, sinon le prix net ; BT-147 seulement pour
 //   la remise d'une ligne d'échéance (R-A de FE-2b).
@@ -45,13 +46,24 @@ const NS = [
   'xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"',
 ].join(' ');
 
-const echapper = (valeur: string) => valeur.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+// XML 1.0 (production Char) n'admet ni les caractères de contrôle autres que la tabulation et les fins de ligne (U+0000 à
+// U+0008, U+000B, U+000C, U+000E à U+001F), ni U+FFFE et U+FFFF, ni une moitié de paire de substitution : aucun échappement ne
+// les représente, et un fichier qui en porte est mal formé, refusé par tout lecteur avant tout schematron. La saisie d'une
+// ligne les admet (une tabulation verticale vient d'un texte collé d'un traitement de texte) : le générateur refuse d'écrire,
+// comme pour un moyen de paiement sans code, plutôt que de rendre un fichier mal formé ou de retirer en silence un caractère
+// d'une copie figée (audit droits et sécurité de #1147, R1).
+const HORS_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u;
+const echapper = (valeur: string, ou: string) => {
+  const interdit = HORS_XML.exec(valeur);
+  if (interdit) throw new Error(`Fichier CII impossible : ${ou} porte un caractère que XML 1.0 n’admet pas (U+${interdit[0].codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}).`);
+  return valeur.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+};
 const fixe = (valeur: number, decimales: number) => valeur.toFixed(decimales);
 const montant = (valeur: number) => fixe(valeur, 2);
 const jour = (valeur: string) => valeur.replace(/-/g, ''); // AAAA-MM-JJ → AAAAMMJJ (format 102)
 
 // Élément simple, omis sans valeur ; le texte est échappé.
-const el = (nom: string, valeur: string | null | undefined, attributs = '') => (valeur === null || valeur === undefined || valeur === '' ? '' : `<${nom}${attributs}>${echapper(valeur)}</${nom}>`);
+const el = (nom: string, valeur: string | null | undefined, attributs = '') => (valeur === null || valeur === undefined || valeur === '' ? '' : `<${nom}${attributs}>${echapper(valeur, nom)}</${nom}>`);
 // Élément composé, omis si son contenu est vide.
 const bloc = (nom: string, ...contenu: string[]) => (contenu.join('') ? `<${nom}>${contenu.join('')}</${nom}>` : '');
 const date = (nom: string, valeur: string | null, prefixe: 'udt' | 'qdt' = 'udt') => (valeur ? `<${nom}><${prefixe}:DateTimeString format="102">${jour(valeur)}</${prefixe}:DateTimeString></${nom}>` : '');
@@ -97,7 +109,7 @@ function ligne(l: LigneCanonique): string {
       bloc('ram:GrossPriceProductTradePrice', el('ram:ChargeAmount', fixe(prixBrut, 2)),
         remise ? bloc('ram:AppliedTradeAllowanceCharge', '<ram:ChargeIndicator><udt:Indicator>false</udt:Indicator></ram:ChargeIndicator>', el('ram:ActualAmount', fixe(l.remisePrix!, 2))) : ''),
       bloc('ram:NetPriceProductTradePrice', el('ram:ChargeAmount', fixe(l.prixNet, 2)))),
-    bloc('ram:SpecifiedLineTradeDelivery', el('ram:BilledQuantity', fixe(l.quantite, 3), l.codeUnite ? ` unitCode="${echapper(l.codeUnite)}"` : '')),
+    bloc('ram:SpecifiedLineTradeDelivery', el('ram:BilledQuantity', fixe(l.quantite, 3), l.codeUnite ? ` unitCode="${echapper(l.codeUnite, 'unitCode')}"` : '')),
     bloc('ram:SpecifiedLineTradeSettlement',
       taxeLigne(l),
       l.periode && (l.periode.debut || l.periode.fin) ? bloc('ram:BillingSpecifiedPeriod', date('ram:StartDateTime', l.periode.debut), date('ram:EndDateTime', l.periode.fin)) : '',

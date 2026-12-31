@@ -1,6 +1,7 @@
 // Référentiels officiels de la validation des fichiers de facture électronique (lot FE-3a ; cadrage v2 de #1146, § 1 :
 // « Chaque artefact est figé à son étiquette, avec son empreinte sha256 »). Téléchargés par valider-factures.mjs dans
-// server/.cache-efacture/ (hors dépôt), vérifiés par leur empreinte avant chaque usage : un fichier qui diffère est refusé.
+// server/.cache-efacture/ (hors dépôt), vérifiés par leur empreinte avant chaque usage : un fichier du cache qui diffère est
+// retéléchargé, et un téléchargement qui diffère arrête tout.
 // Versions vérifiées le 31-12-2026 ; tout changement de version passe par une PR qui met à jour l'URL et l'empreinte.
 //
 // - Image : eclipse-temurin:21-jdk-noble, figée par l'empreinte de son index (21-12-2026). Un JDK, et non un JRE : le
@@ -11,7 +12,7 @@
 // - France_RFE (FNFE-MPE, Apache 2.0), étiquette v1.4.0.04 : schéma XSD de Factur-X 1.09.2 profil EN 16931, schematron
 //   Factur-X EN 16931, règles EN 16931 1.3.16 jointes au paquet (validées aussi tant que le paquet ne suit pas la 1.3.17),
 //   règles françaises BR-FR (erreurs) et leur pendant d'avertissements.
-// Factur-X 1.10 (application au 04-01-2027) : ses artefacts s'obtiennent contre une adresse électronique (réserve V-FE3-2) ;
+// Factur-X 1.10 (entrée en vigueur annoncée au 04-01-2027) : ses artefacts s'obtiennent contre une adresse électronique (réserve V-FE3-2) ;
 // ils s'ajouteront ici une fois obtenus.
 
 export const IMAGE = 'eclipse-temurin@sha256:94b1944cddd1829ecf6adec6f7b0dd9eb8727320d91309cf053ee9429baf5630';

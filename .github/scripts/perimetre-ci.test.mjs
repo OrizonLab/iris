@@ -1412,8 +1412,8 @@ describe('CI — cohérence de la sortie facturation (FE-3a)', () => {
   });
 });
 
-// Cadrage FE-3a et CLAUDE.md, « CI verte » : « le travail “Facturation électronique — validation” y est réussi quand la
-// série touche un chemin de la facturation, sauté sinon ».
+// Cadrage FE-3a et CLAUDE.md, « CI verte » : « le travail “Facturation électronique — validation” y est réussi quand le
+// périmètre le demande (travaux lourds lancés et chemin de la facturation touché, ou liste des fichiers vide), sauté sinon ».
 describe('CI — verdict de la synthèse avec le travail efacture (FE-3a)', () => {
   const COMPLETE_EFACTURE = { ...SORTIES.complete, facturation: 'true' };
   // Rouge pour la seule raison du travail efacture : les autres conditions de la synthèse sont remplies.
