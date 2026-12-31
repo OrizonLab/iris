@@ -19,12 +19,18 @@ const SIGNES_NOMMES_MAX = 10;
 const LIEUX_NOMMES_MAX = 3;
 const segmenteur = new Intl.Segmenter('fr', { granularity: 'grapheme' });
 
-// Lieu d'un texte du modèle canonique, dit comme à l'écran.
-function lieu(chemin: (string | number)[]): string {
+// Lieu d'un texte du modèle canonique, dit comme à l'écran (référence du bon de commande : libellé de l'en-tête du brouillon,
+// EnTeteFacture.tsx, et du PDF, enTete.ts). La consigne finale ne promet pas une correction sur le brouillon de ce qui y est
+// copié à sa création (désignation d'une ligne, raison sociale du client ; routesBrouillon.ts, routesLignes.ts).
+// Une ligne est nommée par son rang (BT-126, ordre + 1), comme ses libellés d'unité et les refus de FE-2d-3b ; une note par le
+// libellé de son champ à l'écran « Mentions légales et CGV » (PMT, PMD, AAB : modeleCanonique.ts).
+const NOTES: Record<string, string> = { PMT: 'indemnité forfaitaire pour frais de recouvrement', PMD: 'pénalités de retard', AAB: 'conditions d’escompte' };
+function lieu(chemin: (string | number)[], modele: ModeleCanonique): string {
   const [tete, rang] = chemin;
-  if (tete === 'lignes' && typeof rang === 'number') return `ligne ${rang + 1}`;
+  if (tete === 'lignes' && typeof rang === 'number') return `ligne ${modele.lignes[rang]?.rang ?? rang + 1}`;
+  if (tete === 'notes' && typeof rang === 'number') return NOTES[modele.notes[rang]?.code] ?? 'mentions légales';
   const lieux: Record<string, string> = {
-    acheteur: 'client', vendeur: 'société', livraison: 'lieu de livraison', notes: 'mentions', referenceAchat: 'référence d’achat',
+    acheteur: 'client', vendeur: 'société', livraison: 'lieu de livraison', referenceAchat: 'référence du bon de commande',
     paiement: 'paiement', factureAnterieure: 'facture d’origine', cadre: 'catégorie d’opération', ventilation: 'ventilation de la TVA',
   };
   return lieux[String(tete)] ?? 'pièce';
@@ -55,7 +61,7 @@ export function signesNonImprimes(modele: ModeleCanonique, autres: TexteImprime[
       signes.set(segment, lieux);
     }
   };
-  parcourir(modele, [], (texte, chemin) => relever(texte, lieu(chemin)));
+  parcourir(modele, [], (texte, chemin) => relever(texte, lieu(chemin, modele)));
   for (const { texte, lieu: ou } of autres) relever(texte, ou);
   return signes;
 }
@@ -77,7 +83,7 @@ export function refusSignes(signes: Map<string, string[]>): string {
     return `${nomSigne(signe)} (${invisible(signe) ? 'caractère invisible, ' : ''}${ou}), ${consigne(signe)}`;
   });
   const suite = signes.size > SIGNES_NOMMES_MAX ? ' ; …' : '';
-  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${entrees.join(' ; ')}${suite}. Corrigez le texte, puis émettez de nouveau.`;
+  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${entrees.join(' ; ')}${suite}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.`;
 }
 
 // Signes de la pièce absents de sa facture d'origine (règle de Q1 A pour un avoir) ; tous, sans origine.
