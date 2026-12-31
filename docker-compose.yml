@@ -40,8 +40,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    # Pas de dépendance au validateur : en panne, seules les pièces du circuit B2B sont refusées (« Suspendre
-    # l'émission B2B », réponse de Nelson du 31-12-2026) ; le reste d'Iris démarre et fonctionne.
+    # Pas de dépendance au validateur : en panne, les pièces du circuit B2B sont refusées (« Suspendre l'émission B2B »,
+    # réponse de Nelson du 31-12-2026) ; le reste d'Iris démarre et fonctionne. Un validateur lent, et non arrêté, retarde
+    # aussi les autres émissions, qui attendent le verrou de la numérotation (503 « réessayez » au-delà du délai).
     networks:
       - iris-network
       - efacture-net

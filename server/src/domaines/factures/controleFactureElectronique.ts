@@ -116,8 +116,8 @@ function fichierOuErreur(modele: ModeleCanonique): { xml: string } | { erreur: s
   }
 }
 
-// Lecture retenue (choix par défaut, à confirmer) : une facture d'origine dont le fichier ne peut être écrit n'apporte
-// aucune règle connue ; l'avoir qui, lui, s'écrit reste refusé pour chacune de ses règles en échec (option la plus
+// Lecture retenue (choix par défaut, à confirmer) : une facture d'origine dont le fichier ne peut être écrit, ou que le
+// service refuse pour sa taille (413), n'apporte aucune règle connue ; l'avoir qui, lui, s'écrit reste refusé pour chacune de ses règles en échec (option la plus
 // restrictive), sauf si son propre fichier échoue aussi (premier cas ci-dessous).
 async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null): Promise<void> {
   const fichier = fichierOuErreur(modele);
