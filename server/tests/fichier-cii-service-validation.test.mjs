@@ -18,7 +18,12 @@
 //  - VALIDE : BT-112 remis à 1332.60 ;
 //  - VARIANTE_REFUSEE : VALIDE sans SIREN (BT-47) ni SIRET de l'acheteur : conforme tel quel, refusé avec la note BAR « B2B »
 //    par BR-FR-11 (« SIREN obligatoire et valide si traitement BAR/B2B ») ;
-//  - DOUBLE : VARIANTE_REFUSEE avec BT-112 à 1332.61 : refusé tel quel (BR-CO-15), sa variante n'est pas jugée.
+//  - DOUBLE : VARIANTE_REFUSEE avec BT-112 à 1332.61 : refusé tel quel (BR-CO-15) ; sa variante, jugée elle aussi depuis le lot
+//    FE-3c-2 (P-1152-1 de l'avis sur FE-3c-1, c. 8259818927 : « toujours juger la variante de la facture d'origine »), porte en
+//    plus BR-FR-11.
+// Depuis le lot FE-3c-2 (P-1152-1), la variante à note BAR est jugée même quand le fichier est en échec : un défaut du fichier qui
+// ne dépend pas de la note y est relevé une seconde fois, marqué « note-bar-b2b » (liste complète des règles d'une facture
+// d'origine, que la règle des avoirs compare).
 // Règles en échec relevées le 31-12-2026 sur les référentiels figés de referentiels.mjs ; un changement de référentiel qui les
 // change fait échouer ces tests, à mettre à jour avec lui.
 import assert from 'node:assert/strict';
@@ -36,8 +41,9 @@ const SERVEUR = join(ICI, '..');
 const OUTIL = join(SERVEUR, 'scripts', 'efacture');
 const CACHE = join(SERVEUR, '.cache-efacture');
 const TITRE = 'Lot FE-3c-1 : vrai service de validation (Java et référentiels du cache) : /sante, /valider, variante à note BAR, DOCTYPE, 10 Mo, 405, 500, journal, auto-test des témoins';
-// Écrits en dur : les schematrons bloquants annoncés par le service.
-const REFERENTIELS_ATTENDUS = 'EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04';
+// Écrits en dur : le schéma XSD (depuis le lot FE-3c-2, P-1152-3 : « ce champ nomme aussi le schéma XSD ») puis les schematrons
+// bloquants annoncés par le service.
+const REFERENTIELS_ATTENDUS = 'XSD-Factur-X-1.09.2,EN16931-1.3.17,EN16931-1.3.16,Factur-X-1.09.2,BR-FR-1.4.0.04';
 const DIX_MO = 10 * 1024 * 1024;
 
 function versionJava() {
@@ -73,6 +79,8 @@ const ERREURS_TEMOIN = [
   ['BR-CO-15', 'EN16931-1.3.16', 'fichier'], ['BR-CO-16', 'EN16931-1.3.16', 'fichier'],
   ['BR-CO-15', 'Factur-X-1.09.2', 'fichier'], ['BR-CO-16', 'Factur-X-1.09.2', 'fichier'],
 ];
+// Les mêmes, relevées sur la variante à note BAR (P-1152-1), après celles du fichier.
+const enVariante = (liste) => liste.map(([regle, source]) => [regle, source, 'note-bar-b2b']);
 const triplets = (constats) => constats.map((c) => [c.regle, c.source, c.variante]);
 // Forme de chaque constat : quatre champs textuels, message non vide.
 function formeDesConstats(corps) {
@@ -89,6 +97,25 @@ const portLibre = () => new Promise((resolve, reject) => {
   serveur.listen(0, '127.0.0.1', () => {
     const { port } = serveur.address();
     serveur.close(() => resolve(port));
+  });
+});
+
+// Lot FE-3c-2 (P-1152-3 : « le backend vérifie le champ referentiels de la réponse et refuse en 503 s'il ne correspond pas ») :
+// le serveur exige exactement la liste que le service annonce, schéma XSD en tête. Sans Java ni base : toujours joué. La
+// constante est lue dans la source TypeScript, et non dans server/dist : le travail « Facturation électronique — validation »,
+// qui joue ce fichier, ne compile pas le serveur (la même égalité sur le serveur compilé est éprouvée par
+// validateur-officiel-fe3c2.test.mjs, dans « Backend — tests »). Lectures écartées : liste du serveur restée celle de FE-3c-1
+// (sans XSD), ou écrite dans un autre ordre (chaque pièce du circuit serait refusée en 503 par un service à jour).
+describe('Lot FE-3c-2 : référentiels exigés par le serveur d’Iris, ceux annoncés par le service (sans Java)', () => {
+  test('REFERENTIELS_VALIDATEUR du serveur (source) = REFERENTIELS_SERVICE de l’outil = référentiels attendus, XSD-Factur-X-1.09.2 en tête', async () => {
+    const { REFERENTIELS_SERVICE } = await import('../scripts/efacture/valider-factures.mjs');
+    const source = readFileSync(join(SERVEUR, 'src', 'domaines', 'factures', 'validateurOfficiel.ts'), 'utf8');
+    const declarations = [...source.matchAll(/^export const REFERENTIELS_VALIDATEUR = '([^']*)';$/gm)];
+    assert.equal(declarations.length, 1, 'une seule déclaration littérale de REFERENTIELS_VALIDATEUR');
+    const REFERENTIELS_VALIDATEUR = declarations[0][1];
+    assert.equal(REFERENTIELS_VALIDATEUR, REFERENTIELS_SERVICE);
+    assert.equal(REFERENTIELS_SERVICE, REFERENTIELS_ATTENDUS);
+    assert.equal(REFERENTIELS_SERVICE.split(',')[0], 'XSD-Factur-X-1.09.2');
   });
 });
 
@@ -183,25 +210,29 @@ describe(TITRE, SAUT ? { skip: SAUT } : {}, () => {
     assert.deepEqual(await valider(VALIDE), { valide: true, erreurs: [], avertissements: [], referentiels: REFERENTIELS_ATTENDUS });
   });
 
-  // Lecture écartée : un témoin admis, ou refusé par une autre règle que celle de son seul défaut (BT-112).
-  test('POST /valider du témoin : refusé par BR-CO-15 (et BR-CO-16 qui en découle) de chaque schematron qui la porte, variante non jugée', async () => {
+  // Lectures écartées : un témoin admis, ou refusé par une autre règle que celle de son seul défaut (BT-112) ; variante non jugée
+  // parce que le fichier est en échec (comportement de FE-3c-1, que P-1152-1 retire : ses six erreurs manqueraient).
+  test('POST /valider du témoin : refusé par BR-CO-15 (et BR-CO-16 qui en découle) de chaque schematron qui la porte, sur le fichier puis sur sa variante à note BAR, jugée elle aussi (P-1152-1)', async () => {
     const corps = await valider(TEMOIN);
     assert.equal(corps.valide, false);
-    assert.deepEqual(triplets(corps.erreurs), ERREURS_TEMOIN);
+    assert.deepEqual(triplets(corps.erreurs), [...ERREURS_TEMOIN, ...enVariante(ERREURS_TEMOIN)]);
     for (const e of corps.erreurs) assert.ok(e.message.startsWith(`[${e.regle}]`), e.message);
     assert.deepEqual(corps.avertissements, []);
   });
 
   // #1148, T2 et N3 : une erreur du schéma est bloquante et porte le code « XSD » ; les schematrons ne sont pas joués sur un
-  // document hors schéma. Lecture écartée : erreur XSD rendue en avertissement (mutant J3 de #1148).
-  test('POST /valider du témoin XSD : refusé par une seule erreur « XSD » (élément inconnu du schéma), sans source ni avertissement', async () => {
+  // document hors schéma. Le fichier et sa variante, jugée elle aussi (P-1152-1), portent chacun la même erreur. Lectures
+  // écartées : erreur XSD rendue en avertissement (mutant J3 de #1148) ; schematrons joués sur un document hors schéma ;
+  // variante non jugée.
+  test('POST /valider du témoin XSD : refusé par une erreur « XSD » (élément inconnu du schéma) sur le fichier et une sur sa variante, sans source ni avertissement', async () => {
     const corps = await valider(TEMOIN_XSD);
     assert.equal(corps.valide, false);
-    assert.equal(corps.erreurs.length, 1, JSON.stringify(corps.erreurs));
-    const [erreur] = corps.erreurs;
-    assert.deepEqual([erreur.regle, erreur.source, erreur.variante], ['XSD', '', 'fichier']);
-    assert.match(erreur.message, /^ligne 3 : cvc-complex-type\.2\.4\.a/);
-    assert.ok(erreur.message.includes('ElementInconnuDuSchema'), erreur.message);
+    assert.equal(corps.erreurs.length, 2, JSON.stringify(corps.erreurs));
+    assert.deepEqual(triplets(corps.erreurs), [['XSD', '', 'fichier'], ['XSD', '', 'note-bar-b2b']]);
+    for (const erreur of corps.erreurs) {
+      assert.match(erreur.message, /^ligne 3 : cvc-complex-type\.2\.4\.a/);
+      assert.ok(erreur.message.includes('ElementInconnuDuSchema'), erreur.message);
+    }
     assert.deepEqual(corps.avertissements, []);
   });
 
@@ -213,12 +244,14 @@ describe(TITRE, SAUT ? { skip: SAUT } : {}, () => {
     assert.deepEqual(triplets(corps.avertissements), [['BR-FR-11_BT-47', 'BR-FR-1.4.0.04-avertissements', 'note-bar-b2b']]);
   });
 
-  // La variante n'est jugée que si le fichier est valide : DOUBLE porte les erreurs de son seul fichier. Lecture écartée :
-  // variante jugée malgré le refus (BR-FR-11 en « note-bar-b2b » s'y ajouterait).
-  test('POST /valider d’un fichier refusé (BR-CO-15) dont la variante enfreindrait aussi BR-FR-11 : seules les erreurs du fichier, variante non jugée', async () => {
+  // P-1152-1 (lot FE-3c-2) : « toujours juger la variante de la facture d'origine » ; ce test, qui prouvait le contraire dans
+  // FE-3c-1, s'inverse. DOUBLE porte les erreurs de son fichier, puis celles de sa variante : les mêmes, et BR-FR-11 (SIREN
+  // de l'acheteur absent sous la note BAR). Lecture écartée : variante non jugée quand le fichier est en échec (la liste des
+  // règles d'une facture d'origine serait incomplète, et son avoir refusé pour BR-FR-11, qu'elle porte aussi).
+  test('POST /valider d’un fichier refusé (BR-CO-15) dont la variante enfreint aussi BR-FR-11 : erreurs du fichier, puis de la variante, jugée elle aussi (BR-FR-11 compris)', async () => {
     const corps = await valider(DOUBLE);
-    assert.deepEqual(triplets(corps.erreurs), ERREURS_TEMOIN);
-    assert.deepEqual(corps.avertissements, []);
+    assert.deepEqual(triplets(corps.erreurs), [...ERREURS_TEMOIN, ...enVariante(ERREURS_TEMOIN), ['BR-FR-11_BT-47', 'BR-FR-1.4.0.04', 'note-bar-b2b']]);
+    assert.deepEqual(triplets(corps.avertissements), [['BR-FR-11_BT-47', 'BR-FR-1.4.0.04-avertissements', 'note-bar-b2b']]);
   });
 
   // Version 2, C5 : « le service applique exactement le classement de FE-3a » : une règle au drapeau « warning » d'un
@@ -241,8 +274,10 @@ describe(TITRE, SAUT ? { skip: SAUT } : {}, () => {
     const corps = await valider(xml);
     const regles = ['BR-FR-MV-02_EXT-FR-FE-163', 'BR-FR-MV-06_EXT-FR-FE-167', 'BR-FR-MV-06_EXT-FR-FE-167', 'BR-FR-MV-07_BT-128', 'BR-FR-MV-07_BT-128', 'BR-FR-MV-13_BT-3'];
     assert.equal(corps.valide, false);
-    assert.deepEqual(triplets(corps.erreurs), regles.map((r) => [r, 'BR-FR-1.4.0.04', 'fichier']));
-    assert.deepEqual(triplets(corps.avertissements), regles.map((r) => [r, 'BR-FR-1.4.0.04-avertissements', 'fichier']));
+    // Sur le fichier, puis sur sa variante, jugée elle aussi (P-1152-1).
+    const surLesDeux = (source) => ['fichier', 'note-bar-b2b'].flatMap((variante) => regles.map((r) => [r, source, variante]));
+    assert.deepEqual(triplets(corps.erreurs), surLesDeux('BR-FR-1.4.0.04'));
+    assert.deepEqual(triplets(corps.avertissements), surLesDeux('BR-FR-1.4.0.04-avertissements'));
   });
 
   // Sans « </rsm:ExchangedDocument> » écrit tel quel, la variante n'existe pas, pour le service comme pour la ligne de
@@ -266,10 +301,13 @@ describe(TITRE, SAUT ? { skip: SAUT } : {}, () => {
     for (const doctype of [xxe, '<!doctype rsm:CrossIndustryInvoice>']) {
       const r = await appeler(avecDoctype(doctype));
       assert.equal(r.statut, 200, r.texte);
-      assert.deepEqual(r.corps.erreurs, [refus], doctype);
+      // Le fichier et sa variante, jugée elle aussi (P-1152-1), refusés chacun avant toute lecture.
+      assert.deepEqual(r.corps.erreurs, [refus, { ...refus, variante: 'note-bar-b2b' }], doctype);
       assert.equal(r.corps.valide, false);
       assert.ok(!r.texte.includes(marqueurXxe), 'entité externe non lue');
     }
+    // En UTF-16, la fin d'en-tête « </rsm:ExchangedDocument> » n'est pas vue dans les octets lus en UTF-8 : pas de variante, une
+    // seule erreur.
     const utf16 = avecDoctype(xxe).replace('encoding="UTF-8"', 'encoding="UTF-16"');
     const r = await appeler(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(utf16, 'utf16le')]));
     assert.equal(r.statut, 200, r.texte);

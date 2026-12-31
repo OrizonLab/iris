@@ -26,8 +26,10 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // Textes de l'écran Société (IdentiteFiscaleSociete.tsx) et du serveur (server/src/domaines/factures/controleFactureElectronique.ts
 // et modeleCanonique.ts), apostrophe typographique.
 const CASE = 'Contrôler les données de la facture électronique avant le numéro';
-// Aide de la case : texte de FE-2d-3c (N8 du contrôle du cadrage : les avoirs, et les refus toujours actifs).
-const AIDE = 'Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.';
+// Aide de la case : texte de FE-2d-3c (N8 du contrôle du cadrage : les avoirs, et les refus toujours actifs), complété par le lot
+// FE-3c-2 (précisions v2 de FE-3c, C3 : « la case fait aussi valider chaque pièce « B2B France » par le validateur officiel
+// installé avec Iris ; s'il ne répond pas, la pièce n'est pas émise » ; micro-arbitrage d'affichage, choix par défaut, à confirmer).
+const AIDE = 'Activé, l’émission d’une facture ou d’un avoir d’un client « B2B France » à laquelle manque une donnée signalée sur le brouillon, ou dont la TVA est incohérente (écart de plus de 0,01 € sur un taux, catégorie hors champ mêlée à une autre), est refusée avant le numéro (un avoir, seulement pour un manque qui lui est propre) ; désactivé, ces manques sont seulement signalés. Activé, la pièce est aussi soumise au validateur officiel de la facture électronique, qui doit la juger conforme avant le numéro ; s’il ne répond pas, elle n’est pas émise jusqu’à son retour. Certains refus restent actifs dans les deux cas, comme le numéro de TVA d’un client « B2B UE » ou la catégorie d’opération.';
 const REFUS_BT49_BT130 = 'Contrôle de la facture électronique : émission refusée, données manquantes : adresse électronique de facturation du client (BT-49) ; code d’unité de la ligne 1 (BT-130). À compléter : fiche du client ; unités des lignes du brouillon et leur correspondance (« TVA à 0 % et unités », administration).';
 const DEBUT_REFUS = 'Contrôle de la facture électronique';
 

@@ -42,6 +42,7 @@ import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import test, { after, before, describe } from 'node:test';
 import pg from 'pg';
 import { creerBaseMigree } from './aides/base-modele.mjs';
+import { brancherValidateurFactice } from './aides/validateur-factice.mjs';
 
 const TITRE = 'FE-1a : identité fiscale de la société (SIREN, SIRET et TVA contrôlés, catégorie, date d’obligation, option pour les débits, adresses de réception, IBAN, BIC, moyen de paiement)';
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -203,6 +204,9 @@ if (!TEST_DATABASE_URL) {
     let baseCreee = false;
     const environnementAvant = {};
     const NOMS_ENVIRONNEMENT = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID'];
+    // Lot FE-3c-2 (précisions v2 de FE-3c, N4) : faux validateur officiel « valide » pour ce bloc, EFACTURE_VALIDATEUR_URL posée
+    // sur lui (aides/validateur-factice.mjs) : le contrôle de la facture électronique activé émet comme avant le lot.
+    brancherValidateurFactice();
 
     let request; let app; let prisma; let appPrisma; let jwt;
     let session = '';
