@@ -6,6 +6,8 @@ import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { dansLeCircuit } from './controleFactureElectronique';
 import { ecrireCii } from './fichierCii';
 import { type ModeleCanonique, lireModeleCanonique } from './modeleCanonique';
+import { libelleCategorie } from '../tvaZeroUnites/metier';
+import { tauxImprime } from './lignesTva';
 import { rendreDocumentFacturePdf } from './pdf';
 import { lireFacturePdf } from './productionPdf';
 
@@ -30,6 +32,8 @@ export async function lireFacturX(tx: Prisma.TransactionClient, id: string, visi
 
 export type FacturXLu = DonneesPdf<typeof lireFacturX>;
 
+// Catégorie du taux normal ou réduit (UNTDID 5305) : la seule que le taux imprimé suffit à dire.
+const CATEGORIE_TAUX_NORMAL = 'S';
 const pays = (code: string | null | undefined) => (code ? `${libellePays(code) ?? code} (${code})` : null);
 const adresse = (a: NonNullable<ModeleCanonique['livraison']['lieu']>) =>
   [a.ligne1, a.ligne2, [a.codePostal, a.ville].filter(Boolean).join(' '), pays(a.codePays)].filter(Boolean).join(', ');
@@ -55,9 +59,14 @@ export function donneesFactureElectronique(m: ModeleCanonique): string[] {
     m.paiement?.iban ? `IBAN : ${m.paiement.iban}` : null,
     m.paiement?.bic ? `BIC : ${m.paiement.bic}` : null,
     m.exigibiliteDebits ? 'Option pour le paiement de la TVA d’après les débits' : null,
-    // Motif d'exonération de chaque catégorie de la ventilation (BT-120, BT-121), que la mention imprimée sous une ligne ou sous
-    // « TVA 0 % sur … » ne reprend pas forcément mot pour mot.
-    ...(m.ventilation ?? []).filter((v) => v.motifTexte || v.motifCode).map((v) => `Motif d’exonération de la TVA : ${[v.motifTexte, v.motifCode ? `(${v.motifCode})` : null].filter(Boolean).join(' ')}`),
+    // Catégorie de TVA de chaque entrée de la ventilation autre que S (BT-118, et BT-151 de ses lignes : un taux ne réunit qu'une
+    // catégorie, modeleCanonique.ts, R-D), en clair avec son code (avis de l'expert-comptable, § 2.5, point 1) ; S se lit par le
+    // taux. Puis son motif d'exonération (BT-120, BT-121), que la mention imprimée sous une ligne ou sous « TVA 0 % sur … » ne
+    // reprend pas forcément mot pour mot. O n'a pas de taux dans le fichier (BT-119 omis) : il s'imprime au taux de la pièce, 0 %.
+    ...(m.ventilation ?? []).filter((v) => v.categorie !== CATEGORIE_TAUX_NORMAL).flatMap((v) => [
+      `Catégorie de TVA à ${tauxImprime(v.taux ?? 0)} : ${libelleCategorie(v.categorie)}`,
+      v.motifTexte || v.motifCode ? `Motif d’exonération de la TVA : ${[v.motifTexte, v.motifCode ? `(${v.motifCode})` : null].filter(Boolean).join(' ')}` : null,
+    ]),
   ];
   return lignes.filter((ligne): ligne is string => ligne !== null);
 }

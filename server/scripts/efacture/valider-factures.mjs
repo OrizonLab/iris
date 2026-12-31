@@ -164,8 +164,9 @@ function lancer({ fichiers, javaLocal, verapdf }) {
     const options = optionsValidateur(CACHE, travail, join(ICI, temoin));
     xml = spawnSync('java', ['-Dstdout.encoding=UTF-8', '-cp', classpath, join(ICI, 'ValiderFactures.java'), ...options], { stdio: 'inherit' }).status ?? 1;
   } else if (!docker) {
+    // La partie PDF/A reste jouée avec `--verapdf` (étape 4) : seul le XML est dit non joué.
     console.log('Validation NON JOUÉE : Docker est absent ou arrêté. Elle n\'est pas réussie ; le travail de CI la joue, ou relancez avec --java-local.');
-    return combiner(structure, 2);
+    xml = 2;
   } else {
     const image = tirerImage();
     const classpath = CLASSPATH.map((jar) => `/referentiels/${jar}`).join(':');
@@ -173,7 +174,7 @@ function lancer({ fichiers, javaLocal, verapdf }) {
     const montages = ['-v', `${CACHE}:/referentiels:ro`, '-v', `${travail}:/fichiers:ro`, '-v', `${ICI}:/outil:ro`];
     xml = spawnSync('docker', ['run', '--rm', '--network', 'none', ...montages, image, 'java', '-Dstdout.encoding=UTF-8', '-cp', classpath, '/outil/ValiderFactures.java', ...options], { stdio: 'inherit' }).status ?? 1;
   }
-  const pdfa = validerPdfA({ dossier: fichiers, pdf, docker: () => docker || dockerJoignable(), verapdf });
+  const pdfa = validerPdfA({ dossier: fichiers, pdf, docker: () => docker || (javaLocal && dockerJoignable()), verapdf });
   return combiner(structure, xml, pdfa);
 }
 

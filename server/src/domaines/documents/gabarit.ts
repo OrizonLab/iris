@@ -15,9 +15,14 @@ export type IdentiteImprimee = {
   logo: { contenu: Uint8Array } | null;
 };
 
+// Mise en forme d'un texte avant impression : texteWinAnsi pour les polices standard ; pour le PDF/A du Factur-X, le texte tel
+// qu'il est saisi, à chaque caractère que les polices incorporées savent dessiner (ouvrirDocumentPdf).
+export type Normaliseur = (texte: string) => string;
+
 export type DocumentPdf = {
   pdf: PDFKit.PDFDocument;
   couleur: string;
+  texte: Normaliseur;
   ligne: (texte: string, options?: { taille?: number } & Record<string, unknown>) => PDFKit.PDFDocument;
   terminer: () => Promise<Buffer>;
 };
@@ -87,9 +92,9 @@ export function texteWinAnsi(texte: string) {
 // précédente : elle garde au moins un séparateur. Une cellule tient sur sa ligne : un saut de ligne
 // saisi (dans une unité, par exemple) y devient une espace, sinon les montants qui le suivent
 // passeraient à la ligne suivante.
-export function ligneColonnes(cellules: string[], largeurs: number[]) {
+export function ligneColonnes(cellules: string[], largeurs: number[], normaliser: Normaliseur = texteWinAnsi) {
   return cellules.map((brute, rang) => {
-    const valeur = texteWinAnsi(brute).replace(/\n/g, ' ');
+    const valeur = normaliser(brute).replace(/\n/g, ' ');
     if (rang === 0) return valeur.padEnd(largeurs[0]);
     return valeur.length >= largeurs[rang] ? ` ${valeur}` : valeur.padStart(largeurs[rang]);
   }).join('');
@@ -98,9 +103,9 @@ export function ligneColonnes(cellules: string[], largeurs: number[]) {
 // Coupe un texte en lignes d'au plus `largeur` caractères, pour les colonnes à chasse fixe des
 // tableaux de lignes ; un mot trop long est coupé. La largeur se mesure sur le texte tel qu'il
 // s'imprime : un accent à recomposer, une ligature ou un émoji ne décalent pas les colonnes.
-export function replierTexte(texte: string, largeur: number) {
+export function replierTexte(texte: string, largeur: number, normaliser: Normaliseur = texteWinAnsi) {
   const lignes: string[] = []; let courante = '';
-  for (let mot of texteWinAnsi(texte).split(/\s+/).filter(Boolean)) {
+  for (let mot of normaliser(texte).split(/\s+/).filter(Boolean)) {
     while (mot.length > largeur) { if (courante) { lignes.push(courante); courante = ''; } lignes.push(mot.slice(0, largeur)); mot = mot.slice(largeur); }
     const essai = courante ? `${courante} ${mot}` : mot;
     if (essai.length <= largeur) courante = essai; else { lignes.push(courante); courante = mot; }
@@ -139,6 +144,31 @@ function hauteurPied(texte: string) {
   return mesure.font('Helvetica').fontSize(7).heightOfString(texte, { width: mesure.page.width - 2 * MARGE, align: 'center' });
 }
 
+type PoliceIncorporee = { hasGlyphForCodePoint: (code: number) => boolean };
+
+// Texte du PDF/A : les polices incorporées dessinent bien plus que WinAnsi (Ω, ł, č…), et le lisible doit porter les données du
+// fichier CII telles qu'elles sont écrites (avis de l'expert-comptable, § 2.5). Suivent texteWinAnsi : un caractère qu'une des
+// trois polices ne sait pas dessiner (⌀, émoji), PDF/A interdisant le glyphe .notdef ; un caractère de la table des équivalents ;
+// une marque combinante restée seule après recomposition, un caractère de mise en forme ou de contrôle et un séparateur autre que
+// l'espace (classes M, C et Z), qui n'ont pas de chasse ou en ont une autre : comptés pour une colonne, ils décaleraient la suite
+// de la rangée, montants compris (ligneColonnes, replierTexte), et une marque de direction pourrait réordonner le texte.
+// PDFKit expose la police fontkit de la police courante (propriété interne `_font.font`, PDFKit 0.20).
+const SANS_CHASSE_PROPRE = /[\p{M}\p{C}\p{Z}]/u;
+function textePolicesIncorporees(pdf: PDFKit.PDFDocument): Normaliseur {
+  const noms = Object.keys(POLICES_INCORPOREES) as (keyof typeof POLICES_INCORPOREES)[];
+  const polices = noms.map((nom) => {
+    pdf.registerFont(nom, cheminPolice(nom));
+    return (pdf.font(nom) as unknown as { _font: { font: PoliceIncorporee } })._font.font;
+  });
+  pdf.font('Helvetica');
+  return (texte) => [...String(texte).normalize('NFC').replace(/\r\n?/g, '\n')].map((caractere) => {
+    const code = caractere.codePointAt(0)!;
+    if (caractere === '\n' || caractere === ' ') return caractere;
+    const garde = !EQUIVALENTS_WIN_ANSI.has(code) && !SANS_CHASSE_PROPRE.test(caractere) && polices.every((police) => police.hasGlyphForCodePoint(code));
+    return garde ? caractere : texteWinAnsi(caractere);
+  }).join('');
+}
+
 // pdfA : PDF/A-3b du Factur-X (lot FE-3b), daté de l'instant d'émission pour que deux lectures de la pièce donnent le même
 // document ; polices incorporées sous les noms des polices standard (./polices.ts), profil sRGB et métadonnées XMP de PDFKit.
 export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: string; identite: IdentiteImprimee | null; pdfA?: { date: Date } | null }): DocumentPdf {
@@ -151,7 +181,7 @@ export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: str
     info: { Title: texteWinAnsi(titre), ...(pdfA ? { CreationDate: pdfA.date, ModDate: pdfA.date } : {}) },
     ...(pdfA ? { subset: 'PDF/A-3b' as const, pdfVersion: '1.7' as const, font: cheminPolice('Helvetica') } : {}),
   });
-  if (pdfA) for (const nom of Object.keys(POLICES_INCORPOREES) as (keyof typeof POLICES_INCORPOREES)[]) pdf.registerFont(nom, cheminPolice(nom));
+  const texte = pdfA ? textePolicesIncorporees(pdf) : texteWinAnsi;
   const morceaux: Buffer[] = [];
   const fini = new Promise<Buffer>((resolve, reject) => {
     pdf.on('data', (morceau: Buffer) => morceaux.push(morceau));
@@ -159,10 +189,10 @@ export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: str
     pdf.on('error', reject);
   });
   const couleur = identite?.couleurPrimaire && /^#[0-9a-f]{6}$/i.test(identite.couleurPrimaire) ? identite.couleurPrimaire : COULEUR_DOCUMENT_PAR_DEFAUT;
-  const ligne: DocumentPdf['ligne'] = (texte, options = {}) => {
+  const ligne: DocumentPdf['ligne'] = (contenu, options = {}) => {
     const { taille, ...reste } = options;
     if (taille) pdf.fontSize(taille);
-    return pdf.text(texteWinAnsi(texte), reste as PDFKit.Mixins.TextOptions);
+    return pdf.text(texte(contenu), reste as PDFKit.Mixins.TextOptions);
   };
 
   if (identite) {
@@ -176,9 +206,9 @@ export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: str
     const xIdentite = MARGE + LARGEUR_LOGO + 24;
     const largeurIdentite = largeurPage - LARGEUR_LOGO - 24;
     pdf.font('Helvetica-Bold').fontSize(11).fillColor('#000000');
-    pdf.text(texteWinAnsi(identite.raisonSociale), xIdentite, MARGE, { width: largeurIdentite, align: 'right' });
+    pdf.text(texte(identite.raisonSociale), xIdentite, MARGE, { width: largeurIdentite, align: 'right' });
     pdf.font('Helvetica').fontSize(8.5).fillColor('#374151');
-    for (const valeur of lignesIdentite(identite)) pdf.text(texteWinAnsi(valeur), { width: largeurIdentite, align: 'right' });
+    for (const valeur of lignesIdentite(identite)) pdf.text(texte(valeur), { width: largeurIdentite, align: 'right' });
     const basEntete = Math.max(basLogo, pdf.y) + 10;
     pdf.moveTo(MARGE, basEntete).lineTo(MARGE + largeurPage, basEntete).lineWidth(1.5).strokeColor(couleur).stroke();
     pdf.fillColor('#000000');
@@ -208,5 +238,5 @@ export function ouvrirDocumentPdf({ titre, identite, pdfA = null }: { titre: str
     return fini;
   };
 
-  return { pdf, couleur, ligne, terminer };
+  return { pdf, couleur, texte, ligne, terminer };
 }

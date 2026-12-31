@@ -76,9 +76,10 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   const estAvoir = facture.type === 'AVOIR';
   // Titre du document : « Avoir <numéro> » pour un avoir (#540 N4, #661 N5 ; choix d'affichage par défaut, à confirmer).
   const document = ouvrirDocumentPdf({ titre: `${estAvoir ? 'Avoir' : 'Facture'} ${facture.numero}`, identite, pdfA: facturX ? { date: facturX.date } : null });
-  const { pdf, ligne, couleur } = document;
+  const { pdf, ligne, couleur, texte: normaliser } = document;
   const legal = facture.mentionsLegalesVersion;
-  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [33, 12, 16, 8, 16]);
+  // Le texte du document : celui du PDF/A garde chaque caractère que ses polices incorporées dessinent (gabarit.ts).
+  const colonnes = (...cellules: string[]) => ligneColonnes(cellules, [33, 12, 16, 8, 16], normaliser);
 
   pdf.fillColor(couleur);
   ligne(`${estAvoir ? 'AVOIR' : 'FACTURE'} ${facture.numero}`, { taille: 18 });
@@ -120,14 +121,14 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(colonnes('Désignation', 'Qté', enTetePrixUnitaire(facture.lignes), 'TVA', 'Total HT'), { taille: 9 });
   const mentionTvaZero = placementMentionTvaZero(facture.lignes);
   facture.lignes.forEach((item: any, rang: number) => {
-    const [premiere, ...suite] = replierTexte(String(item.designation), 31);
+    const [premiere, ...suite] = replierTexte(String(item.designation), 31, normaliser);
     ligne(colonnes(premiere, quantiteImprimee(item), formatMontantFacture(item.prixUnitaireHt), tauxImprime(item.tauxTva), formatMontantFacture(item.totalHt)), { taille: 9 });
     for (const reste of suite) ligne(reste, { taille: 9 });
     for (const texte of textesSousLigne(item.echeanceFacturee ?? copieEngagementRestant(item.engagementRestant), facture.mentionRegularisation)) {
-      for (const morceau of replierTexte(texte, 80)) ligne(morceau, { taille: 8 });
+      for (const morceau of replierTexte(texte, 80, normaliser)) ligne(morceau, { taille: 8 });
     }
     const mention = mentionTvaZero.parLigne[rang];
-    if (mention) for (const morceau of mentionSousLigne(mention)) ligne(morceau, { taille: 8 });
+    if (mention) for (const morceau of mentionSousLigne(mention, normaliser)) ligne(morceau, { taille: 8 });
   });
   pdf.font('Helvetica');
   pdf.moveDown();
@@ -135,7 +136,7 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   ligne(`Total HT : ${formatMontantFacture(facture.totalHt)}`, { taille: 10, align: 'right' });
   for (const cumul of tvaParTaux) {
     ligne(`TVA ${tauxImprime(cumul.taux)} sur ${formatMontantFacture(cumul.ht)} : ${formatMontantFacture(cumul.tva)}`, { taille: 10, align: 'right' });
-    if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal)) ligne(morceau, { taille: 8, align: 'right' });
+    if (cumul.taux === 0 && mentionTvaZero.sousTotal) for (const morceau of mentionRepliee(mentionTvaZero.sousTotal, normaliser)) ligne(morceau, { taille: 8, align: 'right' });
   }
   ligne(`TVA totale : ${formatMontantFacture(facture.totalTva)}`, { taille: 10, align: 'right' });
   ligne(`Total TTC : ${formatMontantFacture(facture.totalTtc)}`, { taille: 13, align: 'right' });

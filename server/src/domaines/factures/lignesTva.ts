@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { FactureInvalideError } from '../../commun/montants';
-import { replierTexte } from '../documents/gabarit';
+import { replierTexte, texteWinAnsi, type Normaliseur } from '../documents/gabarit';
 import { SaisieReglageInvalide, lireUnite } from '../tvaZeroUnites/metier';
 import { tauxFr } from '../../commun/tva';
 import { quantiteFr } from '../contratsRecurrents/facturationCalcul';
@@ -221,11 +221,12 @@ export function placementMentionTvaZero(lignes: LigneImprimee[]): { sousTotal: s
   if (zero.length && mentions.size === 1 && !mentions.has(null)) return { sousTotal: zero[0].tvaMention!, parLigne: lignes.map(() => null) };
   return { sousTotal: null, parLigne: lignes.map((l) => (Number(l.tauxTva) === 0 && l.tvaMention ? l.tvaMention : null)) };
 }
-export const mentionRepliee = (mention: string) => replierTexte(mention, LARGEUR_MENTION);
+// normaliser : texte du document (texteWinAnsi, ou celui du PDF/A du Factur-X, lot FE-3b ; ouvrirDocumentPdf).
+export const mentionRepliee = (mention: string, normaliser: Normaliseur = texteWinAnsi) => replierTexte(mention, LARGEUR_MENTION, normaliser);
 // Sous une ligne (MB-2, lot FE-2b-2 ; #861, N-13 ; choix d'affichage par défaut, à confirmer) : la mention est décalée de
 // deux caractères, dans la police à chasse fixe des lignes, pour se rattacher visiblement à sa ligne, et repliée à 78 pour
 // garder la largeur totale de 80. Corps inchangé (8 ; l'avis déconseille plus petit, N-15). La mention du sous-total garde
 // mentionRepliee, sans retrait.
 export const LARGEUR_MENTION_LIGNE = 78;
 export const RETRAIT_MENTION_LIGNE = '  ';
-export const mentionSousLigne = (mention: string) => replierTexte(mention, LARGEUR_MENTION_LIGNE).map((morceau) => `${RETRAIT_MENTION_LIGNE}${morceau}`);
+export const mentionSousLigne = (mention: string, normaliser: Normaliseur = texteWinAnsi) => replierTexte(mention, LARGEUR_MENTION_LIGNE, normaliser).map((morceau) => `${RETRAIT_MENTION_LIGNE}${morceau}`);
