@@ -19037,3 +19037,111 @@ Chaque élément est copié mot pour mot de la passation à `04dd0bfb` (lignes r
 > - **FE-3c-1 ([#1152](https://github.com/OrizonLab/iris/pull/1152)), variante à note BAR** : jugée seulement si le fichier est valide ; à trancher au cadrage de FE-3c-2 (règle des avoirs, codes du 409).
 > - **FE-3c, précisions du cadrage** ([v1](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8257231683), [v2](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8257512119), [résumé](HISTORIQUE-DECISIONS.md#lots-du-31-12-2026-après-1151--1152-fe-3c-1)) : choix par défaut pour FE-3c-2, dont la réponse N-15 vaut pour toute pièce du circuit, avoirs compris (lecture retenue).
 >   - **FE-3** (avis [sur le cadrage](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250888803), [sur #1147](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253271702), [sur #1149](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8255799697), [sur #1152](https://github.com/OrizonLab/iris/pull/1152#issuecomment-8259818612)) : R-FE3-1 à R-FE3-6 levées. Réserves de mise en service : **V-FE3-1** (éditions de décembre 2026 des XP Z12-012 et XP Z12-014 non lues) ; **V-FE3-2** (Factur-X 1.10, entrée en vigueur annoncée le 04-01-2027 ; relation `Alternative` à confirmer avec la spécification) ; **V-1147-1** (BT-34 qualifié 0225 sans contrôle) ; **R-1149-1** (non conforme, cas limite : signes que le PDF/A n'imprime pas) ; **R-1149-2** (à vérifier : échéance BT-9 d'un avoir non imprimée) ; R-1149-1 et 2 à lever avant la transmission ; **V-FE3-5** (conservation) pour FE-4 et FE-5. À vérifier aussi : V-FE3-3, V-FE3-4 (procédure de repli, FE-3c-2), V-FE3-6, V-FE3-7.
+
+## Lot du 01-01-2027 (après #1163) : #1165 et cadrage de FE-4
+
+Passation précédente : [#1163](https://github.com/OrizonLab/iris/pull/1163).
+
+### #1165, signal sur le brouillon et seuil de la panne
+
+[#1165](https://github.com/OrizonLab/iris/pull/1165), fusion `9d512b47` (tête `516d5418`), 01-01-2027 à 10:31 UTC. **Implémenté** ; **non validé comptablement** (avis favorable sous réserves) et **non validé pour mise en service**. Aucune variable d'environnement (corps de la PR).
+
+- **Livré** : `GET /api/factures` rend `signalSignesPdf` sur le brouillon de toute facture, tout client, affiché dans la liste et dans l'en-tête, sans bloquer ; une seconde phrase nomme les signes que seul le Factur-X refuserait ; le guide de déploiement reçoit le seuil d'un jour ouvré et la note N-1157-3 dans la procédure de panne.
+- Ce lot remplace le choix par défaut de FE-3c-3 « aucun signal sur le brouillon ». La seconde phrase complète le [cadrage v2 du lot](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8277580210) ([état publié](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8278986866), texte de Claude Code).
+- [Audits et avis](https://github.com/OrizonLab/iris/pull/1165#issuecomment-8278621704) : non fusionnable sur `4307f816` (un C des droits), corrigé dans `516d5418` ; [vérification et contrôle de cohérence](https://github.com/OrizonLab/iris/pull/1165#issuecomment-8278976345) : fusionnable.
+- Avis de l'`expert-comptable` : **favorable sous réserves**. R-1157-2 levée pour toute facture émise depuis un brouillon ; R-1155-1 levée dans son ensemble ; R-1165-1 nouvelle (facturation automatique et avoir partiel sans signal) ; V-1165-1 nouvelle, rattachée à R-1155-2, qui reste ouverte.
+- Suivi : [#1166](https://github.com/OrizonLab/iris/issues/1166).
+
+### FE-4, cadrage (Super PDP)
+
+Issue [#1164](https://github.com/OrizonLab/iris/issues/1164). **Cadré**, **prévu** : rien n'est codé ; aucun code avant le compte du bac à sable, que Nelson ouvre lui-même après le 04-01-2027. Textes de Claude Code.
+
+- Version 1 : corps de l'issue. [Contrôle de cohérence et avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/issues/1164#issuecomment-8277293988) : favorable sous réserves (R-1164-1 à R-1164-3, P-1164-1 à P-1164-7, V-1164-1 à V-1164-3).
+- [**Version 2, en vigueur**](https://github.com/OrizonLab/iris/issues/1164#issuecomment-8277309214) : FE-4a (serveur), FE-4b (écran Connecteurs), FE-4c (annuaire de la facturation électronique sur la fiche client). [Note](https://github.com/OrizonLab/iris/issues/1164#issuecomment-8278986635) : R-1164-2 (c) reportée à FE-4a.
+
+## Décisions de Nelson du 01-01-2027 (FE-4, R-1157-2 et R-1155-1 b)
+
+Chaque réponse est un choix sur une carte ; questions, options et raisons sont des textes de Claude Code.
+
+- **Prochain travail**, 08:25:02 UTC : « Cadrer FE-4 (Super PDP) » ([consignation](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8276934690)).
+- **R-1157-2**, 08:25:37 UTC : « Signaler sur le brouillon » ; texte de l'option : « Le brouillon de toute facture signale ces signes et propose le remplacement (m², Ø), sans bloquer l'émission. » ([consignation](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8276942730) ; sa phrase « ou de tout avoir » est un texte de Claude Code, et non de Nelson).
+- **R-1155-1 (b)**, 08:26:19 UTC : « Après un jour ouvré » ; texte de l'option : « Si l'émission B2B reste suspendue plus d'un jour ouvré, l'administrateur prévient le responsable de la facturation. » ([consignation](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8276954763)).
+
+Texte des trois cartes ([commentaire](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8268949296), recopié sans sa signature). Son titre dit « vers 01:10 UTC », heure erronée : le commentaire a été créé à 00:22:40 UTC.
+
+> ## Questions posées à Nelson le 01-01-2027 (vers 01:10 UTC), en attente
+>
+> Trois cartes sont posées dans la session de travail. Les textes ci-dessous sont ceux des cartes. Les réponses seront consignées ici.
+>
+> 1. **Prochain travail** : « Choisir le prochain travail sur Iris maintenant que FE-3 est terminé »
+>    - **Cadrer FE-4 (Super PDP)** (recommandé) : « J'écris le cadrage du connecteur d'après la documentation publique de Super PDP ; le code attendra le compte de bac à sable que vous ouvrirez. »
+>    - **Coder l'UBL (FE-3d)** : « Je produis aussi le format UBL des factures et des avoirs, reporté jusqu'ici ; il ne sert que si la plateforme le demande. »
+>    - **Export des ventes par exercice** : « Je cadre puis code l'export des ventes par exercice comptable, lot prévu hors pilote. »
+>    - **Attendre lundi 04-01** : « Je m'arrête jusqu'à lundi ; le contrôle hebdomadaire de cohérence reprendra alors. »
+>    - Raison de la recommandation : « La recette sur bac à sable doit se faire avant le 01-06-2027 ; un cadrage prêt permet de coder dès l'ouverture du compte. »
+> 2. **R-1157-2** (avis de l'expert-comptable sur #1157) : « Traiter les signes que le PDF ordinaire imprime « ? » (㎡, Ω, ⌀, émoji) ? »
+>    - **Signaler sur le brouillon** (recommandé) : « Le brouillon de toute facture signale ces signes et propose le remplacement (m², Ø), sans bloquer l'émission. »
+>    - **Admettre** : « Rien ne change : le PDF ordinaire garde « ? » pour ces signes. »
+>    - **Polices dans le PDF ordinaire** : « Le PDF ordinaire incorpore des polices : Ω, ł, ₂ s'impriment, mais ni ⌀ ni les émojis ; le rendu de toutes les factures change. »
+>    - Raison de la recommandation : « La quantité et la dénomination sont des mentions obligatoires ; un signal avant l'émission couvre tous ces signes sans bloquer ni changer le rendu. »
+> 3. **R-1155-1 (b)** (avis de l'expert-comptable sur #1155) : « Fixer qui prévenir quand le validateur officiel reste en panne »
+>    - **Après un jour ouvré** (recommandé) : « Si l'émission B2B reste suspendue plus d'un jour ouvré, l'administrateur prévient le responsable de la facturation. »
+>    - **Dès la première panne** : « L'administrateur prévient le responsable de la facturation dès qu'une émission B2B est suspendue. »
+>    - **À fixer à l'installation** : « Le seuil et la personne à prévenir sont écrits dans la procédure de la société lors de l'installation. »
+>    - Raison de la recommandation : « Un jour laisse le temps d'un redémarrage sans dépasser le délai d'émission ; l'expert-comptable demande que vous fixiez ce seuil. »
+>
+> La question de l'abandon d'un brouillon qu'on ne peut plus émettre (#352) reste ouverte, sans carte : elle demande d'abord une analyse des voies possibles.
+
+## Questions posées à Nelson le 01-01-2027 sur FE-4 et R-1165-1, en attente
+
+Aucune réponse au relevé du 01-01-2027 à 10:33 UTC. Textes rédigés par Claude Code, recopiés sans leur signature. Cadrage de FE-4 ([commentaire](https://github.com/OrizonLab/iris/issues/1164#issuecomment-8277320980)) :
+
+> ## Questions Q1 à Q3 du cadrage v2 posées à Nelson (01-01-2027, vers 08:50 UTC)
+>
+> Texte des trois cartes, consigné avant toute réponse. Chacune a une option recommandée (★).
+>
+> **Q1. « Où régler la plateforme agréée : fichier du serveur ou écran Connecteurs ? »**
+> - ★ « Adresses avec le secret (serveur) » : nom et adresses de la PA dans `server/.env` avec le secret ; l'écran Connecteurs les affiche, active et teste. Une session dérobée ne peut pas détourner le secret.
+> - « Adresses réglées à l'écran » : nom et adresses réglés dans l'écran Connecteurs, journalisés, selon la lecture du 20-11-2026 ; seul le secret reste dans `server/.env`.
+> - Raison de la recommandation : changer de PA impose déjà d'écrire son secret dans `server/.env` ; des adresses réglables à l'écran permettraient d'envoyer le secret ailleurs.
+>
+> **Q2. « Autoriser un appel propre à Super PDP pour vérifier l'environnement de la clé ? »**
+> - ★ « Oui, ce seul appel en lecture » : Iris lit l'environnement réel de la clé et le SIREN du compte, et refuse l'activation s'ils diffèrent. C'est une exception à votre règle de l'adaptateur propriétaire.
+> - « Non, la norme seule » : environnement seulement déclaré ; les consultations portent « déclaré, non vérifié », ne valent pas preuve, et FE-5 ne pourra faire aucun dépôt de test.
+> - Raison : bac à sable et production ont les mêmes adresses ; sans cet appel, une clé de production déclarée bac à sable rendrait réels les dépôts de test.
+>
+> **Q3. « Combien de temps garder les consultations de l'annuaire de facturation ? »**
+> - ★ « Dix ans, règle (d) » : comme les transmissions faites hors d'Iris, dix ans depuis la consultation, avec le gel en cas de litige (recommandation de l'expert-comptable).
+> - « Garder la dernière seulement » : chaque consultation remplace la précédente ; plus léger, mais aucune preuve de ce qu'Iris savait lors d'une émission passée.
+> - « Décider au codage de FE-4c » : la question revient quand la consultation sera codée, après l'ouverture du compte de bac à sable.
+> - Raison : aucun texte lu ne fixe la durée ; dix ans alignent ces preuves sur les factures et transmissions qu'elles concernent.
+>
+> Les réponses seront consignées ici, mot pour mot, avant d'être citées ailleurs.
+
+R-1165-1 ([commentaire](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8278994387)) :
+
+> Carte posée à Nelson le 01-01-2027 à 10:15:19 UTC (réserve R-1165-1 de l'avis de l'`expert-comptable` sur #1165), texte exact :
+>
+> **Comment signaler les signes « ? » sur la facturation automatique et l'avoir partiel ?**
+> 1. « Signal sur le contrat, consigne avoir » (recommandée) : Un petit lot signale les signes sur l'écran du contrat récurrent ; pour l'avoir partiel, une consigne d'installation demande de relire ses lignes.
+> 2. « Consigne d'installation seule » : Rien à coder : le guide demande de relire les lignes des contrats avant le premier passage automatique, et celles d'un avoir partiel.
+> 3. « Signal sur le contrat et l'avoir » : Un petit lot signale les signes sur l'écran du contrat récurrent et sur le formulaire de l'avoir partiel, sans bloquer.
+>
+> Raison de la recommandation : recommandation de l'expert-comptable (R-1165-1) : le « ? » d'un contrat se répète à chaque période, l'avoir partiel est saisi une fois, sous les yeux.
+
+## Textes retirés de la passation du 01-01-2027 après #1163 (copiés)
+
+Chaque élément est copié mot pour mot de la passation à `9d512b47` (lignes remplacées ou complétées) ; les liens `#…` d'une même page de la passation y sont écrits `ROADMAP-PASSATION.md#…`, sans autre changement.
+
+> - **État** : `main` à `04dd0bfb` (fusion de [#1159](https://github.com/OrizonLab/iris/pull/1159), 01-01-2027 à 00:13 UTC ; « CI — synthèse » `success`, travaux lourds sautés). Fusionnées depuis la passation de [#1154](https://github.com/OrizonLab/iris/pull/1154) : [#1155](https://github.com/OrizonLab/iris/pull/1155) (FE-3c-2), [#1157](https://github.com/OrizonLab/iris/pull/1157) (FE-3c-3), [#1160](https://github.com/OrizonLab/iris/pull/1160) (correctif d'un test) et [#1159](https://github.com/OrizonLab/iris/pull/1159) (R-1149-2). FE-3a, FE-3b, FE-3c (FE-3c-1 à FE-3c-3) et R-1149-2 sont **implémentés**, **non validés comptablement** (avis favorables, réserves ouvertes) **ni pour mise en service**. [Historique](HISTORIQUE-DECISIONS.md#lots-du-31-12-2026-et-du-01-01-2027-après-1154--1155-1157-1160-et-1159).
+> - **PR ouvertes** : aucune (relevé du 01-01-2027 à 00:15 UTC), hors la PR documentaire de cette passation. Suivis récents (`suivi-audit`) : [#1162](https://github.com/OrizonLab/iris/issues/1162), [#1161](https://github.com/OrizonLab/iris/issues/1161), [#1158](https://github.com/OrizonLab/iris/issues/1158), [#1156](https://github.com/OrizonLab/iris/issues/1156), [#1153](https://github.com/OrizonLab/iris/issues/1153), [#1150](https://github.com/OrizonLab/iris/issues/1150), [#1148](https://github.com/OrizonLab/iris/issues/1148), [#1144](https://github.com/OrizonLab/iris/issues/1144) (les autres : les issues) ; tests instables : [#983](https://github.com/OrizonLab/iris/issues/983) et « ordre de la ventilation (#768) » ([#1139](https://github.com/OrizonLab/iris/issues/1139)) ; contrôle hebdomadaire du 28-12-2026 : [#1093](https://github.com/OrizonLab/iris/issues/1093). Ouvertes aussi : [#1146](https://github.com/OrizonLab/iris/issues/1146) (FE-3), [#1080](https://github.com/OrizonLab/iris/issues/1080) (lot (i)), [#1049](https://github.com/OrizonLab/iris/issues/1049) (K-6), [#995](https://github.com/OrizonLab/iris/issues/995) (K-3, suspension reportée), [#953](https://github.com/OrizonLab/iris/issues/953) (**QN-C6**, juriste).
+> - **Issues ouvertes** : 287 dont 273 `suivi-audit` (relevé du 01-01-2027 à 00:15 UTC).
+> - **Lot en cours** : aucun. **FE-3** de la facturation électronique ([décisions](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-sur-le-lot-fe-3), [#1146](https://github.com/OrizonLab/iris/issues/1146)) : il reste **FE-3d** (UBL), reporté sans être codé ([choix de coordination du 31-12-2026, et non réponse de Nelson](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8260728188) ; Nelson peut demander l'UBL à tout moment), **prévu**. **Prochaine action** : cadrer **FE-4** (connecteur, plateforme **Super PDP**, choisie par Nelson) après le 04-01-2027, Nelson ouvrant lui-même le compte du bac à sable, et lui poser les questions ouvertes. Reste au regard du 01-06-2027 (recette sur bac à sable) : FE-4, FE-5 et les lots suivants. Passage hebdomadaire du `controleur-coherence` : lundi 04-01-2027. Carte sans réponse : **QN-C6** ([section 3](ROADMAP-PASSATION.md#3-questions-ouvertes-pour-nelson)). À présenter aussi : les autres points de la section 3 et le § 7.2 du guide à relire. `server/tests/README.md` dépasse 60 Ko ([#1030](https://github.com/OrizonLab/iris/issues/1030)).
+> - **Réponses de Nelson récentes** (mot pour mot dans l'historique) : [plateforme « Super PDP », « Refus à l'émission avec remplacement », « Imprimer la date au Factur-X seul », « Suspendre l'émission B2B » (31-12-2026, soir)](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-soir--plateforme-agréée-r-1149-1-r-1149-2-et-repli) ; [lot FE-3, service de validation, code du virement, comparatif](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-sur-le-lot-fe-3) ; plus anciennes : sections « Décisions du … » de l'historique.
+> - **Facturation et comptabilité** : partiel ; #930 et #932 **validés comptablement** (avis du 16-12-2026), les autres non (section 5) ; aucun validé pour mise en service. Facturation électronique : FE-2d, FE-3a, FE-3b, FE-3c (FE-3c-1 à FE-3c-3) et l'échéance d'un avoir au Factur-X (R-1149-2) **implémentés** ; **prévus** : FE-3d (UBL, reporté), FE-4 (connecteur de la plateforme agréée), FE-5 et FE-7 (statuts), FE-8 (e-reporting) ([cible](FACTURATION-ELECTRONIQUE-CIBLE.md#8-découpage-en-lots)).
+> - **Facturation électronique (A2)** : date d'obligation, N-01 à N-17 (N-01, N-02, N-09 et N-15 répondues), Q-01 à Q-25 pour le cabinet, Q-PA-1 à Q-PA-3, EX-02.
+> - **Panne du validateur, seuil d'escalade** (R-1155-1 (b), non posée ; [avis sur #1155](https://github.com/OrizonLab/iris/pull/1155#issuecomment-8264764620)) : qui prévenir, et au bout de combien de temps de suspension de l'émission B2B ?
+> - **Signes du PDF ordinaire** (R-1157-2, à vérifier, non posée ; [avis sur #1157](https://github.com/OrizonLab/iris/pull/1157#issuecomment-8266678871)) : il imprime « ? » pour ㎡, Ω, ₂, Ł, ⌀ ou un émoji. Admettre, signaler sur le brouillon, ou incorporer des polices au PDF ordinaire (le refus à la saisie n'a pas été retenu pour R-1149-1) ?
+> - **FE-3c-3 ([#1157](https://github.com/OrizonLab/iris/pull/1157))**, choix du corps : découpé à part de FE-3c-2 ; est refusé le signe que le Factur-X imprimerait « ? », les équivalents de même sens admis ; refus suivant le réglage ; aucun signal sur le brouillon ; avoir refusé pour un signe absent de sa facture.
+>   - **FE-3** (avis [sur le cadrage](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250888803), [#1147](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253271702), [#1149](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8255799697), [#1152](https://github.com/OrizonLab/iris/pull/1152#issuecomment-8259818612), [#1155](https://github.com/OrizonLab/iris/pull/1155#issuecomment-8264764620), [#1157](https://github.com/OrizonLab/iris/pull/1157#issuecomment-8266678871), [#1159](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373535)), **favorables sous réserves** (R-1149-2 levée par l'avis sur #1159) : aucun sous-lot n'est validé comptablement. Levées : R-FE3-1 à R-FE3-6, **R-1149-1** (quant au code), **R-1149-2**, P-1152-5. **Bloquent la mise en service** de l'émission B2B contrôlée et de la transmission : **V-FE3-1** (éditions de décembre 2026 des XP Z12-012 et Z12-014 non lues), **V-FE3-2** (Factur-X 1.10 annoncé le 04-01-2027, `AFRelationship`), **V-1147-1** (BT-34 qualifié 0225 sans contrôle), **V-FE3-7**, **R-1155-1** (b, seuil d'escalade), **R-1155-2** (relire CGI 289, L441-9, 242 nonies A, 272 sur le texte officiel), **R-1157-1** ((a) contrôle activé avant la première pièce réelle « B2B France », écrit au [guide de déploiement](../deploy_guide.md) ; (b) FE-4 ne transmet qu'une pièce contrôlée, trace figée à concevoir ; (c) activé après des pièces réelles, Nelson choisit pour leurs avoirs), et **V-FE3-5** avec N-1149-4 (production unique, conservation) pour FE-4 et FE-5. À vérifier aussi : V-FE3-3, V-FE3-6 ; V-FE3-4 levée en partie ; **R-1157-2** (PDF ordinaire, hors transmission).
+> Une ligne par lot ou thème ; règle 5 de la méthode : option la plus simple ou la plus restrictive, corrigée par Nelson si besoin. Bloc par thème, avec état et PR : [archive, section 4](PASSATION-ARCHIVE-2026-12-13.md#4-choix-par-défaut-à-confirmer). Texte complet des lignes raccourcies : historique, sections « Textes retirés de la passation … (copiés) », dont [celle du 29-12-2026 au soir](HISTORIQUE-DECISIONS.md#textes-retirés-de-la-passation-du-29-12-2026-soir-copiés) (détail des choix du lot (i)).
