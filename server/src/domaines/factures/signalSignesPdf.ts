@@ -24,10 +24,14 @@ import { listeSignes, signesDesTextes, signesNonImprimes, type TexteImprime } fr
 //
 // Alignement sur FE-3c-3 (C3, choix par défaut, à confirmer) : pour un brouillon « B2B France », réglage du contrôle activé,
 // un signe que relèverait le refus de FE-3c-3 (mêmes textes : modèle canonique et libellés d'unité ; même normaliseur, celui
-// du Factur-X) est marqué « (l’émission sera refusée) ». Le Factur-X dessinant tout ce que dessine WinAnsi, un tel signe est
-// aussi un signe que le PDF ordinaire imprime « ? » ; un signe du pied, des mentions légales ou d'un cas de TVA à 0 % n'est
-// jamais marqué.
+// du Factur-X) est marqué « (l’émission sera refusée) ». Un signe du pied, du téléphone, de l'e-mail, du site web, du champ
+// « mentions » ou des CGV de la version, ou de la mention d'un cas de TVA à 0 %, hors du modèle, n'est jamais marqué ; ceux des
+// pénalités, de l'escompte et de l'indemnité (notes PMD, AAB et PMT du modèle) le sont. Le Factur-X dessine tout ce que dessine
+// WinAnsi, mais le refus juge aussi des textes que le PDF ordinaire n'imprime pas (motif d'exonération BT-120, lieu d'une
+// prestation de services) : un tel signe est nommé dans une seconde phrase, marquée de même, pour qu'aucun refus ne survienne
+// sans avertissement (remarque du rédacteur des tests ; cadrage v2, complément du 01-01-2027).
 export const PREFIXE_SIGNES_PDF = 'Le PDF de la facture imprimera « ? » à la place de ';
+export const PREFIXE_SIGNES_FACTUR_X = 'Le Factur-X n’imprimerait pas ';
 export const SUITE_SIGNES_PDF = 'Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.';
 
 export const LIEU_SOCIETE = 'société';
@@ -99,14 +103,17 @@ export function textesPdfOrdinaire(e: EntreeSignesPdf): TexteImprime[] {
 }
 
 // Texte du signal, ou null. Pure : testée sans base.
+const ceOuCes = (signes: Map<string, string[]>) => (signes.size > 1 ? 'ces signes' : 'ce signe');
 export function signalSignesPdf(e: EntreeSignesPdf): string | null {
   const signes = signesDesTextes(textesPdfOrdinaire(e), texteWinAnsi);
-  if (!signes.size) return null;
   const refuses = e.controleActive && dansLeCircuit(e.modele)
     ? signesNonImprimes(e.modele, e.lignes.flatMap((l) => texteNonVide(l.unite, lieuLigne(l.ordre))))
     : new Map<string, string[]>();
-  const liste = listeSignes(signes, (signe) => (refuses.has(signe) ? SUFFIXE_REFUS : ''));
-  return `${PREFIXE_SIGNES_PDF}${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${liste}. ${SUITE_SIGNES_PDF}`;
+  const refusesSeuls = new Map([...refuses].filter(([signe]) => !signes.has(signe)));
+  const phrases: string[] = [];
+  if (signes.size) phrases.push(`${PREFIXE_SIGNES_PDF}${ceOuCes(signes)} : ${listeSignes(signes, (signe) => (refuses.has(signe) ? SUFFIXE_REFUS : ''))}.`);
+  if (refusesSeuls.size) phrases.push(`${PREFIXE_SIGNES_FACTUR_X}${ceOuCes(refusesSeuls)} : ${listeSignes(refusesSeuls, () => SUFFIXE_REFUS)}.`);
+  return phrases.length ? `${phrases.join(' ')} ${SUITE_SIGNES_PDF}` : null;
 }
 
 // --- Lectures groupées pour les brouillons d'une liste ---
