@@ -36,7 +36,7 @@ GET /api/factures/chronologie requireAuth#a7a161b93d66 > requireGestionFactures#
 GET /api/factures/reglages-paiement requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#206e8de8808d
 GET /api/factures/deja-facturee requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#88f220e35727
 GET /api/factures/a-regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#da27e52f58a3
-GET /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#abc0e73623bc
+GET /api/factures requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ec4952cd5d3b
 GET /api/factures/:id/document.pdf requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#c294f7d1d5db
 GET /api/factures/:id/factur-x.pdf requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#9e024131bbf0
 GET /api/factures/:id/envois requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#fb775d5f8531
