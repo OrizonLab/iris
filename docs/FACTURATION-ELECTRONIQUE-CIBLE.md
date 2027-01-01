@@ -641,6 +641,7 @@ Le `controleur-coherence` passe avant chaque lot et avant chaque fusion, selon l
 - **Faisabilité avant le 01-06-2027.** Elle tient à trois conditions, sans date promise ici :
   - la place libérée par les lots pilotes en cours ;
   - le choix d'une PA et l'accès à son bac à sable (N-02, ouverte pour la PA de recette et son contrat : aucune PA n'est choisie au 26-11-2026 ; Nelson veut pouvoir choisir et connecter la PA dans Iris, note de la section 11.1), avant la fin de FE-4 ;
+    - *Suite, 31-12-2026 : Nelson a choisi la plateforme « Super PDP » ([historique](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-soir--plateforme-agréée-r-1149-1-r-1149-2-et-repli)). Le compte du bac à sable, qu'il ouvrira lui-même, n'est pas ouvert au 01-01-2027 ; FE-4 est cadré ([#1164](https://github.com/OrizonLab/iris/issues/1164)) et reste prévu.*
   - les réponses du cabinet utiles à FE-2 (Q-05, Q-22, Q-23) avant son début.
     - *Suite, 06-12-2026 : Nelson a répondu A à Q3 de FE-2 (lecture retenue, à confirmer) : FE-2 se code après K-1b sans attendre le cabinet, avec des paramètres vides ; ces réponses restent un préalable de la mise en service, et elles sont désormais données par l'agent `expert-comptable` ([CLAUDE.md](../CLAUDE.md#validation-comptable-décision-de-nelson-du-06-12-2026)).*
 - **Point de contrôle proposé** : à la fusion de FE-3, comparer le reste à faire au temps restant et alerter Nelson si la recette est menacée.
