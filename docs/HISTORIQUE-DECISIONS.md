@@ -19012,7 +19012,7 @@ Fusion `04dd0bfb` (tête `7be4c2ca`), 01-01-2027 à 00:13 UTC.
 
 - **Livré** : le bloc « Facture électronique » du Factur-X d'un avoir imprime « Date d’échéance : JJ-MM-AAAA » ; PDF ordinaire et XML inchangés.
 - Audits : [premier passage](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373322) (non fusionnable pour la seule CI rouge, cause réglée par [#1160](https://github.com/OrizonLab/iris/pull/1160)), [vérification et cohérence](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268782709) : fusionnable.
-- [Avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373535) : favorable ; **R-1149-2 levée** ; le lot n'est pas « validé comptablement » tant que V-FE3-1 reste ouverte. N-1159-1 (BT-9 d'un avoir UBL, pour le cadrage de FE-3d) et N-1159-2 (BR-CO-25 non testée par le profil EN 16931).
+- [Avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373535) : favorable sous réserves ; **R-1149-2 levée** ; le lot n'est pas « validé comptablement » tant que V-FE3-1 reste ouverte. N-1159-1 (BT-9 d'un avoir UBL, pour le cadrage de FE-3d) et N-1159-2 (BR-CO-25 non testée par le profil EN 16931).
 - Suivi : [#1162](https://github.com/OrizonLab/iris/issues/1162).
 
 ## Textes retirés de la passation du 01-01-2027 après #1154 (copiés)
