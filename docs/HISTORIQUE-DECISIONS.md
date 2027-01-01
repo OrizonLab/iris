@@ -18814,6 +18814,8 @@ Réponses aux trois cartes du cadrage ([texte des cartes](https://github.com/Ori
 
 ## Questions posées à Nelson le 31-12-2026 sur la plateforme agréée et le Factur-X, en attente
 
+**Suite : réponses reçues le 31-12-2026 au soir**, consignées dans les [décisions](#décisions-de-nelson-du-31-12-2026-soir--plateforme-agréée-r-1149-1-r-1149-2-et-repli) ; le titre et le texte ci-dessous sont gardés tels quels.
+
 Aucune réponse au relevé du 31-12-2026 à 14:36 UTC. Textes consignés sur [#1146](https://github.com/OrizonLab/iris/issues/1146), rédigés par Claude Code. Plateforme agréée ([commentaire](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8253363517) ; comparatif (document privé remis à Nelson)) :
 
 > **Carte posée à Nelson le 31-12-2026 (vers 12:00 UTC), après le comparatif demandé (réponse « Comparatif préparé par Claude » du 31-12-2026, 10:45:48 UTC)**
@@ -18878,6 +18880,8 @@ Passation précédente : [#1151](https://github.com/OrizonLab/iris/pull/1151). U
 
 ## Question posée à Nelson le 31-12-2026 sur la procédure de repli de FE-3c, en attente
 
+**Suite : réponses reçues le 31-12-2026 au soir**, consignées dans les [décisions](#décisions-de-nelson-du-31-12-2026-soir--plateforme-agréée-r-1149-1-r-1149-2-et-repli) ; le titre et le texte ci-dessous sont gardés tels quels.
+
 Aucune réponse au relevé du 31-12-2026 à 17:00 UTC. Texte consigné sur [#1146](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8257519810), rédigé par Claude Code :
 
 > ## Question posée à Nelson le 31-12-2026 (vers 15:03 UTC) : procédure de repli de FE-3c (V-FE3-4, C2 du contrôle de cohérence)
@@ -18940,3 +18944,96 @@ Chaque élément est copié mot pour mot de la passation à `77d7e082` (lignes r
 > - **I-4, lectures retenues** ([cadrage d'I-4, version 2](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8185095911)) : C-2 fraction exacte, C-3 remise comprise, C-4 hors barème et objectifs ; les autres règles du cadrage sont des choix par défaut.
 > - **Date de signature ([#1140](https://github.com/OrizonLab/iris/pull/1140)), choix 1 à 5** du corps : correction par la modification du contrat ; la date peut se vider ; un contrat non compté sorti d'un mois arrêté peut changer de commercial. Les choix de [#1132](https://github.com/OrizonLab/iris/pull/1132) (blocage) sont remplacés.
 > - **I-4b-3 ([#1143](https://github.com/OrizonLab/iris/pull/1143)), règles 1 à 10** du [cadrage, version 2](https://github.com/OrizonLab/iris/issues/1080#issuecomment-8239484092) ; **écart plus restrictif à la règle 5 c** : seuls les contrats **actifs** sans commercial sont listés « commercial à saisir » (correction R1 de l'audit des droits) ; texte de ce motif : celui de l'`expert-comptable` (R-1143-1). Recommandations N-1143-1 à N-1143-5 : [#1144](https://github.com/OrizonLab/iris/issues/1144).
+
+## Décisions de Nelson du 31-12-2026 (soir) : plateforme agréée, R-1149-1, R-1149-2 et repli
+
+Réponses de Nelson aux quatre cartes ouvertes sur FE-3 ([textes des cartes sur la plateforme et le Factur-X](#questions-posées-à-nelson-le-31-12-2026-sur-la-plateforme-agréée-et-le-factur-x-en-attente), [carte du repli](#question-posée-à-nelson-le-31-12-2026-sur-la-procédure-de-repli-de-fe-3c-en-attente)). Les réponses de Nelson sont les libellés d'option entre guillemets ; le reste des deux commentaires ci-dessous, copiés mot pour mot, est un texte de Claude Code.
+
+- 18:18:31 UTC, plateforme agréée (N-02) : « Super PDP ».
+- 18:18:46 UTC, R-1149-1 : « Refus à l'émission avec remplacement ».
+- 18:18:51 UTC, R-1149-2 : « Imprimer la date au Factur-X seul ».
+- 18:18:58 UTC, procédure de repli de FE-3c : « Suspendre l'émission B2B ».
+
+[Commentaire des trois premières réponses](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8262060373) :
+
+> ## Réponses de Nelson du 31-12-2026 (trois cartes)
+>
+> Réponses données par Nelson sur les cartes, dans l'application, le 31-12-2026 :
+>
+> 1. **18:18:31 UTC**, carte « Choisir la plateforme agréée qui servira à la recette d'Iris ? » (texte : commentaire 8253363517) : **« Super PDP »** (option recommandée). Recette sur son bac à sable gratuit ; Nelson ouvre lui-même le compte, après vérification de la liste officielle à la réouverture d'impots.gouv.fr le 04-01-2027. Rien n'est souscrit et aucun compte n'est créé par Claude Code.
+> 2. **18:18:46 UTC**, carte R-1149-1 « Refuser l'émission d'une facture B2B portant un signe que le Factur-X n'imprime pas ? » (texte : commentaire 8256875843) : **« Refus à l'émission avec remplacement »** (option recommandée, option (a) de l'avis de l'expert-comptable) : FE-3c refuse avant le numéro une pièce B2B portant ⌀, ℃, ㎡ ou un émoji et propose Ø, °C, m² ; le fichier et le PDF restent identiques. À coder dans FE-3c-2 (point P-1152-5 du commentaire 8259818927).
+> 3. **18:18:51 UTC**, carte R-1149-2 « Comment traiter la date d'échéance d'un avoir dans le Factur-X ? » (même commentaire) : **« Imprimer la date au Factur-X seul »** (option recommandée) : le bloc « Facture électronique » d'un avoir imprime « Date d'échéance : » suivie de la date de l'avoir ; le PDF ordinaire reste sans échéance (RC-10). Petit lot à part, sur le Factur-X (FE-3b).
+>
+> La carte de la procédure de repli (commentaire 8257519810) reste sans réponse à cette heure.
+
+[Commentaire de la réponse sur le repli](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8262064143) :
+
+> ## Réponse de Nelson du 31-12-2026 : procédure de repli de FE-3c
+>
+> **18:18:58 UTC**, carte « Que faire si le validateur officiel tombe en panne ? » (texte : commentaire 8257519810) : **« Suspendre l'émission B2B »** (option recommandée, fidèle à la réponse N-15) : procédure écrite, diagnostic et relance du service ; pendant la panne, aucune facture B2B n'est émise, elles le sont dès son retour. Aucun réglage ni interrupteur de secours n'est ajouté.
+>
+> Les quatre cartes ouvertes sur FE-3 ont donc toutes une réponse (commentaire 8262060373 pour les trois autres). **FE-3c-2 est débloqué** : il suit les précisions v2 (commentaire 8257512119), les points du commentaire 8259818927 (dont R-1149-1, désormais décidé) et cette réponse (C2 : procédure dans `deploy_guide.md` et `docs/FACTURATION-ELECTRONIQUE-DEPLOIEMENT.md` § 4.4, refus 503 sans numéro pendant la panne).
+
+Écart avec le commentaire : le refus de R-1149-1 a été codé dans FE-3c-3, à part de FE-3c-2 (choix de découpage par défaut, à confirmer).
+
+## Lots du 31-12-2026 et du 01-01-2027 (après #1154) : #1155, #1157, #1160 et #1159
+
+Passation précédente : [#1154](https://github.com/OrizonLab/iris/pull/1154). Les lots de facturation électronique sont **implémentés**, **non validés comptablement** et **non validés pour mise en service**. Réserves de FE-3 : section 5 de la passation.
+
+### #1155, FE-3c-2 (validateur officiel à l'émission)
+
+Fusion `4cdc5a76` (tête `afa531ff`), 31-12-2026 à 21:11 UTC.
+
+- **Livré** : contrôle activé, le fichier CII d'une pièce du circuit « B2B France » est jugé par le service avant la validation de son numéro ; règle en échec : 409 ; service muet : 503 ; dans les deux cas aucun numéro n'est pris. Variables d'environnement ajoutées : `EFACTURE_VALIDATEUR_URL`, `EFACTURE_VALIDATEUR_DELAI_MS`. Procédure de panne documentée.
+- [Audits](https://github.com/OrizonLab/iris/pull/1155#issuecomment-8264764328) : non fusionnable au premier passage (un C par auditeur), corrigé ; [vérifications](https://github.com/OrizonLab/iris/pull/1155#issuecomment-8265535105) : fusionnable pour les trois sur `afa531ff`, après un C2 de la cohérence sur la procédure de panne.
+- [Avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/pull/1155#issuecomment-8264764620) : favorable sous réserves ; R-1155-1 ((a), (c), (d) écrits au guide de déploiement, (b) seuil d'escalade à fixer par Nelson), R-1155-2. P-1152-1, 3 et 4 levés, P-1152-2 en substance.
+- Suivi : [#1156](https://github.com/OrizonLab/iris/issues/1156) (N-o et N-p : brouillon au temps passé bloqué, rejoint [#352](https://github.com/OrizonLab/iris/issues/352)).
+
+### #1157, FE-3c-3 (signes que le Factur-X n'imprime pas)
+
+Fusion `11b5cacd` (tête `f7a1dca8`), 31-12-2026 à 22:31 UTC.
+
+- **Livré** : contrôle activé, refus 409 avant le numéro d'une pièce du circuit portant un signe que son Factur-X imprimerait « ? » (⌀, ℃, ㎡, émoji, libellé d'unité compris), avec le remplacement proposé (Ø, °C, m²) ; un avoir n'est refusé que pour un signe absent de sa facture.
+- **Limite connue** : la désignation d'une ligne et la raison sociale du client sont copiées à la création du brouillon ; on corrige à la source et on recrée le brouillon ; la facture au temps passé reste bloquée ([#352](https://github.com/OrizonLab/iris/issues/352)).
+- [Audits](https://github.com/OrizonLab/iris/pull/1157#issuecomment-8266678619) : cohérence non fusionnable au premier passage (deux C), corrigés dans `f7a1dca8` ; [vérifications](https://github.com/OrizonLab/iris/pull/1157#issuecomment-8266886958) : fusionnable.
+- [Avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/pull/1157#issuecomment-8266678871) : favorable sous réserves ; **R-1149-1 levée quant au code**, **P-1152-5 levé** ; **R-1157-1** (mise en service) et **R-1157-2** (à vérifier : PDF ordinaire, question à Nelson).
+- Suivi : [#1158](https://github.com/OrizonLab/iris/issues/1158).
+
+### #1160, correctif du test « N10, prix gelé »
+
+Fusion `01a6e92c` (tête `ac16af85`), 31-12-2026 à 23:49 UTC (01-01-2027 à Paris).
+
+- Le test des contrats récurrents portait des années fixes et rendait la CI rouge depuis le 01-01-2027 ; il est réécrit en fonction de l'année du jour. Aucun code changé.
+- [Audits](https://github.com/OrizonLab/iris/pull/1160#issuecomment-8268347688) : fusionnable. Suivi : [#1161](https://github.com/OrizonLab/iris/issues/1161).
+
+### #1159, R-1149-2 (échéance d'un avoir au Factur-X)
+
+Fusion `04dd0bfb` (tête `7be4c2ca`), 01-01-2027 à 00:13 UTC.
+
+- **Livré** : le bloc « Facture électronique » du Factur-X d'un avoir imprime « Date d’échéance : JJ-MM-AAAA » ; PDF ordinaire et XML inchangés.
+- Audits : [premier passage](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373322) (non fusionnable pour la seule CI rouge, cause réglée par [#1160](https://github.com/OrizonLab/iris/pull/1160)), [vérification et cohérence](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268782709) : fusionnable.
+- [Avis de l'`expert-comptable`](https://github.com/OrizonLab/iris/pull/1159#issuecomment-8268373535) : favorable ; **R-1149-2 levée** ; le lot n'est pas « validé comptablement » tant que V-FE3-1 reste ouverte. N-1159-1 (BT-9 d'un avoir UBL, pour le cadrage de FE-3d) et N-1159-2 (BR-CO-25 non testée par le profil EN 16931).
+- Suivi : [#1162](https://github.com/OrizonLab/iris/issues/1162).
+
+## Textes retirés de la passation du 01-01-2027 après #1154 (copiés)
+
+Chaque élément est copié mot pour mot de la passation à `04dd0bfb` (lignes remplacées, retirées ou complétées) ; les liens `#…` d'une même page de la passation y sont écrits `ROADMAP-PASSATION.md#…`, sans autre changement.
+
+> ## Point de reprise (31-12-2026)
+> - **État** : `main` à `77d7e082` (fusion de [#1152](https://github.com/OrizonLab/iris/pull/1152), 31-12-2026 à 16:58 UTC ; CI de ce commit sur `main` encore en cours à 17:02 UTC). Seule PR fusionnée depuis la passation de [#1151](https://github.com/OrizonLab/iris/pull/1151) : FE-3c-1, service de validation de la facture électronique, **implémenté**, sans effet sur l'émission, non validé comptablement ni pour mise en service. [Historique](HISTORIQUE-DECISIONS.md#lots-du-31-12-2026-après-1151--1152-fe-3c-1).
+> - **PR ouvertes** : aucune (relevé du 31-12-2026 à 17:00 UTC), hors la PR documentaire de cette passation. Suivis récents (`suivi-audit`) : [#1153](https://github.com/OrizonLab/iris/issues/1153), [#1150](https://github.com/OrizonLab/iris/issues/1150), [#1148](https://github.com/OrizonLab/iris/issues/1148), [#1144](https://github.com/OrizonLab/iris/issues/1144) (les autres : les issues) ; tests instables : [#983](https://github.com/OrizonLab/iris/issues/983) et « ordre de la ventilation (#768) » ([#1139](https://github.com/OrizonLab/iris/issues/1139)) ; contrôle hebdomadaire du 28-12-2026 : [#1093](https://github.com/OrizonLab/iris/issues/1093). Ouvertes aussi : [#1146](https://github.com/OrizonLab/iris/issues/1146) (FE-3), [#1080](https://github.com/OrizonLab/iris/issues/1080) (lot (i)), [#1049](https://github.com/OrizonLab/iris/issues/1049) (K-6), [#995](https://github.com/OrizonLab/iris/issues/995) (K-3, suspension reportée), [#953](https://github.com/OrizonLab/iris/issues/953) (**QN-C6**, juriste).
+> - **Issues ouvertes** : 283 dont 269 `suivi-audit` (relevé du 31-12-2026 à 17:00 UTC).
+> - **Lot en cours** : **FE-3** de la facturation électronique, choisi par Nelson le 31-12-2026 ([décisions](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-sur-le-lot-fe-3), [#1146](https://github.com/OrizonLab/iris/issues/1146)) : FE-3a, FE-3b et FE-3c-1 **implémentés** ; FE-3c-2 (appel à l'émission, refus 409 et 503, avoirs) **prévu**, attend la réponse de Nelson sur la [procédure de repli](HISTORIQUE-DECISIONS.md#question-posée-à-nelson-le-31-12-2026-sur-la-procédure-de-repli-de-fe-3c-en-attente), [points à reprendre au cadrage](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8259818927) ; FE-3d (UBL) **prévu**, à cadrer. **Prochaine action** : coder FE-3c-2 dès la réponse sur le repli. À la fusion de chaque sous-lot, dire à Nelson le reste à faire au regard du 01-06-2027. Passage hebdomadaire du `controleur-coherence` : lundi 04-01-2027. Cartes sans réponse ([section 3](ROADMAP-PASSATION.md#3-questions-ouvertes-pour-nelson)) : plateforme agréée, R-1149-1, R-1149-2, repli de FE-3c, **QN-C6**. À présenter aussi : les autres points de la section 3 et le § 7.2 du guide à relire. `server/tests/README.md` dépasse 60 Ko ([#1030](https://github.com/OrizonLab/iris/issues/1030)).
+> - **Réponses de Nelson récentes** (mot pour mot dans l'historique) : [lot FE-3, service de validation (« Service dédié, refus si absent », 31-12-2026), code du virement, comparatif](HISTORIQUE-DECISIONS.md#décisions-de-nelson-du-31-12-2026-sur-le-lot-fe-3) ; plus anciennes : sections « Décisions du … » de l'historique.
+> Statuts au 31-12-2026. « Implémenté » veut dire fusionné et testé ; aucun lot n'est « validé pour mise en service », sauf les deux lots nommés en section 5. Détail de chaque domaine : [archive, section 1](PASSATION-ARCHIVE-2026-12-13.md#1-état-actuel-par-domaine) (puce du même nom).
+> - **Conservation des données** ([`CONSERVATION-DONNEES.md`](CONSERVATION-DONNEES.md), [#953](https://github.com/OrizonLab/iris/issues/953)) : **partiel** ; **purges à écrire** : #1006, #1029 ; non validée comptablement ni pour mise en service. **Non traités** : `INTERVENANT` (QN-C6), signature d'un devis (R-C2).
+> - **Facturation et comptabilité** : partiel ; #930 et #932 **validés comptablement** (avis du 16-12-2026), les autres non (section 5) ; aucun validé pour mise en service. Facturation électronique : FE-2d, FE-3a, FE-3b, FE-3c-1 **implémentés** ; **prévus** : FE-3c-2 (validation à l'émission), FE-3d (UBL), FE-4 (connecteur de la plateforme agréée), FE-5 et FE-7 (statuts), FE-8 (e-reporting) ([cible](FACTURATION-ELECTRONIQUE-CIBLE.md#8-découpage-en-lots)).
+> - **Facturation électronique (A2)** : date d'obligation, N-01 à N-17 (N-01, N-09 et N-15 répondues ; N-02 : carte ci-dessous), Q-01 à Q-25 pour le cabinet, Q-PA-1 à Q-PA-3, EX-02.
+> - **Plateforme agréée** (N-02, carte du 31-12-2026, sans réponse ; [texte](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-31-12-2026-sur-la-plateforme-agréée-et-le-factur-x-en-attente)) : « Choisir la plateforme agréée qui servira à la recette d'Iris ? » (Super PDP, recommandée ; Iopole ; B2Brouter ; attendre la liste officielle) ; comparatif préparé par Claude Code, document privé remis à Nelson. Rien n'est souscrit ; elle conditionne FE-4 et la recette.
+> - **R-1149-1** (carte, sans réponse) : « Refuser l'émission d'une facture B2B portant un signe que le Factur-X n'imprime pas ? » ([options](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-31-12-2026-sur-la-plateforme-agréée-et-le-factur-x-en-attente)) ; recommandé : refus à l'émission avec remplacement.
+> - **R-1149-2** (carte, sans réponse) : « Comment traiter la date d'échéance d'un avoir dans le Factur-X ? » ([options](HISTORIQUE-DECISIONS.md#questions-posées-à-nelson-le-31-12-2026-sur-la-plateforme-agréée-et-le-factur-x-en-attente)) ; recommandé : imprimer la date au Factur-X seul.
+> - **Procédure de repli de FE-3c** (carte du 31-12-2026, sans réponse ; [texte](HISTORIQUE-DECISIONS.md#question-posée-à-nelson-le-31-12-2026-sur-la-procédure-de-repli-de-fe-3c-en-attente)) : « Que faire si le validateur officiel tombe en panne ? » (suspendre l'émission B2B, recommandé ; décocher le contrôle pendant la panne ; interrupteur de secours dédié) ; FE-3c-2 l'attend.
+> Une ligne par lot ou thème ; règle 5 de la méthode : option la plus simple ou la plus restrictive, corrigée par Nelson si besoin. Bloc par thème, avec état et PR : [archive, section 4](PASSATION-ARCHIVE-2026-12-13.md#4-choix-par-défaut-à-confirmer). Texte complet des lignes raccourcies : historique, sections « Textes retirés de la passation … (copiés) », dont [la dernière](HISTORIQUE-DECISIONS.md#textes-retirés-de-la-passation-du-29-12-2026-soir-copiés) (détail des choix du lot (i)).
+> - **FE-3c-1 ([#1152](https://github.com/OrizonLab/iris/pull/1152)), variante à note BAR** : jugée seulement si le fichier est valide ; à trancher au cadrage de FE-3c-2 (règle des avoirs, codes du 409).
+> - **FE-3c, précisions du cadrage** ([v1](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8257231683), [v2](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8257512119), [résumé](HISTORIQUE-DECISIONS.md#lots-du-31-12-2026-après-1151--1152-fe-3c-1)) : choix par défaut pour FE-3c-2, dont la réponse N-15 vaut pour toute pièce du circuit, avoirs compris (lecture retenue).
+>   - **FE-3** (avis [sur le cadrage](https://github.com/OrizonLab/iris/issues/1146#issuecomment-8250888803), [sur #1147](https://github.com/OrizonLab/iris/pull/1147#issuecomment-8253271702), [sur #1149](https://github.com/OrizonLab/iris/pull/1149#issuecomment-8255799697), [sur #1152](https://github.com/OrizonLab/iris/pull/1152#issuecomment-8259818612)) : R-FE3-1 à R-FE3-6 levées. Réserves de mise en service : **V-FE3-1** (éditions de décembre 2026 des XP Z12-012 et XP Z12-014 non lues) ; **V-FE3-2** (Factur-X 1.10, entrée en vigueur annoncée le 04-01-2027 ; relation `Alternative` à confirmer avec la spécification) ; **V-1147-1** (BT-34 qualifié 0225 sans contrôle) ; **R-1149-1** (non conforme, cas limite : signes que le PDF/A n'imprime pas) ; **R-1149-2** (à vérifier : échéance BT-9 d'un avoir non imprimée) ; R-1149-1 et 2 à lever avant la transmission ; **V-FE3-5** (conservation) pour FE-4 et FE-5. À vérifier aussi : V-FE3-3, V-FE3-4 (procédure de repli, FE-3c-2), V-FE3-6, V-FE3-7.
