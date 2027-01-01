@@ -110,7 +110,7 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal(fiche.dateFinLocation, null, 'fiche : aucune date de fin de location');
       // Lot K-6d-1 : les factures au financeur d'une location (null pour un abonnement), calculées à la lecture, hors du journal.
       assert.equal(fiche.facturesFinanceur, null, 'fiche : aucune facture au financeur');
-      return sans(fiche, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles']);
+      return sans(fiche, ['lignes', 'dateFinLocation', 'facturesFinanceur', 'signatureMoisArrete', 'commissionCompteeMois', 'remplacement', 'remplacementsPossibles', 'signalSignesPdf']);
     };
 
     // --- Lecture directe en base (texte décimal : aucun flottant) ---
