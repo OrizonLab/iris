@@ -1,4 +1,4 @@
-import { normaliseurFacturX } from '../documents/gabarit';
+import { normaliseurFacturX, type Normaliseur } from '../documents/gabarit';
 import type { ModeleCanonique } from './modeleCanonique';
 
 // Refus des signes que le Factur-X n'imprime pas (lot FE-3c-3 ; #1146 : précisions du cadrage de FE-3c-3, commentaire
@@ -49,41 +49,53 @@ function parcourir(valeur: unknown, chemin: (string | number)[], rappel: (texte:
 // représente BT-130 dans le lisible de FE-3b (le modèle ne porte que son code UN/ECE).
 export type TexteImprime = { texte: string; lieu: string };
 
-// Signes que le Factur-X imprimerait « ? », chacun avec ses lieux, dans l'ordre du modèle, puis des autres textes imprimés.
-export function signesNonImprimes(modele: ModeleCanonique, autres: TexteImprime[] = []): Map<string, string[]> {
-  const normaliser = normaliseurFacturX();
+// Signes qu'un normaliseur d'impression remplace par « ? », chacun avec ses lieux, dans l'ordre des textes. Commun au refus
+// du Factur-X (ci-dessous) et au signal des signes du PDF ordinaire sur le brouillon (./signalSignesPdf.ts, R-1157-2).
+export function signesDesTextes(textes: TexteImprime[], normaliser: Normaliseur): Map<string, string[]> {
   const signes = new Map<string, string[]>();
-  const relever = (texte: string, ou: string) => {
+  for (const { texte, lieu: ou } of textes) {
     for (const { segment } of segmenteur.segment(texte.normalize('NFC').replace(/\r\n?/g, '\n'))) {
       if (segment === '?' || !normaliser(segment).includes('?')) continue;
       const lieux = signes.get(segment) ?? [];
       if (!lieux.includes(ou)) lieux.push(ou);
       signes.set(segment, lieux);
     }
-  };
-  parcourir(modele, [], (texte, chemin) => relever(texte, lieu(chemin, modele)));
-  for (const { texte, lieu: ou } of autres) relever(texte, ou);
+  }
   return signes;
 }
 
+// Signes que le Factur-X imprimerait « ? », chacun avec ses lieux, dans l'ordre du modèle, puis des autres textes imprimés.
+export function signesNonImprimes(modele: ModeleCanonique, autres: TexteImprime[] = []): Map<string, string[]> {
+  const textes: TexteImprime[] = [];
+  parcourir(modele, [], (texte, chemin) => textes.push({ texte, lieu: lieu(chemin, modele) }));
+  return signesDesTextes([...textes, ...autres], normaliseurFacturX());
+}
+
 // Un signe invisible (contrôle, mise en forme, séparateur, marque combinante seule) est nommé par ses points de code.
-const invisible = (signe: string) => /^[\p{C}\p{Z}\p{M}]+$/u.test(signe);
-const nomSigne = (signe: string) => (invisible(signe)
+export const signeInvisible = (signe: string) => /^[\p{C}\p{Z}\p{M}]+$/u.test(signe);
+const invisible = signeInvisible;
+export const nomSigne = (signe: string) => (invisible(signe)
   ? [...signe].map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`).join(' ')
   : `« ${signe} »`);
-const consigne = (signe: string) => {
+export const consigneSigne = (signe: string) => {
   const remplacement = REMPLACEMENTS_SIGNES.get(signe);
   if (remplacement) return `à remplacer par « ${remplacement} »`;
   return invisible(signe) ? 'à retirer' : 'à retirer ou à écrire en toutes lettres';
 };
 
-export function refusSignes(signes: Map<string, string[]>): string {
+// Liste des signes, dix au plus, chacun avec trois lieux au plus et sa consigne, suivie d'une marque éventuelle (le signal du
+// brouillon, ./signalSignesPdf.ts, y marque les signes que ce refus relèverait).
+export function listeSignes(signes: Map<string, string[]>, marque: (signe: string) => string = () => ''): string {
   const entrees = [...signes].slice(0, SIGNES_NOMMES_MAX).map(([signe, lieux]) => {
     const ou = lieux.slice(0, LIEUX_NOMMES_MAX).join(', ') + (lieux.length > LIEUX_NOMMES_MAX ? ', …' : '');
-    return `${nomSigne(signe)} (${invisible(signe) ? 'caractère invisible, ' : ''}${ou}), ${consigne(signe)}`;
+    return `${nomSigne(signe)} (${invisible(signe) ? 'caractère invisible, ' : ''}${ou}), ${consigneSigne(signe)}${marque(signe)}`;
   });
   const suite = signes.size > SIGNES_NOMMES_MAX ? ' ; …' : '';
-  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${entrees.join(' ; ')}${suite}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.`;
+  return `${entrees.join(' ; ')}${suite}`;
+}
+
+export function refusSignes(signes: Map<string, string[]>): string {
+  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${listeSignes(signes)}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.`;
 }
 
 // Signes de la pièce absents de sa facture d'origine (règle de Q1 A pour un avoir) ; tous, sans origine.

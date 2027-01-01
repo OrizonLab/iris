@@ -20,7 +20,7 @@ import { AIDE_CATEGORIE_IMPOSEE } from '../lib/locationMateriel';
 // - Autre pièce : catégorie retenue à l'émission, référence, période et date, en lecture.
 // - Depuis K-6d-2 : location financée liée d'une pièce hors affaire, au choix sur le brouillon (clé `locationFinanceeId` de la
 //   même route, null pour retirer le lien), en lecture sinon ; rappel de l'adresse de livraison (`signalLivraison`).
-export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; signalLivraison?: string | null; categorieImposee?: string | null; engagementRestant?: boolean; locationFinanceeId?: string | null; client?: { id: string } };
+export type PieceAvecEnTete = PieceEnTete & { id: string; type: string; statut: string; origine: string; lignes: { nature?: string | null }[]; signalLieuTravaux?: string | null; signalTypePays?: string | null; signalFactureElectronique?: string | null; signalSignesPdf?: string | null; signalLivraison?: string | null; categorieImposee?: string | null; engagementRestant?: boolean; locationFinanceeId?: string | null; client?: { id: string } };
 
 export function BoutonEnTeteFacture({ libellePiece, ouvert, onBasculer }: { libellePiece: string; ouvert: boolean; onBasculer: () => void }) {
   return <button type="button" className="btn btn-secondary" aria-label={`En-tête de ${libellePiece}`} aria-expanded={ouvert} aria-controls="en-tete-facture" onClick={onBasculer}><FileText size={16} /> En-tête</button>;
@@ -103,6 +103,8 @@ export default function EnTeteFacture({ piece, titre, onFermer, onRelire }: {
       {piece.statut === 'BROUILLON' && piece.signalLieuTravaux && <p className="text-sm text-amber-800">{piece.signalLieuTravaux}</p>}
       {piece.statut === 'BROUILLON' && piece.signalTypePays && <p className="text-sm text-amber-800">{piece.signalTypePays}</p>}
       {piece.statut === 'BROUILLON' && piece.signalFactureElectronique && <p className="text-sm text-amber-800">{piece.signalFactureElectronique}</p>}
+      {/* Signes que le PDF ordinaire imprimera « ? » (R-1157-2) ; texte du serveur, non bloquant. */}
+      {piece.statut === 'BROUILLON' && piece.signalSignesPdf && <p className="text-sm text-amber-800">{piece.signalSignesPdf}</p>}
       {piece.statut === 'BROUILLON' && piece.signalLivraison && <p className="text-sm text-amber-800">{piece.signalLivraison}</p>}
       {!brouillon && horsAffaire && piece.client && <LocationFinanceeLue clientId={piece.client.id} locationId={piece.locationFinanceeId} />}
       {!brouillon && (

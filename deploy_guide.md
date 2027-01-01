@@ -114,7 +114,8 @@ docker compose exec backend node -e "fetch('http://efacture-validateur:8080/sant
 
 *Pendant la panne et au retour du service (réserve R-1155-1 de l'avis de l'expert-comptable du 31-12-2026, à lever par un nouvel avis) :*
 - *la suspension ne suspend pas l'obligation d'émettre la facture dans le délai légal (dès la réalisation de l'opération ; pour une facture périodique, au plus tard à la fin de la période) : une panne se traite sans attendre, avec une vigilance particulière avant une fin de mois ou d'année ;*
-- *qui prévenir, et au bout de combien de temps, n'est pas encore fixé : question ouverte à Nelson ;*
+- *si l'émission B2B reste suspendue plus d'un jour ouvré, l'administrateur prévient le responsable de la facturation (réponse de Nelson du 01-01-2027, option « Après un jour ouvré ») ;*
+- *une période de facturation automatique refusée pour un signe que le Factur-X n'imprime pas se corrige sur la ligne du contrat, puis se relance dans le délai légal d'émission ; ne jamais décocher le contrôle pour la faire passer (note N-1157-3 de l'avis de l'expert-comptable sur #1157) ;*
 - *au retour du service, émettre les pièces restées en brouillon, et lancer à la main la facturation automatique des contrats récurrents (écran Contrats récurrents, « Lancer la facturation maintenant », un jour ouvré) : sinon, les périodes refusées attendent le passage automatique du prochain jour ouvré ;*
 - *un brouillon daté avant une facture émise entre-temps ne peut plus être numéroté (chronologie de la numérotation) : au retour du service, émettre les brouillons en attente dans l'ordre de leurs dates, avant toute nouvelle facture. Un brouillon bloqué d'une facture d'échéance ou d'engagement restant se redate ; une facture libre se recrée à la date du jour. Une facture au temps passé, unique par intervention, ne peut être ni redatée, ni abandonnée, ni recréée : elle reste bloquée (limite connue).*
 

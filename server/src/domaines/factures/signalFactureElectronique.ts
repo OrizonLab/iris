@@ -85,7 +85,7 @@ export function signalFactureElectronique(m: ModeleCanonique, controleActive = f
 // --- Préfiguration des brouillons ---
 const SELECTION_BROUILLON = {
   id: true, statut: true, type: true, numero: true, origine: true, dateEmission: true, dateEcheance: true, referenceAchat: true,
-  categorieOperation: true, datePrestation: true, periodeDebut: true, periodeFin: true, totalHt: true, totalTva: true, totalTtc: true,
+  clientRaisonSociale: true, categorieOperation: true, datePrestation: true, periodeDebut: true, periodeFin: true, totalHt: true, totalTva: true, totalTtc: true,
   client: {
     select: {
       raisonSociale: true, typeClient: true, siren: true, siret: true, tvaIntra: true, adresseFacturationElectronique: true,
@@ -126,6 +126,14 @@ function decisionDuBrouillon(b: BrouillonLu): DecisionLieu {
 }
 
 export async function prefigurerBrouillons(tx: Prisma.TransactionClient, ids: string[]): Promise<Map<string, ModeleCanonique>> {
+  const prefigures = await prefigurerBrouillonsAvecSources(tx, ids);
+  return new Map([...prefigures].map(([id, { modele }]) => [id, modele]));
+}
+
+// Modèle de chaque brouillon et sa source (lieu que l'émission copierait, adresse du site de facturation, catégorie) : le signal
+// des signes du PDF ordinaire (./signalSignesPdf.ts, R-1157-2) en lit le lieu des travaux et l'adresse de livraison imprimés.
+export type BrouillonPrefigure = { modele: ModeleCanonique; source: SourcePiece };
+export async function prefigurerBrouillonsAvecSources(tx: Prisma.TransactionClient, ids: string[]): Promise<Map<string, BrouillonPrefigure>> {
   if (!ids.length) return new Map();
   const brouillons = await tx.facture.findMany({ where: { id: { in: ids }, statut: 'BROUILLON' }, select: SELECTION_BROUILLON });
   if (!brouillons.length) return new Map();
@@ -159,8 +167,10 @@ export async function prefigurerBrouillons(tx: Prisma.TransactionClient, ids: st
         raisonSociale: vendeur.raisonSociale, nomCommercial: vendeur.nomCommercial, siret: vendeur.siret, siren: vendeur.siren, tvaIntra: vendeur.tvaIntra,
         adresseReceptionStatuts: vendeur.adresseReceptionStatuts, adresse: vendeur.adresse, complementAdresse: null, codePostal: vendeur.codePostal, ville: vendeur.ville, codePays: vendeur.codePays,
       } : null,
+      // Raison sociale de la copie du brouillon (Facture.clientRaisonSociale, copiée à sa création et non recopiée à l'émission) :
+      // celle qu'imprime le PDF et que juge le refus de FE-3c-3 (C1 du contrôle du cadrage de R-1157-2 ; modeleCanonique.ts).
       acheteur: {
-        raisonSociale: b.client.raisonSociale, typeClient: b.client.typeClient, siren: b.client.siren, siret: b.client.siret, tvaIntra: b.client.tvaIntra,
+        raisonSociale: b.clientRaisonSociale, typeClient: b.client.typeClient, siren: b.client.siren, siret: b.client.siret, tvaIntra: b.client.tvaIntra,
         adresseFacturationElectronique: b.client.adresseFacturationElectronique,
         adresse: facturation?.adresse ?? null, complementAdresse: facturation?.complementAdresse ?? null, codePostal: facturation?.codePostal ?? null,
         ville: facturation?.ville ?? null, codePays: facturation?.codePays ?? null,
@@ -179,7 +189,7 @@ export async function prefigurerBrouillons(tx: Prisma.TransactionClient, ids: st
         return { uniteCode: copies.uniteCode, tvaCategorie: copies.tvaCategorie, tvaMotifCode: copies.tvaMotifCode, tvaMotifTexte: copies.tvaMotifTexte };
       }),
     };
-    return [b.id, modeleCanonique(source, { brouillon: true })];
+    return [b.id, { modele: modeleCanonique(source, { brouillon: true }), source }];
   }));
 }
 

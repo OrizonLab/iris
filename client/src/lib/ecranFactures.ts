@@ -64,6 +64,9 @@ export type Facture = {
   // Signal des données obligatoires de la facture électronique manquantes, ou de la mention du numéro de TVA du client (lot
   // FE-2d-3a ; même route, server/src/domaines/factures/signalFactureElectronique.ts).
   signalFactureElectronique?: string | null;
+  // Signes que le PDF ordinaire imprimera « ? » (réserve R-1157-2, réponse de Nelson du 01-01-2027 « Signaler sur le brouillon » ;
+  // même route, server/src/domaines/factures/signalSignesPdf.ts) ; non bloquant.
+  signalSignesPdf?: string | null;
   // Rappel de l'adresse de livraison d'une facture hors affaire au financeur (lot K-6d-1 ; même route, ./locationFinancee.ts du
   // serveur) et location financée liée (identifiant, null sans lien).
   signalLivraison?: string | null;

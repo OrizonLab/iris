@@ -74,6 +74,8 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                   {facture.statut === 'BROUILLON' && facture.signalLieuTravaux && <span className="block text-xs text-amber-800">{facture.signalLieuTravaux}</span>}
                   {facture.statut === 'BROUILLON' && facture.signalTypePays && <span className="block text-xs text-amber-800">{facture.signalTypePays}</span>}
                   {facture.statut === 'BROUILLON' && facture.signalFactureElectronique && <span className="block text-xs text-amber-800">{facture.signalFactureElectronique}</span>}
+                  {/* Signes que le PDF ordinaire imprimera « ? » (R-1157-2) ; texte du serveur, non bloquant. */}
+                  {facture.statut === 'BROUILLON' && facture.signalSignesPdf && <span className="block text-xs text-amber-800">{facture.signalSignesPdf}</span>}
                   {/* Adresse de livraison d'une facture au financeur (lot K-6d-1, affichée par K-6d-2) ; texte du serveur, repris à l'émission. */}
                   {facture.statut === 'BROUILLON' && facture.signalLivraison && <span className="block text-xs text-amber-800">{facture.signalLivraison}</span>}</td>
                 <td className="p-3">{fmtEuroCentime(facture.totalTtc)}</td>

@@ -38,7 +38,8 @@ import { lireOrigineRepere, origineDejaFacturee } from './repere';
 import { controleIdentiteClients, controleIdentiteFiscale } from './controlesIdentiteFiscale';
 import { enregistrerRoutesMentionsLegales } from './routesMentionsLegales';
 import { DatePrestationManquanteError, avecSignaux, datesPreremplies } from './enTete';
-import { avecSignalFactureElectronique, controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
+import { controleFactureElectroniqueBrouillons } from './signalFactureElectronique';
+import { avecSignauxDuBrouillon } from './signalSignesPdf';
 import { REFUS_LOCATION_HORS_AFFAIRE, exigerLocationDuFinanceur, lireLocationFinanceeId, locationLisible } from './locationFinancee';
 import { ControleFactureElectroniqueRefuse, controlerPieceFigee } from './controleFactureElectronique';
 import { REFUS_DELAI_EMISSION, ValidateurOfficielMuet, estTransactionExpiree } from './validateurOfficiel';
@@ -130,14 +131,14 @@ export function enregistrerRoutesFactures(app: Express): void {
       const where = facturesVisibles(req.user?.role);
       if (!pagine) {
         // Liste complète : délai explicite, une base réelle dépasse vite les 5 s par défaut de Prisma.
-        const factures = await transactionVerifiee(async tx => avecSignalFactureElectronique(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy })))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
+        const factures = await transactionVerifiee(async tx => avecSignauxDuBrouillon(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy })))), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, maxWait: 10_000, timeout: 30_000 });
         return res.json(decimalToNumber(factures));
       }
       const skip = (page! - 1) * pageSize!;
       // Une seule photo de la base : le total, la page et les soldes de ses factures.
       const { total, items } = await transactionVerifiee(async tx => {
         const total = await tx.facture.count({ where });
-        const items = skip >= total ? [] : await avecSignalFactureElectronique(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! }))));
+        const items = skip >= total ? [] : await avecSignauxDuBrouillon(tx, await avecSignaux(tx, await avecSoldes(tx, await tx.facture.findMany({ where, include: factureInclude, orderBy, skip, take: pageSize! }))));
         return { total, items };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       return res.json({ items: decimalToNumber(items), page, pageSize, total });
