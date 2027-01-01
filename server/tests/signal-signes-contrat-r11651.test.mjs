@@ -50,7 +50,7 @@ const TITRE = 'Lot R-1165-1 : signal `signalSignesPdf` de la fiche du contrat r�
 // Textes attendus (cadrage v2, points 2 et 4)
 // ---------------------------------------------------------------------------------------------------------------------------
 const PREFIXE = 'Les factures de ce contrat imprimeraient « ? » à la place de ';
-const SUITE = 'Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
+const SUITE = 'Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; une ligne déjà close ne se corrige plus ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
 const SIGNAL = {
   un: (e) => `${PREFIXE}ce signe : ${e}. ${SUITE}`,
   plusieurs: (entrees, suite = false) => `${PREFIXE}ces signes : ${entrees.join(' ; ')}${suite ? ' ; …' : ''}. ${SUITE}`,
@@ -209,7 +209,7 @@ describe(TITRE_PUR, () => {
   // pluriel figé ; suite du brouillon ; signal sans signe ; lettre « ź » (imprimée « z », N3 de #1165) nommée ; « ó » nommé.
   test('signalSignesContrat : texte exact du cadrage v2 pour « ㎡ » (ligne 1 du contrat) ; pied « ⌀ » nommé « société » et client « Łódź » nommé « client », au pluriel ; null sans signe', () => {
     assert.equal(s.signalSignesContrat(entree({ c: contrat({ lignes: [ligne(0, { designation: 'TEST Dalle 12 ㎡' })] }) })),
-      'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 1 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.');
+      'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 1 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; une ligne déjà close ne se corrige plus ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.');
     assert.equal(s.signalSignesContrat(entree({ societe: { piedFacture: 'TEST Pied ⌀ 22' }, client: { raisonSociale: 'TEST Łódź R-1165-1' } })),
       SIGNAL.plusieurs([nomme('Ł', 'client', RETIRER), nomme('⌀', 'société', VERS('Ø'))]));
     assert.equal(s.signalSignesContrat(entree()), null, 'aucun signe : null');
@@ -446,7 +446,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const propre = await contratDe(b.client, [ligneDe(`TEST R-1165-1 dalle 12 m² ${s}`)]);
       const unite12 = await contratDe(b.client, [ligneDe(`TEST R-1165-1 pose ${s}`), ligneDe(`TEST R-1165-1 chape ${s}`, { quantite: '12', unite: '㎡' })]);
       const unite1 = await contratDe(b.client, [ligneDe(`TEST R-1165-1 chape ${s}`, { quantite: '1', unite: '㎡' })]);
-      const attendu = 'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 1 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
+      const attendu = 'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 1 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; une ligne déjà close ne se corrige plus ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
       for (const code of [...ADMINISTRATION, ...ASSISTANTES]) assert.equal(await signal(signe.id, code), attendu, `lu par ${code}`);
       assert.equal(await signal(propre.id), null, 'sans signe : null');
       assert.equal(await signal(unite12.id), SIGNAL.un(nomme('㎡', L(2), VERS('m²'))), 'unité à la quantité 12 : ligne 2 du contrat');
