@@ -51,11 +51,22 @@ export type TexteImprime = { texte: string; lieu: string };
 
 // Signes qu'un normaliseur d'impression remplace par « ? », chacun avec ses lieux, dans l'ordre des textes. Commun au refus
 // du Factur-X (ci-dessous) et au signal des signes du PDF ordinaire sur le brouillon (./signalSignesPdf.ts, R-1157-2).
-export function signesDesTextes(textes: TexteImprime[], normaliser: Normaliseur): Map<string, string[]> {
+// `memo` (propre à un normaliseur) garde les signes d'un texte déjà parcouru, dans leur ordre de rencontre : le signal d'une
+// liste ne reparcourt pas, pour chaque brouillon, les textes communs à tous (société, mentions légales et CGV, régularisation).
+export function signesDesTextes(textes: TexteImprime[], normaliser: Normaliseur, memo?: Map<string, string[]>): Map<string, string[]> {
   const signes = new Map<string, string[]>();
   for (const { texte, lieu: ou } of textes) {
-    for (const { segment } of segmenteur.segment(texte.normalize('NFC').replace(/\r\n?/g, '\n'))) {
-      if (segment === '?' || !normaliser(segment).includes('?')) continue;
+    let trouves = memo?.get(texte);
+    if (!trouves) {
+      const vus = new Set<string>();
+      for (const { segment } of segmenteur.segment(texte.normalize('NFC').replace(/\r\n?/g, '\n'))) {
+        if (segment === '?' || vus.has(segment) || !normaliser(segment).includes('?')) continue;
+        vus.add(segment);
+      }
+      trouves = [...vus];
+      memo?.set(texte, trouves);
+    }
+    for (const segment of trouves) {
       const lieux = signes.get(segment) ?? [];
       if (!lieux.includes(ou)) lieux.push(ou);
       signes.set(segment, lieux);

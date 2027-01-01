@@ -112,7 +112,7 @@ docker compose exec backend node -e "fetch('http://efacture-validateur:8080/sant
 ```
 *Après une mise à jour d'Iris qui change un référentiel, reconstruire l'image (`docker compose up -d --build`) : une image ancienne annonce d'autres référentiels et le backend la tient pour muette.*
 
-*Pendant la panne et au retour du service (réserve R-1155-1 de l'avis de l'expert-comptable du 31-12-2026, à lever par un nouvel avis) :*
+*Pendant la panne et au retour du service (réserve R-1155-1 de l'avis de l'expert-comptable du 31-12-2026, levée par son avis du 01-01-2027 sur #1165) :*
 - *la suspension ne suspend pas l'obligation d'émettre la facture dans le délai légal (dès la réalisation de l'opération ; pour une facture périodique, au plus tard à la fin de la période) : une panne se traite sans attendre, avec une vigilance particulière avant une fin de mois ou d'année ;*
 - *si l'émission B2B reste suspendue plus d'un jour ouvré, l'administrateur prévient le responsable de la facturation (réponse de Nelson du 01-01-2027, option « Après un jour ouvré ») ;*
 - *une période de facturation automatique refusée pour un signe que le Factur-X n'imprime pas se corrige sur la ligne du contrat, puis se relance dans le délai légal d'émission ; ne jamais décocher le contrôle pour la faire passer (note N-1157-3 de l'avis de l'expert-comptable sur #1157) ;*

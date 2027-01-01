@@ -104,8 +104,10 @@ export function textesPdfOrdinaire(e: EntreeSignesPdf): TexteImprime[] {
 
 // Texte du signal, ou null. Pure : testée sans base.
 const ceOuCes = (signes: Map<string, string[]>) => (signes.size > 1 ? 'ces signes' : 'ce signe');
-export function signalSignesPdf(e: EntreeSignesPdf): string | null {
-  const signes = signesDesTextes(textesPdfOrdinaire(e), texteWinAnsi);
+// `memo` : relevé des textes déjà parcourus par le normaliseur du PDF ordinaire (signesDesTextes), partagé par les brouillons
+// d'une même liste.
+export function signalSignesPdf(e: EntreeSignesPdf, memo?: Map<string, string[]>): string | null {
+  const signes = signesDesTextes(textesPdfOrdinaire(e), texteWinAnsi, memo);
   const refuses = e.controleActive && dansLeCircuit(e.modele)
     ? signesNonImprimes(e.modele, e.lignes.flatMap((l) => texteNonVide(l.unite, lieuLigne(l.ordre))))
     : new Map<string, string[]>();
@@ -141,13 +143,14 @@ async function signauxSignesPdf(tx: Prisma.TransactionClient, prefigures: Awaite
   const regularisee = pieces.some((p) => p.lignes.some((l) => l.echeanceFacturee?.regularisation === true));
   const parametres = regularisee ? await tx.parametres.findUnique({ where: { id: 'singleton' }, select: { mentionRegularisation: true } }) : null;
   const societe = societeLue ? identiteNormalisee(societeLue) : null;
+  const memo = new Map<string, string[]>();
   return new Map(pieces.map((p) => {
     const { modele, source } = prefigures.get(p.id)!;
     const lignes: LignePdf[] = p.lignes.map((l) => ({
       ordre: l.ordre, designation: l.designation, unite: l.unite, tauxTva: Number(l.tauxTva),
       tvaMention: l.casTvaZeroId ? mentionParCas.get(l.casTvaZeroId) ?? null : null, regularisee: l.echeanceFacturee?.regularisation === true,
     }));
-    return [p.id, signalSignesPdf({ source, modele, societe, lignes, mentionEngagementRestant: p.mentionEngagementRestant, mentions, mentionRegularisation: parametres?.mentionRegularisation ?? null, controleActive })];
+    return [p.id, signalSignesPdf({ source, modele, societe, lignes, mentionEngagementRestant: p.mentionEngagementRestant, mentions, mentionRegularisation: parametres?.mentionRegularisation ?? null, controleActive }, memo)];
   }));
 }
 
