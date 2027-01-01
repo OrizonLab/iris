@@ -312,6 +312,19 @@ describe(TITRE_PUR, () => {
     assert.equal(s.signalSignesContrat(entree({ siteMaintenance: site })), null, 'professionnel, prestations : le site ne s’imprime pas');
   });
 
+  // Audit droits et sécurité de #1168 (R1) : location de matériel en propre (K-6c, R-K6-1) : les lignes de ses factures naissent en
+  // nature PRESTATION (natureLigneFacture), d'où la catégorie S : l'adresse de livraison ne s'imprime pas, même pour une ligne
+  // d'article du contrat ; le lieu des travaux d'un particulier, si. Lecture écartée : catégorie lue sur la nature de la ligne du
+  // contrat, et non sur celle que la facture copierait.
+  test('signalSignesContrat : location de matériel en propre, ligne d’article, site distinct : pas d’adresse de livraison (factures en prestation, catégorie S)', () => {
+    const site = { ...SITE_TRAVAUX, adresse: '8 allée ⌀ des Travaux' };
+    const abonnement = (locationMateriel) => contrat({ type: 'ABONNEMENT', locationMateriel, lignes: [ligne(0, { nature: 'ARTICLE' })] });
+    assert.equal(s.signalSignesContrat(entree({ c: abonnement(false), siteMaintenance: site })), SIGNAL.un(nomme('⌀', LIEUX.livraison, VERS('Ø'))), 'témoin : abonnement ordinaire');
+    assert.equal(s.signalSignesContrat(entree({ c: abonnement(true), siteMaintenance: site })), null, 'location de matériel en propre : le site ne s’imprime pas');
+    assert.equal(s.signalSignesContrat(entree({ c: abonnement(true), client: { typeClient: 'PARTICULIER' }, siteMaintenance: site })),
+      SIGNAL.un(nomme('⌀', LIEUX.travaux, VERS('Ø'))), 'particulier : lieu des travaux seul');
+  });
+
   // Lieux de chaque texte lu, un signe par texte (cadrage v1, point 1) : société (raison sociale, nom commercial, adresse, ville,
   // téléphone, e-mail, site web, pied), client (raison sociale, adresse, complément), mentions légales et CGV (mentions, CGV,
   // pénalités, escompte, indemnité). Lectures écartées : un de ces textes non lu ; lieu mal nommé.
@@ -635,6 +648,29 @@ if (!process.env.TEST_DATABASE_URL) {
       await corrigerSite(particulier, sitePart, '8 allée Ø des Travaux');
       await corrigerSite(pro, sitePro, '8 allée Ø des Travaux');
       for (const c of [partPrestations, partArticle, proArticle]) assert.equal(await signal(c.id), null, `${c.libelle} : site corrigé, plus de signal`);
+    });
+
+    // Audit droits et sécurité de #1168 (R1) : location de matériel en propre (K-6c), client professionnel, ligne d'article, contrat
+    // de maintenance rattaché sur un site distinct portant « ⌀ » : la facture d'échéance (lignes en prestation, catégorie S) n'imprime
+    // pas l'adresse de livraison ; la fiche du contrat ne la signale donc pas, comme le brouillon (#1165), et le PDF émis ne la porte
+    // pas. Témoin : le même contrat sans la case, signalé. Lecture écartée : adresse de livraison signalée sur la fiche seule.
+    test('location de matériel en propre, ligne d’article, site distinct : ni la fiche ni le brouillon ne signalent l’adresse de livraison, que le PDF émis n’imprime pas', async () => {
+      const s = b.suffixe();
+      const pro = await clientDe('B2B_FRANCE');
+      const sitePro = await autreSite(pro, '8 allée ⌀ des Travaux');
+      const temoin = await contratDe(pro, [ligneDe(`TEST R-1165-1 nacelle ${s}`, { nature: 'ARTICLE' })]);
+      await maintenanceRattachee(pro, temoin, sitePro);
+      assert.equal(await signal(temoin.id), SIGNAL.un(nomme('⌀', LIEUX.livraison, VERS('Ø'))), 'témoin : abonnement ordinaire, adresse de livraison');
+      const location = await contratDe(pro, [ligneDe(`TEST R-1165-1 nacelle ${s}`, { nature: 'ARTICLE' })], { locationMateriel: true });
+      await maintenanceRattachee(pro, location, sitePro);
+      assert.equal(await signal(location.id), null, 'location de matériel en propre : aucun signal de l’adresse de livraison');
+      const brouillon = await b.facturer(location.id, '2025-01-01');
+      const liste = await b.sansEcriture(() => b.appeler('get', '/factures'), 200, 'liste des factures');
+      assert.equal(liste.find((f) => f.id === brouillon.id)?.signalSignesPdf, null, 'brouillon de la période : aucun signal (#1165)');
+      await b.emise(brouillon.id);
+      const texte = await b.pdf(brouillon.id);
+      assert.ok(!texte.includes('Adresse de livraison'), `PDF émis : aucune adresse de livraison\n${texte}`);
+      assert.ok(!texte.includes('?'), `PDF émis : aucun « ? »\n${texte}`);
     });
 
     // =======================================================================================================================

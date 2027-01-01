@@ -8,6 +8,7 @@ import { ceOuCes, SELECTION_MENTIONS_PDF, SELECTION_SOCIETE_PDF, textesImprimes,
 import { listeSignes, signesDesTextes, type TexteImprime } from '../factures/signesFacturX';
 import { intervalleFactureLigne, type ContratPourEcheancier } from './echeancier';
 import { dernierJourFactureDeLaLigne, texteQuantiteLigne } from './facturationCalcul';
+import { natureLigneFacture } from './locationMateriel';
 
 // Signal des signes que le PDF ordinaire imprimerait « ? » sur les factures d'un contrat récurrent (réserve R-1165-1 de l'avis
 // de l'expert-comptable sur #1165, commentaire 8278621704 : la facturation automatique crée et émet ses factures sans brouillon
@@ -35,7 +36,7 @@ export const SUITE_SIGNES_CONTRAT = 'Corrigez le texte là où il se saisit : un
 export const lieuLigneContrat = (ordre: number) => `ligne ${ordre + 1} du contrat`;
 
 export type LigneContratTextes = { id: string; ordre: number; designation: string; quantite: unknown; unite: string | null; tauxTva: unknown; periodePrix: string; nature: string; dateDebut: Date | string; dateFin: Date | string | null };
-export type ContratTextes = ContratPourEcheancier & { type: string; lignes: LigneContratTextes[] };
+export type ContratTextes = ContratPourEcheancier & { type: string; locationMateriel?: boolean | null; lignes: LigneContratTextes[] };
 type Adresse = { adresse: string | null; complementAdresse: string | null; codePostal: string | null; ville: string | null; codePays: string | null };
 export type EntreeSignesContrat = {
   contrat: ContratTextes;
@@ -61,7 +62,8 @@ export function lignesLues(contrat: ContratTextes, derniersJoursFactures: Map<st
 }
 
 // Catégorie lue pour l'adresse de livraison (N8 du contrôle du cadrage, choix par défaut, à confirmer) : le site est lu dès
-// qu'une ligne lue est un article, la catégorie de chaque facture dépendant des lignes facturées dans sa période.
+// qu'une ligne lue est un article, la catégorie de chaque facture dépendant des lignes facturées dans sa période. Nature de la
+// ligne que la facture copierait (natureLigneFacture) : PRESTATION pour une location de matériel en propre (R-K6-1, catégorie S).
 function categorieDesLignes(natures: string[]): string | null {
   if (!natures.length) return null;
   if (natures.every((nature) => nature === 'PRESTATION')) return 'S';
@@ -88,7 +90,7 @@ export function textesContrat(e: EntreeSignesContrat): TexteImprime[] {
       designation: ligne.designation, unite: texteQuantiteLigne(ligne) ? ligne.unite : null, tauxTva: Number(String(ligne.tauxTva)), tvaMention: null,
       regularisee: ligne.periodePrix === 'AN' && e.contrat.periodiciteFacturationMois < 12, lieu: lieuLigneContrat(ligne.ordre), lieuCasTvaZero: lieuLigneContrat(ligne.ordre),
     })),
-    referenceAchat: null, mentionEngagementRestant: null, origine: 'CONTRAT_RECURRENT', categorieOperation: categorieDesLignes(lues.map((ligne) => ligne.nature)),
+    referenceAchat: null, mentionEngagementRestant: null, origine: 'CONTRAT_RECURRENT', categorieOperation: categorieDesLignes(lues.map((ligne) => natureLigneFacture(ligne.nature, e.contrat.locationMateriel === true))),
     lieu: {
       adresse: site?.adresse ?? null, complementAdresse: site?.complementAdresse ?? null, codePostal: site?.codePostal ?? null, ville: site?.ville ?? null,
       codePays: site?.codePays ?? null, texte: null,
