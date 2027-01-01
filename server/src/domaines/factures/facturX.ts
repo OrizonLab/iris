@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { decimalToNumber } from '../../commun/montants';
 import { type DonneesPdf, type PdfProduit, estRefusPdf, refusPdf } from '../documents/productionPdf';
 import { libellePays } from '../clients/pays';
+import { formatDateFacture } from './metier';
 import { LIBELLES_MOYEN_REGLEMENT } from '../reglements/metier';
 import { dansLeCircuit } from './controleFactureElectronique';
 import { CODES_MOYEN_PAIEMENT, CODES_VIREMENT, ecrireCii } from './fichierCii';
@@ -49,7 +50,10 @@ const moyen = (code: string) => {
 // portent aucune donnée de facture et ne s'impriment pas (lecture de l'avis, V-FE3-6). Lieu de livraison (BG-15) : quand la mise
 // en page l'imprime déjà, « Adresse de livraison : … » (facture B ou M livrée ailleurs que sur le site de facturation ;
 // enTete.ts, adresseLivraisonImprimee), le bloc n'en ajoute que le pays (BT-80), que cette ligne omet pour la France, au lieu
-// de répéter l'adresse sous un autre nom.
+// de répéter l'adresse sous un autre nom. Exception décidée par Nelson : l'échéance d'un avoir (BT-9), que le fichier porte
+// (BR-CO-25), égale à sa date, et que l'en-tête ne lit que sous « Émis le », s'imprime aussi dans le bloc sous son propre
+// libellé (R-1149-2, réponse de Nelson du 31-12-2026, « Imprimer la date au Factur-X seul » ; le PDF ordinaire reste sans
+// échéance, RC-10 a).
 export function donneesFactureElectronique(m: ModeleCanonique, { adresseLivraisonDejaImprimee = false } = {}): string[] {
   // IBAN et BIC (BG-17 : BT-84, BT-86) : le fichier ne les écrit que pour un virement (./fichierCii.ts) ; le bloc non plus.
   const virement = !!m.paiement && CODES_VIREMENT.includes(CODES_MOYEN_PAIEMENT[m.paiement.moyen]);
@@ -62,6 +66,8 @@ export function donneesFactureElectronique(m: ModeleCanonique, { adresseLivraiso
     m.acheteur.adresse.codePays ? `Pays du client : ${pays(m.acheteur.adresse.codePays)}` : null,
     m.livraison.lieu && !adresseLivraisonDejaImprimee ? `Lieu de livraison : ${adresse(m.livraison.lieu)}` : null,
     m.livraison.lieu?.codePays && adresseLivraisonDejaImprimee ? `Pays de livraison : ${pays(m.livraison.lieu.codePays)}` : null,
+    // Même condition que le fichier, qui écrit BT-9 dès qu'il est renseigné (./fichierCii.ts) ; même format que « Émis le ».
+    m.codeType === '381' && m.dateEcheance ? `Date d’échéance : ${formatDateFacture(m.dateEcheance)}` : null,
     m.paiement ? `Moyen de paiement : ${moyen(m.paiement.moyen)}` : null,
     virement && m.paiement?.iban ? `IBAN : ${m.paiement.iban}` : null,
     virement && m.paiement?.bic ? `BIC : ${m.paiement.bic}` : null,

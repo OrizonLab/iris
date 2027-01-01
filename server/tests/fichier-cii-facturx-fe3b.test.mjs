@@ -28,7 +28,11 @@
 //    Claude Code le 31-12-2026) ;
 //  - PDF ordinaire inchangé (hors périmètre : N-08, #411) : pas de fichier joint, ni XMP Factur-X, ni bloc « Facture
 //    électronique » ; même texte que le Factur-X hors ce bloc, pour une facture émise sans règlement ni avoir ; il garde ses
-//    mentions de statut et son bloc « Règlements et avoirs ».
+//    mentions de statut et son bloc « Règlements et avoirs » ;
+//  - échéance d'un avoir (R-1149-2 ; réponse de Nelson du 31-12-2026, « Imprimer la date au Factur-X seul » ; précisions du
+//    cadrage, #1146, commentaire 8267052264) : le bloc « Facture électronique » d'un avoir (BT-3 381) dont le modèle porte BT-9
+//    imprime « Date d’échéance : JJ-MM-AAAA », juste avant « Moyen de paiement » ; ni une facture (380) ni un avoir sans BT-9 ;
+//    avoir partiel, total et de résiliation : PDF ordinaire sans échéance (RC-10 a), même texte que le Factur-X hors du bloc.
 //
 // Chaque Factur-X est écrit dans tests/sortie-efacture/ (nom en .pdf), que le travail de CI « Facturation électronique —
 // validation » valide (scripts/efacture/valider-factures.mjs : structure, XML joint comme un fichier CII avec et sans note
@@ -338,9 +342,12 @@ export const REPRESENTATIONS = {
   [`${REGLEMENT}/ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString@format`]: OMIS('format de date 102 (syntaxe)'),
   [`${REGLEMENT}/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString`]: { bt: 'BT-74', attendus: (f) => [`Période couverte : du ${dateFr(valOuNul(ancetre(f, 'ram:BillingSpecifiedPeriod'), 'ram:StartDateTime/udt:DateTimeString'))} au ${dateFr(f.valeur)}`] },
   [`${REGLEMENT}/ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString@format`]: OMIS('format de date 102 (syntaxe)'),
-  // BT-9 : « Échéance : » sur une facture ; un avoir n'imprime pas d'échéance (RC-10, réponse « a » de Nelson du 13-12-2026) :
-  // sa date, celle de l'avoir, se lit dans « Émis le » (point soumis à Claude Code dans le rapport).
-  [`${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString`]: { bt: 'BT-9', attendus: (f, r) => (typeDocument(r) === '381' ? [`Émis le ${dateFr(f.valeur)}`] : [`Échéance : ${dateFr(f.valeur)}`]) },
+  // BT-9 : « Échéance : » dans l'en-tête d'une facture. L'en-tête d'un avoir n'imprime pas d'échéance (RC-10, réponse « a » de
+  // Nelson du 13-12-2026) ; son bloc « Facture électronique » l'imprime sous « Date d’échéance : » (R-1149-2, réponse de Nelson du
+  // 31-12-2026, « Imprimer la date au Factur-X seul » ; précisions du cadrage, #1146, commentaire 8267052264). Lecture écartée :
+  // BT-9 d'un avoir lu dans « Émis le », qui porte la même date (BT-2 = BT-9 pour un avoir) et resterait vrai sans le lot (T-3 du
+  // contrôle de cohérence du cadrage).
+  [`${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString`]: { bt: 'BT-9', attendus: (f, r) => (typeDocument(r) === '381' ? [`Date d’échéance : ${dateFr(f.valeur)}`] : [`Échéance : ${dateFr(f.valeur)}`]) },
   [`${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString@format`]: OMIS('format de date 102 (syntaxe)'),
   [`${REGLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:LineTotalAmount`]: { bt: 'BT-106', attendus: (f) => [`Total HT : ${montantFr(f.valeur)}`] },
   [`${REGLEMENT}/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:TaxBasisTotalAmount`]: { bt: 'BT-109', attendus: (f) => [`Total HT : ${montantFr(f.valeur)}`] },
@@ -819,6 +826,84 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(ordinaire.lignes, sansBloc, 'même texte, hors le bloc « Facture électronique »');
     });
 
+    // R-1149-2 (réponse de Nelson du 31-12-2026, « Imprimer la date au Factur-X seul » ; précisions du cadrage, #1146, commentaire
+    // 8267052264, critères observables) : le Factur-X d'un avoir montre « Date d’échéance : <date de l'avoir> » dans son bloc, au
+    // format de « Émis le », à sa place dans le bloc, à la date de BT-9 du fichier joint ; le PDF ordinaire du même avoir ne
+    // porte ni « Échéance : » ni « Date d’échéance » (RC-10, réponse « a » de Nelson du 13-12-2026) et garde le texte du Factur-X hors
+    // du bloc. Le XML joint reste le fichier CII de la pièce (facturXVerifie : fichierCiiDeLaPiece, soit ecrireCii du modèle
+    // canonique lu en base), et la table des représentations refuse tout chemin nouveau du fichier. Trois avoirs d'une pièce
+    // « B2B France » : avoir partiel, avoir total, avoir de résiliation (exemple de contrats-recurrents-avoir-resiliation.test.mjs :
+    // annuel 2026 à 100 € HT par mois, réglé, résilié au 30-06-2026 : 600 € HT, 720 € TTC). Lectures écartées : ligne absente du
+    // Factur-X (BT-9 lu dans « Émis le ») ; « Échéance : » ajoutée à l'en-tête de l'avoir ou à son PDF ordinaire ; ligne hors du bloc
+    // ou à une autre place ; autre ligne du bloc changée ; date autre que BT-9 ou au format AAAA-MM-JJ ; avoir de résiliation oublié ;
+    // échéance de la facture d'origine reprise sur l'avoir (BT-9 et ligne) : chaque facture d'origine échoit à J+30, et non le jour
+    // de l'avoir (suivi de l'audit des montants de #1159).
+    test('R-1149-2 : avoir partiel, avoir total et avoir de résiliation : « Date d’échéance : <date de l’avoir> » au bloc du Factur-X seul ; PDF ordinaire sans échéance, même texte hors du bloc ; XML joint inchangé', async () => {
+      // Libellés d'échéance du critère : « Échéance : » de l'en-tête d'une facture, « Date d’échéance » (toute casse, apostrophe
+      // droite ou typographique), comptés dans le texte aplati (une coupure de ligne ne les cache pas).
+      const echeances = (pdf) => ({ entete: (pdf.plat.match(/Échéance :/g) ?? []).length, date: (pdf.plat.match(/date d['’]échéance/gi) ?? []).length });
+      // Échéance des factures d'origine : J+30, distincte du jour de l'avoir (l'avoir naît émis le jour civil de l'entreprise).
+      const j30 = new Date(Date.parse(`${b.jour}T00:00:00Z`) + 30 * 86_400_000).toISOString().slice(0, 10);
+      // Brouillon hors affaire daté du jour, échéance J+30 (la route du brouillon ne change pas les dates d'une telle facture), émis.
+      const emettreJ30 = async (lignes) => b.emise((await b.ok(b.appeler('post', '/factures', {
+        clientId: client.id, dateEmission: fr(b.jour), dateEcheance: fr(j30), origine: 'HORS_AFFAIRE', motifHorsAffaire: 'TEST FE-3b R-1149-2 échéance J+30', lignes,
+      }), 201)).id);
+      async function avoirVerifie(id, quoi, origineId) {
+        const { pdf, xml } = await facturXVerifie(id, quoi);
+        const enBase = await b.facture(id);
+        assert.equal(enBase.type, 'AVOIR', `${quoi} : avoir`);
+        const origine = await b.facture(origineId);
+        assert.equal(origine.dateEcheance, j30, `${quoi} : facture d’origine à J+30`);
+        assert.notEqual(origine.dateEcheance, enBase.dateEmission, `${quoi} : l’échéance d’origine diffère de la date de l’avoir`);
+        assert.equal(enBase.dateEcheance, enBase.dateEmission, `${quoi} : l’échéance d’un avoir est sa date`);
+        // Date lue de BT-9 du fichier joint : celle de l'avoir en base, imprimée JJ-MM-AAAA.
+        const bt9 = valOuNul(lireXml(xml), `${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString`);
+        assert.equal(bt9, enBase.dateEcheance.replace(/-/g, ''), `${quoi} : BT-9 du fichier joint`);
+        const date = dateFr(bt9);
+        const attendue = `Date d’échéance : ${date}`;
+        // Bloc entier : un avoir ne porte aucun bloc paiement (FE-2a-2 Q4, A ; copiesEmission.ts, copiesAvoir), donc aucune ligne
+        // « Moyen de paiement » ; la ligne suit les données des parties et ferme ici le bloc (avoirs à 20 %, sans option pour les
+        // débits ni lieu de livraison). Sa place juste avant « Moyen de paiement » s'éprouve sur le modèle (test sans base, plus bas).
+        const blocFe = blocFactureElectronique(pdf);
+        assert.deepEqual(blocFe, [
+          `SIREN du vendeur : ${SOCIETE.siren}`,
+          `Adresse électronique du vendeur (statuts de la facture) : ${BT34}`,
+          'Pays du vendeur : France (FR)',
+          'SIRET du client : 20000000800017',
+          'Adresse électronique de facturation du client : 200000008_FACTURES',
+          'Pays du client : France (FR)',
+          attendue,
+        ], `${quoi} : bloc « Facture électronique »\n${pdf.texte}`);
+        assert.deepEqual(echeances(pdf), { entete: 0, date: 1 }, `${quoi} : une seule échéance au Factur-X, celle du bloc\n${pdf.texte}`);
+        assert.ok(pdf.lignes.includes(`Émis le ${date}`), `${quoi} : en-tête « Émis le » inchangé\n${pdf.texte}`);
+        // PDF ordinaire du même avoir : sans échéance (RC-10 a), même texte que le Factur-X hors du bloc.
+        const ordinaire = await pdfOrdinaire(id);
+        assert.deepEqual(echeances(ordinaire), { entete: 0, date: 0 }, `${quoi} : PDF ordinaire sans échéance\n${ordinaire.texte}`);
+        assert.ok(ordinaire.lignes.includes(`Émis le ${date}`), `${quoi} : PDF ordinaire « Émis le »\n${ordinaire.texte}`);
+        const debut = pdf.lignes.indexOf(TITRE_BLOC);
+        assert.deepEqual(ordinaire.lignes, [...pdf.lignes.slice(0, debut), ...pdf.lignes.slice(debut + 1 + blocFe.length)], `${quoi} : même texte que le Factur-X, hors le bloc « Facture électronique »`);
+      }
+      // Avoir partiel, puis avoir total.
+      const a = await emettreJ30([L({ designation: 'TEST FE-3b R-1149-2 facture A', quantite: 2, prixUnitaireHt: 61.73 })]);
+      const partiel = await b.ok(o.avoirPartiel(a.id, [{ designation: 'TEST FE-3b R-1149-2 geste', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 15.5, tauxTva: 20, unite: uniteForfait }]), 201);
+      await avoirVerifie(partiel.id, 'avoir partiel', a.id);
+      const fb = await emettreJ30([L({ designation: 'TEST FE-3b R-1149-2 facture B', quantite: 1, prixUnitaireHt: 48.9 })]);
+      const total = (await b.ok(b.avoirTotal(fb.id))).avoir;
+      await avoirVerifie(total.id, 'avoir total', fb.id);
+      // Avoir de résiliation (POST /factures/:id/avoir-resiliation).
+      const ct = await b.creerContrat({ client, dateDebut: '01-01-2026', periodiciteFacturationMois: 12, lignes: [b.ligne({ designation: `TEST FE-3b R-1149-2 résiliation ${b.suffixe()}`, prixUnitaireHt: '100', dateDebut: '01-01-2026' })] });
+      const echeance = await b.facturer(ct.id, '2026-01-01', { dateEcheance: fr(j30) });
+      await b.emise(echeance.id);
+      const fr2026 = await b.facture(echeance.id);
+      await b.ok(b.appeler('post', '/reglements', {
+        clientId: client.id, dateReglement: fr(b.jour), montant: Number(fr2026.totalTtc), moyen: 'VIREMENT', reference: `TEST-FE3B-R11492-${b.suffixe()}`, affectations: [{ factureId: fr2026.id, montant: Number(fr2026.totalTtc) }],
+      }), 201);
+      await b.ok(b.appeler('post', `/contrats-recurrents/${ct.id}/resiliation`, { initiative: 'CLIENT', nature: 'ORDINAIRE', motif: 'TEST résiliation FE-3b R-1149-2', canal: 'LETTRE_RECOMMANDEE', dateDemande: '30-05-2026', dateEffet: '30-06-2026' }));
+      const resiliation = await b.ok(b.appeler('post', `/factures/${fr2026.id}/avoir-resiliation`, { totalTtcAttendu: 720 }), 201);
+      assert.deepEqual([resiliation.avoir.totalHt, resiliation.avoir.totalTtc], [600, 720], 'avoir de résiliation de l’exemple');
+      await avoirVerifie(resiliation.avoir.id, 'avoir de résiliation', fr2026.id);
+    });
+
     // --- Refus ---
     // Précisions, point 1 : refus 409 du PDF (pièce non émise), puis 409 pour une pièce hors du circuit « B2B France » ; 404 pour
     // une pièce inconnue ; aucun refus n'écrit. Le PDF ordinaire d'une pièce hors circuit reste servi. Lectures écartées : un
@@ -1055,6 +1140,57 @@ describe(TITRE_PUR, () => {
     // Sans moyen de paiement ni donnée propre au fichier : aucune ligne de paiement.
     const vide = bloc(source({ paiement: { moyen: null, iban: null, bic: null }, vendeur: { ...VENDEUR_SOURCE, siren: null, adresseReceptionStatuts: null, codePays: null }, acheteur: { ...ACHETEUR_SOURCE, siret: null, adresseFacturationElectronique: null, codePays: null } }));
     assert.deepEqual(vide, []);
+  });
+
+  // R-1149-2 (réponse de Nelson du 31-12-2026, « Imprimer la date au Factur-X seul » ; précisions du cadrage, #1146, commentaire
+  // 8267052264) : le bloc d'un avoir (BT-3 381) dont le modèle porte BT-9 imprime « Date d’échéance : JJ-MM-AAAA » (libellé de la
+  // carte, apostrophe typographique ; choix d'affichage par défaut, à confirmer), lue du même modèle que le fichier, juste avant
+  // « Moyen de paiement ». Une facture (380), dont l'en-tête imprime déjà « Échéance : », et un avoir sans BT-9 n'ont pas cette
+  // ligne. Dates choisies pour départager les lectures (un avoir réel porte BT-9 = BT-2, qui ne les départage pas) : échéance
+  // 05-01-2027 distincte de la date d'émission 31-12-2026, jour (05) distinct du mois (01) et inférieur à 13. Lectures écartées :
+  // date lue de BT-2 (« 31-12-2026 ») ; format AAAA-MM-JJ (« 2027-01-05 ») ou MM-JJ-AAAA (« 01-05-2027 ») ; ligne placée après
+  // « Moyen de paiement » ou avant le lieu de livraison ; ligne liée au moyen de paiement (absente sans moyen) ; ligne imprimée pour
+  // une facture ; ligne sans BT-9 (« Date d’échéance : » vide ou date de l'avoir) ; autre ligne du bloc changée. Un avoir réel ne
+  // porte aucun bloc paiement (FE-2a-2 Q4, A ; copiesEmission.ts) : le cas « sans moyen de paiement » est celui des pièces émises
+  // (test HTTP R-1149-2, plus haut) ; le modèle avec un moyen éprouve la place que le cadrage donne à la ligne.
+  test('R-1149-2 : bloc « Facture électronique » d’un avoir : « Date d’échéance : JJ-MM-AAAA » lue de BT-9, juste avant « Moyen de paiement » ; aucune ligne pour une facture ni pour un avoir sans échéance', async () => {
+    const cii = await import('../dist/src/domaines/factures/fichierCii.js');
+    const lieu = { adresse: '3 chemin du Site', complementAdresse: 'Entrée B', codePostal: '69001', ville: 'Lyon', codePays: 'FR', texte: null };
+    const avoir = (extra = {}) => source({ type: 'AVOIR', numero: 'A2026-0007', dateEmission: '2026-12-31', dateEcheance: '2027-01-05', factureOrigine: { numero: 'F2026-0042', dateEmission: '2026-12-01' }, lieu, ...extra });
+    const DATE = 'Date d’échéance : 05-01-2027';
+    const sansDate = (lignes) => lignes.filter((l) => l !== DATE);
+    const blocAvoir = bloc(avoir());
+    assert.deepEqual(blocAvoir, [
+      'SIREN du vendeur : 100000009',
+      'Adresse électronique du vendeur (statuts de la facture) : 100000009_STATUTS',
+      'Pays du vendeur : France (FR)',
+      'SIRET du client : 20000000800017',
+      'Adresse électronique de facturation du client : 200000008_FACTURES',
+      'Pays du client : France (FR)',
+      'Lieu de livraison : 3 chemin du Site, Entrée B, 69001 Lyon, France (FR)',
+      DATE,
+      'Moyen de paiement : Virement',
+      'IBAN : FR7630006000011234567890189',
+      'BIC : AGRIFRPP',
+    ]);
+    // Même date que le fichier : BT-9 écrit par ecrireCii depuis le même modèle (BR-CO-25), imprimé JJ-MM-AAAA.
+    const xml = cii.ecrireCii(mc.modeleCanonique(avoir(), { brouillon: false }));
+    const racine = lireXml(xml);
+    assert.equal(typeDocument(racine), '381');
+    const bt9 = valOuNul(racine, `${REGLEMENT}/ram:SpecifiedTradePaymentTerms/ram:DueDateDateTime/udt:DateTimeString`);
+    assert.equal(bt9, '20270105', 'BT-9 du fichier');
+    assert.equal(`Date d’échéance : ${dateFr(bt9)}`, DATE, 'même date au bloc et au fichier');
+    // Sans moyen de paiement (ni IBAN ni BIC) : la ligne reste, dernière du bloc.
+    const sansMoyen = bloc(avoir({ paiement: { moyen: null, iban: null, bic: null } }));
+    assert.deepEqual(sansMoyen, blocAvoir.slice(0, blocAvoir.indexOf(DATE) + 1), `avoir sans moyen de paiement\n${sansMoyen.join('\n')}`);
+    // Facture (380) de même échéance : aucune ligne d'échéance au bloc, le reste identique.
+    const facture = bloc(source({ dateEcheance: '2027-01-05', lieu }));
+    assert.ok(!facture.some((l) => /échéance/i.test(l)), `facture : aucune échéance au bloc\n${facture.join('\n')}`);
+    assert.deepEqual(facture, sansDate(blocAvoir), 'facture : même bloc que l’avoir, sans la ligne');
+    // Avoir sans BT-9 : aucune ligne, le reste identique.
+    const sansEcheance = bloc(avoir({ dateEcheance: null }));
+    assert.ok(!sansEcheance.some((l) => /échéance/i.test(l)), `avoir sans échéance : aucune ligne\n${sansEcheance.join('\n')}`);
+    assert.deepEqual(sansEcheance, sansDate(blocAvoir), 'avoir sans échéance : même bloc, sans la ligne');
   });
 
   // Précisions, point 2 : valeurs de la spécification Factur-X, gardées dans le code (traduction de norme) et recopiées dans

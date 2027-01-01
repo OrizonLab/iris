@@ -84,8 +84,9 @@ export async function rendreDocumentFacturePdf(facture: any, reglements: Regleme
   pdf.fillColor(couleur);
   ligne(`${estAvoir ? 'AVOIR' : 'FACTURE'} ${facture.numero}`, { taille: 18 });
   pdf.fillColor('#000000');
-  // « Émis le » pour un avoir, comme son statut « Émis » à l'écran (#540 N4 ; choix d'affichage par défaut, à confirmer). L'avoir
-  // n'imprime pas d'échéance (RC-10, réponse « a » de Nelson du 13-12-2026) : sa date reste en base.
+  // « Émis le » pour un avoir, comme son statut « Émis » à l'écran (#540 N4 ; choix d'affichage par défaut, à confirmer). L'en-tête
+  // d'un avoir n'imprime pas d'échéance (RC-10, réponse « a » de Nelson du 13-12-2026) : sa date reste en base ; son Factur-X
+  // l'imprime dans le bloc « Facture électronique » (R-1149-2, réponse de Nelson du 31-12-2026 ; facturX.ts).
   ligne(estAvoir
     ? `Émis le ${formatDateFacture(facture.dateEmission)}`
     : `Émise le ${formatDateFacture(facture.dateEmission)} · Échéance : ${formatDateFacture(facture.dateEcheance)}`, { taille: 10 });
