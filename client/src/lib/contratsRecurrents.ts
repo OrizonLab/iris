@@ -47,6 +47,8 @@ export type ContratRecurrent = {
   // Commercial du contrat (sous-lot I-4a ; lib/commercialContrat.ts) : null sans commercial ; signature dans un mois de commission
   // arrêté (fiche seulement).
   commercial?: { id: string; name: string } | null; signatureMoisArrete?: boolean; commissionCompteeMois?: string | null;
+  // Signes que le PDF des factures du contrat imprimerait « ? » (réserve R-1165-1), non bloquant ; null sans signe.
+  signalSignesPdf?: string | null;
   // Contrat remplacé et contrats désignables (sous-lot I-4b-2b ; lib/remplacementContrat.ts), fiche seulement, sans montant.
   remplacement?: ContratRemplace | null; remplacementsPossibles?: ContratRemplacable[];
   // Résiliation notée (lot K-3a-2a) : toutes vides sans résiliation, toutes renseignées sinon (garde en base).

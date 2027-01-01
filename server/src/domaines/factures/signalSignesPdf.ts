@@ -62,38 +62,55 @@ export type EntreeSignesPdf = {
 
 const texteNonVide = (texte: string | null | undefined, lieu: string): TexteImprime[] => (texte ? [{ texte, lieu }] : []);
 
+// Textes d'une pièce que lit le signal, hors de sa source : commun au brouillon (textesPdfOrdinaire, ci-dessous) et au contrat
+// récurrent (contratsRecurrents/signalSignesContrat.ts, réserve R-1165-1), qui nomme ses lignes autrement (N12 du contrôle du
+// cadrage de R-1165-1 : une seule liste des textes imprimés).
+export type LigneTextes = { designation: string; unite: string | null; tauxTva: number; tvaMention: string | null; regularisee: boolean; lieu: string; lieuCasTvaZero: string };
+export type PieceTextes = {
+  societe: SocietePdf;
+  acheteur: { raisonSociale: string | null; adresse: string | null; complementAdresse: string | null; codePostal: string | null; ville: string | null; codePays: string | null; typeClient: string | null };
+  lignes: LigneTextes[];
+  referenceAchat: string | null;
+  mentionEngagementRestant: string | null;
+  origine: string | null;
+  categorieOperation: string | null;
+  lieu: { adresse: string | null; complementAdresse: string | null; codePostal: string | null; ville: string | null; codePays: string | null; texte: string | null };
+  mentions: MentionsPdf;
+  mentionRegularisation: string | null;
+};
+
 // Textes imprimés par le PDF ordinaire, dans l'ordre de l'impression (pied de page de la société en dernier).
-export function textesPdfOrdinaire(e: EntreeSignesPdf): TexteImprime[] {
-  const { source, societe } = e;
+export function textesImprimes(p: PieceTextes): TexteImprime[] {
+  const { societe } = p;
   const societeEnTete = societe ? [
     ...texteNonVide(societe.raisonSociale, LIEU_SOCIETE),
     ...texteNonVide(societe.nomCommercial && societe.nomCommercial !== societe.raisonSociale ? societe.nomCommercial : null, LIEU_SOCIETE),
     ...texteNonVide(societe.adresse, LIEU_SOCIETE), ...texteNonVide(societe.codePostal, LIEU_SOCIETE), ...texteNonVide(societe.ville, LIEU_SOCIETE),
     ...texteNonVide(societe.telephone, LIEU_SOCIETE), ...texteNonVide(societe.email, LIEU_SOCIETE), ...texteNonVide(societe.siteWeb, LIEU_SOCIETE),
   ] : [];
-  const a = source.acheteur;
+  const a = p.acheteur;
   const client = [a.raisonSociale, a.adresse, a.complementAdresse, a.codePostal, a.ville].flatMap((texte) => texteNonVide(texte, LIEU_CLIENT));
-  const lignes = e.lignes.flatMap((l) => [
-    ...texteNonVide(l.designation, lieuLigne(l.ordre)),
-    ...texteNonVide(l.unite, lieuLigne(l.ordre)),
-    ...(l.tauxTva === 0 ? texteNonVide(l.tvaMention, lieuCasTvaZero(l.ordre)) : []),
-    ...(l.regularisee ? texteNonVide(e.mentionRegularisation, LIEU_REGULARISATION) : []),
+  const lignes = p.lignes.flatMap((l) => [
+    ...texteNonVide(l.designation, l.lieu),
+    ...texteNonVide(l.unite, l.lieu),
+    ...(l.tauxTva === 0 ? texteNonVide(l.tvaMention, l.lieuCasTvaZero) : []),
+    ...(l.regularisee ? texteNonVide(p.mentionRegularisation, LIEU_REGULARISATION) : []),
   ]);
   // Lieu des travaux et adresse de livraison dans les seuls cas où le PDF les imprime, par ses fonctions (./enTete.ts) : le
   // lieu est celui que l'émission copierait (copiesLieuExecution), comparé à l'adresse du site de facturation.
   const copies = {
-    origine: source.origine, clientTypeClient: a.typeClient, categorieOperation: source.categorieOperation,
-    lieuExecutionAdresse: source.lieu.adresse, lieuExecutionComplementAdresse: source.lieu.complementAdresse, lieuExecutionCodePostal: source.lieu.codePostal,
-    lieuExecutionVille: source.lieu.ville, lieuExecutionCodePays: source.lieu.codePays, lieuExecutionTexte: source.lieu.texte,
+    origine: p.origine, clientTypeClient: a.typeClient, categorieOperation: p.categorieOperation,
+    lieuExecutionAdresse: p.lieu.adresse, lieuExecutionComplementAdresse: p.lieu.complementAdresse, lieuExecutionCodePostal: p.lieu.codePostal,
+    lieuExecutionVille: p.lieu.ville, lieuExecutionCodePays: p.lieu.codePays, lieuExecutionTexte: p.lieu.texte,
     clientSiteAdresse: a.adresse, clientSiteComplementAdresse: a.complementAdresse, clientSiteCodePostal: a.codePostal, clientSiteVille: a.ville, clientSiteCodePays: a.codePays,
   };
   const enTete = [
-    ...texteNonVide(source.referenceAchat, LIEU_REFERENCE),
-    ...texteNonVide(e.mentionEngagementRestant, LIEU_ENGAGEMENT),
+    ...texteNonVide(p.referenceAchat, LIEU_REFERENCE),
+    ...texteNonVide(p.mentionEngagementRestant, LIEU_ENGAGEMENT),
     ...lieuDesTravauxImprime(copies).map((texte) => ({ texte, lieu: LIEU_LIEU_TRAVAUX })),
     ...adresseLivraisonImprimee(copies).map((texte) => ({ texte, lieu: LIEU_LIVRAISON })),
   ];
-  const m = e.mentions;
+  const m = p.mentions;
   const mentions = m ? [
     ...texteNonVide(m.mentions, LIEU_MENTIONS), ...texteNonVide(m.cgv, LIEU_MENTIONS), ...texteNonVide(m.penalites, LIEU_MENTIONS),
     ...texteNonVide(m.escompte, LIEU_MENTIONS), ...texteNonVide(indemniteImprimee({ clientTypeClient: a.typeClient }, m.indemniteForfaitaire), LIEU_MENTIONS),
@@ -102,8 +119,20 @@ export function textesPdfOrdinaire(e: EntreeSignesPdf): TexteImprime[] {
   return [...societeEnTete, ...client, ...lignes, ...enTete, ...mentions, ...pied];
 }
 
+// Textes imprimés par le PDF ordinaire pour un brouillon, lus comme l'émission les copierait.
+export function textesPdfOrdinaire(e: EntreeSignesPdf): TexteImprime[] {
+  const { source } = e;
+  return textesImprimes({
+    societe: e.societe, acheteur: source.acheteur,
+    lignes: e.lignes.map((l) => ({ ...l, lieu: lieuLigne(l.ordre), lieuCasTvaZero: lieuCasTvaZero(l.ordre) })),
+    referenceAchat: source.referenceAchat, mentionEngagementRestant: e.mentionEngagementRestant,
+    origine: source.origine, categorieOperation: source.categorieOperation, lieu: source.lieu,
+    mentions: e.mentions, mentionRegularisation: e.mentionRegularisation,
+  });
+}
+
 // Texte du signal, ou null. Pure : testée sans base.
-const ceOuCes = (signes: Map<string, string[]>) => (signes.size > 1 ? 'ces signes' : 'ce signe');
+export const ceOuCes = (signes: Map<string, string[]>) => (signes.size > 1 ? 'ces signes' : 'ce signe');
 // `memo` : relevé des textes déjà parcourus par le normaliseur du PDF ordinaire (signesDesTextes), partagé par les brouillons
 // d'une même liste.
 export function signalSignesPdf(e: EntreeSignesPdf, memo?: Map<string, string[]>): string | null {
@@ -123,10 +152,12 @@ const SELECTION_TEXTES = {
   id: true, mentionEngagementRestant: true,
   lignes: { orderBy: { ordre: 'asc' }, select: { ordre: true, designation: true, unite: true, tauxTva: true, casTvaZeroId: true, echeanceFacturee: { select: { regularisation: true } } } },
 } satisfies Prisma.FactureSelect;
-const SELECTION_SOCIETE_PDF = {
+export const SELECTION_SOCIETE_PDF = {
   raisonSociale: true, nomCommercial: true, siret: true, tvaIntra: true, adresse: true, codePostal: true, ville: true, codePays: true,
   telephone: true, email: true, siteWeb: true, piedFacture: true, couleurPrimaire: true, logoDocumentId: true, siren: true, adresseReceptionStatuts: true,
 } satisfies Prisma.CompanySettingsSelect;
+
+export const SELECTION_MENTIONS_PDF = { mentions: true, cgv: true, penalites: true, escompte: true, indemniteForfaitaire: true } satisfies Prisma.MentionsLegalesVersionSelect;
 
 // Signal de chaque brouillon de la liste (null pour une pièce émise), avec son modèle préfiguré et le réglage déjà lus.
 async function signauxSignesPdf(tx: Prisma.TransactionClient, prefigures: Awaited<ReturnType<typeof prefigurerBrouillonsAvecSources>>, controleActive: boolean): Promise<Map<string, string | null>> {
@@ -135,7 +166,7 @@ async function signauxSignesPdf(tx: Prisma.TransactionClient, prefigures: Awaite
   const pieces = await tx.facture.findMany({ where: { id: { in: ids } }, select: SELECTION_TEXTES });
   const societeLue = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: SELECTION_SOCIETE_PDF });
   // Version que l'émission copierait : la version active publiée (mêmes critères que la préfiguration et l'émission).
-  const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: { mentions: true, cgv: true, penalites: true, escompte: true, indemniteForfaitaire: true } });
+  const mentions = await tx.mentionsLegalesVersion.findFirst({ where: { actif: true, publieeLe: { not: null } }, select: SELECTION_MENTIONS_PDF });
   const casIds = [...new Set(pieces.flatMap((p) => p.lignes.flatMap((l) => (l.casTvaZeroId ? [l.casTvaZeroId] : []))))];
   const cas = casIds.length ? await tx.casTvaZero.findMany({ where: { id: { in: casIds } }, select: { id: true, tvaMention: true } }) : [];
   const mentionParCas = new Map(cas.map((c) => [c.id, c.tvaMention]));

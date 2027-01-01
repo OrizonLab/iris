@@ -49,6 +49,7 @@ import {
 } from './commercial';
 import { verrouillerArretesPartage } from '../utilisateurs/finContrat';
 import { enregistrerRouteRemplacementContrat, remplacementDeLaFiche, retirerRemplacementAvantAnnulation } from './remplacement';
+import { lireSignalSignesContrat } from './signalSignesContrat';
 
 // Registre des contrats récurrents (lot (k), sous-lot K-1a-1). Toutes les routes sont réservées à
 // l'administration et à l'assistante technique (réponse de Nelson du 28-11-2026, « l'assistante technique doit
@@ -143,7 +144,15 @@ export function enregistrerRoutesContratsRecurrents(app: Express): void {
       const commissionCompteeMois = compte?.releve.arrete.mois ?? null;
       // Contrat remplacé et contrats désignables (sous-lot I-4b-2b ; remplacement.ts), sans montant.
       const remplacement = await remplacementDeLaFiche(contrat, compte !== null);
-      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete, commissionCompteeMois, ...remplacement }));
+      // Signes que le PDF de ses factures imprimerait « ? » (réserve R-1165-1 ; signalSignesContrat.ts), non bloquant : un échec
+      // de ce calcul rend la fiche sans signal plutôt qu'illisible (N2 de l'audit des droits de #1168).
+      let signalSignesPdf: string | null = null;
+      try {
+        signalSignesPdf = await lireSignalSignesContrat(prisma, contrat);
+      } catch (error) {
+        console.error('Signal des signes du contrat récurrent impossible', error);
+      }
+      res.json(decimalToNumber({ ...ficheAvecPrixAffiches(contrat), dateFinLocation: dateFinLocation(contrat), facturesFinanceur, signatureMoisArrete, commissionCompteeMois, ...remplacement, signalSignesPdf }));
     } catch (error) {
       res.status(500).json({ error: 'Lecture du contrat récurrent impossible.' });
     }
