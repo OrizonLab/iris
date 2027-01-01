@@ -203,6 +203,7 @@ export default function ContratRecurrentDetail() {
     {edition && location && <FormulaireLocation contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     {edition && !location && <FormulaireContratRecurrent contrat={contrat} onAnnuler={() => setEdition(false)} onFait={() => { setEdition(false); void charger(); }} />}
     {!location && <>
+      {contrat.signalSignesPdf && <p role="note" className="text-sm text-amber-800 m-0">{contrat.signalSignesPdf}</p>}
       <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
         aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
       <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
