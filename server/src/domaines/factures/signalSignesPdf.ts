@@ -32,7 +32,7 @@ import { listeSignes, signesDesTextes, signesNonImprimes, type TexteImprime } fr
 // sans avertissement (remarque du rédacteur des tests ; cadrage v2, complément du 01-01-2027).
 export const PREFIXE_SIGNES_PDF = 'Le PDF de la facture imprimera « ? » à la place de ';
 export const PREFIXE_SIGNES_FACTUR_X = 'Le Factur-X n’imprimerait pas ';
-export const SUITE_SIGNES_PDF = 'Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.';
+export const SUITE_SIGNES_PDF = 'Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.';
 
 export const LIEU_SOCIETE = 'société';
 export const LIEU_CLIENT = 'client';

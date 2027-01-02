@@ -66,7 +66,7 @@ POST /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab 
 GET /api/mentions-legales requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#dcdb04c92920
 POST /api/factures/:id/emettre requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#443e84a3bec6
 POST /api/factures/:id/regler requireAuth#a7a161b93d66 > requireAdmin#72440b3191ab > <anonymous>#7c4c1669baf6
-POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#ac8c373f05bb
+POST /api/factures/:id/annuler requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d891f7c88e15
 POST /api/factures/:id/avoirs requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e90f6200c101
 GET /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#e75e8b253ce9
 POST /api/interventions/:id/facture-temps-passe requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#31eef7968772
@@ -135,7 +135,7 @@ POST /api/contrats-recurrents/:id/resiliation/correction requireAuth#a7a161b93d6
 GET /api/contrats-recurrents/:id/engagement-restant/apercu-facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#3b946b9d6d8b
 POST /api/contrats-recurrents/:id/engagement-restant/facture requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#659410653fb2
 PATCH /api/factures/:id/brouillon requireAuth#a7a161b93d66 > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#d673bf09d04e
-POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#53f2e3cfeaca
+POST /api/factures/:id/abandon requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#8d9a9a45eea0
 GET /api/factures/:id/avoir-resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#4aee2a65520b
 POST /api/factures/:id/avoir-resiliation requireAuth#a7a161b93d66 > requireGestionContratsRecurrents#ad9fedfb9a3c > requireGestionFactures#29d8d5c7c5d1 > <anonymous>#5ebf5ef3b2e9
 POST /api/interventions requireAuth#a7a161b93d66 > blockCommercial#761028700e7a > <anonymous>#b5f8e553401c > <anonymous>#5f8877e44fed

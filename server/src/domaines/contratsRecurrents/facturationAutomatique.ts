@@ -142,7 +142,7 @@ async function facturerPeriode(candidat: Candidat): Promise<boolean> {
       const signal = await signalDuBrouillon(tx, creee.id);
       if (signal) throw new RefusPeriode(signal);
       const emise = await emettreBrouillon(tx, creee.id, { id: creee.id }, COMPTE_SYSTEME_ID);
-      if ('erreur' in emise) throw new RefusPeriode(reponseRefusEmission(emise).message);
+      if ('erreur' in emise) throw new RefusPeriode(reponseRefusEmission(emise, false).message);
       return true;
     });
   } catch (error) {

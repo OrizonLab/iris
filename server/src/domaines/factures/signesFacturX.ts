@@ -105,8 +105,11 @@ export function listeSignes(signes: Map<string, string[]>, marque: (signe: strin
   return `${entrees.join(' ; ')}${suite}`;
 }
 
-export function refusSignes(signes: Map<string, string[]>): string {
-  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${listeSignes(signes)}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.`;
+// Brouillon émis à la main, qui reste brouillon après le refus (ni avoir, créé émis, ni facturation automatique, qui annule
+// la création) : renvoi à l'abandon du brouillon (lot V1 de #352), sans promettre que recréer la facture corrige une désignation reprise d'un devis signé (C1 du contrôle du cadrage, R-352-2 de l'avis de l'expert).
+export const SUITE_SIGNES_ABANDON = ' : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle';
+export function refusSignes(signes: Map<string, string[]>, brouillonReste = false): string {
+  return `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ${signes.size > 1 ? 'ces signes' : 'ce signe'} : ${listeSignes(signes)}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas${brouillonReste ? SUITE_SIGNES_ABANDON : ''}.`;
 }
 
 // Signes de la pièce absents de sa facture d'origine (règle de Q1 A pour un avoir) ; tous, sans origine.

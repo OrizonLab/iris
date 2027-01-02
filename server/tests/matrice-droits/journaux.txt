@@ -233,6 +233,10 @@ AD | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT
 AD | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA POST /api/devis/:id/signature sur devis-brouillon | défaut, corps signataire et confirmation | 200 visible
 AD | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 visible
 AD | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-brouillon | défaut, corps statut=ENVOYE | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AD ← AD POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AT ← AT POST /api/factures/:id/abandon sur facture-at-brouillon | défaut, corps motif | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par DIR ← DIR POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
+AD | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par SA ← SA POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
 AD | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
@@ -730,6 +734,7 @@ AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT 
 AD | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par AD
 AD | POST /api/devis/:id/envois | devis-brouillon | défaut, corps destinataire, messagerie | 201 écrit (Devis,EnvoiDocument,JournalSaisieChantier) ; entrées : EnvoiDocument DEVIS MESSAGERIE par AD + JournalSaisieChantier DEVIS CHANGEMENT_STATUT par AD
 AD | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier DEVIS CHANGEMENT_STATUT par AD
+AD | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par AD
 AD | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture) ; entrées : JournalFacture EMISSION par AD
 AD | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration) ; entrées : JournalAdministration FINANCEUR CREATION par AD
 AD | POST /api/heures | chantierId=chantier-ct | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CREATION par AD ; montant écrit relu en base ; montant journalisé identique
@@ -807,6 +812,7 @@ AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CO
 AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CONTRAT_RECURRENT MODIFICATION_TAUX_AUGMENTATION par AT ← AT PATCH /api/contrats-recurrents/:id/taux-augmentation sur contrat-recurrent-actif | défaut, corps taux et motif | 200 visible
 AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CONTRAT_RECURRENT RATTACHEMENT_MAINTENANCE par AT ← AT POST /api/contrats-recurrents/:id/rattachement sur contrat-recurrent-actif | défaut, corps contrat-actif et motif | 200 visible
 AT | GET /api/contrats-recurrents/:id/journal-saisies | JournalSaisieChantier CONTRAT_RECURRENT RESILIATION par AT ← AT POST /api/contrats-recurrents/:id/resiliation sur contrat-recurrent-actif | défaut, corps demande et effet du jour, client, faute du prestataire, motif | 200 visible
+AT | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AT ← AT POST /api/factures/:id/abandon sur facture-at-brouillon | défaut, corps motif | 200 visible
 AT | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
 AT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON par AT ← AT PATCH /api/factures/:id/brouillon sur facture-at-brouillon | défaut, corps datePrestation | 200 visible
 AT | GET /api/factures/:id/journal | JournalFacture MODIFICATION_BROUILLON_LIGNE par AT ← AT PATCH /api/factures/:id/lignes/:ligneId sur ligne-facture-at-brouillon | défaut, corps unite | 200 visible
@@ -884,6 +890,7 @@ AT | POST /api/contrats-recurrents/:id/resiliation/correction | contrat-recurren
 AT | POST /api/devis/:id/convertir | devis-converti-intervention | défaut, corps cible=CHANTIER | 201 écrit (Chantier,DevisConversion,Intervention,JournalSaisieChantier) ; entrées : JournalSaisieChantier INTERVENTION RATTACHEMENT_CHANTIER par AT
 AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT | 201 écrit (ContratMaintenance,DevisConversion,JournalSaisieChantier) ; entrées : JournalSaisieChantier CONTRAT CREATION par AT
 AT | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par AT
+AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par AT
 AT | POST /api/factures/:id/emettre | facture-at-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture) ; entrées : JournalFacture EMISSION par AT
 AT | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration) ; entrées : JournalAdministration FINANCEUR CREATION par AT
 AT | POST /api/heures | chantierId=chantier-ct | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CREATION par AT ; montant écrit relu en base ; montant journalisé identique
@@ -1251,6 +1258,10 @@ CT | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT
 CT | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA POST /api/devis/:id/signature sur devis-brouillon | défaut, corps signataire et confirmation | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 403 « Permission requise : devis:read »
 CT | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-brouillon | défaut, corps statut=ENVOYE | 403 « Permission requise : devis:read »
+CT | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AD ← AD POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AT ← AT POST /api/factures/:id/abandon sur facture-at-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par DIR ← DIR POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. »
+CT | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par SA ← SA POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST /api/factures/:id/emettre sur facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
 CT | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 403 « Accès réservé à l’administration et à l’assistante technique. »
@@ -1532,6 +1543,7 @@ DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT
 DIR | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par DIR
 DIR | POST /api/devis/:id/envois | devis-brouillon | défaut, corps destinataire, messagerie | 201 écrit (Devis,EnvoiDocument,JournalSaisieChantier) ; entrées : EnvoiDocument DEVIS MESSAGERIE par DIR + JournalSaisieChantier DEVIS CHANGEMENT_STATUT par DIR
 DIR | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier DEVIS CHANGEMENT_STATUT par DIR
+DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par DIR
 DIR | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture) ; entrées : JournalFacture EMISSION par DIR
 DIR | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration) ; entrées : JournalAdministration FINANCEUR CREATION par DIR
 DIR | POST /api/heures | chantierId=chantier-ct | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CREATION par DIR ; montant écrit relu en base ; montant journalisé identique
@@ -1814,6 +1826,10 @@ SA | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT
 SA | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA POST /api/devis/:id/signature sur devis-brouillon | défaut, corps signataire et confirmation | 200 visible
 SA | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-acompte-attendu | défaut, corps statut=EN_ATTENTE_ACOMPTE | 200 visible
 SA | GET /api/devis/:id/journal-saisies | JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA ← SA PUT /api/devis/:id/statut sur devis-brouillon | défaut, corps statut=ENVOYE | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AD ← AD POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par AT ← AT POST /api/factures/:id/abandon sur facture-at-brouillon | défaut, corps motif | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par DIR ← DIR POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
+SA | GET /api/factures/:id/journal | JournalFacture ABANDON_BROUILLON par SA ← SA POST /api/factures/:id/abandon sur facture-brouillon | défaut, corps motif | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par AD ← AD POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par AT ← AT POST /api/factures/:id/emettre sur facture-at-brouillon | défaut | 200 visible
 SA | GET /api/factures/:id/journal | JournalFacture EMISSION par DIR ← DIR POST /api/factures/:id/emettre sur facture-brouillon | défaut | 200 visible
@@ -2323,6 +2339,7 @@ SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=CONTRAT 
 SA | POST /api/devis/:id/convertir | devis-signe | défaut, corps cible=INTERVENTION | 201 écrit (DevisConversion,Intervention,JournalSaisieChantier,SequenceIntervention) ; entrées : JournalSaisieChantier INTERVENTION CREATION par SA
 SA | POST /api/devis/:id/envois | devis-brouillon | défaut, corps destinataire, messagerie | 201 écrit (Devis,EnvoiDocument,JournalSaisieChantier) ; entrées : EnvoiDocument DEVIS MESSAGERIE par SA + JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA
 SA | POST /api/devis/:id/signature | devis-brouillon | défaut, corps signataire et confirmation | 201 écrit (Devis,DevisSignature,JournalSaisieChantier) ; entrées : JournalSaisieChantier DEVIS CHANGEMENT_STATUT par SA
+SA | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par SA
 SA | POST /api/factures/:id/emettre | facture-brouillon | défaut | 200 écrit (EcritureFacture,Facture,JournalFacture,SequenceFacture) ; entrées : JournalFacture EMISSION par SA
 SA | POST /api/financeurs | — | défaut, corps fiche client-actif | 201 écrit (Financeur,JournalAdministration) ; entrées : JournalAdministration FINANCEUR CREATION par SA
 SA | POST /api/heures | chantierId=chantier-ct | défaut, corps heures | 200 écrit (JournalSaisieChantier,PointageHeure) ; entrées : JournalSaisieChantier HEURE CREATION par SA ; montant écrit relu en base ; montant journalisé identique

@@ -901,6 +901,11 @@ if (!TEST_DATABASE_URL) {
       // l'assistante technique sur le brouillon de son poste.
       for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'PATCH /api/factures/:id/brouillon', 'facture-brouillon', 'défaut, corps datePrestation', () => ({ datePrestation: d.aujourdhui }));
       ajouter('AT', 'PATCH /api/factures/:id/brouillon', 'facture-at-brouillon', 'défaut, corps datePrestation', () => ({ datePrestation: d.aujourdhui }));
+      // Lot V1 de #352 (réponse de Nelson du 02-01-2027 à la carte A, « Oui, tout brouillon, motif au journal ») : l'abandon
+      // s'ouvre à tout brouillon ; le corps de 5a (motif) écrit désormais le brouillon hors échéance et son entrée
+      // ABANDON_BROUILLON au journal de la facture, au nom de son auteur ; l'assistante technique sur le brouillon de son poste.
+      for (const compte of [SA, 'AD', 'DIR']) ajouter(compte, 'POST /api/factures/:id/abandon', 'facture-brouillon', 'défaut, corps motif', () => ({ motif: 'TEST abandon par la matrice des écritures' }));
+      ajouter('AT', 'POST /api/factures/:id/abandon', 'facture-at-brouillon', 'défaut, corps motif', () => ({ motif: 'TEST abandon par la matrice des écritures' }));
       // Lot FE-2b-1 (cadrage FE-2b v3, § 2.3 et § 5) : unité d'une ligne de brouillon, entrée au journal de la facture au nom de
       // son auteur ; l'assistante technique sur le brouillon de son poste. Cas de TVA à 0 % et codes d'unité : entrées du journal
       // d'administration, type PARAMETRES, au nom de leur auteur (administration seule). Corps de 5a et 5b.
@@ -1212,6 +1217,10 @@ if (!TEST_DATABASE_URL) {
         assert.match(reponseDe(compte, 'PUT /api/parametres', SANS_CIBLE, 'défaut, corps mention de régularisation changée'), new RegExp(`^200 écrit \\([^)]*\\) ; entrées : JournalAdministration PARAMETRES MODIFICATION par ${compte}$`), `${compte} : mention de régularisation`);
       }
       assert.equal(reponseDe('AT', 'PATCH /api/factures/:id/brouillon', 'facture-at-brouillon', 'défaut, corps datePrestation'), '200 écrit (Facture,JournalFacture) ; entrées : JournalFacture MODIFICATION_BROUILLON par AT', 'AT : brouillon de son poste');
+      // Lot V1 de #352 : l'abandon d'un brouillon hors échéance écrit la facture et une seule entrée ABANDON_BROUILLON, au nom de
+      // son auteur (administration, direction, assistante technique sur le brouillon de son poste).
+      for (const compte of [SA, 'AD', 'DIR']) assert.equal(reponseDe(compte, 'POST /api/factures/:id/abandon', 'facture-brouillon', 'défaut, corps motif'), `200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par ${compte}`, `${compte} : abandon d’un brouillon hors échéance`);
+      assert.equal(reponseDe('AT', 'POST /api/factures/:id/abandon', 'facture-at-brouillon', 'défaut, corps motif'), '200 écrit (Facture,JournalFacture) ; entrées : JournalFacture ABANDON_BROUILLON par AT', 'AT : abandon du brouillon de son poste');
       assert.match(reponseDe(SA, 'PATCH /api/users/:id/acces-finance', 'compte-commercial', 'défaut, corps accesFinance=oui'), / ; entrées : JournalAdministration COMPTE ACCES_FINANCE par SA$/);
       assert.match(reponseDe('AD', 'PATCH /api/users/:id/est-commercial', 'compte-administrateur', 'défaut, corps estCommercial=oui'), / ; entrées : JournalAdministration COMPTE AUSSI_COMMERCIAL par AD$/);
     });

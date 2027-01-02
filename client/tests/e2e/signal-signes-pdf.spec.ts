@@ -17,7 +17,8 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 
 // Texte du cadrage v2 (« Signal »), apostrophe typographique.
 const DEBUT_SIGNAL = 'Le PDF de la facture imprimera « ? » à la place de ';
-const SIGNAL_M2_LIGNE_2 = 'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.';
+// Lot V1 de #352 : la suite renvoie à l'abandon du brouillon (SUITE_SIGNES_PDF, server/src/domaines/factures/signalSignesPdf.ts).
+const SIGNAL_M2_LIGNE_2 = 'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.';
 
 type Piece = { id: string; statut: string; numero: string | null; signalSignesPdf?: string | null };
 const suffixeUnique = () => `${Date.now()}-${randomInt(1_000_000)}`;

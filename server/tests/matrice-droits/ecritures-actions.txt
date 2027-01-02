@@ -488,12 +488,12 @@ AD | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 AD | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AD | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AD | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
-AD | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+AD | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+AD | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
+AD | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+AD | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
 AD | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
@@ -795,12 +795,12 @@ AD-COM | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (D
 AD-COM | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 AD-COM | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AD-COM | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
-AD-COM | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD-COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD-COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD-COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD-COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AD-COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+AD-COM | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
+AD-COM | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+AD-COM | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
 AD-COM | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD-COM | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 AD-COM | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
@@ -1103,9 +1103,9 @@ AT | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un 
 AT | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 AT | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
 AT | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 404 « Facture introuvable. » inchangé
-AT | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-AT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+AT | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+AT | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+AT | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
 AT | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 404 « Facture introuvable. » inchangé
 AT | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 404 « Facture introuvable. » inchangé
@@ -3251,12 +3251,12 @@ DIR | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devi
 DIR | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 DIR | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 DIR | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
-DIR | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-DIR | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-DIR | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-DIR | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-DIR | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+DIR | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
+DIR | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+DIR | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
 DIR | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 DIR | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 DIR | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
@@ -4172,12 +4172,12 @@ SA | POST /api/devis/:id/duplication | devis-signe | défaut | 201 écrit (Devis
 SA | POST /api/devis/:id/revisions | devis-brouillon | défaut | 409 « Seul un devis signé peut ouvrir une nouvelle révision. » inchangé
 SA | POST /api/devis/:id/revisions | devis-converti | défaut | 409 « Ce devis est déjà converti : il ne peut plus être révisé. » inchangé
 SA | POST /api/devis/:id/revisions | devis-signe | défaut | 201 écrit (Devis,DevisLigne)
-SA | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-SA | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-SA | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-SA | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-SA | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
-SA | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 400 « Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | avoir-emis | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | avoir-facture-at | défaut, corps motif | 400 « Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne. » inchangé
+SA | POST /api/factures/:id/abandon | facture-at-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+SA | POST /api/factures/:id/abandon | facture-at-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
+SA | POST /api/factures/:id/abandon | facture-brouillon | défaut, corps motif | 200 écrit (Facture,JournalFacture)
+SA | POST /api/factures/:id/abandon | facture-emise | défaut, corps motif | 409 « Seul un brouillon s’abandonne : une facture émise s’annule par un avoir. » inchangé
 SA | POST /api/factures/:id/avoir-resiliation | avoir-emis | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 SA | POST /api/factures/:id/avoir-resiliation | avoir-facture-at | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé
 SA | POST /api/factures/:id/avoir-resiliation | facture-at-brouillon | défaut | 409 « Seule une facture d’échéance d’un contrat récurrent reçoit l’avoir de la part après la date d’effet d’une résiliation. » inchangé

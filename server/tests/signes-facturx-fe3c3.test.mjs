@@ -49,11 +49,18 @@ const MODULE = '../dist/src/domaines/factures/signesFacturX.js';
 // ---------------------------------------------------------------------------------------------------------------------------
 const DEBUT = 'Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas';
 const FIN = 'Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.';
+// Lot V1 de #352 (cadrage v2, « Textes » ; C1 du contrôle, R-352-2 de l'avis de l'expert-comptable) : l'émission manuelle d'un
+// brouillon, qui reste brouillon après le refus, renvoie à son abandon, sans promettre qu'une désignation reprise d'un devis signé
+// se corrige ; ni un avoir (créé émis) ni la facturation automatique (création annulée) ne reçoivent ce renvoi.
+const FIN_BROUILLON = 'Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.';
 const TEXTES = {
   // Un seul signe (« ce signe »), une entrée.
   un: (entree) => `${DEBUT} ce signe : ${entree}. ${FIN}`,
   // Plusieurs signes (« ces signes »), entrées séparées par « ; », suivies de « ; … » au-delà de dix.
   plusieurs: (entrees, suite = false) => `${DEBUT} ces signes : ${entrees.join(' ; ')}${suite ? ' ; …' : ''}. ${FIN}`,
+  // Mêmes refus à l'émission manuelle d'un brouillon (lot V1 de #352).
+  unBrouillon: (entree) => `${DEBUT} ce signe : ${entree}. ${FIN_BROUILLON}`,
+  plusieursBrouillon: (entrees, suite = false) => `${DEBUT} ces signes : ${entrees.join(' ; ')}${suite ? ' ; …' : ''}. ${FIN_BROUILLON}`,
   impossible: (cause) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique ne peut être écrit : ${cause}`,
   regle: (code) => `Contrôle de la facture électronique : émission refusée, le fichier de facture électronique enfreint la règle ${code} du validateur officiel ; transmettez ce code à l’administrateur.`,
 };
@@ -129,6 +136,9 @@ describe(TITRE_PUR, () => {
   // « ; … » ajoutés à la limite exacte (trois lieux, dix signes) ; invisible écrit entre guillemets (illisible).
   test('refusSignes : singulier, pluriel, trois lieux au plus puis « , … », dix signes au plus puis « ; … », invisible nommé par son point de code', () => {
     assert.equal(s.refusSignes(new Map([['⌀', ['ligne 1', 'ligne 2']]])), TEXTES.un(entree('⌀', 'ligne 1, ligne 2', VERS('Ø'))));
+    // Lot V1 de #352 : brouillon émis à la main (`brouillonReste`), renvoi à l'abandon ; sans lui (avoir, facturation automatique), aucun.
+    assert.equal(s.refusSignes(new Map([['⌀', ['ligne 1']]]), true), TEXTES.unBrouillon(entree('⌀', 'ligne 1', VERS('Ø'))));
+    assert.equal(s.refusSignes(new Map([['⌀', ['ligne 1']]]), false), TEXTES.un(entree('⌀', 'ligne 1', VERS('Ø'))));
     assert.equal(s.refusSignes(new Map([['⌀', ['ligne 1', 'ligne 2', 'ligne 3']]])), TEXTES.un(entree('⌀', 'ligne 1, ligne 2, ligne 3', VERS('Ø'))));
     assert.equal(s.refusSignes(new Map([['⌀', ['ligne 1', 'ligne 2', 'ligne 3', 'ligne 4']]])), TEXTES.un(entree('⌀', 'ligne 1, ligne 2, ligne 3, …', VERS('Ø'))));
     assert.equal(s.refusSignes(new Map([['\u200E', ['client']]])), TEXTES.un('U+200E (caractère invisible, client), à retirer'));
@@ -294,7 +304,7 @@ if (!process.env.TEST_DATABASE_URL) {
     test('critère 1 : « tube ⌀ 22 » refusé (409) en proposant « Ø », sans numéro ni appel au validateur ; ressaisi en « Ø », émis au numéro suivant, et son Factur-X imprime la ligne telle qu’au fichier CII', async () => {
       const rang = (await b.sequence(annee)) + 1;
       const p = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube ⌀ 22', prixUnitaireHt: 8 })]);
-      await emissionRefusee(p.id, TEXTES.un(entree('⌀', 'ligne 1', VERS('Ø'))), '⌀ dans la ligne 1');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('⌀', 'ligne 1', VERS('Ø'))), '⌀ dans la ligne 1');
       const corrigee = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube Ø 22', prixUnitaireHt: 8 })]);
       v.reinitialiser();
       const emise = await emissionAdmise(corrigee.id, 'ligne corrigée en Ø');
@@ -328,11 +338,11 @@ if (!process.env.TEST_DATABASE_URL) {
     test('unité d’une ligne : « ㎡ » refusée (ligne 1) en proposant « m² », sans numéro ni appel ; corrigée en « m² » sur le même brouillon, émise au numéro suivant et imprimée « 12 m² » sans « ? »', async () => {
       const rang = (await b.sequence(annee)) + 1;
       const p = await brouillon(client, [L({ designation: 'TEST FE-3c-3 peinture murale', quantite: 12, prixUnitaireHt: 10, unite: '㎡' })]);
-      await emissionRefusee(p.id, TEXTES.un(entree('㎡', 'ligne 1', VERS('m²'))), 'unité ㎡ à la ligne 1');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('㎡', 'ligne 1', VERS('m²'))), 'unité ㎡ à la ligne 1');
       const meme = await brouillon(client, [L({ designation: 'TEST FE-3c-3 dalle 12 ㎡', unite: '㎡' })]);
-      await emissionRefusee(meme.id, TEXTES.un(entree('㎡', 'ligne 1', VERS('m²'))), '㎡ en désignation et en unité de la ligne 1');
+      await emissionRefusee(meme.id, TEXTES.unBrouillon(entree('㎡', 'ligne 1', VERS('m²'))), '㎡ en désignation et en unité de la ligne 1');
       const deux = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube ⌀ 22' }), L({ unite: '㎡' })]);
-      await emissionRefusee(deux.id, TEXTES.plusieurs([entree('⌀', 'ligne 1', VERS('Ø')), entree('㎡', 'ligne 2', VERS('m²'))]), '⌀ en désignation de la ligne 1, ㎡ en unité de la ligne 2');
+      await emissionRefusee(deux.id, TEXTES.plusieursBrouillon([entree('⌀', 'ligne 1', VERS('Ø')), entree('㎡', 'ligne 2', VERS('m²'))]), '⌀ en désignation de la ligne 1, ㎡ en unité de la ligne 2');
       await b.ok(o.patch(p.id, p.lignes[0].id, { unite: 'm²' }));
       v.reinitialiser();
       const emise = await emissionAdmise(p.id, 'unité corrigée en m² : même brouillon émis');
@@ -358,9 +368,9 @@ if (!process.env.TEST_DATABASE_URL) {
     // invisible ; un remplacement inventé pour un émoji ; pluriel figé ou singulier compté sur les occurrences.
     test('critère 2 : émoji simple, émoji composé (👨‍🔧) et drapeau (🇫🇷) refusés et nommés entiers, « à retirer ou à écrire en toutes lettres », sans numéro ni appel', async () => {
       const p = await brouillon(client, [L({ designation: 'TEST FE-3c-3 dépannage 🔧 par 👨‍🔧 🇫🇷 🔧' })]);
-      await emissionRefusee(p.id, TEXTES.plusieurs([entree('🔧', 'ligne 1', RETIRER), entree('👨‍🔧', 'ligne 1', RETIRER), entree('🇫🇷', 'ligne 1', RETIRER)]), 'émojis');
+      await emissionRefusee(p.id, TEXTES.plusieursBrouillon([entree('🔧', 'ligne 1', RETIRER), entree('👨‍🔧', 'ligne 1', RETIRER), entree('🇫🇷', 'ligne 1', RETIRER)]), 'émojis');
       const seul = await brouillon(client, [L({ designation: 'TEST FE-3c-3 dépannage 👨‍🔧' })]);
-      await emissionRefusee(seul.id, TEXTES.un(entree('👨‍🔧', 'ligne 1', RETIRER)), 'émoji composé seul');
+      await emissionRefusee(seul.id, TEXTES.unBrouillon(entree('👨‍🔧', 'ligne 1', RETIRER)), 'émoji composé seul');
       await sansTrou();
     });
 
@@ -369,7 +379,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // consigne « à écrire en toutes lettres » ; invisible ignoré (émis, imprimé « ? »).
     test('signe invisible (U+200E) : refusé, nommé par son point de code, « caractère invisible », à retirer', async () => {
       const p = await brouillon(client, [L({ designation: `TEST FE-3c-3 texte\u200Ecollé ${b.suffixe()}` })]);
-      await emissionRefusee(p.id, TEXTES.un('U+200E (caractère invisible, ligne 1), à retirer'), 'U+200E');
+      await emissionRefusee(p.id, TEXTES.unBrouillon('U+200E (caractère invisible, ligne 1), à retirer'), 'U+200E');
     });
 
     // Critère 3 et avis, § 2.5 : les équivalents de même sens ne sont pas refusés (≤ en <=, ≥ en >=, μ en µ, espaces
@@ -400,17 +410,17 @@ if (!process.env.TEST_DATABASE_URL) {
     test('lieux : « client » (raison sociale copiée au brouillon, adresse du site copiée à l’émission, corrigées sur la fiche), « ligne 2 », et deux lieux d’un même signe', async () => {
       const fautif = await clientDe('B2B_FRANCE', { nom: `TEST FE-3c-3 client ⌀ ${b.suffixe()}` });
       const p = await brouillon(fautif, [L()]);
-      await emissionRefusee(p.id, TEXTES.un(entree('⌀', 'client', VERS('Ø'))), '⌀ dans la raison sociale du client');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('⌀', 'client', VERS('Ø'))), '⌀ dans la raison sociale du client');
       const deux = await brouillon(fautif, [L(), L({ designation: 'TEST FE-3c-3 tube ⌀ 28' })]);
-      await emissionRefusee(deux.id, TEXTES.un(entree('⌀', 'client, ligne 2', VERS('Ø'))), '⌀ au client et à la ligne 2');
+      await emissionRefusee(deux.id, TEXTES.unBrouillon(entree('⌀', 'client, ligne 2', VERS('Ø'))), '⌀ au client et à la ligne 2');
       const ligne2 = await brouillon(client, [L(), L({ designation: 'TEST FE-3c-3 cuve 60 ℃' })]);
-      await emissionRefusee(ligne2.id, TEXTES.un(entree('℃', 'ligne 2', VERS('°C'))), '℃ à la ligne 2');
+      await emissionRefusee(ligne2.id, TEXTES.unBrouillon(entree('℃', 'ligne 2', VERS('°C'))), '℃ à la ligne 2');
       await b.ok(b.appeler('put', `/clients/${fautif.id}`, { raisonSociale: `TEST FE-3c-3 client Ø ${b.suffixe()}` }));
-      await emissionRefusee(p.id, TEXTES.un(entree('⌀', 'client', VERS('Ø'))), 'raison sociale copiée au brouillon : toujours refusé');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('⌀', 'client', VERS('Ø'))), 'raison sociale copiée au brouillon : toujours refusé');
       await emissionAdmise((await brouillon(fautif, [L()])).id, 'brouillon créé après la correction de la fiche');
       const adresse = await clientDe('B2B_FRANCE', { adresse: '4 allée ∅ des Signes' });
       const q = await brouillon(adresse, [L()]);
-      await emissionRefusee(q.id, TEXTES.un(entree('∅', 'client', VERS('Ø'))), '∅ dans l’adresse du site de facturation');
+      await emissionRefusee(q.id, TEXTES.unBrouillon(entree('∅', 'client', VERS('Ø'))), '∅ dans l’adresse du site de facturation');
       await b.ok(b.appeler('put', `/clients/${adresse.id}/sites/${adresse.site.id}`, { adresse: '4 allée Ø des Signes' }));
       await emissionAdmise(q.id, 'adresse du site corrigée : même brouillon émis');
       await sansTrou();
@@ -422,10 +432,10 @@ if (!process.env.TEST_DATABASE_URL) {
     test('lieux : « société » (raison sociale de l’émetteur, ℃ → °C) et « référence du bon de commande » (㎡ → m², corrigée sur le brouillon : même brouillon émis)', async () => {
       const p = await brouillon(client, [L()]);
       await regler({ raisonSociale: 'TEST Émetteur ℃ FE-3c-3' });
-      await emissionRefusee(p.id, TEXTES.un(entree('℃', 'société', VERS('°C'))), '℃ dans la raison sociale de la société');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('℃', 'société', VERS('°C'))), '℃ dans la raison sociale de la société');
       await regler({ raisonSociale: RAISON_SOCIALE_BANC });
       await b.ok(b.modifierBrouillon(p.id, { referenceAchat: `BC ㎡ ${b.suffixe()}` }));
-      await emissionRefusee(p.id, TEXTES.un(entree('㎡', 'référence du bon de commande', VERS('m²'))), '㎡ dans la référence du bon de commande');
+      await emissionRefusee(p.id, TEXTES.unBrouillon(entree('㎡', 'référence du bon de commande', VERS('m²'))), '㎡ dans la référence du bon de commande');
       await b.ok(b.modifierBrouillon(p.id, { referenceAchat: `BC m² ${b.suffixe()}` }));
       await emissionAdmise(p.id, 'référence d’achat corrigée : même brouillon émis');
       await sansTrou();
@@ -437,7 +447,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const p = await brouillon(client, [L()]);
       try {
         await b.publierMentions({ escompte: 'TEST Escompte de 2 % par ㎥ réglé comptant.', nom: 'mentions FE-3c-3' });
-        await emissionRefusee(p.id, TEXTES.un(entree('㎥', 'conditions d’escompte', VERS('m³'))), '㎥ dans les mentions');
+        await emissionRefusee(p.id, TEXTES.unBrouillon(entree('㎥', 'conditions d’escompte', VERS('m³'))), '㎥ dans les mentions');
       } finally {
         await b.republier(b.mentions);
       }
@@ -455,16 +465,16 @@ if (!process.env.TEST_DATABASE_URL) {
     test('plafonds : trois lieux puis « , … » (quatre lignes), trois lieux exacts sans « … », signe répété nommé une fois au singulier ; dix signes, puis onze avec « ; … »', async () => {
       const tube = (n) => L({ designation: `TEST FE-3c-3 tube ⌀ ${n}` });
       const quatre = await brouillon(client, [tube(12), tube(14), tube(16), tube(18)]);
-      await emissionRefusee(quatre.id, TEXTES.un(entree('⌀', 'ligne 1, ligne 2, ligne 3, …', VERS('Ø'))), '⌀ sur quatre lignes');
+      await emissionRefusee(quatre.id, TEXTES.unBrouillon(entree('⌀', 'ligne 1, ligne 2, ligne 3, …', VERS('Ø'))), '⌀ sur quatre lignes');
       const trois = await brouillon(client, [tube(12), L(), tube(16), L({ designation: 'TEST FE-3c-3 tube ⌀ 18 et ⌀ 20' })]);
-      await emissionRefusee(trois.id, TEXTES.un(entree('⌀', 'ligne 1, ligne 3, ligne 4', VERS('Ø'))), '⌀ sur trois lignes, deux fois sur la dernière');
+      await emissionRefusee(trois.id, TEXTES.unBrouillon(entree('⌀', 'ligne 1, ligne 3, ligne 4', VERS('Ø'))), '⌀ sur trois lignes, deux fois sur la dernière');
       const signes = ['⌀', '∅', '℃', '㎡', '㎥', '🔧', '🔨', '🚿', '💧', '🔥'];
       const consignes = [VERS('Ø'), VERS('Ø'), VERS('°C'), VERS('m²'), VERS('m³'), RETIRER, RETIRER, RETIRER, RETIRER, RETIRER];
       const entrees = signes.map((signe, i) => entree(signe, 'ligne 1', consignes[i]));
       const dix = await brouillon(client, [L({ designation: `TEST FE-3c-3 ${signes.join(' ')}` })]);
-      await emissionRefusee(dix.id, TEXTES.plusieurs(entrees), 'dix signes');
+      await emissionRefusee(dix.id, TEXTES.plusieursBrouillon(entrees), 'dix signes');
       const onze = await brouillon(client, [L({ designation: `TEST FE-3c-3 ${signes.join(' ')} ⚡` })]);
-      await emissionRefusee(onze.id, TEXTES.plusieurs(entrees, true), 'onze signes');
+      await emissionRefusee(onze.id, TEXTES.plusieursBrouillon(entrees, true), 'onze signes');
       await sansTrou();
     });
 
@@ -504,7 +514,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const p = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube ⌀ 22\u000Bcollé' })]);
       await emissionRefusee(p.id, TEXTES.impossible('ram:Name porte un caractère que XML 1.0 n’admet pas (U+000B).'), 'U+000B et ⌀');
       const q = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube ⌀ 22' })]);
-      const message = TEXTES.un(entree('⌀', 'ligne 1', VERS('Ø')));
+      const message = TEXTES.unBrouillon(entree('⌀', 'ligne 1', VERS('Ø')));
       v.regler({ erreurs: ['BR-CO-15'] });
       const sequence = await b.sequence(annee);
       await b.refuse(() => b.emettre(q.id), 409, message, '⌀, validateur qui refuserait');
@@ -526,7 +536,7 @@ if (!process.env.TEST_DATABASE_URL) {
     // technicien (403), une clé d'intégration et l'absence de session (401) sont refusés par la garde, sans appel. Lectures
     // écartées : refus réservé à un seul type de compte ; contrôle avant la garde.
     test('comptes : direction et assistante technique reçoivent le même refus que l’administration ; technicien 403, clé d’intégration et sans session 401, rien d’écrit', async () => {
-      const message = TEXTES.un(entree('⌀', 'ligne 1', VERS('Ø')));
+      const message = TEXTES.unBrouillon(entree('⌀', 'ligne 1', VERS('Ø')));
       const p = await brouillon(client, [L({ designation: 'TEST FE-3c-3 tube ⌀ 22' })], b.par('AT'));
       for (const code of ['SA', 'AD', 'DIR', 'AT']) await emissionRefusee(p.id, message, `compte ${code}`, { auth: b.par(code) });
       const cle = await o.cleIntegration();

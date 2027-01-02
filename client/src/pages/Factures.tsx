@@ -6,6 +6,7 @@ import { telechargerFichier } from '../lib/telechargement';
 import { isAdminRole, useCurrentUser } from '../roles';
 import { gereLesContratsRecurrents, gereLesFactures } from '../lib/droits';
 import { AbandonBrouillonEcheance } from '../components/AbandonBrouillonEcheance';
+import { AbandonBrouillonFacture } from '../components/AbandonBrouillonFacture';
 import { telechargerPdf } from '../lib/documentPdf';
 import EnvoiDocument, { type DocumentAEnvoyer } from '../components/EnvoiDocument';
 import { nombreFr, totauxApercuAvoir } from '../lib/apercuAvoir';
@@ -36,8 +37,9 @@ export default function Factures() {
   // export comptable (le serveur les refuse : requireAdmin).
   const role = useCurrentUser()?.role;
   const administration = isAdminRole(role);
-  // Abandon d'un brouillon de facture d'échéance (lot CR-S2) : comptes qui le créent (gestion des contrats récurrents et des
-  // factures, comme la route), le serveur restant juge du périmètre.
+  // Abandon d'un brouillon de facture (lot CR-S2 pour l'échéance, étendu à toute origine par le lot V1 de #352) : comptes de
+  // la route (gestion des contrats récurrents et des factures, qui couvrent les mêmes comptes ; choix par défaut, à
+  // confirmer), le serveur restant juge du périmètre.
   const peutAbandonner = gereLesContratsRecurrents(role) && gereLesFactures(role);
   const [factureAbandon, setFactureAbandon] = useState<Facture | null>(null);
   const [factures, setFactures] = useState<Facture[]>([]);
@@ -534,7 +536,10 @@ export default function Factures() {
         <span>{total === null ? `Page ${page}` : `Page ${page} sur ${nombrePages} — ${total} document(s)`}</span>
         <button type="button" className="btn btn-secondary" disabled={page >= nombrePages} onClick={() => changerPage(page + 1)}>Page suivante</button>
       </nav>
-      {factureAbandon && <AbandonBrouillonEcheance key={factureAbandon.id} factureId={factureAbandon.id}
+      {factureAbandon && factureAbandon.origine !== 'CONTRAT_RECURRENT' && <AbandonBrouillonFacture key={factureAbandon.id} factureId={factureAbandon.id}
+        onClose={() => setFactureAbandon(null)}
+        onAbandonne={() => { setFactureAbandon(null); setErreur(''); setSucces('Brouillon abandonné : créez la facture juste si la prestation reste due.'); void charger(); }} />}
+      {factureAbandon && factureAbandon.origine === 'CONTRAT_RECURRENT' && <AbandonBrouillonEcheance key={factureAbandon.id} factureId={factureAbandon.id}
         periode={factureAbandon.periodeDebut && factureAbandon.periodeFin ? periodeDuAu(factureAbandon.periodeDebut, factureAbandon.periodeFin) : null}
         engagementRestant={factureAbandon.engagementRestant === true} onClose={() => setFactureAbandon(null)}
         onAbandonne={() => { setFactureAbandon(null); setErreur(''); setSucces(factureAbandon.engagementRestant ? 'Brouillon abandonné : l’engagement restant redevient à facturer.' : 'Brouillon abandonné : son échéance redevient à facturer.'); void charger(); }} />}

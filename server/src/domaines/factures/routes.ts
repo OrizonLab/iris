@@ -537,7 +537,7 @@ export function enregistrerRoutesEmissionFactures(app: Express): void {
         if (resultat.erreur === 'PAYMENTS_EXIST' && 'effet' in resultat && resultat.effet) return res.status(409).json({ error: refusReglementPartApresEffet(resultat.effet) });
         if (resultat.erreur === 'PAYMENTS_EXIST') return res.status(409).json({ error: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.' });
         if (resultat.erreur === 'AVOIR') return res.status(409).json({ error: 'Un avoir ne s’annule pas.' });
-        if (resultat.erreur === 'BROUILLON') return res.status(409).json({ error: 'Un brouillon n’est pas numéroté : il ne s’annule pas.' });
+        if (resultat.erreur === 'BROUILLON') return res.status(409).json({ error: 'Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne.' });
         if (resultat.erreur === 'DEJA_ANNULEE') return res.status(409).json({ error: 'Cette facture est déjà annulée.' });
         if (resultat.erreur === 'ZERO_TOTAL') return res.status(409).json({ error: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.' });
         return res.status(409).json({ error: 'Seule une facture émise peut être annulée.' });

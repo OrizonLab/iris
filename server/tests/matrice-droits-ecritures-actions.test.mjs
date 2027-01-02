@@ -11,8 +11,8 @@
 //    §2.4 (b) : « le refus sur un dossier réel, dans ou hors du périmètre, relève de D1a-5 »), dont l'émission d'une
 //    facture (brouillon émis ; refus sur une facture émise et sur un avoir, sans effet) ;
 //  - les 25 routes (a) marquées validation-avant-droit (22 avec une famille de cibles, dont l'abandon d'un brouillon de facture
-//    d'échéance depuis le lot CR-S2, la saisie et l'annulation d'une transmission notée hors d'Iris depuis le lot K-2d, et la
-//    date de fin du contrat d'un compte depuis le sous-lot I-2a-1 ;
+//    d'échéance depuis le lot CR-S2, de toute origine depuis le lot V1 de #352, la saisie et l'annulation d'une transmission
+//    notée hors d'Iris depuis le lot K-2d, et la date de fin du contrat d'un compte depuis le sous-lot I-2a-1 ;
 //    POST /api/achats, /api/heures
 //    et /api/devis sans famille ; 16 et 13 avant le lot #587, qui y range l'activation d'un compte, son accès
 //    financier et sa marque « aussi commercial »), rejouées AVEC UN CORPS VALIDE par les 16 comptes sur chaque cible
@@ -183,9 +183,12 @@ const CORPS = {
   // Les lignes du jeu de données sont à 20 % : le choix d'un cas de TVA à 0 % y serait refusé pour son taux, et non pour un
   // droit ; il est éprouvé par lignes-unite-cas-tva-zero.test.mjs.
   'PATCH /api/factures/:id/lignes/:ligneId': () => [{ nom: 'unite', corps: () => ({ unite: 'TEST unité de la matrice' }) }],
-  // Abandon d'un brouillon de facture d'échéance (lot CR-S2) : un motif valide. Aucune pièce du jeu de données n'est un brouillon
-  // d'échéance : la ligne enregistre le refus de nature (400), de périmètre (404) ou de garde (403), sans écriture ; l'abandon
-  // admis est éprouvé par contrats-recurrents-abandon-brouillon.test.mjs.
+  // Abandon d'un brouillon de facture (lot CR-S2, étendu à toute origine par le lot V1 de #352 ; réponse de Nelson du 02-01-2027
+  // à la carte A, « Oui, tout brouillon, motif au journal ») : un motif valide. Les brouillons du jeu de données
+  // (facture-brouillon, facture-at-brouillon) s'abandonnent donc (200, écrit) pour les comptes de la route dans leur périmètre ;
+  // les autres lignes enregistrent le refus de nature d'un avoir (400), de statut d'une facture émise (409), de périmètre (404)
+  // ou de garde (403), sans écriture. L'abandon de chaque origine est éprouvé par factures-abandon-brouillon.test.mjs, celui
+  // d'une échéance par contrats-recurrents-abandon-brouillon.test.mjs.
   'POST /api/factures/:id/abandon': () => [{ nom: 'motif', corps: () => ({ motif: 'TEST abandon par la matrice des écritures' }) }],
   // Transmission notée hors d'Iris (lot K-2d) : la plateforme agréée, qui ne déclenche jamais l'avertissement, datée du jour de
   // la société (une pièce émise du jeu de données l'est au plus tard ce jour). Le corps est lu avant le périmètre du poste.

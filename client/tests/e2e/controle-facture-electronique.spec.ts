@@ -35,7 +35,8 @@ const AIDE = 'Activé, l’émission d’une facture ou d’un avoir d’un clie
 const REFUS_BT49_BT130 = 'Contrôle de la facture électronique : émission refusée, données manquantes : adresse électronique de facturation du client (BT-49) ; code d’unité de la ligne 1 (BT-130). À compléter : fiche du client ; unités des lignes du brouillon et leur correspondance (« TVA à 0 % et unités », administration).';
 const DEBUT_REFUS = 'Contrôle de la facture électronique';
 // Lot FE-3c-3 : refus d'une ligne portant ⌀ (texte du serveur, server/src/domaines/factures/signesFacturX.ts, refusSignes).
-const REFUS_SIGNE_DIAMETRE = 'Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ce signe : « ⌀ » (ligne 1), à remplacer par « Ø ». Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.';
+// Lot V1 de #352 : un brouillon émis à la main reste brouillon après le refus, qui renvoie à son abandon (SUITE_SIGNES_ABANDON).
+const REFUS_SIGNE_DIAMETRE = 'Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ce signe : « ⌀ » (ligne 1), à remplacer par « Ø ». Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.';
 
 type Client = { id: string; raisonSociale: string; siren: string };
 type Piece = { id: string; statut: string; numero: string | null; lignes: { id: string }[] };

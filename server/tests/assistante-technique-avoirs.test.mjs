@@ -74,7 +74,8 @@ const REFUS = {
   brouillonNonCreditable: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
   annuleeNonCreditable: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
   avoirNonAnnulable: 'Un avoir ne s’annule pas.',
-  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+  // Lot V1 de #352 (cadrage v2, « Textes ») : le refus renvoie à l'abandon (état d'avant : « … : il ne s’annule pas. »).
+  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne.',
   dejaAnnulee: 'Cette facture est déjà annulée.',
   avoirsPartiels: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.',
   // #518 N1 (amendement du contrôle de mode 1 du lot « Factures : messages et traçabilité ») : la contre-passation d'un règlement
@@ -90,8 +91,9 @@ const REFUS = {
   origineInvalide: 'Origine invalide.',
   origineIntrouvable: 'Origine introuvable.',
   // Choix par défaut 7 d'AT-3, modifié par AT-4 (cadrage v2, § 1, « Refus d'une seconde facture au temps passé ») : texte du
-  // cadrage, mot pour mot.
-  tempsPasseAt: 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.',
+  // cadrage, mot pour mot ; depuis le lot V1 de #352 (cadrage v2, « Textes »), « Un brouillon s’émet ou s’abandonne d’abord. »
+  // (état d'avant : « Un brouillon s’émet d’abord. »).
+  tempsPasseAt: 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet ou s’abandonne d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.',
   // Texte d'AT-3, remplacé : il ne doit plus être servi.
   tempsPasseAt3: 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet d’abord ; pour refaire une facture émise, adressez-vous à l’administration, qui l’annule par son avoir total ou la corrige par des avoirs partiels.',
   envoiAvoirAt3: 'L’envoi d’un avoir est réservé à l’administration.',

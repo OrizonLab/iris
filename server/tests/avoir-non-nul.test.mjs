@@ -55,7 +55,8 @@ const REFUS = {
   // Lot « Factures : messages et traçabilité » (#588, C2 et C3 de son contrôle de mode 1 ; choix par défaut, à confirmer) : un
   // refus propre au statut, à la place de « Seule une facture émise peut être annulée. » et de « Seule une facture émise ou
   // réglée peut recevoir un avoir partiel. » (états d'avant le lot).
-  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+  // Lot V1 de #352 (cadrage v2, « Textes ») : le refus renvoie à l'abandon (état d'avant : « … : il ne s’annule pas. »).
+  brouillonNonAnnulable: 'Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne.',
   brouillonNonCreditable: 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.',
   annuleeNonCreditable: 'Cette facture est annulée par son avoir total : elle ne reçoit plus d’avoir partiel.',
   tauxAbsent: 'Le taux de TVA d’une ligne d’avoir doit être présent sur la facture d’origine.',
@@ -524,7 +525,7 @@ if (!TEST_DATABASE_URL) {
 
     // Critère 6 et T1 : ordre des refus de l'annulation. Le statut passe avant la facture à 0,00 € ; la facture à 0,00 € passe avant
     // l'identité figée (et avant la séquence : aucun numéro).
-    test('critère 6, ordre des refus de l’annulation : facture brouillon à 0,00 € → « Un brouillon n’est pas numéroté : il ne s’annule pas. » (administration, assistante sur la sienne) ; facture émise à 0,00 € avec l’identité de la société incomplète → refus de la facture à 0,00 €, et non celui de l’identité ; sans écriture ni numéro', async () => {
+    test('critère 6, ordre des refus de l’annulation : facture brouillon à 0,00 € → « Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne. » (administration, assistante sur la sienne) ; facture émise à 0,00 € avec l’identité de la société incomplète → refus de la facture à 0,00 €, et non celui de l’identité ; sans écriture ni numéro', async () => {
       const brouillonAdmin = await brouillon(par('AD'), 'critère 6 brouillon à 0,00 €', LIGNES_ZERO);
       const brouillonSien = await brouillon(par('AT'), 'critère 6 brouillon à 0,00 € assistante', LIGNES_ZERO);
       // Lecture écartée : le refus de la facture à 0,00 € avant le statut.
