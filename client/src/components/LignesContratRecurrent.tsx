@@ -8,6 +8,11 @@ import {
   type ContexteLigne, type LigneContratRecurrent, type LigneSaisie,
 } from '../lib/contratsRecurrents';
 
+// Règle d'usage de la correction du texte (R-K5-4, 4e point, étendu par #1171) : réponse de Nelson du 02-01-2027, « Règle d'usage
+// écrite » (« L'aide et le guide disent qu'une correction change l'écriture seule ; changer ce qui est vendu demande l'accord du
+// client et un devis signé. ») ; texte de l'expert-comptable (N-1171-1), « un nouveau devis signé » au lieu d'« une nouvelle
+// version signée du devis » (un devis converti ne se révise plus). Affichée pour tout contrat (choix par défaut, à confirmer).
+const REGLE_USAGE_CORRECTION = 'La correction change la façon d’écrire la prestation, jamais la prestation elle-même : pour changer ce qui est vendu (autre prestation, autre unité de mesure), il faut l’accord du client, et, pour un contrat issu d’un devis signé, un nouveau devis signé.';
 const REFUS_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
 
 // Envoi d'une écriture : renvoie le message du serveur en cas de refus, rien en cas de succès.
@@ -140,6 +145,7 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
     {texteCorrigeable && correction && <form onSubmit={corriger} className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2">
       <h3 className="font-medium m-0">Corriger le texte de la ligne « {correction.ligne.designation} »</h3>
       <p className="text-sm text-gray-600 m-0">Seules la désignation et l’unité changent, pour les factures à venir. L’unité ne s’imprime que dans la désignation, quand la quantité n’est pas 1. Les factures émises gardent leur texte, et un brouillon déjà créé aussi : abandonnez-le depuis l’écran Factures, puis recréez-le (la facturation automatique ne reprend pas une période abandonnée).</p>
+      <p className="text-sm text-gray-600 m-0">{REGLE_USAGE_CORRECTION}</p>
       <label className="text-sm text-gray-700 block">Désignation
         <input required maxLength={500} className="form-input mt-1" value={correction.designation} onChange={(e) => setCorrection({ ...correction, designation: e.target.value })} />
       </label>
