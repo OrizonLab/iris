@@ -205,7 +205,7 @@ export default function ContratRecurrentDetail() {
     {!location && <>
       {contrat.signalSignesPdf && <p role="note" className="text-sm text-amber-800 m-0">{contrat.signalSignesPdf}</p>}
       <LignesContratRecurrent contratId={contrat.id} lignes={contrat.lignes ?? []} modifiable={actif} onModifie={() => void charger()}
-        aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
+        texteCorrigeable={contrat.statut === 'ACTIF' || contrat.statut === 'TERMINE'} aujourdhui={aujourdhui} contratAnnule={contrat.statut === 'ANNULE'} contexte={contexte} />
       <EcheancierContrat echeancier={echeancier} erreur={erreurEcheancier} contratAnnule={contrat.statut === 'ANNULE'} remisable={contratRemisable(contrat)}
         contratId={contrat.id} peutFacturer={peutFacturer} contratActif={actif} onModifie={() => void charger()} />
       <InformationReconduction contratId={contrat.id} actif={actif} version={version} />

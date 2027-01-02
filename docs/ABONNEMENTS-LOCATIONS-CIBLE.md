@@ -130,6 +130,7 @@ Aucune entité, route ni écran ne porte un abonnement, une location ou un finan
 6. **Idempotence** : une période d'un abonnement ne produit qu'une facture vivante ; une clé unique l'empêche en base.
    *Note de suite, 15-12-2026 (lot CR-S3 ; K-1b Q3, réponse de Nelson du 13-12-2026, « Q3: A ») : la règle devient « une ligne et une période, une seule facture » ; la clé unique est celle du registre (une ligne et une période, une seule échéance facturée non annulée) ; une période peut porter une facture complémentaire pour une ligne ajoutée après sa première facture.*
 7. **Figement** : le montant d'une échéance est figé quand sa facture est créée ; une ligne d'abonnement déjà facturée n'est jamais réécrite ; le client et la date de début d'un abonnement sont figés, comme ceux d'un contrat de maintenance (C-18).
+   *Note de suite, 02-01-2027 (réserve R-1168-1 de l'avis de l'expert-comptable sur #1168) : réponse de Nelson du 02-01-2027 à 00:55:20 UTC, « Corriger le seul texte de la ligne », dont l'option dit : « Un petit lot permet de corriger la désignation et l'unité d'une ligne, journalisé, sans toucher ni prix ni dates ; les factures émises gardent leur copie. » La désignation et l'unité d'une ligne se corrigent donc, journalisées, sur un contrat actif ou terminé, ligne close comprise (portée : choix par défaut, à confirmer) ; prix, quantité, TVA, nature et dates restent figés, et les factures émises gardent leur copie.*
 8. **Droits API avant l'écran**, refus métier testés sur PostgreSQL et dans le navigateur (règle 2 de la méthode : montants, factures, droits, journaux).
 9. **Rien d'historique** (règle 4) : aucune reprise des contrats de maintenance existants, aucune donnée réelle n'existant.
 
@@ -175,7 +176,7 @@ Quelle que soit l'option : une table d'échéances (période unique par contrat,
 - Facture émise figée, correction par avoir, cohérence en base (#681) : obligation légale et intégrité.
 - Une période, une facture vivante (clé unique en base) : intégrité. *Depuis le lot CR-S3 (K-1b Q3 A) : une ligne et une période, une seule facture (clé unique du registre).*
 - Taux de TVA français seulement (#364) : règle fiscale gardée.
-- Client et date de début figés ; lignes facturées jamais réécrites ; journal en ajout seul : intégrité et traçabilité.
+- Client et date de début figés ; lignes facturées jamais réécrites ; journal en ajout seul : intégrité et traçabilité. *Depuis le 02-01-2027 (réserve R-1168-1) : sauf la désignation et l'unité d'une ligne, qui se corrigent, journalisées (note de suite du principe 7).*
 - Calcul des dates au jour civil de la société, dates saisies et affichées en `JJ-MM-AAAA` (C-13).
 - Statuts : squelette du cycle de vie (C-17) ; les étapes facultatives éventuelles relèvent de B-53 à B-57.
 
@@ -310,7 +311,7 @@ Ordre proposé, à confirmer par Nelson. Chaque sous-lot est une PR, avec le pas
 
 | N | Question | Sous-lot |
 |---|---|---|
-| NK-09 | Modifier les lignes d'un abonnement en cours, hors révision (avenant) : permis, et comment ? D'ici la réponse, une ligne déjà facturée ne se modifie pas (choix le plus restrictif, à confirmer) | K-1a, sans bloquer |
+| NK-09 | Modifier les lignes d'un abonnement en cours, hors révision (avenant) : permis, et comment ? D'ici la réponse, une ligne déjà facturée ne se modifie pas (choix le plus restrictif, à confirmer) *Depuis le 02-01-2027 : sa désignation et son unité se corrigent (note de suite du principe 7).* | K-1a, sans bloquer |
 | NK-11 | Facturation automatique : brouillons à émettre, ou émission directe ? Au nom de qui (le compte système ne signe aujourd'hui que la génération des visites ; les gardes en base de ses écritures portent sur le journal SAV et les passages, aucune sur les factures) ? Envoi automatique ? Anticipation ? **Répondue** : réponses de Nelson du 22-12-2026 aux cartes du cadrage ([#980](https://github.com/OrizonLab/iris/issues/980) : « Préparer et émettre », « Le jour de la date prévue », « La date du jour de l'émission », « Tous les contrats récurrents », « Les lister, à facturer à la main »). Émission directe au nom du compte système, sans envoi automatique (l'état liste les factures à transmettre au client le jour même), sans anticipation ; garde en base des factures du compte système ; implémenté par K-2a ([#981](https://github.com/OrizonLab/iris/pull/981)). Émission le jour ouvré suivant une date prévue un jour non ouvré depuis K-2c ([#986](https://github.com/OrizonLab/iris/pull/986) ; réponse de Nelson du 22-12-2026 à 10:32:22 UTC, « Le jour ouvré suivant »). Une facture sort de la liste à transmettre par un envoi enregistré dans Iris ou, depuis K-2d ([#989](https://github.com/OrizonLab/iris/pull/989) ; réponse de Nelson du 22-12-2026 à 10:34:07 UTC, « Oui, date et canal »), par une transmission notée hors d'Iris avec sa date et son canal | K-2 |
 | NK-12 | Reconduction tacite : pour quelle durée ? Sans reconduction : la facturation s'arrête-t-elle au terme ? | K-3 |
 | NK-13 | Préavis de résiliation : délai, et qui le saisit ? | K-3 |

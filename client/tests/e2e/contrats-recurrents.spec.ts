@@ -400,7 +400,8 @@ test('contrats récurrents : l’assistante technique crée un contrat sans vale
   await expect(sectionMaintenance).toContainText('Aucun.');
   expect((await lire(`/contrats-recurrents/${contratId}`)).contratMaintenance).toBeNull();
 
-  // 12. Clôture : le contrat passe « Terminé » ; plus aucune action ne lui est proposée.
+  // 12. Clôture : le contrat passe « Terminé » ; plus aucune action du contrat ne lui est proposée (seul « Corriger le texte »
+  // reste sur ses lignes, réserve R-1168-1).
   await dialogueCloture(200);
   await expect.poll(async () => (await enTete()).Statut).toBe('Terminé');
   expect((await lire(`/contrats-recurrents/${contratId}`)).statut).toBe('TERMINE');

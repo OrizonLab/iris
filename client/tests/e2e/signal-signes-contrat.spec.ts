@@ -16,9 +16,13 @@ const api = `http://127.0.0.1:${process.env.E2E_API_PORT || '3001'}/api`;
 // facture) et son assistante technique, sans dépendre d'un autre fichier (parcours répartis en quatre parts), et ne change aucun
 // réglage de la société ni aucune version des mentions légales.
 
-// Texte du cadrage v2 (points 2 et 4), apostrophe typographique, pour « ㎡ » à la ligne 2 du contrat.
+// Texte du cadrage v2 (points 2 et 4), apostrophe typographique, pour « ㎡ » à la ligne 2 du contrat. Suite du signal depuis le lot
+// R-1168-1 (réponse de Nelson du 02-01-2027, « Corriger le seul texte de la ligne » ; cadrage v2 de ce lot, #1146 c. 8295463027,
+// point 6, texte exact ; C2 de son contrôle de cohérence) : inversion voulue du texte cité. Le parcours ci-dessous (ligne retirée
+// puis ligne corrigée) reste valable ; la correction par « Corriger le texte » est le parcours de
+// contrats-recurrents-correction-texte-ligne.spec.ts.
 const DEBUT_SIGNAL = 'Les factures de ce contrat imprimeraient « ? » à la place de ';
-const SIGNAL_M2_LIGNE_2 = 'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 2 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; une ligne déjà close ne se corrige plus ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
+const SIGNAL_M2_LIGNE_2 = 'Les factures de ce contrat imprimeraient « ? » à la place de ce signe : « ㎡ » (ligne 2 du contrat), à remplacer par « m² ». Corrigez le texte là où il se saisit : la désignation et l’unité d’une ligne du contrat par « Corriger le texte », sur cette fiche ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
 
 type Ligne = { id: string; ordre: number; designation: string };
 type Contrat = { id: string; libelle: string; lignes: Ligne[]; signalSignesPdf?: string | null };

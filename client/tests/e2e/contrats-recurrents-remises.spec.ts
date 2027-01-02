@@ -254,15 +254,18 @@ test('abonnement annuel avec remise pour paiement d’avance : l’administrateu
       'Commercial (commissions)': 'Aucun',
     });
     expect(await sectionLignes(page).locator('thead th').allTextContents()).toEqual(['Désignation', 'Nature', 'Quantité', 'Prix unitaire HT', 'Prix de la ligne HT', 'TVA', 'Début', 'Fin', 'Actions']);
+    // Cellule des actions : depuis le lot R-1168-1 (#1171), « Corriger le texte » suit « Clôturer la ligne » sur chaque ligne d'un
+    // contrat actif (textContent de la cellule, sans séparateur).
+    const actions = 'Clôturer la ligneCorriger le texte';
     const ficheL1 = (periode: string) => [
       l1, 'Prestation', '1', `${euros('100,00')} par mois`,
       [['Prix mensuel de base : ', euros('100,00')], ['Prix de la période (annuelle) : ', `${euros('1 000,00')} (prix saisi : ${euros('1 000,00')} par unité)`], ['Équivalent par mois : ', euros('83,33')], ['Remise : ', periode]],
-      '20 %', '15-03-2099', 'À venir', 'Clôturer la ligne',
+      '20 %', '15-03-2099', 'À venir', actions,
     ];
     const ficheL2 = (prixPeriode: string, equivalent: string, remise: string) => [
       l2, 'Prestation', '1,5', `${euros('29,95')} par mois`,
       [['Prix mensuel de base : ', euros('44,93')], ['Prix de la période (annuelle) : ', euros(prixPeriode)], ['Équivalent par mois : ', euros(equivalent)], ['Remise : ', remise]],
-      '20 %', '15-03-2099', 'À venir', 'Clôturer la ligne',
+      '20 %', '15-03-2099', 'À venir', actions,
     ];
     expect(await lignesFiche(page)).toEqual([ficheL1('16,67 %'), ficheL2('485,19', '40,43', '10 %')]);
     const chiffresApi = async () => ((await lire(`/contrats-recurrents/${contratId}`)).lignes as Record<string, unknown>[])

@@ -34,6 +34,9 @@
 // Lot K-1a-3 (consigne des tests de K-1a-3, point 2) : message de la main d'œuvre harmonisé (« main d’œuvre », N9 de #713),
 // et ordre des refus de la clôture du contrat : lignes ouvertes, puis contrat de maintenance actif ou suspendu rattaché
 // (#710, N1 ; refus éprouvé par contrats-recurrents.test.mjs).
+// Lot R-1168-1 (réponse de Nelson du 02-01-2027, « Corriger le seul texte de la ligne » ; cadrage v2, #1146 c. 8295463027) : la
+// désignation et l'unité d'une ligne se corrigent seules, sur une ligne ouverte ou close ; le test du déclencheur est inversé en
+// conséquence (C2 du contrôle de cohérence). La route de la correction est éprouvée par contrats-recurrents-texte-ligne.test.mjs.
 // Montants : aucun montant n'est calculé ni stocké ; chaque valeur relue (API et base, en texte décimal) est exactement
 // celle saisie, et chaque valeur choisie diffère sous chaque autre lecture plausible (commentaire « Écarte » de chaque
 // test).
@@ -1277,10 +1280,16 @@ if (!TEST_DATABASE_URL) {
     });
 
     // Écarte : un déclencheur absent ou trop large : ligne écrite sur un contrat terminé ou annulé, ou commençant avant le
-    // contrat ; ligne réécrite (chaque colonne autre que la date de fin) ; date de fin posée deux fois, retirée, ou posée
-    // en même temps qu'une autre colonne ; date de fin posée sur la ligne d'un contrat annulé ; et un déclencheur trop
-    // strict : début le jour du contrat refusé, date de fin à la veille refusée (l'avant-veille l'est par le CHECK).
-    test('base : déclencheur ligne_contrat_recurrent_figee — insertion sur un contrat non actif ou avant son début refusée ; chaque colonne autre que la date de fin figée ; date de fin posée une seule fois (veille admise, avant-veille refusée par le CHECK) ; rien sur la ligne d’un contrat annulé', async () => {
+    // contrat ; ligne réécrite (chaque colonne autre que la date de fin, la désignation et l'unité) ; date de fin posée deux
+    // fois, retirée, ou posée en même temps qu'une autre colonne ; date de fin posée sur la ligne d'un contrat annulé ; texte
+    // d'une ligne corrigé sur un contrat annulé ; et un déclencheur trop strict : début le jour du contrat refusé, date de fin à
+    // la veille refusée (l'avant-veille l'est par le CHECK), désignation ou unité seules refusées sur une ligne ouverte ou close.
+    // Lot R-1168-1 (cadrage v2, #1146 c. 8295463027, point 3 ; C2 du contrôle de cohérence ; réponse de Nelson du 02-01-2027,
+    // « Corriger le seul texte de la ligne ») : inversion voulue. Avant le lot, la désignation et l'unité étaient refusées sur une
+    // ligne ouverte, et la désignation sur une ligne close ; elles sont désormais admises seules, et les messages nomment
+    // l'exception. Les mises à jour mixtes, colonne par colonne, et le contrat terminé sont éprouvés par
+    // contrats-recurrents-texte-ligne.test.mjs.
+    test('base : déclencheur ligne_contrat_recurrent_figee — insertion sur un contrat non actif ou avant son début refusée ; chaque colonne autre que la date de fin, la désignation et l’unité figée ; désignation et unité seules corrigées sur une ligne ouverte ou close ; date de fin posée une seule fois (veille admise, avant-veille refusée par le CHECK) ; rien sur la ligne d’un contrat annulé', async () => {
       const client = await creerClient('déclencheur des lignes');
       const actif = await creerRecurrent(client.id);
       const termine = await creerRecurrent(client.id);
@@ -1288,7 +1297,11 @@ if (!TEST_DATABASE_URL) {
       const annule = await creerRecurrent(client.id);
       const ligneAnnulee = await nouvelleLigne(annule.id);
       await ok(changerStatut(annule.id, { statut: 'ANNULE', motif: 'TEST annulation pour le déclencheur' }));
-      const pasActif = /Ligne de contrat récurrent : le contrat n'est pas actif\./;
+      // Messages exacts du déclencheur (apostrophe droite, texte SQL) : l'insertion garde le sien ; une mise à jour hors du texte
+      // d'une ligne d'un contrat qui n'est pas actif nomme l'exception ; le texte seul d'un contrat annulé a le sien.
+      const pasActif = /^Ligne de contrat récurrent : le contrat n'est pas actif\.$/;
+      const pasActifMiseAJour = 'Ligne de contrat récurrent : le contrat n\'est pas actif ; seules la désignation et l\'unité d\'une ligne se corrigent.';
+      const annuleTexte = 'Ligne de contrat récurrent : le contrat est annulé ; ses lignes ne se modifient plus.';
       for (const [quoi, id] of [['terminé', termine.id], ['annulé', annule.id]]) {
         const erreur = await essai(...insererLigne(id));
         assert.ok(erreur?.code === 'P0001' && pasActif.test(erreur.message), `insertion sur un contrat ${quoi} : ${JSON.stringify(erreur)}`);
@@ -1298,34 +1311,43 @@ if (!TEST_DATABASE_URL) {
       const avantContrat = await essai(...insererLigne(actif.id, { dateDebut: '2027-01-14T00:00:00.000Z' }));
       assert.ok(avantContrat?.code === 'P0001' && /Ligne de contrat récurrent : elle ne commence pas avant le contrat\./.test(avantContrat.message), `début la veille du contrat : ${JSON.stringify(avantContrat)}`);
       assert.equal(await essai(...insererLigne(actif.id, { dateDebut: '2027-01-15T00:00:00.000Z' })), null, 'début le jour du contrat admis');
-      // Ligne ouverte : chaque autre colonne figée.
+      // Ligne ouverte : chaque autre colonne que la date de fin, la désignation et l'unité figée.
       const ligne = await nouvelleLigne(actif.id, { dateDebut: '01-03-2027' });
-      const reecrite = /Ligne de contrat récurrent : elle ne se réécrit pas ; seule sa date de fin se pose, une fois\./;
+      const reecrite = 'Ligne de contrat récurrent : elle ne se réécrit pas ; seule sa date de fin se pose, une fois, et seules sa désignation et son unité se corrigent.';
       const autre = await creerRecurrent(client.id);
       for (const [colonne, valeur] of [
-        ['id', randomUUID()], ['contratRecurrentId', autre.id], ['ordre', 9], ['designation', 'TEST Désignation réécrite'], ['nature', 'ARTICLE'], ['quantite', '3'],
-        ['prixUnitaireHt', '1.00'], ['periodePrix', 'AN'], ['tauxTva', '10'], ['unite', 'jour'], ['reference', 'TEST-REF'], ['catalogueFamille', 'articles'], ['catalogueId', randomUUID()],
+        ['id', randomUUID()], ['contratRecurrentId', autre.id], ['ordre', 9], ['nature', 'ARTICLE'], ['quantite', '3'],
+        ['prixUnitaireHt', '1.00'], ['periodePrix', 'AN'], ['tauxTva', '10'], ['reference', 'TEST-REF'], ['catalogueFamille', 'articles'], ['catalogueId', randomUUID()],
         ['dateDebut', '2027-04-01T00:00:00.000Z'], ['createdById', comptes.AD.id], ['createdAt', '2020-01-01T00:00:00.000Z'],
       ]) {
         const ensemble = colonne === 'catalogueFamille' ? `"catalogueFamille" = $2, "catalogueId" = '${randomUUID()}'` : `"${colonne}" = $2`;
         const erreur = await essai(`UPDATE "ContratRecurrentLigne" SET ${ensemble} WHERE "id" = $1`, [ligne.id, valeur]);
-        assert.ok(erreur?.code === 'P0001' && reecrite.test(erreur.message), `${colonne} : ${JSON.stringify(erreur)}`);
+        assert.ok(erreur?.code === 'P0001' && erreur.message === reecrite, `${colonne} : ${JSON.stringify(erreur)}`);
+      }
+      // Inversion voulue (R-1168-1) : la désignation et l'unité seules, ou ensemble, se corrigent sur une ligne ouverte.
+      for (const [quoi, requete] of [['désignation', `"designation" = 'TEST Désignation corrigée'`], ['unité', `"unite" = 'jour'`], ['désignation et unité', `"designation" = 'TEST Désignation corrigée', "unite" = 'jour'`]]) {
+        assert.equal(await essai(`UPDATE "ContratRecurrentLigne" SET ${requete} WHERE "id" = $1`, [ligne.id]), null, `ligne ouverte, ${quoi} seule admise`);
       }
       const ensemble = await essai(`UPDATE "ContratRecurrentLigne" SET "dateFin" = '2027-03-31', "prixUnitaireHt" = 1 WHERE "id" = $1`, [ligne.id]);
-      assert.ok(ensemble?.code === 'P0001' && reecrite.test(ensemble.message), `date de fin et prix ensemble : ${JSON.stringify(ensemble)}`);
+      assert.ok(ensemble?.code === 'P0001' && ensemble.message === reecrite, `date de fin et prix ensemble : ${JSON.stringify(ensemble)}`);
       assert.equal(await essai(`UPDATE "ContratRecurrentLigne" SET "dateFin" = '2027-02-28' WHERE "id" = $1`, [ligne.id]), null, 'date de fin à la veille du début admise');
       const avantVeille = await essai(`UPDATE "ContratRecurrentLigne" SET "dateFin" = '2027-02-27' WHERE "id" = $1`, [ligne.id]);
       assert.deepEqual([avantVeille?.code, avantVeille?.contrainte], ['23514', 'ContratRecurrentLigne_dates_check'], `avant-veille : ${avantVeille?.message}`);
-      // Ligne close : rien ne change plus, pas même sa date de fin.
+      // Ligne close : sa date de fin ne change plus ; seuls sa désignation et son unité se corrigent (inversion voulue, R-1168-1).
       await fermerLigne(actif.id, ligne.id, '31-03-2027');
-      const close = /Ligne de contrat récurrent déjà clôturée : elle ne se modifie plus\./;
-      for (const [quoi, requete] of [['seconde date de fin', `"dateFin" = '2027-04-30'`], ['date de fin retirée', '"dateFin" = NULL'], ['désignation', `"designation" = 'TEST Réécrite'`]]) {
+      const close = 'Ligne de contrat récurrent déjà clôturée : seules sa désignation et son unité se corrigent.';
+      for (const [quoi, requete] of [['seconde date de fin', `"dateFin" = '2027-04-30'`], ['date de fin retirée', '"dateFin" = NULL']]) {
         const erreur = await essai(`UPDATE "ContratRecurrentLigne" SET ${requete} WHERE "id" = $1`, [ligne.id]);
-        assert.ok(erreur?.code === 'P0001' && close.test(erreur.message), `ligne close, ${quoi} : ${JSON.stringify(erreur)}`);
+        assert.ok(erreur?.code === 'P0001' && erreur.message === close, `ligne close, ${quoi} : ${JSON.stringify(erreur)}`);
       }
-      // Ligne ouverte d'un contrat annulé : sa date de fin ne se pose plus.
+      for (const [quoi, requete] of [['désignation', `"designation" = 'TEST Réécrite'`], ['unité', `"unite" = 'jour'`]]) {
+        assert.equal(await essai(`UPDATE "ContratRecurrentLigne" SET ${requete} WHERE "id" = $1`, [ligne.id]), null, `ligne close, ${quoi} seule admise`);
+      }
+      // Ligne ouverte d'un contrat annulé : sa date de fin ne se pose plus, et son texte ne se corrige pas.
       const surAnnule = await essai(`UPDATE "ContratRecurrentLigne" SET "dateFin" = '2027-12-31' WHERE "id" = $1`, [ligneAnnulee.id]);
-      assert.ok(surAnnule?.code === 'P0001' && pasActif.test(surAnnule.message), `ligne d’un contrat annulé : ${JSON.stringify(surAnnule)}`);
+      assert.ok(surAnnule?.code === 'P0001' && surAnnule.message === pasActifMiseAJour, `ligne d’un contrat annulé : ${JSON.stringify(surAnnule)}`);
+      const texteSurAnnule = await essai(`UPDATE "ContratRecurrentLigne" SET "designation" = 'TEST Réécrite' WHERE "id" = $1`, [ligneAnnulee.id]);
+      assert.ok(texteSurAnnule?.code === 'P0001' && texteSurAnnule.message === annuleTexte, `désignation d’une ligne d’un contrat annulé : ${JSON.stringify(texteSurAnnule)}`);
     });
 
     // Écarte : deux lignes de même ordre dans un contrat (index unique absent) ; un ordre unique pour toute la table ; la

@@ -18,7 +18,9 @@ import { REFUS_LIGNES_LOCATION, estLocation } from './location';
 
 // Lignes de prix d'un contrat récurrent (lot (k), sous-lot K-1a-2). On ajoute ou on clôt une ligne, on ne la
 // réécrit pas (réponse de Nelson du 28-11-2026, « Lignes d'un contrat actif : oui ») : un changement de prix est
-// une nouvelle ligne, par conséquence. Aucun montant n'est calculé ni stocké ici : le découpage d'un prix annuel,
+// une nouvelle ligne, par conséquence. Exception, pour la seule désignation et la seule unité (réserve R-1168-1 ; réponse de
+// Nelson du 02-01-2027, « Corriger le seul texte de la ligne ») : elles se corrigent, journalisées, sur une ligne d'un contrat
+// actif ou terminé, close comprise ; prix, quantité, TVA, nature et dates restent figés. Aucun montant n'est calculé ni stocké ici : le découpage d'un prix annuel,
 // la remise, le prorata et l'arrondi sont ceux de l'échéancier (echeancier.ts, remise.ts). Mêmes droits que le
 // registre (administration et assistante technique, réponse 10 « A »), en session seulement.
 //
@@ -57,6 +59,8 @@ export const REFUS_PRIX_ABONNEMENT_MENSUEL = 'Le prix d’une ligne d’abonneme
 // existantes ne sont pas reprises (règle 4).
 export const REFUS_QUANTITE_ENTIERE_MENSUEL = 'La quantité d’une ligne de maintenance à prix mensuel doit être un nombre entier.';
 export const REFUS_PRIX_PERIODE_NON_REMISABLE = 'Le prix de la période ne se saisit que sur une ligne d’un abonnement à échoir facturé par trimestre, semestre ou année.';
+export const REFUS_DESIGNATION_LIGNE = 'La désignation d’une ligne doit contenir entre 1 et 500 caractères, sans caractère de contrôle.';
+export const REFUS_UNITE_LIGNE = 'L’unité d’une ligne contient au plus 40 caractères, sans caractère de contrôle.';
 
 const refuser = (message: string): never => { throw new SaisieContratRecurrentInvalide(message); };
 
@@ -77,7 +81,7 @@ export function lireLigneSansDate(valeur: unknown): { item: Record<string, unkno
   const item = (valeur && typeof valeur === 'object' && !Array.isArray(valeur) ? valeur : null) as Record<string, unknown> | null;
   if (!item) return refuser('Ligne de contrat invalide.');
   const designation = texteSansControle(item.designation, 1, 500)
-    ?? refuser('La désignation d’une ligne doit contenir entre 1 et 500 caractères, sans caractère de contrôle.');
+    ?? refuser(REFUS_DESIGNATION_LIGNE);
   const nature = String(item.nature ?? '');
   if (!(NATURES_LIGNE as readonly string[]).includes(nature)) refuser('Choisissez la nature de la ligne : prestation ou article.');
   const quantite = nombreDecimalNonNegatif(item.quantite, 9, false, 3)
@@ -98,7 +102,7 @@ export function lireLigneSansDate(valeur: unknown): { item: Record<string, unkno
   if (tauxTva === null || !estTauxTvaFrancais(tauxTva)) refuser(REFUS_TAUX_TVA);
   let unite: string | null = null;
   if (!vide(item.unite)) {
-    unite = texteSansControle(item.unite, 1, 40) ?? refuser('L’unité d’une ligne contient au plus 40 caractères, sans caractère de contrôle.');
+    unite = texteSansControle(item.unite, 1, 40) ?? refuser(REFUS_UNITE_LIGNE);
   }
   let catalogue: LigneSaisie['catalogue'] = null;
   const familleEnvoyee = item.catalogueFamille !== undefined && item.catalogueFamille !== null;
@@ -181,6 +185,19 @@ export async function creerLignes(tx: Prisma.TransactionClient, contrat: Contrat
 }
 
 const MOTIF_OBLIGATOIRE = 'Un motif de 3 à 500 caractères sans caractère de contrôle est obligatoire.';
+export const REFUS_TEXTE_CONTRAT_ANNULE = 'Un contrat récurrent annulé ne se modifie plus : le texte de ses lignes ne se corrige pas.';
+export const REFUS_LIGNE_INCHANGEE = 'La ligne est inchangée.';
+
+// Texte corrigé d'une ligne (réserve R-1168-1) : désignation exigée ; unité absente, inchangée ; null ou vide, retirée. Mêmes
+// règles et messages que la saisie d'une ligne. Renvoie le message du refus, ou le texte lu.
+export function lireTexteLigne(body: Record<string, unknown>): { refus: string } | { designation: string; unite?: string | null } {
+  const designation = texteSansControle(body.designation, 1, 500);
+  if (!designation) return { refus: REFUS_DESIGNATION_LIGNE };
+  if (body.unite === undefined) return { designation };
+  if (body.unite === null || (typeof body.unite === 'string' && body.unite.trim() === '')) return { designation, unite: null };
+  const unite = texteSansControle(body.unite, 1, 40);
+  return unite ? { designation, unite } : { refus: REFUS_UNITE_LIGNE };
+}
 // Réponse d'une écriture refusée sous verrou : statut HTTP et message (comme routes.ts).
 type Refus = { statut: number; message: string };
 const refus = (statut: number, message: string): { refus: Refus } => ({ refus: { statut, message } });
@@ -269,6 +286,40 @@ export function enregistrerRoutesLignesContratsRecurrents(app: Express): void {
       res.json(decimalToNumber(resultat.ligne));
     } catch (error) {
       res.status(500).json({ error: 'Clôture de la ligne du contrat récurrent impossible.' });
+    }
+  });
+
+  // Correction du seul texte d'une ligne (réserve R-1168-1 ; réponse de Nelson du 02-01-2027, « Corriger le seul texte de la
+  // ligne ») : désignation et unité, motivée, journalisée, sans toucher ni prix ni dates. Toute ligne d'un contrat actif ou
+  // terminé (un contrat terminé se facture encore), ouverte ou close, facturée ou non (choix par défaut, à confirmer) ; refus
+  // pour un contrat annulé, où plus rien ne se facture (même garde en base). Les factures émises et les brouillons déjà créés
+  // gardent leur copie : le texte corrigé vaut pour les factures à venir (échéances, engagement restant, augmentations).
+  // Ordre des refus : garde, motif (400), saisie (400), contrat puis ligne introuvables (404), contrat annulé (409), texte
+  // inchangé (409).
+  app.patch('/api/contrats-recurrents/:id/lignes/:ligneId/texte', requireAuth, requireGestionContratsRecurrents, async (req: AuthRequest, res) => {
+    try {
+      const body = (req.body || {}) as Record<string, unknown>;
+      const motif = motifContratValide(body.motif);
+      if (!motif) return res.status(400).json({ error: MOTIF_OBLIGATOIRE });
+      const texte = lireTexteLigne(body);
+      if ('refus' in texte) return res.status(400).json({ error: texte.refus });
+      const resultat = await transactionVerifiee(async (tx) => {
+        await verrouillerContratRecurrent(tx, paramId(req));
+        const contrat = await tx.contratRecurrent.findUnique({ where: { id: paramId(req) }, select: { id: true, statut: true } });
+        if (!contrat) return refus(404, 'Contrat récurrent introuvable.');
+        const ligne = await tx.contratRecurrentLigne.findFirst({ where: { id: String(req.params.ligneId), contratRecurrentId: contrat.id } });
+        if (!ligne) return refus(404, 'Ligne du contrat récurrent introuvable.');
+        if (contrat.statut !== 'ACTIF' && contrat.statut !== 'TERMINE') return refus(409, REFUS_TEXTE_CONTRAT_ANNULE);
+        const unite = texte.unite === undefined ? ligne.unite : texte.unite;
+        if (texte.designation === ligne.designation && unite === ligne.unite) return refus(409, REFUS_LIGNE_INCHANGEE);
+        const maj = await tx.contratRecurrentLigne.update({ where: { id: ligne.id }, data: { designation: texte.designation, unite } });
+        await journaliserContratRecurrent(tx, req, 'CORRECTION_TEXTE_LIGNE', contrat.id, ligne, maj, motif);
+        return { ligne: maj };
+      });
+      if ('refus' in resultat) return res.status(resultat.refus.statut).json({ error: resultat.refus.message });
+      res.json(decimalToNumber(resultat.ligne));
+    } catch {
+      res.status(500).json({ error: 'Correction du texte de la ligne du contrat récurrent impossible.' });
     }
   });
 }

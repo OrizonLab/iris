@@ -318,6 +318,9 @@ const CORPS = {
   // clôture d'une ligne au jour présent, motivée (ligne ouverte : écrit ; ligne close : 409 ; couple incohérent : 404) ---
   'POST /api/contrats-recurrents/:id/lignes': (_cible, d) => [{ nom: 'ligne libre et motif', corps: () => ({ designation: 'TEST Ligne ajoutée par la matrice', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 30, periodePrix: 'MOIS', tauxTva: 20, dateDebut: d.aujourdhui, motif: motif('ajout d’une ligne') }) }],
   'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': (_cible, d) => [{ nom: 'date de fin et motif', corps: () => ({ dateFin: d.aujourdhui, motif: motif('clôture d’une ligne') }) }],
+  // Correction du seul texte d'une ligne (lot R-1168-1, cadrage v2) : désignation, unité et motif, sur une ligne ouverte comme
+  // sur une ligne close (écrit) ; couple incohérent : 404.
+  'PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte': () => [{ nom: 'désignation, unité et motif', corps: () => ({ designation: 'TEST Ligne corrigée par la matrice', unite: 'TEST u', motif: motif('correction du texte d’une ligne') }) }],
   // --- Référentiel des financeurs (lot K-6a ; issue #1049, choix par défaut 1 à 4, à confirmer) : ajout de la fiche de
   // client-actif, qui n'est pas financeur (écrit) ; désactivation de financeur-actif (écrit), seule clé admise ---
   'POST /api/financeurs': (_cible, d) => [{ nom: 'fiche client-actif', corps: () => ({ clientId: d.clientActif }) }],
@@ -888,11 +891,12 @@ if (!TEST_DATABASE_URL) {
     // I-2b-1 (cadrage d'I-2b, version 3, § 5) : l'arrêté d'un mois des commissions (115, dont 102 jouées) ; sous-lot I-2b-2a (cadrage
     // d'I-2b, version 4, choix 2) : la saisie d'une régularisation des commissions (116, dont 103 jouées) ; sous-lot I-4a (cadrage
     // d'I-4, version 2, règle 3) : le changement motivé du commercial d'un contrat récurrent (117, dont 104 jouées) ; sous-lot I-4b-2b
-    // (réponse de Nelson du 30-12-2026 à R-I4-4) : la désignation motivée du contrat remplacé (118, dont 105 jouées).
-    testPrepare('périmètre : les 118 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
-      assert.equal(ROUTES_A.length, 118, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
+    // (réponse de Nelson du 30-12-2026 à R-I4-4) : la désignation motivée du contrat remplacé (118, dont 105 jouées) ; lot R-1168-1
+    // (cadrage v2, #1146 c. 8295463027) : la correction motivée du seul texte d'une ligne de contrat récurrent (119, dont 106 jouées).
+    testPrepare('périmètre : les 119 routes (a) non marquées, moins les 10 routes des factures, avoirs et règlements réservées à D1a-5d et les 3 routes refusées à tous avant la cible, chacune avec un corps valide pour chaque cible', () => {
+      assert.equal(ROUTES_A.length, 119, `routes (a) non marquées : ${ROUTES_A.join(', ')}`);
       assert.deepEqual(RESERVEES_5D.filter((route) => !ROUTES_A.includes(route)), [], 'routes réservées à 5d : toutes des (a) non marquées');
-      assert.equal(ROUTES_E.length, 105, `routes jouées : ${ROUTES_E.join(', ')}`);
+      assert.equal(ROUTES_E.length, 106, `routes jouées : ${ROUTES_E.join(', ')}`);
       for (const route of SANS_COMPTE_ADMIS) assert.ok(COMPTES_JOUES.every((compte) => refuseAvantLaCible(compte, route)), `${route} : un compte admis à l’entrée`);
       for (const route of RESERVEES_5D) assert.equal(CORPS[route], undefined, `${route} : réservée à 5d, sans corps ici`);
       const routesJouees = [...ROUTES_E, ...ROUTES_TOUS_COMPTES];

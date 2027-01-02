@@ -11,9 +11,9 @@ import {
 const REFUS_MOTIF = `Le motif doit compter de ${MOTIF_INTERVENTION_MIN} à ${MOTIF_INTERVENTION_MAX} caractères, sans retour à la ligne ni caractère de contrôle.`;
 
 // Envoi d'une écriture : renvoie le message du serveur en cas de refus, rien en cas de succès.
-async function envoyer(chemin: string, corps: Record<string, unknown>): Promise<string | null> {
+async function envoyer(chemin: string, corps: Record<string, unknown>, method: 'POST' | 'PATCH' = 'POST'): Promise<string | null> {
   try {
-    const reponse = await apiFetch(chemin, { method: 'POST', body: JSON.stringify(corps) });
+    const reponse = await apiFetch(chemin, { method, body: JSON.stringify(corps) });
     if (reponse.ok) return null;
     const data = await reponse.json().catch(() => ({}));
     return data?.error || 'Enregistrement impossible.';
@@ -25,22 +25,25 @@ async function envoyer(chemin: string, corps: Record<string, unknown>): Promise<
 // ---------------------------------------------------------------------------
 // Lignes de prix de la fiche d'un contrat récurrent (lot (k), écran K-1a-3) : chaque ligne telle que saisie
 // (prix unitaire HT « par mois » ou « par an », jamais multiplié ni converti) ; sur un contrat actif, ajout et
-// clôture d'une ligne, chacun avec un motif. On ne réécrit jamais une ligne : un changement de prix se fait en
+// clôture d'une ligne, chacun avec un motif. On ne réécrit pas une ligne : un changement de prix se fait en
 // clôturant la ligne la veille et en en ajoutant une nouvelle. La date de fin est le dernier jour couvert,
-// inclus ; la veille du début retire une ligne saisie par erreur.
+// inclus ; la veille du début retire une ligne saisie par erreur. Exception (réserve R-1168-1 ; réponse de Nelson du
+// 02-01-2027, « Corriger le seul texte de la ligne ») : la désignation et l'unité d'une ligne se corrigent, avec un motif,
+// sur un contrat actif ou terminé, ligne close comprise (propriété texteCorrigeable, distincte de modifiable).
 // Abonnement (correctif des montants du 05-12-2026, « L'écran montre toujours trois chiffres ») : pour chaque ligne, le prix
 // mensuel de base, le prix de la période, l'équivalent par mois et la remise affichée, tels que les rend la fiche du
 // serveur ; montrés aussi quand ils sont égaux (mensuel ou non remisable), par ligne et non pour le total (choix
 // d'affichage par défaut, à confirmer) ; remise « — » quand la base est nulle. Une ligne « par an » d'abonnement déjà en
 // base (données de test) n'en a pas : « — ».
 // ---------------------------------------------------------------------------
-export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie, aujourdhui, contratAnnule = false, contexte }: {
+export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifie, aujourdhui, contratAnnule = false, contexte, texteCorrigeable = false }: {
   contratId: string; lignes: LigneContratRecurrent[]; modifiable: boolean; onModifie: () => void; aujourdhui?: string; contratAnnule?: boolean;
-  contexte?: ContexteLigne;
+  contexte?: ContexteLigne; texteCorrigeable?: boolean;
 }) {
   const [ajout, setAjout] = useState<LigneSaisie | null>(null);
   const [motifAjout, setMotifAjout] = useState('');
   const [cloture, setCloture] = useState<{ ligne: LigneContratRecurrent; dateFin: string; motif: string } | null>(null);
+  const [correction, setCorrection] = useState<{ ligne: LigneContratRecurrent; designation: string; unite: string; motif: string } | null>(null);
   const [erreur, setErreur] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const base = `/contrats-recurrents/${encodeURIComponent(contratId)}/lignes`;
@@ -69,7 +72,21 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
     setCloture(null); setErreur(''); onModifie();
   };
 
+  const corriger = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!correction) return;
+    const motif = motifInterventionValide(correction.motif);
+    if (!motif) { setErreur(REFUS_MOTIF); return; }
+    setEnvoi(true);
+    const refus = await envoyer(`${base}/${encodeURIComponent(correction.ligne.id)}/texte`,
+      { designation: correction.designation, unite: correction.unite.trim() === '' ? null : correction.unite, motif }, 'PATCH');
+    setEnvoi(false);
+    if (refus) { setErreur(refus); return; }
+    setCorrection(null); setErreur(''); onModifie();
+  };
+
   const abonnement = contexte?.type === 'ABONNEMENT';
+  const actions = modifiable || texteCorrigeable;
   const periode = contexte ? libellePeriodicite(Number(contexte.periodiciteFacturationMois)).toLowerCase() : '';
   const montant = (v: number | null | undefined) => (v === null || v === undefined ? '—' : fmtEuroCentime(v));
 
@@ -81,7 +98,7 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
           <th className="py-2 pr-3">Désignation</th><th className="py-2 pr-3">Nature</th><th className="py-2 pr-3">Quantité</th>
           <th className="py-2 pr-3">Prix unitaire HT</th>{abonnement && <th className="py-2 pr-3">Prix de la ligne HT</th>}
           <th className="py-2 pr-3">TVA</th><th className="py-2 pr-3">Début</th><th className="py-2 pr-3">Fin</th>
-          {modifiable && <th className="py-2"><span className="sr-only">Actions</span></th>}
+          {actions && <th className="py-2"><span className="sr-only">Actions</span></th>}
         </tr></thead>
         <tbody>{lignes.map((l) => (
           <tr key={l.id} className="border-b last:border-0 align-top">
@@ -98,7 +115,10 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
             <td className="py-2 pr-3 whitespace-nowrap">{tvaLisible(l.tauxTva)}</td>
             <td className="py-2 pr-3 whitespace-nowrap">{jourDe(l.dateDebut)}</td>
             <td className="py-2 pr-3">{finDeLigne(l, { aujourdhui, contratAnnule })}</td>
-            {modifiable && <td className="py-2">{!l.dateFin && <button type="button" className="btn btn-secondary" onClick={() => { setCloture({ ligne: l, dateFin: '', motif: '' }); setErreur(''); }}>Clôturer la ligne</button>}</td>}
+            {actions && <td className="py-2"><div className="flex flex-wrap gap-2">
+              {modifiable && !l.dateFin && <button type="button" className="btn btn-secondary" onClick={() => { setCloture({ ligne: l, dateFin: '', motif: '' }); setCorrection(null); setErreur(''); }}>Clôturer la ligne</button>}
+              {texteCorrigeable && <button type="button" className="btn btn-secondary" onClick={() => { setCorrection({ ligne: l, designation: l.designation, unite: l.unite ?? '', motif: '' }); setCloture(null); setErreur(''); }}>Corriger le texte</button>}
+            </div></td>}
           </tr>))}</tbody>
       </table>
     </div>}
@@ -117,6 +137,23 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
         <button type="button" disabled={envoi} className="btn btn-secondary" onClick={() => setCloture(null)}>Fermer</button>
       </div>
     </form>}
+    {texteCorrigeable && correction && <form onSubmit={corriger} className="rounded-lg border border-blue-200 bg-blue-50 p-3 space-y-2">
+      <h3 className="font-medium m-0">Corriger le texte de la ligne « {correction.ligne.designation} »</h3>
+      <p className="text-sm text-gray-600 m-0">Seules la désignation et l’unité changent, pour les factures à venir. L’unité ne s’imprime que dans la désignation, quand la quantité n’est pas 1. Les factures émises gardent leur texte, et un brouillon déjà créé aussi : abandonnez-le depuis l’écran Factures, puis recréez-le (la facturation automatique ne reprend pas une période abandonnée).</p>
+      <label className="text-sm text-gray-700 block">Désignation
+        <input required maxLength={500} className="form-input mt-1" value={correction.designation} onChange={(e) => setCorrection({ ...correction, designation: e.target.value })} />
+      </label>
+      <label className="text-sm text-gray-700 block">Unité (facultative)
+        <input maxLength={40} className="form-input mt-1" value={correction.unite} onChange={(e) => setCorrection({ ...correction, unite: e.target.value })} />
+      </label>
+      <label className="text-sm text-gray-700 block">Motif (obligatoire)
+        <input className="form-input mt-1" value={correction.motif} onChange={(e) => setCorrection({ ...correction, motif: e.target.value })} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={envoi} className="btn btn-primary">{envoi ? 'Correction…' : 'Corriger le texte'}</button>
+        <button type="button" disabled={envoi} className="btn btn-secondary" onClick={() => setCorrection(null)}>Fermer</button>
+      </div>
+    </form>}
     {modifiable && (ajout
       ? <form onSubmit={ajouter} className="space-y-2">
         <SaisieLigneContrat ligne={ajout} onChange={setAjout} contexte={contexte} />
@@ -128,6 +165,6 @@ export function LignesContratRecurrent({ contratId, lignes, modifiable, onModifi
           <button type="button" disabled={envoi} className="btn btn-secondary" onClick={() => { setAjout(null); setErreur(''); }}>Fermer</button>
         </div>
       </form>
-      : <button type="button" className="btn btn-secondary" onClick={() => { setAjout(ligneVide()); setCloture(null); setErreur(''); }}>Ajouter une ligne</button>)}
+      : <button type="button" className="btn btn-secondary" onClick={() => { setAjout(ligneVide()); setCloture(null); setCorrection(null); setErreur(''); }}>Ajouter une ligne</button>)}
   </section>;
 }
