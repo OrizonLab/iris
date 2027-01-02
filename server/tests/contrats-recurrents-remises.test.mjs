@@ -76,11 +76,14 @@ const REFUS = {
   regularisationNegative: (facturation, prix, minimum) => `Avec une facturation ${facturation}, un prix annuel de ${prix} € (quantité × prix unitaire) rendrait négative la régularisation de fin d’année : à partir de ${minimum} € par an, aucune régularisation n’est négative pour cette périodicité.`,
 };
 // Messages des déclencheurs (apostrophe droite, texte SQL).
+// Lot R-1168-1 (cadrage v2, #1146 c. 8295463027, point 3, C2 du contrôle de cohérence ; réponse de Nelson du 02-01-2027,
+// « Corriger le seul texte de la ligne ») : le message d'une autre colonne réécrite nomme l'exception de la désignation et de
+// l'unité ; le prix de la période reste figé (inversion voulue du texte cité, la règle éprouvée ici ne change pas).
 const BASE = {
   abonnementMensuel: 'Ligne de contrat récurrent : le prix d\'une ligne d\'abonnement est mensuel.',
   prixPeriodeNonRemisable: 'Ligne de contrat récurrent : le prix de la période ne se saisit que sur un abonnement à échoir facturé par trimestre, semestre ou année.',
   prixPeriodeBorne: 'Ligne de contrat récurrent : le prix de la période dépasse le prix mensuel multiplié par le nombre de mois de la période.',
-  reecrite: 'Ligne de contrat récurrent : elle ne se réécrit pas ; seule sa date de fin se pose, une fois.',
+  reecrite: 'Ligne de contrat récurrent : elle ne se réécrit pas ; seule sa date de fin se pose, une fois, et seules sa désignation et son unité se corrigent.',
   prixSaisi: 'Contrat récurrent : une ligne porte un prix de période saisi à la main ; la périodicité et le terme ne changent plus.',
 };
 const FUSEAU = 'Europe/Paris';

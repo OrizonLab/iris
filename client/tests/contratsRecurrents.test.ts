@@ -107,8 +107,9 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
   assert.deepEqual(cles(LIBELLES_PERIODE_PRIX), triees(periodesPrix));
   assert.deepEqual(cles(LIBELLES_NATURE), triees(natures));
   assert.deepEqual(cles(LIBELLES_ACTION), triees([...actions[1].matchAll(/'([^']+)'/g)].map((m) => m[1])));
-  // Sous-lot I-4b-2b : REMPLACEMENT (désignation du contrat remplacé, contratsRecurrents/remplacement.ts).
-  assert.equal(Object.keys(LIBELLES_ACTION).length, 15, 'quinze actions du journal du contrat');
+  // Sous-lot I-4b-2b : REMPLACEMENT (désignation du contrat remplacé, contratsRecurrents/remplacement.ts). Lot R-1168-1 (réponse de
+  // Nelson du 02-01-2027, « Corriger le seul texte de la ligne » ; cadrage v2, #1146 c. 8295463027, point 4) : CORRECTION_TEXTE_LIGNE.
+  assert.equal(Object.keys(LIBELLES_ACTION).length, 16, 'seize actions du journal du contrat');
   assert.deepEqual(cles(LIBELLES_STATUT_MAINTENANCE), triees(statutsMaintenance[1].split('|').map((s) => s.trim())));
 
   // Textes exacts (cadrage, « Libellés et formats » ; type MAINTENANCE : « Maintenance », retenu au contrôle de mode 1).
@@ -124,7 +125,7 @@ test('libellés : exactement les valeurs du serveur, ni plus ni moins (types, lo
     AJOUT_LIGNE: 'Ajout d’une ligne', CLOTURE_LIGNE: 'Clôture d’une ligne', MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle',
     AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne', RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation',
     CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation', CHANGEMENT_COMMERCIAL: 'Changement du commercial',
-    REMPLACEMENT: 'Désignation du contrat remplacé',
+    REMPLACEMENT: 'Désignation du contrat remplacé', CORRECTION_TEXTE_LIGNE: 'Correction du texte d’une ligne',
   });
   // Statuts du contrat de maintenance rattaché : « Annulé avec son devis », seule voie d'annulation d'un contrat de maintenance.
   assert.deepEqual(LIBELLES_STATUT_MAINTENANCE, { BROUILLON: 'Brouillon', ACTIF: 'Actif', SUSPENDU: 'Suspendu', TERMINE: 'Terminé', ANNULE: 'Annulé avec son devis' });
@@ -564,7 +565,7 @@ const entreeAugmentation = ({ taux = 2.5, prix = 49.8, nouveau = 51.05, periode 
 // un résumé en français, sans JSON ni date ISO. Écarte : un JSON brut affiché ; une date ISO ou un horodatage technique ;
 // un code (A_ECHOIR, MOIS, ANNULE…) ; un champ technique (updatedAt) listé parmi les changements ; une reconduction ou un
 // engagement « null » écrit tel quel.
-test('historique : un résumé français pour chacune des quinze actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
+test('historique : un résumé français pour chacune des seize actions, champs changés dans l’ordre des options, aucun texte avec « { » ni date ISO', () => {
   const resumes: [EntreeJournalContrat, string[]][] = [
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase(), ligneEnBase({ id: 'l-2' })] }), ['Contrat « Télésurveillance du siège » créé, avec 2 lignes.']],
     [entree('CREATION', null, { ...enBase(), lignes: [ligneEnBase()] }), ['Contrat « Télésurveillance du siège » créé, avec 1 ligne.']],
@@ -651,6 +652,16 @@ test('historique : un résumé français pour chacune des quinze actions, champs
     // affiché au lieu du libellé ; « null » ou un tiret pour l'absence de désignation.
     [entree('REMPLACEMENT', { remplaceContratId: null, remplaceLibelle: null }, { remplaceContratId: 'c-1', remplaceLibelle: 'TEST Télésurveillance annulée' }), ['Contrat remplacé : Aucun → TEST Télésurveillance annulée']],
     [entree('REMPLACEMENT', { remplaceContratId: 'c-1', remplaceLibelle: 'TEST Télésurveillance annulée' }, { remplaceContratId: null, remplaceLibelle: null }), ['Contrat remplacé : TEST Télésurveillance annulée → Aucun']],
+    // Lot R-1168-1 (cadrage v2, #1146 c. 8295463027, point 4 : « Ligne « A » : désignation → « B » ; unité « x » → « y » », « — »
+    // sans unité, comme le journal des factures, seulement pour ce qui change) : avant et après étant la ligne entière, comme le
+    // serveur les écrit (lignes.ts). Écarte : une désignation ou une unité inchangées listées ; la nouvelle désignation comme nom de
+    // la ligne (« Ligne « B » ») ; « null », un vide ou des guillemets vides pour une unité absente ; l'ordre unité puis désignation ;
+    // un séparateur autre que « ; » ; les prix, la quantité ou les dates listés (ils ne changent pas).
+    [entree('CORRECTION_TEXTE_LIGNE', ligneEnBase(), ligneEnBase({ designation: 'Supervision 24 h/24' })), ['Ligne « Supervision » : désignation → « Supervision 24 h/24 »']],
+    [entree('CORRECTION_TEXTE_LIGNE', ligneEnBase(), ligneEnBase({ unite: 'h' })), ['Ligne « Supervision » : unité — → « h »']],
+    [entree('CORRECTION_TEXTE_LIGNE', ligneEnBase({ unite: 'm²' }), ligneEnBase({ unite: null })), ['Ligne « Supervision » : unité « m² » → —']],
+    [entree('CORRECTION_TEXTE_LIGNE', ligneEnBase({ designation: 'Dalle 12 ㎡', unite: '㎡' }), ligneEnBase({ designation: 'Dalle 12 m²', unite: 'm²' })),
+      ['Ligne « Dalle 12 ㎡ » : désignation → « Dalle 12 m² » ; unité « ㎡ » → « m² »']],
   ];
   for (const [e, attendu] of resumes) {
     const obtenu = resumeEntree(e);
@@ -661,7 +672,7 @@ test('historique : un résumé français pour chacune des quinze actions, champs
       assert.ok(!/\b(?:A_ECHOIR|ECHU|MOIS|AN|ACTIF|TERMINE|ANNULE|PRESTATION|ARTICLE|null|undefined|NaN)\b/.test(ligne), `${e.action} : pas de code ni de valeur brute (« ${ligne} »)`);
     }
   }
-  // Les quinze actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
+  // Les seize actions ont chacune leur résumé ; une action inconnue n'en a pas (l'écran affiche alors « Écriture »).
   assert.deepEqual([...new Set(resumes.map(([e]) => e.action))].sort(), Object.keys(LIBELLES_ACTION).sort());
   assert.deepEqual(resumeEntree(entree('INCONNUE', null, { a: 1 })), []);
   assert.equal(LIBELLES_ACTION.INCONNUE, undefined);

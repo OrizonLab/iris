@@ -359,6 +359,9 @@ AD | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note d
 AD | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut, corps commercial COM et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-autre-contrat-recurrent | défaut, corps désignation, unité et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AD | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-close | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AD | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-ouverte | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut, corps retrait de la désignation et motif | 409 « Ce contrat ne désigne aucun contrat remplacé. » inchangé
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -736,6 +739,9 @@ AD-COM | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps no
 AD-COM | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut, corps commercial COM et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-autre-contrat-recurrent | défaut, corps désignation, unité et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AD-COM | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-close | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AD-COM | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-ouverte | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut, corps retrait de la désignation et motif | 409 « Ce contrat ne désigne aucun contrat remplacé. » inchangé
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AD-COM | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -1093,6 +1099,9 @@ AT | PATCH /api/chantiers/:id/commercial | chantier-termine-encaisse | défaut, 
 AT | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut, corps commercial COM et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-autre-contrat-recurrent | défaut, corps désignation, unité et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+AT | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-close | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+AT | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-ouverte | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut, corps retrait de la désignation et motif | 409 « Ce contrat ne désigne aucun contrat remplacé. » inchangé
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 AT | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -2649,6 +2658,9 @@ DIR | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note 
 DIR | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut, corps commercial COM et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-autre-contrat-recurrent | défaut, corps désignation, unité et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+DIR | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-close | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+DIR | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-ouverte | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut, corps retrait de la désignation et motif | 409 « Ce contrat ne désigne aucun contrat remplacé. » inchangé
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 DIR | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
@@ -3536,6 +3548,9 @@ SA | PATCH /api/contrats-maintenance/:id | contrat-actif | défaut, corps note d
 SA | PATCH /api/contrats-maintenance/:id/statut | contrat-actif | défaut, corps statut=SUSPENDU et motif | 200 écrit (ContratMaintenance,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id | contrat-recurrent-actif | défaut, corps libellé, terme et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/commercial | contrat-recurrent-actif | défaut, corps commercial COM et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-autre-contrat-recurrent | défaut, corps désignation, unité et motif | 404 « Ligne du contrat récurrent introuvable. » inchangé
+SA | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-close | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
+SA | PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte | ligne-contrat-recurrent-ouverte | défaut, corps désignation, unité et motif | 200 écrit (ContratRecurrentLigne,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/remplacement | contrat-recurrent-actif | défaut, corps retrait de la désignation et motif | 409 « Ce contrat ne désigne aucun contrat remplacé. » inchangé
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=ANNULE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)
 SA | PATCH /api/contrats-recurrents/:id/statut | contrat-recurrent-actif | défaut, corps statut=TERMINE et motif | 200 écrit (ContratRecurrent,JournalSaisieChantier)

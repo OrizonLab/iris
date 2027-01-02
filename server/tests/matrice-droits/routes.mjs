@@ -264,6 +264,11 @@ export const ROUTES_SESSION = {
   // contrôle de droit ni de périmètre après la garde. Leurs réponses sont éprouvées par contrats-recurrents-lignes.test.mjs.
   'POST /api/contrats-recurrents/:id/lignes': A('contrat-recurrent'),
   'POST /api/contrats-recurrents/:id/lignes/:ligneId/cloture': A('ligne-contrat-recurrent'),
+  // Correction du seul texte d'une ligne (lot R-1168-1, cadrage v2, #1146 c. 8295463027 ; réponse de Nelson du 02-01-2027,
+  // « Corriger le seul texte de la ligne ») : même garde que la clôture (administration et assistante technique), même couple
+  // contrat récurrent et ligne ; un corps vide est refusé (400 du motif) avant toute lecture. Aucune n'est marquée
+  // validation-avant-droit. Ses réponses sont éprouvées par contrats-recurrents-texte-ligne.test.mjs.
+  'PATCH /api/contrats-recurrents/:id/lignes/:ligneId/texte': A('ligne-contrat-recurrent'),
   // Échéancier de facturation prévisionnel (lot (k), K-1a-4) : lecture sous la même garde, sans contrôle de droit ni de
   // périmètre après elle. Ses montants, son 404, son 422 (plafond) et le contrat annulé sont éprouvés par
   // contrats-recurrents-echeancier.test.mjs, son calcul par contrats-recurrents-echeancier-calcul.test.mjs.
