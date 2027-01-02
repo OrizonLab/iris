@@ -775,5 +775,24 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(ecarts, [], 'chaque colonne figée est refusée au message de sa ligne');
       assert.equal(await essai('UPDATE "ContratRecurrentLigne" SET "dateFin" = $2 WHERE "id" = $1', [lignes.ouverte.id, '2025-06-30T00:00:00.000Z']), null, 'témoin : la date de fin d’une ligne ouverte se pose');
     });
+
+    // Audit des droits et de la sécurité de #1171 (T1) : les tests ci-dessus changent la famille du catalogue avec la fiche (une ligne
+    // sans catalogue l'exige, contrainte ContratRecurrentLigne_catalogue_check) ; la fiche seule suffit alors à refuser, et une
+    // famille oubliée par la branche du texte du déclencheur passerait inaperçue (mutant survivant). Ici, sur une ligne reprise du
+    // catalogue, la famille change seule, fiche gardée, avec ou sans la désignation. Et une mise à jour sans changement reste refusée
+    // sur une ligne close et sur un contrat terminé, comme avant le lot (règle d'avant intacte). Écarte : une branche du texte sans
+    // la famille du catalogue ; une branche du texte qui admettrait une mise à jour sans changement.
+    test('base : famille du catalogue seule (fiche gardée) figée sur une ligne reprise du catalogue, avec ou sans la désignation ; mise à jour sans changement refusée sur une ligne close et sur un contrat terminé', async () => {
+      const s = b.suffixe();
+      const fiche = await b.ok(b.appeler('post', '/catalogue/prestations', { reference: `TEST-AUD1171-${s}`, nom: `TEST Fiche audit 1171 ${s}`, prixVenteHt: '80', tauxTva: '20' }), 201);
+      const contrat = await b.creerContrat({ lignes: [b.ligne({ designation: `TEST Reprise audit ${s}`, catalogueFamille: 'prestations', catalogueId: fiche.id })] });
+      const [ligne] = contrat.lignes;
+      for (const [quoi, ensemble] of [['famille seule', `"catalogueFamille" = 'articles'`], ['désignation et famille', `"designation" = 'TEST Désignation mixte', "catalogueFamille" = 'articles'`]]) {
+        refuseParDeclencheur(await essai(`UPDATE "ContratRecurrentLigne" SET ${ensemble} WHERE "id" = $1`, [ligne.id]), BASE.reecrite, `ligne reprise du catalogue, ${quoi}`);
+      }
+      const lignes = await lignesDuDeclencheur();
+      refuseParDeclencheur(await essai('UPDATE "ContratRecurrentLigne" SET "designation" = "designation" WHERE "id" = $1', [lignes.close.id]), BASE.close, 'ligne close, mise à jour sans changement');
+      refuseParDeclencheur(await essai('UPDATE "ContratRecurrentLigne" SET "designation" = "designation" WHERE "id" = $1', [lignes.termine.id]), BASE.pasActif, 'contrat terminé, mise à jour sans changement');
+    });
   });
 }
