@@ -21,6 +21,8 @@ const DEBUT_SIGNAL = 'Les factures de ce contrat imprimeraient « ? » à la pla
 // Texte exact du signal (cadrage v2 de R-1165-1, points 2 et 4) avec la suite du cadrage v2 de R-1168-1 (point 6).
 const SUITE = 'Corrigez le texte là où il se saisit : la désignation et l’unité d’une ligne du contrat par « Corriger le texte », sur cette fiche ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
 const signalM2 = (n: number) => `${DEBUT_SIGNAL}ce signe : « ㎡ » (ligne ${n} du contrat), à remplacer par « m² ». ${SUITE}`;
+// Règle d'usage affichée sous l'aide (réponse de Nelson du 02-01-2027, « Règle d'usage écrite » ; cadrage #1146 c. 8303923168).
+const REGLE = 'La correction change la façon d’écrire la prestation, jamais la prestation elle-même : pour changer ce qui est vendu (autre prestation, autre unité de mesure), il faut l’accord du client, et, pour un contrat issu d’un devis signé, un nouveau devis signé.';
 // Texte d'aide du formulaire (LignesContratRecurrent.tsx, cadrage v2, point 5).
 const AIDE = 'Seules la désignation et l’unité changent, pour les factures à venir. L’unité ne s’imprime que dans la désignation, quand la quantité n’est pas 1. Les factures émises gardent leur texte, et un brouillon déjà créé aussi : abandonnez-le depuis l’écran Factures, puis recréez-le (la facturation automatique ne reprend pas une période abandonnée).';
 
@@ -91,6 +93,7 @@ test.describe('Correction du seul texte d’une ligne de contrat récurrent (lot
     const form = formulaire(page, 'Dalle 12 ㎡');
     await expect(form).toBeVisible();
     await expect(form.getByText(AIDE, { exact: true })).toBeVisible();
+    await expect(form.getByText(REGLE, { exact: true })).toBeVisible();
     const designation = form.getByLabel('Désignation', { exact: true });
     const unite = form.getByLabel('Unité (facultative)', { exact: true });
     const motif = form.getByLabel('Motif (obligatoire)', { exact: true });
