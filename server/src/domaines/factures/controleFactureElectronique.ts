@@ -102,7 +102,10 @@ export function refusControle(modele: ModeleCanonique, origine: ModeleCanonique 
 
 // Dans la transaction, la pièce passée à EMISE (facture) ou créée émise (avoir) : lit le réglage (la société est déjà sous
 // le verrou partagé pris par l'émission ; pour un avoir, la lecture suit celle de l'identité figée) puis les modèles.
-export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId: string, origineId: string | null): Promise<void> {
+// `brouillonReste` : émission manuelle d'un brouillon, qui reste brouillon après un refus ; le refus d'un signe renvoie alors à
+// son abandon (lot V1 de #352). Faux pour un avoir (créé émis) et pour la facturation automatique, dont la transaction annule
+// la création du brouillon.
+export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId: string, origineId: string | null, brouillonReste = false): Promise<void> {
   const societe = await tx.companySettings.findUnique({ where: { id: 'singleton' }, select: { controleFactureElectronique: true } });
   const modele = await lireModeleCanonique(tx, pieceId);
   if (!modele) return;
@@ -112,7 +115,7 @@ export async function controlerPieceFigee(tx: Prisma.TransactionClient, pieceId:
   if (societe?.controleFactureElectronique === true && dansLeCircuit(modele)) {
     const unites = await unitesImprimees(tx, pieceId);
     const unitesOrigine = origineId ? await unitesImprimees(tx, origineId) : [];
-    await validerParLeValidateurOfficiel(modele, origine, unites, unitesOrigine);
+    await validerParLeValidateurOfficiel(modele, origine, unites, unitesOrigine, brouillonReste);
   }
 }
 
@@ -138,7 +141,7 @@ function fichierOuErreur(modele: ModeleCanonique): { xml: string } | { erreur: s
 // chacune de ses règles en échec (option la plus restrictive). Le refus du générateur sur l'avoir n'est toléré que s'il frappe aussi sa facture d'origine, au même
 // message (précisions v2, C1 : « une erreur […] qui frappe aussi sa facture d'origine ») ; un identifiant de règle
 // assaini en « ? » n'est jamais tenu pour connu de l'origine.
-async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null, unites: TexteImprime[], unitesOrigine: TexteImprime[]): Promise<void> {
+async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: ModeleCanonique | null, unites: TexteImprime[], unitesOrigine: TexteImprime[], brouillonReste: boolean): Promise<void> {
   const fichier = fichierOuErreur(modele);
   if ('erreur' in fichier) {
     const fichierOrigine = origine ? fichierOuErreur(origine) : null;
@@ -146,7 +149,7 @@ async function validerParLeValidateurOfficiel(modele: ModeleCanonique, origine: 
     throw new ControleFactureElectroniqueRefuse(refusFichierImpossible(fichier.erreur));
   }
   const signes = signesPropres(modele, origine, unites, unitesOrigine);
-  if (signes.size) throw new ControleFactureElectroniqueRefuse(refusSignes(signes));
+  if (signes.size) throw new ControleFactureElectroniqueRefuse(refusSignes(signes, brouillonReste));
   const verdict = await validerAupresDuValidateur(fichier.xml);
   if (verdict === 'TROP_VOLUMINEUX') throw new ControleFactureElectroniqueRefuse(REFUS_FICHIER_TROP_VOLUMINEUX);
   if (!verdict.codes.length) return;

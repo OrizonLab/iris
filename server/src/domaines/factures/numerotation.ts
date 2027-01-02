@@ -27,7 +27,7 @@ const PREFIXE_PAR_DEFAUT: Record<TypePieceNumerotee, string> = { FACTURE: 'F', A
 // ce brouillon).
 // Avoir : son année est celle du jour, et le garde-fou refuse de rétablir le préfixe d'une année qui a déjà des avoirs.
 export const refusNumerotation = (type: TypePieceNumerotee, annee: number, ancien: string, nouveau: string): string => (type === 'FACTURE'
-  ? `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, créez un nouveau brouillon daté de l’année en cours. Une facture au temps passé, unique, n’admet pas de second brouillon : tant qu’aucune facture de l’année en cours n’est numérotée, le super administrateur peut rétablir le préfixe « ${ancien} » le temps d’émettre ce brouillon, puis remettre « ${nouveau} ».`
+  ? `Numérotation refusée : les factures de ${annee} portent le préfixe « ${ancien} », différent du préfixe de facture en vigueur, « ${nouveau} » (un seul préfixe par année). Datez la facture dans l’année en cours : la date d’un brouillon ne se modifie que sur une facture d’échéance ; pour une autre facture, abandonnez ce brouillon, puis créez-en un nouveau daté de l’année en cours.`
   : `Numérotation refusée : les avoirs de ${annee} portent le préfixe « ${ancien} », différent du préfixe d’avoir en vigueur, « ${nouveau} » (un seul préfixe par année). Le préfixe d’avoir ne pouvant plus changer en ${annee}, aucun avoir ne sera numéroté avant le 01-01-${annee + 1} : prévenez le super administrateur.`);
 
 export class NumerotationRefusee extends Error {

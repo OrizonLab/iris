@@ -28,7 +28,8 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
   emissionImpossible: (facture: Facture) => boolean;
   derniereDateEmission: string | null | undefined;
   emettre: (facture: Facture) => Promise<void>;
-  // Abandon d'un brouillon de facture d'échéance (lot CR-S2), pour les comptes qui le créent ; null sinon.
+  // Abandon d'un brouillon de facture, de toute origine (lot CR-S2, étendu par le lot V1 de #352), pour les comptes de la
+  // route ; null sinon.
   abandonner: ((facture: Facture) => void) | null;
   factureMentionsId: string | null;
   setFactureMentionsId: React.Dispatch<React.SetStateAction<string | null>>;
@@ -84,10 +85,10 @@ export function FacturesListe({ factures, factureTraceId, fermerTrace, chargerTr
                 <td className="p-3"><div className="flex flex-wrap gap-2">
                   <button className="btn btn-secondary" aria-expanded={factureTraceId === facture.id} aria-controls="origine-facture" onClick={() => factureTraceId === facture.id ? fermerTrace() : void chargerTrace(facture.id)}>Voir l’origine</button>
                   {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && (emissionImpossible(facture)
-                    ? <span className="text-sm text-amber-700"><button className="btn btn-secondary" disabled><Send size={16} /> Émission impossible</button> Date antérieure à la dernière facture numérotée du {formatDate(derniereDateEmission!)}</span>
+                    ? <span className="text-sm text-amber-700"><button className="btn btn-secondary" disabled><Send size={16} /> Émission impossible</button> Date antérieure à la dernière facture numérotée du {formatDate(derniereDateEmission!)} : abandonnez le brouillon, puis recréez la facture.</span>
                     : <button className="btn btn-secondary" onClick={() => void emettre(facture)}><Send size={16} /> Émettre</button>)}
                   {facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-expanded={factureMentionsId === facture.id} aria-controls="mentions-echeance" onClick={() => setFactureMentionsId(factureMentionsId === facture.id ? null : facture.id)}>{titreMentions(facture.engagementRestant)}</button>}
-                  {abandonner && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && facture.origine === 'CONTRAT_RECURRENT' && <button className="btn btn-secondary" aria-label={`Abandonner le brouillon${facture.periodeDebut && facture.periodeFin ? ` (période ${periodeDuAu(facture.periodeDebut, facture.periodeFin)})` : ''}`} onClick={() => abandonner(facture)}><Ban size={16} /> Abandonner le brouillon</button>}
+                  {abandonner && facture.type === 'FACTURE' && facture.statut === 'BROUILLON' && <button className="btn btn-secondary" aria-label={`Abandonner le brouillon${facture.periodeDebut && facture.periodeFin ? ` (période ${periodeDuAu(facture.periodeDebut, facture.periodeFin)})` : ''}`} onClick={() => abandonner(facture)}><Ban size={16} /> Abandonner le brouillon</button>}
                   {facture.type === 'FACTURE' && ['EMISE', 'REGLEE'].includes(facture.statut) && !factureANulle(facture) && <button className="btn btn-secondary" disabled={chargement} title={chargement ? 'Liste en cours de chargement' : undefined} onClick={() => ouvrirAvoirPartiel(facture)}><FilePlus2 size={16} /> Créer un avoir partiel</button>}
                   {facture.type === 'FACTURE' && facture.statut === 'EMISE' && <>
                     {administration && (facture.resteDu ?? 0) > 0 && <Link className="btn btn-secondary" to={`/reglements?facture=${facture.id}`}><HandCoins size={16} /> Enregistrer un règlement</Link>}

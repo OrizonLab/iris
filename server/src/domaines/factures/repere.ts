@@ -3,8 +3,10 @@ import type { prisma } from '../../db';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-// Facture « vivante » : une facture (et non un avoir) qui n'est pas annulée, brouillon, émise ou réglée, hors
-// facture émise à 0,00 €. Définition commune au contrôle d'unicité de la facture au temps passé (./tempsPasse.ts)
+// Facture « vivante » : une facture (et non un avoir) qui n'est ni annulée ni abandonnée, brouillon, émise ou réglée, hors
+// facture émise à 0,00 €. Brouillon abandonné (lot V1 de #352, réponse de Nelson du 02-01-2027 à la carte A, « Oui, tout
+// brouillon, motif au journal ») : il n'est pas une facture et ne compte plus (lecture retenue de la réponse 2 d'AT-4 du
+// 09-11-2026, « Toute facture non annulée (Recommandé) », à confirmer). Définition commune au contrôle d'unicité de la facture au temps passé (./tempsPasse.ts)
 // et au repère « déjà facturée » ci-dessous. Une facture couverte, en tout ou en partie, par des avoirs partiels
 // n'est pas annulée : elle reste vivante (lecture retenue de la réponse 4 du 09-11-2026 sur AT-4).
 // Facture émise à 0,00 € (#529 ; décision de Nelson du 16-11-2026, option choisie « Ne bloque pas (Recommandé) »,
@@ -16,10 +18,11 @@ type Db = Prisma.TransactionClient | typeof prisma;
 // brouillon à 0,00 € compte toujours : il n'est pas émis. Règle d'intégrité tranchée par Nelson, gardée dans le
 // code, sans paramètre.
 // Ce filtre et le prédicat de l'index unique « Facture_temps_passe_unique » (migration
-// 20261116200000_facture_zero_temps_passe) doivent rester identiques.
+// 20270102200000_abandon_tout_brouillon, qui remplace celui de 20261116200000_facture_zero_temps_passe) doivent rester
+// identiques.
 export const FACTURE_VIVANTE = {
   type: 'FACTURE',
-  statut: { not: 'ANNULEE' },
+  statut: { notIn: ['ANNULEE', 'ABANDONNEE'] },
   NOT: { statut: { in: ['EMISE', 'REGLEE'] }, totalTtc: 0 },
 } satisfies Prisma.FactureWhereInput;
 
