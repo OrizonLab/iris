@@ -25409,10 +25409,12 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await prisma.facture.findUniqueOrThrow({ where: { id: facture.id } })).interventionId, intervention.id);
       // L'index unique ne retient que les factures qui comptent : une facture annulée libère la place, comme, depuis la
       // migration 20261116200000_facture_zero_temps_passe, une facture émise ou réglée à 0,00 € TTC (#529 ; décision de
-      // Nelson du 16-11-2026, « Ne bloque pas (Recommandé) ») ; un brouillon à 0,00 € compte toujours. Prédicat entier,
-      // identique au filtre FACTURE_VIVANTE (factures/repere.ts) ; ses effets sont éprouvés par facture-zero-temps-passe.test.mjs.
+      // Nelson du 16-11-2026, « Ne bloque pas (Recommandé) ») et, depuis la migration 20270102200000_abandon_tout_brouillon,
+      // un brouillon abandonné (lot V1 de #352 : « ne compte plus comme facture de son origine ») ; un brouillon à 0,00 € compte
+      // toujours. Prédicat entier, identique au filtre FACTURE_VIVANTE (factures/repere.ts) ; ses effets sont éprouvés par
+      // facture-zero-temps-passe.test.mjs et factures-abandon-brouillon.test.mjs.
       const [{ definition }] = await prisma.$queryRaw`SELECT pg_get_indexdef('"Facture_temps_passe_unique"'::regclass) AS definition`;
-      assert.match(definition, / WHERE \("tempsPasse" AND \(statut <> 'ANNULEE'::text\) AND \(NOT \(\(statut = ANY \(ARRAY\['EMISE'::text, 'REGLEE'::text\]\)\) AND \("totalTtc" = \(0\)::numeric\)\)\)\)$/);
+      assert.match(definition, / WHERE \("tempsPasse" AND \(statut <> ALL \(ARRAY\['ANNULEE'::text, 'ABANDONNEE'::text\]\)\) AND \(NOT \(\(statut = ANY \(ARRAY\['EMISE'::text, 'REGLEE'::text\]\)\) AND \("totalTtc" = \(0\)::numeric\)\)\)\)$/);
     });
   });
   // Tests ajoutés par l'audit interne n° 1 de la PR #351 (lot « facture au temps passé », seconde PR) : montants
@@ -25721,7 +25723,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(emise.status, 200, JSON.stringify(emise.body));
       const partiel = await envoyer('post', `/api/factures/${creee.body.id}/avoirs`, admin, { lignes: [{ designation: 'TEST Geste commercial', nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 5, tauxTva: 20 }] });
       assert.equal(partiel.status, 201, JSON.stringify(partiel.body));
-      const message = `Cette intervention ou l’une de ses suites a déjà une facture (${emise.body.numero}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`;
+      const message = `Cette intervention ou l’une de ses suites a déjà une facture (${emise.body.numero}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet ou s’abandonne d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`;
       for (const refus of [await apercu(intervention.id), await creerFacture(intervention.id, { totalHtAttendu: 55.5 })]) {
         assert.deepEqual([refus.status, refus.body.error], [409, message]);
       }
@@ -25771,7 +25773,7 @@ if (!TEST_DATABASE_URL) {
       assert.equal(reglement.status, 201, JSON.stringify(reglement.body));
       const statut = async () => (await prisma.facture.findUniqueOrThrow({ where: { id: creee.body.id } })).statut;
       assert.equal(await statut(), 'REGLEE');
-      const message = `Cette intervention ou l’une de ses suites a déjà une facture (${emise.body.numero}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`;
+      const message = `Cette intervention ou l’une de ses suites a déjà une facture (${emise.body.numero}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet ou s’abandonne d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`;
       for (const refus of [await apercu(intervention.id), await creerFacture(intervention.id, { totalHtAttendu: 55.5 })]) {
         assert.deepEqual([refus.status, refus.body.error], [409, message]);
       }
@@ -25998,11 +26000,11 @@ if (!TEST_DATABASE_URL) {
       await annulerDevis(devisContrat.id);
       await annulerDevis(devisAffaire.id);
       await annulerDepuisSaFiche(annulee.id);
-      await refusSansEcriture(surContrat, 'Un contrat annulé ne peut pas être facturé.');
-      await refusSansEcriture(surVisite, 'Le contrat de cette intervention est annulé : elle ne peut pas être facturée.');
-      await refusSansEcriture(surAffaire, 'Une affaire annulée ne peut pas être facturée.');
-      await refusSansEcriture(surRattachee, 'L’affaire de cette intervention est annulée : elle ne peut pas être facturée.');
-      await refusSansEcriture(surAnnulee, 'Une intervention annulée ne peut pas être facturée.');
+      await refusSansEcriture(surContrat, 'Un contrat annulé ne peut pas être facturé. Ce brouillon ne s’émettra plus : abandonnez-le.');
+      await refusSansEcriture(surVisite, 'Le contrat de cette intervention est annulé : elle ne peut pas être facturée. Ce brouillon ne s’émettra plus : abandonnez-le.');
+      await refusSansEcriture(surAffaire, 'Une affaire annulée ne peut pas être facturée. Ce brouillon ne s’émettra plus : abandonnez-le.');
+      await refusSansEcriture(surRattachee, 'L’affaire de cette intervention est annulée : elle ne peut pas être facturée. Ce brouillon ne s’émettra plus : abandonnez-le.');
+      await refusSansEcriture(surAnnulee, 'Une intervention annulée ne peut pas être facturée. Ce brouillon ne s’émettra plus : abandonnez-le.');
 
       // Témoin : un contrat clos n'est pas annulé, son brouillon s'émet.
       const clos = await envoyer('post', '/api/contrats-maintenance', { clientId: client.id, titre: `TEST Contrat clos émis ${suffixe}`, periodiciteMois: 6, dureePrevisionnelleMinutes: 90, dateDebut: '01-01-2026' });
@@ -26067,7 +26069,7 @@ if (!TEST_DATABASE_URL) {
       const emission = await pendantAnnulation('ContratMaintenance', dernier.body.id,
         (tx) => tx.contratMaintenance.update({ where: { id: dernier.body.id }, data: { statut: 'ANNULE', ...annulation() } }),
         () => emettre(surDernier.id), 'émission');
-      assert.deepEqual([emission.status, emission.body.error], [409, 'Un contrat annulé ne peut pas être facturé.']);
+      assert.deepEqual([emission.status, emission.body.error], [409, 'Un contrat annulé ne peut pas être facturé. Ce brouillon ne s’émettra plus : abandonnez-le.']);
       const lue = await prisma.facture.findUniqueOrThrow({ where: { id: surDernier.id } });
       assert.deepEqual([lue.statut, lue.numero], ['BROUILLON', null]);
     });
@@ -26120,7 +26122,7 @@ if (!TEST_DATABASE_URL) {
       const duJour = await brouillon('HORS_AFFAIRE', { motifHorsAffaire: 'TEST témoin de la chronologie' });
       assert.equal((await emettre(duJour.id)).status, 200);
       await annulerDevis(devis.id);
-      await refusSansEcriture(deLaVeille.body, 'Un contrat annulé ne peut pas être facturé.');
+      await refusSansEcriture(deLaVeille.body, 'Un contrat annulé ne peut pas être facturé. Ce brouillon ne s’émettra plus : abandonnez-le.');
     });
 
     // Audit n° 2 de #361, T4 (montants) : la relecture sous verrou partagé tient l'origine jusqu'à la fin de la création ou
@@ -30973,7 +30975,7 @@ if (!TEST_DATABASE_URL) {
     // Audit des montants de #517, N5 : son refus distingue le brouillon, qui s'émet d'abord, de la facture émise ; il ne cite aucun
     // numéro. AT-4 (cadrage v2, § 1 ; choix par défaut 7 d'AT-3 modifié, à confirmer) : elle annule elle-même une facture émise de
     // son poste, et n'est renvoyée à l'administration que pour une facture absente de sa liste.
-    const REFUS_TEMPS_PASSE_AT = 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.';
+    const REFUS_TEMPS_PASSE_AT = 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet ou s’abandonne d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.';
     const jeton = (cle) => ({ Authorization: `Bearer ${jwt.sign({ id: comptes[cle].id }, process.env.JWT_SECRET)}` });
     const jetonDe = (compte) => ({ Authorization: `Bearer ${jwt.sign({ id: compte.id }, process.env.JWT_SECRET)}` });
     // Le corps est calculé avant la requête (cf. les autres blocs) : request(app) ouvre un serveur éphémère.
@@ -31609,7 +31611,7 @@ if (!TEST_DATABASE_URL) {
       // refus propre au statut (états d'avant : « Seule une facture émise peut être annulée. » et « Seule une facture émise ou
       // réglée peut recevoir un avoir partiel. », pour le brouillon comme pour l'avoir).
       for (const [id, annulation, avoirPartiel] of [
-        [brouillonAdmin.id, 'Un brouillon n’est pas numéroté : il ne s’annule pas.', 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.'],
+        [brouillonAdmin.id, 'Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne.', 'Un brouillon n’est pas numéroté : il ne reçoit pas d’avoir.'],
         [avoirAdmin.body.id, 'Un avoir ne s’annule pas.', 'Un avoir ne reçoit pas d’avoir partiel : l’avoir se fait sur la facture d’origine.'],
       ]) {
         assert.deepEqual([(await envoyer('post', `/api/factures/${id}/annuler`, admin, {})).body.error], [annulation], id);
@@ -31651,9 +31653,9 @@ if (!TEST_DATABASE_URL) {
       const avant = await etatFactures();
       const sequenceAvant = await sequence(annee);
       for (const [cas, id, attendu] of [
-        ['chronologie', ancien.id, `La numérotation est chronologique : la dernière facture émise porte la date du ${jour}. Ce brouillon ne peut plus être numéroté.`],
+        ['chronologie', ancien.id, `La numérotation est chronologique : la dernière facture émise porte la date du ${jour}. Ce brouillon ne peut plus être numéroté : abandonnez-le, puis recréez la facture.`],
         ['identité du client', sansIdentite.id, /^Identité du client incomplète : renseignez .+ sur la fiche client avant d’émettre une facture\.$/],
-        ['origine annulée', surIntervention.body.id, 'Une intervention annulée ne peut pas être facturée.'],
+        ['origine annulée', surIntervention.body.id, 'Une intervention annulée ne peut pas être facturée. Ce brouillon ne s’émettra plus : abandonnez-le.'],
       ]) {
         const res = await envoyer('post', `/api/factures/${id}/emettre`, assistante, {});
         assert.equal(res.status, 409, `${cas} : ${JSON.stringify(res.body)}`);
@@ -33929,7 +33931,7 @@ if (!TEST_DATABASE_URL) {
       gestion: 'Accès réservé à l’administration et à l’assistante technique.',
       // C2 : annulation.
       annulerAvoir: 'Un avoir ne s’annule pas.',
-      annulerBrouillon: 'Un brouillon n’est pas numéroté : il ne s’annule pas.',
+      annulerBrouillon: 'Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne.',
       annulerAnnulee: 'Cette facture est déjà annulée.',
       avoirsPartiels: 'Cette facture porte déjà un ou plusieurs avoirs partiels : elle ne peut plus être annulée en totalité.',
       reglementRecu: 'Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer.',

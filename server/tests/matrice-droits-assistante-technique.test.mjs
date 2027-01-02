@@ -349,8 +349,9 @@ ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/brouillon');
 // ligne-facture-at-brouillon est la seule pièce de son poste.
 ROUTES_FACTURES_AT3.add('PATCH /api/factures/:id/lignes/:ligneId');
 // CR-S2 (cadrage CR-S2, B4 ; réponse de Nelson du 13-12-2026, « QN-5: abandonn avec trace au journal ») : l'abandon d'un brouillon
-// de facture d'échéance, sous requireGestionContratsRecurrents et requireGestionFactures (même refus que les autres routes de
-// cette liste), dans le périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature.
+// de facture d'échéance, étendu à tout brouillon par le lot V1 de #352 (réponse de Nelson du 02-01-2027 à la carte A, « Oui, tout
+// brouillon, motif au journal »), sous requireGestionContratsRecurrents et requireGestionFactures (même refus que les autres routes
+// de cette liste), dans le périmètre du poste (pieceVisible) : hors de son poste, 404 avant la garde de nature.
 ROUTES_FACTURES_AT3.add('POST /api/factures/:id/abandon');
 // Lot « paramètres de facturation » (réponses de Nelson du 13-12-2026, RC-17 et QN-4 ; choix par défaut C3 du cadrage, à
 // confirmer) : le délai de paiement par défaut et le seuil d'avertissement de l'échéance, lus sous requireGestionFactures, sans
@@ -372,16 +373,19 @@ for (const route of ['GET /api/factures/:id/avoir-resiliation', 'POST /api/factu
 ROUTES_FACTURES_AT3.add('GET /api/factures/:id/factur-x.pdf');
 // Références qui jouent un corps valide sur les routes des pièces : un 400 de l'administration y est propre à la pièce, et AT,
 // hors de son poste, reçoit le 404 qui le précède. factures.txt depuis AT-4 (taux absent de la facture) ; ecritures-actions.txt
-// depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide), seule route des pièces où l'administration y reçoit un 400.
+// depuis CR-S2 (garde de nature de l'abandon, corps « motif » valide ; depuis le lot V1 de #352, sur un avoir seulement), seule
+// route des pièces où l'administration y reçoit un 400.
 const CORPS_VALIDES_PIECE_AT = ['factures.txt', 'ecritures-actions.txt'];
 const PIECES_AT = ['facture-at-brouillon', 'facture-at-emise', 'avoir-facture-at', 'facture-brouillon-deux-taux-at', 'ligne-facture-at-brouillon'];
 // Écritures que journaux.txt joue pour AT sur une pièce de son poste, et pour l'administration sur la sienne : cible d'AT, cible
 // de l'administration. FE-2c-1 (cadrage FE-2c v2, § 2.2) : le PATCH du brouillon, ouvert à toute origine, joué par AT sur
-// facture-at-brouillon et par l'administration sur facture-brouillon (cas 5c de matrice-droits-journaux.test.mjs).
+// facture-at-brouillon et par l'administration sur facture-brouillon (cas 5c de matrice-droits-journaux.test.mjs). Lot V1 de #352 :
+// l'abandon, ouvert à tout brouillon, de même.
 const HOMOLOGUES_AD_JOURNAUX = {
   'POST /api/factures/:id/emettre': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
   'PATCH /api/factures/:id/lignes/:ligneId': { at: 'ligne-facture-at-brouillon', ad: 'ligne-facture-brouillon' },
   'PATCH /api/factures/:id/brouillon': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
+  'POST /api/factures/:id/abandon': { at: 'facture-at-brouillon', ad: 'facture-brouillon' },
 };
 // Routes des pièces (paramètre :id de la famille « facture ») : sur une pièce hors de son poste, 404 avant tout refus du document.
 const ROUTES_PIECE_AT3 = [...ROUTES_FACTURES_AT3].filter((route) => route.includes('/api/factures/:id/'));
@@ -691,10 +695,10 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
   // ne l'est pas (sans la table, la ligne d'AT serait comparée à une ligne d'AD absente) ; AD l'est sur la sienne, au même
   // contexte ; la règle admet la ligne d'AT telle qu'elle est, et refuse la même ligne au nom d'AD, ou avec un autre statut :
   // la ligne d'AT est donc bien comparée à celle d'AD, « par AD » lu « par AT ». FE-2c-1 : le PATCH du brouillon y entre.
-  test('journaux.txt : la ligne d’AT sur la pièce de son poste est comparée à celle d’AD sur la sienne (émission, ligne de brouillon, PATCH du brouillon de FE-2c-1)', () => {
+  test('journaux.txt : la ligne d’AT sur la pièce de son poste est comparée à celle d’AD sur la sienne (émission, ligne de brouillon, PATCH du brouillon de FE-2c-1, abandon du lot V1 de #352)', () => {
     const fichier = 'journaux.txt';
     const lignes = { AT: lignesDe(fichier, 'AT'), AD: lignesDe(fichier, 'AD'), CT: lignesDe(fichier, 'CT'), AC: lignesDe(fichier, 'AC'), SA: lignesDe(fichier, 'SA'), COM: lignesDe(fichier, 'COM') };
-    assert.deepEqual(Object.keys(HOMOLOGUES_AD_JOURNAUX).sort(), ['PATCH /api/factures/:id/brouillon', 'PATCH /api/factures/:id/lignes/:ligneId', 'POST /api/factures/:id/emettre']);
+    assert.deepEqual(Object.keys(HOMOLOGUES_AD_JOURNAUX).sort(), ['PATCH /api/factures/:id/brouillon', 'PATCH /api/factures/:id/lignes/:ligneId', 'POST /api/factures/:id/abandon', 'POST /api/factures/:id/emettre']);
     for (const [route, { at: cibleAt, ad: cibleAd }] of Object.entries(HOMOLOGUES_AD_JOURNAUX)) {
       const cles = [...lignes.AT.keys()].filter((cle) => cle.startsWith(`${route}${SEPARATEUR}${cibleAt}${SEPARATEUR}`));
       assert.ok(cles.length > 0, `${route} : AT jouée sur ${cibleAt}`);
@@ -1136,7 +1140,8 @@ describe('Assistante technique (AT-1, AT-2a, AT-2b, AT-3, AT-4) : la colonne AT 
     // annulée. » pour l'avoir comme pour le brouillon).
     assert.equal(ligne('AT', ANNULER, 'facture-at-emise'), '409 « Cette facture a reçu un règlement : elle ne peut plus être annulée en totalité. Émettez un avoir partiel ou, si le règlement a été saisi par erreur, l’administration doit d’abord le contre-passer. »');
     assert.equal(ligne('AT', ANNULER, 'avoir-facture-at'), '409 « Un avoir ne s’annule pas. »');
-    assert.equal(ligne('AT', ANNULER, 'facture-at-brouillon'), '409 « Un brouillon n’est pas numéroté : il ne s’annule pas. »');
+    // Lot V1 de #352 : le refus renvoie à l'abandon du brouillon (état d'avant : « … il ne s’annule pas. »).
+    assert.equal(ligne('AT', ANNULER, 'facture-at-brouillon'), '409 « Un brouillon n’est pas numéroté : il ne s’annule pas, il s’abandonne. »');
     // Pièces de l'administration et pièce absente : 404, là où AD reçoit le refus de la pièce.
     for (const cible of ['facture-brouillon', 'facture-emise', 'avoir-emis', 'inexistant']) assert.equal(ligne('AT', ANNULER, cible), INTROUVABLE, `${ANNULER} ${cible}`);
     assert.match(ligne('AD', ANNULER, 'facture-emise'), /^409 /, 'témoin : AD reçoit le refus de la pièce');

@@ -888,8 +888,10 @@ if (!process.env.TEST_DATABASE_URL) {
     // 5. Annulation et clôture de la location (B2), fiche (B3), traçabilité.
     // ==================================================================================================================
 
-    // B2 : l'annulation est refusée tant qu'un brouillon lié vit ; un brouillon hors affaire ne s'abandonne pas (l'abandon est
-    // celui d'un brouillon d'échéance), le remède est le retrait du lien. Le refus ne cite aucun numéro ni identifiant. Écarte :
+    // B2 : l'annulation est refusée tant qu'un brouillon lié vit ; le remède éprouvé ici est le retrait du lien. Depuis le lot V1
+    // de #352 (tout brouillon de facture s'abandonne), l'abandon du brouillon lié en est un autre, éprouvé par
+    // factures-abandon-brouillon.test.mjs (état d'avant : refus 400 « Seul un brouillon de facture d'échéance d'un contrat
+    // récurrent s'abandonne. »). Le refus ne cite aucun numéro ni identifiant. Écarte :
     // une annulation admise avec un brouillon lié (il ne pourrait plus s'émettre ni se relier) ; un refus réservé à un compte ;
     // un refus qui écrirait ; un refus qui citerait la pièce ; un refus maintenu après le retrait du lien.
     test('B2 : annulation d’une location refusée 409 tant qu’un brouillon lié vit (administration, assistante technique), message sans référence de pièce, sans rien écrire ; admise après le retrait du lien, entrée ANNULATION', async () => {
@@ -900,8 +902,6 @@ if (!process.env.TEST_DATABASE_URL) {
         const res = await b.refuse(() => changerStatut(location.id, 'ANNULE', b.par(code)), 409, REFUS.annulationFacturee, `${code} : annulation refusée`);
         assert.ok(!res.body.error.includes(f.id), `${code} : aucun identifiant de pièce`);
       }
-      // L'abandon est réservé au brouillon d'une facture d'échéance (factures/abandon.ts) : il n'est pas un remède ici.
-      await b.refuse(() => b.appeler('post', `/factures/${f.id}/abandon`, { motif: 'TEST K-6d-1 abandon du brouillon lié' }), 400, 'Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne.', 'abandon du brouillon lié');
       await b.ok(patchBrouillon(f.id, { locationFinanceeId: null }, b.par('AT')));
       const { res, journalContrats } = await ecriture(() => changerStatut(location.id, 'ANNULE', b.par('AT')), 200, 'annulation après le retrait du lien');
       assert.deepEqual([res.body.statut, await statutContrat(location.id), journalContrats.map((e) => e.action)], ['ANNULE', 'ANNULE', ['ANNULATION']]);

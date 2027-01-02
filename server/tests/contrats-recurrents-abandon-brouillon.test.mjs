@@ -18,12 +18,13 @@
 //  - période redevenue « À facturer » (échéancier, aperçu) ; nouveau brouillon de la même période créé, émis au numéro suivant,
 //    sans trou ; période annulée puis brouillon abandonné : « Annulée, à refacturer » (N14) ;
 //  - contrat de nouveau modifiable et annulable (B1), toujours figé par une facture émise même annulée ;
-//  - refus dans l'ordre de B4 (garde 403, motif 400, introuvable ou hors périmètre 404, nature 400, statut 409), chacun sans
-//    écriture (empreinte de toute la base) ; refus propres au brouillon abandonné (émission, mentions, ligne : 409) ; PDF, envoi,
-//    annulation, avoir partiel et règlement refusés ;
+//  - refus dans l'ordre de B4 (garde 403, motif 400, introuvable ou hors périmètre 404, nature 400 pour l'avoir depuis le lot
+//    V1 de #352, statut 409), chacun sans écriture (empreinte de toute la base) ; refus propres au brouillon abandonné
+//    (émission, mentions, ligne : 409) ; PDF, envoi, annulation, avoir partiel et règlement refusés ;
 //  - gardes en base (B2) : abandon admis en SQL et libération dans la même transaction, insertion d'une pièce abandonnée,
-//    transitions hors du cycle, abandon d'une autre origine, figement de l'en-tête, des montants, des lignes, de la ventilation
-//    et des écritures, échéance libérée immuable ; messages des gardes du contrat et du registre (B5) ;
+//    transitions hors du cycle, abandon d'une autre origine (admis depuis le lot V1 de #352), figement de l'en-tête, des
+//    montants, des lignes, de la ventilation et des écritures, échéance libérée immuable ; messages des gardes du contrat et du
+//    registre (B5) ;
 //  - abandon et émission simultanés : 200 et 409, jamais 500 (B3), dans les deux ordres.
 //
 // Montants : aucun calcul ne change dans ce lot. Les attendus en euros prouvent que la période abandonnée se refacture depuis le
@@ -43,7 +44,10 @@ const TITRE = 'Lot CR-S2 : abandon d’un brouillon de facture d’échéance d�
 // Messages exacts (apostrophe typographique), relevés dans le code du lot (factures/abandon.ts, choix par défaut C6, à confirmer).
 const ABANDON = {
   motif: 'Indiquez le motif de l’abandon du brouillon (3 à 500 caractères, sans caractère de contrôle).',
-  nature: 'Seul un brouillon de facture d’échéance d’un contrat récurrent s’abandonne.',
+  // Depuis le lot V1 de #352 (réponse de Nelson du 02-01-2027 à la carte A, « Oui, tout brouillon, motif au journal »), tout
+  // brouillon de facture s'abandonne : le refus de nature ne vise plus que l'avoir (état d'avant : « Seul un brouillon de facture
+  // d’échéance d’un contrat récurrent s’abandonne. »). L'abandon des autres origines est éprouvé par factures-abandon-brouillon.test.mjs.
+  nature: 'Un avoir ne s’abandonne pas : seul un brouillon de facture s’abandonne.',
   statut: 'Seul un brouillon s’abandonne : une facture émise s’annule par un avoir.',
   dejaAbandonne: 'Ce brouillon est déjà abandonné.',
   pieceAbandonnee: 'Ce brouillon a été abandonné : il ne se modifie plus et ne s’émet pas.',
@@ -417,20 +421,19 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.equal((await b.journalEnBase(second.id)).at(-1).detail, detailAbandon(contrat.libelle, '01-03-2025', '31-03-2025', long));
     });
 
-    // Périmètre, point 2, et B4 : facture inconnue, 404 ; brouillon et facture émise d'une autre origine (hors affaire), avoir
-    // d'une facture d'échéance (avoir total, `origine` CONTRAT_RECURRENT, émis) : 400 « Seul un brouillon de facture
-    // d'échéance… », la nature lue avant le statut ; facture d'échéance émise, réglée ou annulée : 409 « Seul un brouillon
-    // s'abandonne : une facture émise s'annule par un avoir. » ; brouillon déjà abandonné : 409 « Ce brouillon est déjà
-    // abandonné. » ; l'assistante sur une pièce de l'administration (émise, hors affaire) : 404 avant la nature et le statut.
-    // Chacun sans écriture (empreinte de toute la base). Écarte : un 500 rendu par la contrainte en base (abandon d'une autre
-    // origine ou d'une pièce émise tenté) ; un 409 pour l'avoir, émis ; l'abandon d'une facture numérotée.
-    test('refus dans l’ordre : inconnue 404 ; autre origine et avoir 400 ; facture d’échéance émise, réglée ou annulée 409 ; déjà abandonnée 409 ; assistante hors périmètre 404 avant la nature et le statut — chacun sans écriture', async () => {
+    // Périmètre, point 2, et B4 : facture inconnue, 404 ; avoir d'une facture d'échéance (avoir total, `origine`
+    // CONTRAT_RECURRENT, émis) : 400 « Un avoir ne s'abandonne pas… », la nature lue avant le statut ; facture d'échéance émise,
+    // réglée ou annulée, et facture émise d'une autre origine (hors affaire) : 409 « Seul un brouillon s'abandonne : une facture
+    // émise s'annule par un avoir. » ; brouillon déjà abandonné : 409 « Ce brouillon est déjà abandonné. » ; l'assistante sur une
+    // pièce de l'administration (émise, hors affaire) : 404 avant la nature et le statut. Chacun sans écriture (empreinte de toute
+    // la base). Depuis le lot V1 de #352, le brouillon hors affaire s'abandonne (factures-abandon-brouillon.test.mjs) : il n'est
+    // plus un refus de nature, et la facture hors affaire émise reçoit le refus de statut. Écarte : un 500 rendu par la contrainte
+    // en base (abandon d'une pièce émise tenté) ; un 409 pour l'avoir, émis ; l'abandon d'une facture numérotée.
+    test('refus dans l’ordre : inconnue 404 ; avoir 400 ; facture émise (d’échéance ou hors affaire), réglée ou annulée 409 ; déjà abandonnée 409 ; assistante hors périmètre 404 avant la nature et le statut — chacun sans écriture', async () => {
       const contrat = await contratMensuel('TEST CR-S2 refus');
       await b.refuse(() => abandonner(randomUUID(), 'TEST pièce inconnue'), 404, REFUS.factureIntrouvable, 'facture inconnue');
-      const horsAffaire = await b.factureHorsAffaire();
-      await b.refuse(() => abandonner(horsAffaire.id, 'TEST autre origine'), 400, ABANDON.nature, 'brouillon hors affaire');
       const horsAffaireEmise = await b.emise((await b.factureHorsAffaire()).id);
-      await b.refuse(() => abandonner(horsAffaireEmise.id, 'TEST autre origine émise'), 400, ABANDON.nature, 'facture hors affaire émise');
+      await b.refuse(() => abandonner(horsAffaireEmise.id, 'TEST autre origine émise'), 409, ABANDON.statut, 'facture hors affaire émise');
       const emise = await facturerEtEmettre(contrat.id, '2025-01-01');
       await b.refuse(() => abandonner(emise.id, 'TEST facture émise'), 409, ABANDON.statut, 'facture d’échéance émise');
       await b.refuse(() => abandonner(emise.id, 'TEST facture émise', b.par('AT')), 404, REFUS.factureIntrouvable, 'assistante : facture émise de l’administration');
@@ -507,11 +510,12 @@ if (!process.env.TEST_DATABASE_URL) {
     // ==================================================================================================================
 
     // B2 : la base admet l'abandon d'un brouillon d'échéance (aucune copie, identité, écriture ni contrôle de cohérence exigé,
-    // contraintes différées comprises) et libère ses échéances dans la même transaction ; elle refuse ABANDONNEE pour une autre
-    // origine (Facture_abandon_check, 23514), y compris un brouillon hors affaire, dont la transition depuis BROUILLON est pourtant
-    // admise par le cycle. Écarte : un abandon que les gardes de l'émission refuseraient (copies, identité, équilibre des écritures,
-    // cohérence) ; une libération laissée à l'application ; un statut abandonné posé sur n'importe quelle pièce.
-    test('base : abandon d’un brouillon d’échéance admis en SQL direct, échéances libérées dans la même transaction ; ABANDONNEE refusé sur un brouillon d’une autre origine (Facture_abandon_check)', async () => {
+    // contraintes différées comprises) et libère ses échéances dans la même transaction. Depuis le lot V1 de #352 (migration
+    // 20270102200000_abandon_tout_brouillon), elle admet aussi ABANDONNEE pour une autre origine, comme un brouillon hors affaire
+    // (état d'avant : refusé par Facture_abandon_check, 23514) ; la portée de la contrainte est éprouvée par le test suivant et par
+    // factures-abandon-brouillon.test.mjs. Écarte : un abandon que les gardes de l'émission refuseraient (copies, identité,
+    // équilibre des écritures, cohérence) ; une libération laissée à l'application.
+    test('base : abandon d’un brouillon d’échéance admis en SQL direct, échéances libérées dans la même transaction ; ABANDONNEE admis aussi sur un brouillon d’une autre origine (lot V1 de #352)', async () => {
       const contrat = await contratMensuel('TEST CR-S2 base abandon');
       const f = await b.facturer(contrat.id, '2025-04-01');
       const effet = await dansTransaction(async (c) => {
@@ -523,8 +527,8 @@ if (!process.env.TEST_DATABASE_URL) {
       assert.deepEqual(effet, [true], 'échéance libérée par la base, dans la transaction de l’abandon');
       assert.deepEqual([(await b.facture(f.id)).statut, (await b.echeancesDeFacture(f.id)).map((e) => e.annulee)], ['BROUILLON', [false]], 'transaction annulée : rien n’est resté');
       const horsAffaire = await b.factureHorsAffaire();
-      const erreur = await refusSql(sql('UPDATE "Facture" SET "statut" = \'ABANDONNEE\' WHERE "id" = $1', [horsAffaire.id]), 'brouillon hors affaire abandonné en SQL');
-      assert.deepEqual([erreur.code, erreur.constraint], ['23514', 'Facture_abandon_check'], JSON.stringify(erreur));
+      await admisSql(sql('UPDATE "Facture" SET "statut" = \'ABANDONNEE\' WHERE "id" = $1', [horsAffaire.id]), 'brouillon hors affaire abandonné en SQL');
+      assert.equal((await b.facture(horsAffaire.id)).statut, 'BROUILLON', 'transaction annulée : rien n’est resté');
     });
 
     // Audit des montants (mutants D9, D10 et D11) : la portée de Facture_abandon_check, condition par condition, en SQL direct

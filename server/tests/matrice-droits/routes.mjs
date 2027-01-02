@@ -108,11 +108,11 @@ export const ROUTES_SESSION = {
   // éprouvées par contrats-recurrents-facture-echeance-brouillon.test.mjs.
   'PATCH /api/factures/:id/brouillon': A('facture', VAD),
   // Abandon d'un brouillon de facture d'échéance (lot CR-S2 ; QN-5 A, réponse de Nelson du 13-12-2026 ; B4 du contrôle de son
-  // cadrage) : gardes requireGestionContratsRecurrents et requireGestionFactures, puis motif lu AVANT la pièce (3 à 500
+  // cadrage), de tout brouillon depuis le lot V1 de #352 : gardes requireGestionContratsRecurrents et requireGestionFactures, puis motif lu AVANT la pièce (3 à 500
   // caractères), puis périmètre du poste (pieceVisible) dans le gestionnaire : un corps vide répond 400 avant le 404 du
   // périmètre, d'où la marque validation-avant-droit et un corps valide (motif) rejoué par
   // matrice-droits-ecritures-actions.test.mjs. Écriture qu'un corps vide n'exécute pas : (a). Ses réponses sont éprouvées par
-  // contrats-recurrents-abandon-brouillon.test.mjs.
+  // contrats-recurrents-abandon-brouillon.test.mjs et factures-abandon-brouillon.test.mjs.
   'POST /api/factures/:id/abandon': A('facture', VAD),
   // Avoir de la part d'une période facturée au-delà de la date d'effet d'une résiliation (lot K-3a-2b ; « La lister jusqu'à son
   // avoir », réponse de Nelson du 22-12-2026) : gardes requireGestionContratsRecurrents et requireGestionFactures, puis périmètre

@@ -189,8 +189,9 @@ test.describe('contrats récurrents : abandon d’un brouillon de facture d’é
   //  - un brouillon abandonné qui garderait le PDF, l'émission, les règlements, l'envoi ou les mentions (C5) ;
   //  - une période restée « Brouillon », figée par la facture abandonnée, ou passée « Annulée, à refacturer » (N14 : elle
   //    n'avait jamais été facturée) ; un nouveau brouillon refusé « déjà facturée » ;
-  //  - un bouton d'abandon sur un brouillon qui n'est pas d'échéance (garde de nature : seule une facture d'échéance
-  //    s'abandonne ; le témoin hors affaire du même client ne l'offre pas).
+  //  - un abandon d'une autre pièce que celle choisie : depuis le lot V1 de #352 (réponse de Nelson du 02-01-2027 à la carte A,
+  //    « Oui, tout brouillon, motif au journal »), le témoin hors affaire du même client offre aussi l'abandon, sous son
+  //    libellé sans période, et reste un brouillon actif après l'abandon du brouillon d'échéance.
   test('l’administration abandonne depuis Factures le brouillon créé par erreur : motif obligatoire, « Abandonnée » sans numéro ni PDF, montants inchangés, motif au journal ; la période redevient « À facturer » et un nouveau brouillon s’y crée', async ({ connexion, request, session, creerClient }) => {
     await horsDuPassageDeMinuit();
     const a = outilsApi(request, session.token);
@@ -200,7 +201,7 @@ test.describe('contrats récurrents : abandon d’un brouillon de facture d’é
     const contrat = await abonnementTrimestriel(a, client, suffixe);
     const brouillon = await brouillonParApi(a, contrat.id, '2025-01-01');
     expect([brouillon.statut, brouillon.numero, brouillon.totalHt, brouillon.totalTva, brouillon.totalTtc]).toEqual(['BROUILLON', null, 291, 58.2, 349.2]);
-    // Témoin : un brouillon hors affaire du même client n'offre pas l'abandon.
+    // Témoin : un brouillon hors affaire du même client (depuis le lot V1 de #352, il offre aussi l'abandon, sans période).
     const temoin = await a.envoyer<Facture>('post', '/factures', {
       clientId: client.id, dateEmission: dateDuJour(), dateEcheance: dateDuJour(), origine: 'HORS_AFFAIRE', motifHorsAffaire: `Témoin hors affaire CRS2 ${suffixe}`,
       lignes: [{ designation: `Prestation témoin CRS2 ${suffixe}`, nature: 'PRESTATION', quantite: 1, prixUnitaireHt: 50, tauxTva: 20 }],
@@ -216,7 +217,7 @@ test.describe('contrats récurrents : abandon d’un brouillon de facture d’é
     await ouvrirFactures(page);
     const ligneTemoin = await ligneDe(page, client.raisonSociale, `Témoin hors affaire CRS2 ${suffixe}`);
     await expect(ligneTemoin.getByRole('button', { name: 'Émettre', exact: true })).toBeVisible();
-    await expect(ligneTemoin.getByRole('button', { name: new RegExp(`^${BOUTON}`) })).toHaveCount(0);
+    await expect(ligneTemoin.getByRole('button', { name: BOUTON, exact: true })).toBeVisible();
     const ligne = await ligneDe(page, client.raisonSociale, `Période couverte : ${T1}`);
     await expect(ligne).toHaveCount(1);
     await expect(celluleNumero(ligne)).toHaveText('FactureBrouillon');

@@ -83,10 +83,11 @@ const AUTRES_TYPES = [
   ['DC', 'DIRECTEUR_COMMERCIAL'], ['AC', 'ASSISTANTE_COMMERCIALE'], ['CPT', 'COMPTABLE'],
 ];
 
-// Messages exacts de l'API (apostrophes typographiques), inchangés par le lot.
+// Messages exacts de l'API (apostrophes typographiques), inchangés par le lot ; depuis le lot V1 de #352 (cadrage v2, « Textes »),
+// « un brouillon s’émet ou s’abandonne d’abord » (état d'avant : « un brouillon s’émet d’abord »).
 const REFUS = {
-  tempsPasseAdministration: (numeros) => `Cette intervention ou l’une de ses suites a déjà une facture (${numeros}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`,
-  tempsPasseAt: 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.',
+  tempsPasseAdministration: (numeros) => `Cette intervention ou l’une de ses suites a déjà une facture (${numeros}) : la facture au temps passé est unique. Pour la refaire, annulez d’abord la facture émise par son avoir total (un brouillon s’émet ou s’abandonne d’abord) ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels.`,
+  tempsPasseAt: 'Cette intervention ou l’une de ses suites a déjà une facture : la facture au temps passé est unique. Un brouillon s’émet ou s’abandonne d’abord. Pour refaire une facture émise de votre poste, annulez-la d’abord par son avoir total ; une facture qui a reçu un avoir partiel, ou un règlement qui n’est pas contre-passé, ne s’annule plus en totalité et se corrige par des avoirs partiels. Si la facture n’apparaît pas dans votre liste, adressez-vous à l’administration.',
   index: 'Cette intervention a déjà une facture au temps passé.',
   gestion: 'Accès réservé à l’administration et à l’assistante technique.',
   annulationZero: 'Une facture à 0,00 € ne s’annule pas : Iris n’émet pas d’avoir à 0,00 €. Elle reste émise, sans rien à payer.',
@@ -841,12 +842,14 @@ if (!TEST_DATABASE_URL) {
       assert.equal((await creer(intervention.id, par('DIR'), 0)).status, 201);
     });
 
+    // Définition de l'index : depuis le lot V1 de #352 (migration 20270102200000_abandon_tout_brouillon), elle exclut aussi le
+    // statut ABANDONNEE, à l'identique de FACTURE_VIVANTE.
     // Garde en base (cadrage, § 1 bis, R1 du contrôle ; « Construction des cas de test », « Garde en SQL ») : l'index unique partiel
     // porte la même règle que l'API. Chaque cas dans une transaction annulée : rien n'est écrit. Lectures écartées : index d'avant
     // (seconde facture refusée à côté d'une facture émise à 0,00 €) ; brouillon à 0,00 € exclu (admis) ; « ≤ 0,01 € » (admis).
     test('garde en base : définition exacte de l’index ; seconde facture au temps passé admise à côté d’une facture émise à 0,00 € (et d’une seconde émise à 0,00 €, et d’une annulée) ; refusée à côté d’un brouillon qui compte (même à 0,00 €), d’une facture émise à 0,01 € ; rien n’est écrit', async () => {
       const [{ definition }] = await prisma.$queryRaw`SELECT pg_get_indexdef('"Facture_temps_passe_unique"'::regclass) AS definition`;
-      assert.equal(definition, `CREATE UNIQUE INDEX "Facture_temps_passe_unique" ON public."Facture" USING btree ("interventionId") WHERE ("tempsPasse" AND (statut <> 'ANNULEE'::text) AND (NOT ((statut = ANY (ARRAY['EMISE'::text, 'REGLEE'::text])) AND ("totalTtc" = (0)::numeric))))`);
+      assert.equal(definition, `CREATE UNIQUE INDEX "Facture_temps_passe_unique" ON public."Facture" USING btree ("interventionId") WHERE ("tempsPasse" AND (statut <> ALL (ARRAY['ANNULEE'::text, 'ABANDONNEE'::text])) AND (NOT ((statut = ANY (ARRAY['EMISE'::text, 'REGLEE'::text])) AND ("totalTtc" = (0)::numeric))))`);
       const identite = await prisma.identiteEmetteur.findFirstOrThrow({ select: { id: true } });
       const sql = new pg.Client({ connectionString: cible.toString() });
       await sql.connect();

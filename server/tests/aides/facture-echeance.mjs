@@ -101,8 +101,9 @@ export const REFUS = {
   escompte: 'Les mentions légales en vigueur ne portent pas de conditions d’escompte : l’administration doit en publier une version qui les indique (écran Mentions & CGV) avant d’émettre une facture d’échéance.',
   // § 3.2.6 (K-1b Q1 A ; le refus de « Oui » est retiré par K-1b Q5 C, lot CR-S1 : voir RAPPEL_MENTION_DEBITS, plus bas).
   debitsNonRenseigne: 'Renseignez le réglage « Option pour les débits » de la société (super administrateur) avant d’émettre une facture d’échéance.',
-  // Émission existante (factures/routes.ts).
-  chronologie: (limiteFr) => `La numérotation est chronologique : la dernière facture émise porte la date du ${limiteFr}. Ce brouillon ne peut plus être numéroté.`,
+  // Émission existante (factures/emission.ts). Émission manuelle : depuis le lot V1 de #352 (cadrage v2, « Textes »), le refus
+  // renvoie à l'abandon (état d'avant : « … Ce brouillon ne peut plus être numéroté. »).
+  chronologie: (limiteFr) => `La numérotation est chronologique : la dernière facture émise porte la date du ${limiteFr}. Ce brouillon ne peut plus être numéroté : abandonnez-le, puis recréez la facture.`,
   emissionNonBrouillon: 'Seul un brouillon peut être émis.',
   // § 3.2.3, paramètre `mentionRegularisation`.
   jeton: 'Le texte de la mention de régularisation n’admet que le repère {prix annuel}, une fois au plus.',

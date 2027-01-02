@@ -47,7 +47,10 @@ const TITRE = 'Lot R-1157-2 : signal `signalSignesPdf` des brouillons de GET /ap
 // Textes attendus (cadrage v2, « Signal »)
 // ---------------------------------------------------------------------------------------------------------------------------
 const PREFIXE = 'Le PDF de la facture imprimera « ? » à la place de ';
-const SUITE = 'Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.';
+// Depuis le lot V1 de #352 (cadrage v2, « Textes »), la suite renvoie à l'abandon du brouillon, sans promettre qu'une désignation
+// reprise d'un devis signé se corrige (état d'avant : « … copiées à sa création, ne se corrigent pas. »). Le refus de FE-3c-3, à
+// l'émission manuelle d'un brouillon, reçoit la même suite.
+const SUITE = 'Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.';
 // Seconde phrase (complément du 01-01-2027) : signes que relèverait le refus de FE-3c-3 sans que le PDF ordinaire les imprime.
 const PREFIXE_FX = 'Le Factur-X n’imprimerait pas ';
 const phrase = (prefixe, entrees, suite = false) => `${prefixe}${entrees.length > 1 ? 'ces signes' : 'ce signe'} : ${entrees.join(' ; ')}${suite ? ' ; …' : ''}.`;
@@ -63,7 +66,7 @@ const MARQUE = ' (l’émission sera refusée)';
 const entree = (signe, lieux, consigne, marque = '') => `« ${signe} » (${lieux}), ${consigne}${marque}`;
 const invisible = (points, lieux) => `${points} (caractère invisible, ${lieux}), à retirer`;
 // Refus de FE-3c-3 (signesFacturX.ts, refusSignes), pour le contre-essai « signe marqué = signe refusé ».
-const REFUS_FE3C3 = (entreeRefus) => `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ce signe : ${entreeRefus}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas.`;
+const REFUS_FE3C3 = (entreeRefus) => `Contrôle de la facture électronique : émission refusée, le Factur-X n’imprimerait pas ce signe : ${entreeRefus}. Corrigez le texte là où il se saisit, puis émettez de nouveau ; sur un brouillon, la désignation d’une ligne et la raison sociale du client, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.`;
 
 // ===========================================================================================================================
 // Sans base : fonctions de signalSignesPdf.js (serveur compilé)
@@ -198,7 +201,7 @@ describe(TITRE_PUR, () => {
   // sur un brouillon sans signe.
   test('signalSignesPdf : texte exact du cadrage pour « ㎡ » (ligne 2), à remplacer par « m² » ; null sans signe', () => {
     assert.equal(s.signalSignesPdf(piece({ lignes: [ligne(0), ligne(1, { designation: 'TEST Dalle 12 ㎡' })] })),
-      'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.');
+      'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.');
     assert.equal(s.signalSignesPdf(piece()), null, 'aucun signe : null');
   });
 
@@ -314,7 +317,7 @@ describe(TITRE_PUR, () => {
   test('signalSignesPdf : seconde phrase « Le Factur-X n’imprimerait pas … (l’émission sera refusée). » pour un signe que refuserait FE-3c-3 sans que le PDF l’imprime (motif BT-120, lieu d’une prestation S), B2B France et contrôle activé seulement', () => {
     const motif = (texte, extra = {}) => ({ lignes: [ligne(0, { tauxTva: 0, tvaCategorie: 'E', tvaMotifCode: 'VATEX-EU-D', tvaMotifTexte: texte, tvaMention: 'TEST Cas', ...extra })] });
     const b2b = (extra) => s.signalSignesPdf(piece({ controleActive: true, ...extra }));
-    assert.equal(b2b(motif('TEST Motif ⌀')), 'Le Factur-X n’imprimerait pas ce signe : « ⌀ » (ventilation de la TVA), à remplacer par « Ø » (l’émission sera refusée). Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.', 'motif BT-120 seul : seconde phrase seule, texte exact');
+    assert.equal(b2b(motif('TEST Motif ⌀')), 'Le Factur-X n’imprimerait pas ce signe : « ⌀ » (ventilation de la TVA), à remplacer par « Ø » (l’émission sera refusée). Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.', 'motif BT-120 seul : seconde phrase seule, texte exact');
     assert.equal(b2b(motif('TEST Motif ⌀ à 60 ℃')), SIGNAL.factorX([entree('⌀', 'ventilation de la TVA', VERS('Ø'), MARQUE), entree('℃', 'ventilation de la TVA', VERS('°C'), MARQUE)]), 'pluriel, chaque entrée marquée');
     assert.equal(b2b(motif('TEST Motif ⌀', { designation: 'TEST Dalle 12 ㎡' })), SIGNAL.factorX([entree('⌀', 'ventilation de la TVA', VERS('Ø'), MARQUE)], [entree('㎡', 'ligne 1', VERS('m²'), MARQUE)]), 'les deux phrases, une seule phrase finale');
     assert.equal(b2b(motif('TEST Motif ⌀', { designation: 'TEST tube ⌀ 22' })), SIGNAL.un(entree('⌀', 'ligne 1', VERS('Ø'), MARQUE)), 'signe déjà imprimé par le PDF : marqué dans la première phrase, non répété');
@@ -445,7 +448,7 @@ if (!process.env.TEST_DATABASE_URL) {
       const deLUe = await brouillon(ue, [L({ designation: 'TEST R-1157-2 dalle 12 ㎡' })]);
       const lus = await signaux([designation.id, unite.id, ohm.id, propre.id, deLUe.id]);
       assert.equal(lus[designation.id], SIGNAL.un(entree('㎡', 'ligne 1', VERS('m²'))), '« 12 ㎡ » en désignation');
-      assert.equal(lus[unite.id], 'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas.', '« ㎡ » en unité de la ligne 2 : texte du cadrage');
+      assert.equal(lus[unite.id], 'Le PDF de la facture imprimera « ? » à la place de ce signe : « ㎡ » (ligne 2), à remplacer par « m² ». Corrigez le texte là où il se saisit ; sur un brouillon, la désignation d’une ligne, la raison sociale du client et la mention de l’engagement restant, copiées à sa création, ne se corrigent pas : abandonnez le brouillon, puis recréez la facture ; une désignation reprise d’un devis signé (facture au temps passé) reviendrait telle quelle.', '« ㎡ » en unité de la ligne 2 : texte du cadrage');
       assert.equal(lus[ohm.id], SIGNAL.un(entree('Ω', 'ligne 1', RETIRER)), 'Ω');
       assert.equal(lus[propre.id], null, 'é € œ « » ’ µ ≤ : aucun signal');
       assert.equal(lus[deLUe.id], SIGNAL.un(entree('㎡', 'ligne 1', VERS('m²'))), 'client « B2B UE » : même signal');
