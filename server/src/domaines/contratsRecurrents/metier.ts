@@ -352,7 +352,7 @@ export function modificationSansEffet(
 
 export type ActionContratRecurrent = 'CREATION' | 'MODIFICATION' | 'CLOTURE' | 'ANNULATION' | 'RATTACHEMENT_MAINTENANCE' | 'DETACHEMENT_MAINTENANCE' | 'AJOUT_LIGNE' | 'CLOTURE_LIGNE'
   | 'MODIFICATION_TAUX_AUGMENTATION' | 'AUGMENTATION_LIGNE' | 'RESILIATION' | 'ANNULATION_RESILIATION' | 'CORRECTION_RESILIATION'
-  | 'CHANGEMENT_COMMERCIAL' | 'REMPLACEMENT';
+  | 'CHANGEMENT_COMMERCIAL' | 'REMPLACEMENT' | 'CORRECTION_TEXTE_LIGNE';
 
 // Journal des chantiers, interventions et contrats (ajout seul, horodaté par la base), cible propre :
 // chaque écriture du registre y entre dans sa transaction (« sans la trace, le changement n'a pas lieu »,

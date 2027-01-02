@@ -188,6 +188,7 @@ export const LIBELLES_ACTION: Record<string, string> = {
   MODIFICATION_TAUX_AUGMENTATION: 'Modification de l’augmentation annuelle', AUGMENTATION_LIGNE: 'Augmentation annuelle d’une ligne',
   RESILIATION: 'Résiliation notée', ANNULATION_RESILIATION: 'Annulation de la résiliation', CORRECTION_RESILIATION: 'Correction de la date d’effet de la résiliation',
   CHANGEMENT_COMMERCIAL: 'Changement du commercial', REMPLACEMENT: 'Désignation du contrat remplacé',
+  CORRECTION_TEXTE_LIGNE: 'Correction du texte d’une ligne',
 };
 // Statuts d'un contrat de maintenance (visites), affichés à côté du contrat récurrent qui le facture.
 export const LIBELLES_STATUT_MAINTENANCE: Record<string, string> = {
@@ -622,6 +623,14 @@ export function resumeEntree(e: EntreeJournalContrat): string[] {
       return [`Ligne ajoutée : ${ligneLisible(apres)}`];
     case 'CLOTURE_LIGNE':
       return [`Ligne « ${texte(apres?.designation)} » : ${finDeLigne({ dateDebut: texte(apres?.dateDebut), dateFin: texte(apres?.dateFin) || null }).toLowerCase()}`];
+    // Correction du seul texte d'une ligne (réserve R-1168-1) : ce qui change seulement ; « — » sans unité, comme le journal des
+    // factures.
+    case 'CORRECTION_TEXTE_LIGNE': {
+      const changes: string[] = [];
+      if (texte(avant?.designation) !== texte(apres?.designation)) changes.push(`désignation → « ${texte(apres?.designation)} »`);
+      if ((texte(avant?.unite) || null) !== (texte(apres?.unite) || null)) changes.push(`unité ${texte(avant?.unite) ? `« ${texte(avant?.unite)} »` : '—'} → ${texte(apres?.unite) ? `« ${texte(apres?.unite)} »` : '—'}`);
+      return [`Ligne « ${texte(avant?.designation)} » : ${changes.join(' ; ')}`];
+    }
     case 'AUGMENTATION_LIGNE': {
       const nouvelle = objet(apres?.nouvelleLigne);
       const prix = (v: unknown) => (typeof v === 'number' ? fmtEuroCentime(v) : '—');

@@ -32,7 +32,9 @@ import { natureLigneFacture } from './locationMateriel';
 // à confirmer : le refus d'une période reste listé avec son motif à l'écran Contrats récurrents, et la fiche ne lit pas les
 // polices du Factur-X).
 export const PREFIXE_SIGNES_CONTRAT = 'Les factures de ce contrat imprimeraient « ? » à la place de ';
-export const SUITE_SIGNES_CONTRAT = 'Corrigez le texte là où il se saisit : une ligne du contrat ne se modifie pas : clôturez-la au dernier jour déjà facturé (la veille de son début si rien ne l’est) et ajoutez une ligne corrigée à partir du lendemain ; une ligne déjà close ne se corrige plus ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
+// Suite du signal (cadrage v2 du lot R-1168-1, #1146 c. 8295463027) : depuis la réponse de Nelson du 02-01-2027, « Corriger le
+// seul texte de la ligne », la désignation et l'unité d'une ligne se corrigent sur la fiche, ligne close comprise.
+export const SUITE_SIGNES_CONTRAT = 'Corrigez le texte là où il se saisit : la désignation et l’unité d’une ligne du contrat par « Corriger le texte », sur cette fiche ; le client, et le site du contrat de maintenance rattaché, sur la fiche du client ; la société, les mentions légales et la mention de régularisation dans l’administration.';
 export const lieuLigneContrat = (ordre: number) => `ligne ${ordre + 1} du contrat`;
 
 export type LigneContratTextes = { id: string; ordre: number; designation: string; quantite: unknown; unite: string | null; tauxTva: unknown; periodePrix: string; nature: string; dateDebut: Date | string; dateFin: Date | string | null };
